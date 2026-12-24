@@ -1,0 +1,59 @@
+:where([data-sliding-highlight]) {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-sliding-highlight]::after,
+[data-sliding-selected]::before {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-120ms) var(--motion-ease),
+    display var(--motion-duration-120ms) allow-discrete;
+  content: '';
+}
+
+[data-sliding-highlight]::after {
+  width: var(--sliding-highlight-width, 0px);
+  height: var(--sliding-highlight-height, 0px);
+  transform: translate(var(--sliding-highlight-x, 0px), var(--sliding-highlight-y, 0px));
+  border-radius: var(--sliding-highlight-radius, 0);
+  background: var(--sliding-highlight-background, var(--portal-soft));
+  box-shadow: var(--sliding-highlight-shadow, none);
+}
+
+[data-sliding-selected]::after { z-index: -2; }
+
+[data-sliding-selected]::before {
+  width: var(--sliding-selected-width, 0px);
+  height: var(--sliding-selected-height, 0px);
+  transform: translate(var(--sliding-selected-x, 0px), var(--sliding-selected-y, 0px));
+  border-radius: var(--sliding-selected-radius, var(--sliding-highlight-radius, 0));
+  background: var(--sliding-selected-background, var(--portal-accent-soft, var(--portal-soft)));
+  box-shadow: var(--sliding-selected-shadow, none);
+}
+
+[data-sliding-highlight-visible]::after,
+[data-sliding-selected-visible]::before { display: block; opacity: 1; }
+
+@starting-style {
+  [data-sliding-highlight-visible]::after { opacity: 0; }
+}
+
+[data-sliding-highlight-moving]::after,
+[data-sliding-selected-moving]::before {
+  transition: opacity var(--motion-duration-120ms) var(--motion-ease),
+    display var(--motion-duration-120ms) allow-discrete,
+    transform var(--motion-indicator) var(--motion-ease),
+    width var(--motion-indicator) var(--motion-ease),
+    height var(--motion-indicator) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sliding-highlight]::after,
+  [data-sliding-selected]::before { transition: none; }
+}

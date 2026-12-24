@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <script>
+    (() => {
+      let fragment = location.hash
+      const valid = !location.search && location.pathname === '/app/oauth/callback'
+        && /^#code=[0-9a-f]{64}&transaction=[0-9a-f]{64}$/.test(fragment)
+      history.replaceState(null, '', location.pathname)
+      if (!valid) return
+      addEventListener('DOMContentLoaded', () => {
+        const open = document.querySelector('button')
+        const help = document.getElementById('help')
+        open.hidden = false
+        help.textContent = '点下方按钮回到发起授权的云门户。仅本次操作有效，请勿转发授权链接。'
+        open.onclick = () => {
+          if (!fragment) return
+          const isLocal = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/i.test(location.hostname)
+            || /\.(local|test|invalid|localhost)$/i.test(location.hostname) || Boolean(location.port)
+          const pkg = isLocal ? 'com.lxq.yunmenhu.debug' : 'com.lxq.yunmenhu'
+          location.assign(`intent://${location.host}/app/oauth/callback${fragment}#Intent;scheme=https;package=${pkg};end`)
+        }
+        function expire() {
+          fragment = ''
+          open.hidden = true
+          help.textContent = '本次返回链接已失效，请回到云门户重新授权。'
+        }
+        addEventListener('pagehide', expire, { once: true })
+        setTimeout(expire, 90000)
+      })
+    })()
+  </script>
+  <link rel="icon" href="/favicon.ico?v=cat1" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/yunmenhu-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <title>请返回云门户</title>
+  <style>
+    :root { color-scheme: light dark }
+    body { margin: 0; font: 1rem/1.7 system-ui, sans-serif; }
+    main { margin: 12vh auto; max-width: 28rem; padding: 1.5rem; }
+    h1 { font-size: 1.5rem; }
+    p { margin: 1rem 0; }
+    button { padding: .8rem 1.5rem; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: white; background: #6346d9; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>请返回云门户</h1>
+    <p>浏览器未能自动打开客户端。此页面不会登录或绑定账号。</p>
+    <p id="help">请切回发起授权的云门户，取消等待中的授权，然后重新尝试。请勿复制或转发授权链接。</p>
+    <button hidden type="button">返回云门户</button>
+    <p>如果仍然无法返回，请在系统设置中打开「应用 → 云门户 → 默认打开」，允许打开支持的链接。也可以在云门户使用账号密码登录。</p>
+  </main>
+</body>
+</html>

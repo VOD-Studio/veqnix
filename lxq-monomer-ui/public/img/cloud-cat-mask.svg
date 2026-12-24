@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 542 852 852">
+  <!-- 对应 cloud-cat.webp 中央方形取景，耳朵与发梢保留轮廓，云朵下缘渐隐。 -->
+  <defs>
+    <radialGradient id="cloud" cx=".5" cy=".38" r=".61">
+      <stop offset=".63" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="mist"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <path fill="url(#cloud)" filter="url(#mist)" d="M0 1394V1255L61 1258Q82 1183 159 1180L146 1164Q65 1143 134 1046Q95 1029 118 958Q59 910 139 840L157 799Q134 682 181 610Q203 560 361 662Q460 623 554 694Q700 618 729 676Q766 768 701 886L716 944Q791 1027 705 1065Q788 1161 698 1191Q765 1193 794 1257L852 1260V1394Z"/>
+</svg>

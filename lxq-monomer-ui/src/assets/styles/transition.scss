@@ -1,0 +1,32 @@
+// global transition css
+
+/* fade */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--motion-duration-280ms);
+}
+
+.fade-enter-from,
+.fade-leave-active {
+  opacity: 0;
+}
+
+/* breadcrumb transition */
+.breadcrumb-enter-active,
+.breadcrumb-leave-active {
+  transition: opacity var(--motion-duration-500ms), transform var(--motion-duration-500ms);
+}
+
+.breadcrumb-enter-from,
+.breadcrumb-leave-active {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.breadcrumb-move {
+  transition: opacity var(--motion-duration-500ms), transform var(--motion-duration-500ms);
+}
+
+.breadcrumb-leave-active {
+  position: absolute;
+}

@@ -1,0 +1,529 @@
+/* The document owns these tokens so Element Plus popups can inherit them after teleport. */
+:root[data-portal-theme='porcelain'] {
+  --admin-bg: var(--porcelain-canvas);
+  --admin-surface: var(--portal-surface);
+  --admin-header: var(--portal-soft);
+  --admin-overlay: var(--porcelain-overlay);
+  --admin-hover: var(--porcelain-hover);
+  --admin-striped: #f8f8fb;
+  --admin-selected: var(--portal-accent-soft);
+  --admin-border: var(--portal-border);
+  --admin-divider: var(--portal-hairline);
+  --admin-control-border: var(--portal-control-border);
+  --admin-text: var(--portal-text);
+  --admin-muted: var(--portal-muted);
+  --admin-accent: var(--portal-accent);
+  --admin-link: var(--portal-ember);
+  --admin-action: var(--portal-primary);
+  --admin-action-hover: var(--portal-primary-hover);
+  --admin-on-color: var(--portal-on-primary);
+  --admin-sans: var(--portal-sans);
+  --admin-mono: var(--portal-mono);
+  --admin-shadow: var(--portal-shadow);
+  --admin-panel-shadow: var(--portal-shadow);
+  --admin-rail: #17161e;
+  --admin-rail-active: #2c2b36;
+  --admin-rail-text: rgb(255 255 255 / .62);
+  --admin-rail-marker: #8b74ff;
+
+  --el-color-primary: var(--admin-accent);
+  --el-color-primary-light-3: color-mix(in srgb, var(--admin-accent) 72%, var(--admin-surface));
+  --el-color-primary-light-5: color-mix(in srgb, var(--admin-accent) 50%, var(--admin-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--admin-accent) 32%, var(--admin-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--admin-accent) 22%, var(--admin-surface));
+  --el-color-primary-light-9: var(--admin-selected);
+  --el-color-primary-dark-2: var(--admin-link);
+  --el-color-success: var(--portal-success);
+  --el-color-warning: var(--portal-warning);
+  --el-color-danger: var(--portal-danger);
+  --el-color-error: var(--portal-danger);
+  --el-color-info: var(--portal-info);
+  --el-bg-color: var(--admin-surface);
+  --el-bg-color-overlay: var(--admin-overlay);
+  --el-fill-color-blank: var(--admin-surface);
+  --el-fill-color-extra-light: var(--admin-striped);
+  --el-fill-color-lighter: var(--admin-striped);
+  --el-fill-color-light: var(--admin-hover);
+  --el-fill-color: var(--admin-header);
+  --el-fill-color-dark: var(--admin-selected);
+  --el-text-color-primary: var(--admin-text);
+  --el-text-color-regular: var(--porcelain-text-secondary);
+  --el-text-color-secondary: var(--admin-muted);
+  --el-text-color-placeholder: var(--portal-placeholder);
+  --el-border-color: var(--admin-control-border);
+  --el-border-color-light: var(--admin-divider);
+  --el-border-color-lighter: var(--admin-divider);
+  --el-border-color-extra-light: var(--admin-divider);
+  --el-border-color-hover: var(--admin-accent);
+  --el-overlay-color: var(--porcelain-scrim);
+  --el-overlay-color-light: var(--porcelain-scrim);
+  --el-overlay-color-lighter: var(--porcelain-scrim);
+  --el-box-shadow: var(--admin-shadow);
+  --el-box-shadow-light: var(--admin-shadow);
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+}
+
+:root[data-portal-theme='porcelain']:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])) {
+  --admin-header: #1f1e26;
+  --admin-striped: #201f27;
+  --admin-rail: #24232c;
+  --admin-rail-active: #34323f;
+  --admin-rail-text: rgb(255 255 255 / .68);
+  --admin-rail-marker: #b3a4ff;
+}
+
+html[data-portal-theme='porcelain'].admin-editorial-shell {
+  --admin-nav-float-offset: 3px;
+  --admin-nav-float-duration: var(--motion-duration-180ms);
+  --admin-drawer-duration: var(--motion-duration-320ms);
+  --tags-card-active-text: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] .admin-editorial .page-shell__title {
+  font-family: var(--admin-sans);
+  font-size: clamp(22px, 1.8vw, 25px);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .workspace-rail {
+  border-radius: var(--porcelain-panel-radius);
+}
+
+html[data-portal-theme='porcelain'] .workspace-rail__links {
+  --workspace-rail-item-radius: 14px;
+  --sliding-highlight-background: var(--admin-rail-active);
+}
+
+html[data-portal-theme='porcelain'] .workspace-directory {
+  border: 1px solid var(--admin-divider);
+  border-radius: var(--porcelain-panel-radius);
+}
+
+html[data-portal-theme='porcelain'] .workspace-directory__heading h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .workspace-directory__list {
+  --sliding-highlight-radius: var(--porcelain-control-radius);
+  --sliding-selected-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.workspace-directory__link, .workspace-directory__quick) {
+  border-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] .workspace-directory__quick {
+  background: var(--portal-soft);
+}
+
+html[data-portal-theme='porcelain'] :is(.workspace-directory__link.is-current, .workspace-directory__quick a) {
+  color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner) {
+  border-radius: var(--el-border-radius-base);
+}
+
+@media (max-width: 767px) {
+  html[data-portal-theme='porcelain'] .workspace-rail {
+    border-radius: var(--porcelain-control-radius);
+  }
+
+  html[data-portal-theme='porcelain'] .workspace-rail__links {
+    --workspace-rail-item-radius: 9px;
+  }
+}
+
+/* Controls carry an accessible violet state color. Product actions use the neutral foreground. */
+html[data-portal-theme='porcelain'] .el-button {
+  --el-button-outline-color: var(--admin-accent);
+}
+
+html[data-portal-theme='porcelain'] .el-button:not(.is-circle) {
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .el-button--primary:not(.is-plain, .is-text, .is-link) {
+  --el-button-bg-color: var(--admin-action);
+  --el-button-border-color: var(--admin-action);
+  --el-button-text-color: var(--admin-on-color);
+  --el-button-hover-bg-color: var(--admin-action-hover);
+  --el-button-hover-border-color: var(--admin-action-hover);
+  --el-button-hover-text-color: var(--admin-on-color);
+  --el-button-active-bg-color: var(--admin-action-hover);
+  --el-button-active-border-color: var(--admin-action-hover);
+  --el-button-active-text-color: var(--admin-on-color);
+  --el-button-disabled-bg-color: var(--admin-striped);
+  --el-button-disabled-border-color: var(--admin-divider);
+  --el-button-disabled-text-color: var(--el-text-color-disabled);
+}
+
+html[data-portal-theme='porcelain'] :is(.el-button--primary.is-plain, .el-button--primary.is-text, .el-button--primary.is-link, .el-link--primary) {
+  --el-button-text-color: var(--admin-link);
+  --el-button-hover-link-text-color: var(--admin-link);
+  --el-button-active-color: var(--admin-link);
+  --el-link-text-color: var(--admin-link);
+  --el-link-hover-text-color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'].admin-editorial-shell .el-button.is-link:is(.el-button--success, .el-button--warning, .el-button--danger, .el-button--info) {
+  --el-button-hover-link-text-color: var(--admin-button-color);
+  --el-button-active-color: var(--admin-button-color);
+}
+
+html[data-portal-theme='porcelain'].admin-editorial-shell .el-card {
+  --el-card-border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'].admin-editorial-shell .el-table {
+  --el-table-header-bg-color: var(--admin-striped);
+}
+
+html[data-portal-theme='porcelain'] .el-tag {
+  --el-tag-border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .el-tag--primary:not(.el-tag--dark) {
+  --el-tag-text-color: var(--admin-link);
+  --el-tag-border-color: var(--admin-divider);
+}
+
+html[data-portal-theme='porcelain'] .el-tag--primary.el-tag--dark {
+  --el-tag-text-color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] .el-pagination.is-background .el-pager li.is-active {
+  --el-pagination-button-bg-color: var(--admin-action);
+  background-color: var(--admin-action);
+  color: var(--admin-on-color);
+}
+
+html[data-portal-theme='porcelain'] .el-checkbox {
+  --el-checkbox-checked-icon-color: var(--portal-accent-on);
+  --el-checkbox-checked-text-color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] .el-checkbox-button {
+  --el-checkbox-button-checked-text-color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] .el-radio-button .el-radio-button__inner {
+  --el-radio-button-checked-text-color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] .el-radio__input.is-checked .el-radio__inner::after,
+html[data-portal-theme='porcelain'] .el-switch.is-checked .el-switch__action {
+  background-color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'].admin-editorial-shell .el-menu {
+  --el-menu-active-color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] :is(.admin-editorial, .el-popper) :is(
+  .link-type, .el-radio__input.is-checked + .el-radio__label, .el-tabs__item.is-active,
+  .el-select-dropdown__item.is-selected, .el-dropdown-menu__item:not(.is-disabled):focus,
+  .el-menu-item.is-active, .el-sub-menu.is-active > .el-sub-menu__title,
+  .el-radio-group[data-sliding-selected] .el-radio-button.is-active:not(.is-disabled) > .el-radio-button__inner
+) {
+  color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] :is(.el-date-table, .el-month-table, .el-year-table)
+  td:is(.current:not(.disabled), .start-date, .end-date, .selected) .el-date-table-cell__text {
+  color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] :is(.el-dialog, .el-drawer, .el-message-box) {
+  --el-dialog-border-radius: var(--porcelain-card-radius);
+  background-color: var(--admin-overlay);
+  border-color: var(--admin-divider);
+  box-shadow: var(--admin-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.el-drawer:not(.kb-workbench-drawer), .el-message-box) {
+  border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'] .el-popper:is(.is-dark, .is-light) {
+  --el-popover-bg-color: var(--admin-overlay);
+  --el-popover-border-color: var(--admin-border);
+  color: var(--admin-text);
+  background: var(--admin-overlay);
+  border-color: var(--admin-border);
+  box-shadow: var(--admin-shadow);
+}
+
+html[data-portal-theme='porcelain'] .el-popper:is(.is-dark, .is-light) .el-popper__arrow::before {
+  background: var(--admin-overlay);
+  border-color: var(--admin-border);
+}
+
+html[data-portal-theme='porcelain'] .pagination-container[data-sliding-selected] {
+  --sliding-selected-background: var(--admin-action);
+}
+
+html[data-portal-theme='porcelain'] .pagination-container[data-sliding-selected] .el-pagination.is-background .el-pager li.number.is-active {
+  color: var(--admin-on-color);
+}
+
+html[data-portal-theme='porcelain'] .el-image-viewer__mask {
+  background-color: var(--porcelain-scrim);
+  opacity: 1;
+}
+
+html[data-portal-theme='porcelain'] :is(.el-image-viewer__btn, .el-image-viewer__actions, .el-image-viewer__progress) {
+  color: var(--admin-text);
+  background-color: var(--admin-overlay);
+  border: 1px solid var(--admin-divider);
+  opacity: 1;
+}
+
+html[data-portal-theme='porcelain'] .el-image-viewer__actions__inner {
+  color: inherit;
+}
+
+html[data-portal-theme='porcelain'] .el-image-viewer__progress {
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .viewer-fade-enter-active {
+  animation: porcelain-viewer-fade var(--motion-duration-180ms) var(--motion-ease-standard-out) both;
+}
+
+html[data-portal-theme='porcelain'] .viewer-fade-leave-active {
+  animation: porcelain-viewer-fade var(--motion-duration-180ms) var(--motion-ease-standard-out) reverse both;
+}
+
+@keyframes porcelain-viewer-fade {
+  from { opacity: 0; translate: 0 3px; }
+}
+
+html[data-portal-theme='porcelain'] :is(.el-popper, .el-overlay, .el-image-viewer__wrapper)
+  :is(a, button, [role='menuitem'], [role='button']):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+html[data-portal-theme='porcelain'] .dialog-fade-enter-active .el-overlay-dialog {
+  --admin-dialog-rise: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-portal-theme='porcelain'].admin-editorial-shell {
+    --admin-nav-float-offset: 0px;
+    --admin-nav-float-duration: var(--motion-duration-0ms);
+    --admin-drawer-duration: var(--motion-duration-0ms);
+  }
+
+  html[data-portal-theme='porcelain'] .dialog-fade-enter-active .el-overlay-dialog {
+    --admin-dialog-rise: 0px;
+  }
+
+  html[data-portal-theme='porcelain'] :is(.viewer-fade-enter-active, .viewer-fade-leave-active) {
+    animation: none;
+  }
+}
+
+/* Overview, embedded editors and full-width workspaces. */
+html[data-portal-theme='porcelain'] .admin-overview {
+  --overview-raised: var(--porcelain-segment-track);
+  --overview-jade: var(--portal-success);
+  --overview-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .overview-card {
+  border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'] .overview-badge { border-radius: 999px; }
+
+html[data-portal-theme='porcelain'] :is(.overview-calendar-link, .overview-panel-footer a, .overview-calendar button[data-has-notice='true'] strong) {
+  color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] .distribution :is(.distribution-dot, .distribution-key)[data-tone='ink'] {
+  --distribution-tone: var(--admin-muted);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-chat, .md-content) {
+  --chat-accent: var(--admin-link);
+  --chat-code-inline-bg: var(--portal-soft);
+  --chat-code-inline-text: var(--admin-link);
+  --md-accent: var(--admin-link);
+  --md-code-bg: var(--portal-soft);
+  --md-code-text: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-chat, .md-content) .markdown-body pre {
+  background: var(--portal-soft);
+  font-family: var(--admin-mono);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-chat, .md-content) .markdown-body a {
+  color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-chat, .msg-dialog) .ai-bubble {
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .ai-chat .session-item.active .name {
+  color: var(--admin-link);
+}
+
+html[data-portal-theme='porcelain'] .ai-chat .process.running {
+  box-shadow: none;
+}
+
+html[data-portal-theme='porcelain'] .ai-chat .send-btn { border-radius: 999px; }
+
+html[data-portal-theme='porcelain'] .msg-dialog .msg-panel {
+  background: var(--portal-soft);
+  border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'] .msg-dialog :is(.ai-avatar, .dialog-head__badge, .user-bubble, .user-fallback, .user-avatar-img) {
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .msg-dialog .meta { opacity: 1; }
+
+html[data-portal-theme='porcelain'] .msg-dialog .ai-avatar svg {
+  --badge-foreground: var(--admin-on-color);
+  --badge-detail: var(--admin-action);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-overview, .im-chatlog) .user-card {
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.ai-overview, .im-chatlog) .card-strip { display: none; }
+
+html[data-portal-theme='porcelain'] .agent-card {
+  border-color: var(--admin-divider);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .kb-workbench {
+  background: var(--admin-surface);
+}
+
+html[data-portal-theme='porcelain'] .kb-workbench :is(.kb-workbench__item, .kb-workbench__config) {
+  border-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] .kb-workbench__seq { color: var(--admin-link); }
+
+html[data-portal-theme='porcelain'] .kb-workbench__divider:is(:hover, :focus-visible, :active) {
+  background: var(--admin-accent);
+}
+
+html[data-portal-theme='porcelain'] .kb-workbench__item--new {
+  border-color: var(--admin-accent);
+  background: var(--admin-selected);
+}
+
+html[data-portal-theme='porcelain'] .editor .ql-toolbar.ql-snow {
+  border-radius: 12px 12px 0 0;
+}
+
+html[data-portal-theme='porcelain'] .editor .ql-container.ql-snow {
+  border-radius: 0 0 12px 12px;
+}
+
+html[data-portal-theme='porcelain'] .code-preview { border-color: var(--admin-divider); }
+
+html[data-portal-theme='porcelain'] .lock-card {
+  border-radius: var(--porcelain-panel-radius);
+  box-shadow: var(--admin-panel-shadow);
+}
+
+html[data-portal-theme='porcelain'] .lock-time {
+  font-family: var(--admin-sans);
+  font-weight: 600;
+  letter-spacing: -.045em;
+}
+
+html[data-portal-theme='porcelain'] .lock-container .input-wrap {
+  background: var(--admin-surface);
+  border-color: var(--admin-control-border);
+}
+
+html[data-portal-theme='porcelain'] .lock-container .input-wrap:focus-within {
+  border-color: var(--admin-accent);
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+/* The standalone error routes have no admin layout ancestor. */
+html[data-portal-theme='porcelain'] :is(.errPage-container, .wscn-http404-container) {
+  position: static;
+  width: min(34rem, calc(100% - 2rem));
+  max-width: 100%;
+  margin: clamp(2rem, 12vh, 7rem) auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  transform: none;
+  color: var(--portal-text);
+  background: var(--portal-surface);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-panel-radius);
+  box-shadow: var(--porcelain-card-shadow);
+  font-family: var(--portal-sans);
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container .el-col:last-child, .wscn-http404 .pic-404) {
+  display: none;
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container .el-col:first-child, .wscn-http404, .wscn-http404 .bullshit) {
+  flex-basis: 100%;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container .text-jumbo, .wscn-http404 .bullshit__oops) {
+  margin-block: 1rem .75rem;
+  color: var(--portal-text);
+  font-size: clamp(30px, 7vw, 44px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .errPage-container h6 {
+  color: var(--portal-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container .pan-back-btn, .wscn-http404 .bullshit__return-home) {
+  border-radius: 999px;
+  color: var(--admin-on-color);
+  background: var(--admin-action);
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container .pan-back-btn, .wscn-http404 .bullshit__return-home):hover {
+  background: var(--admin-action-hover);
+}
+
+html[data-portal-theme='porcelain'] .errPage-container .list-unstyled a { color: var(--admin-link); }
+
+html[data-portal-theme='porcelain'] .wscn-http404 :is(.bullshit__oops, .bullshit__headline, .bullshit__info, .bullshit__return-home) {
+  opacity: 1;
+  animation: none;
+}
+
+html[data-portal-theme='porcelain'] :is(.errPage-container, .wscn-http404-container) :is(button, a):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}

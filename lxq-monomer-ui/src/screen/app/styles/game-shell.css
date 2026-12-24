@@ -1,0 +1,175 @@
+/* 只将游戏令牌挂到根节点，供视口、原生系统栏和传送至 body 的游戏面板共用。 */
+html[data-game-shell] {
+  --game-shell-bg: #09181d;
+  --game-surface: #13282e;
+  --game-surface-elevated: color-mix(in srgb, var(--game-surface), white 9%);
+  --game-border: #ffdf9d52;
+  --game-text-1: #fff7e8;
+  --game-text-2: #c3ced6;
+  --game-accent: #f5d596;
+  --game-on-accent: #312210;
+  --game-mine: #00615c;
+}
+html[data-game-shell=ddz] {
+  --game-shell-bg: #1b0f14;
+  --game-surface: #331c20;
+  --game-text-2: #dec6c0;
+  --game-mine: #93314a;
+}
+html[data-game-shell=nms] {
+  --game-shell-bg: #0a1325;
+  --game-surface: #172642;
+  --game-text-2: #c5d2e8;
+  --game-mine: #24539f;
+}
+html[data-game-shell=mahjong] {
+  --game-shell-bg: #091912;
+  --game-surface: #172e24;
+  --game-text-2: #c7d8cf;
+  --game-mine: #12613d;
+}
+html[data-game-shell=werewolf] {
+  --game-shell-bg: #0e1224;
+  --game-surface: #1c2340;
+  --game-text-2: #cad0ed;
+  --game-mine: #5d419d;
+}
+html.portal-shell[data-game-shell],
+html.portal-shell[data-game-shell] :is(body, .site-layout, #portal-main) {
+  background: var(--game-shell-bg);
+}
+
+html.portal-shell[data-game-shell] :is(.site-header, .site-footer) {
+  color-scheme: dark;
+  --portal-bg: var(--game-shell-bg);
+  --portal-text: var(--game-text-1);
+  --portal-muted: var(--game-text-2);
+  --portal-surface: var(--game-surface);
+  --portal-soft: var(--game-surface-elevated);
+  --portal-accent: var(--game-accent);
+  --portal-ember: var(--game-accent);
+  --portal-accent-on: var(--game-on-accent);
+  --portal-accent-soft: #ffda8921;
+  --portal-border: var(--game-border);
+  --portal-hairline: #ffdf9d29;
+  --screen-text-primary: var(--game-text-1);
+  --screen-text-secondary: var(--game-text-2);
+  --screen-bg-card: var(--game-surface);
+  --screen-bg-soft: var(--game-surface-elevated);
+  --screen-color-accent: var(--game-accent);
+  --porcelain-overlay: var(--game-surface);
+  --porcelain-segment-track: var(--game-surface);
+  --page: var(--game-shell-bg);
+  --card: var(--game-surface);
+  --card-elevated: var(--game-surface);
+  --tile: var(--game-surface-elevated);
+  --ink3: var(--game-text-2);
+  --screen-color-primary: var(--game-accent);
+  --screen-color-danger: #ffada5;
+  --screen-text-regular: var(--game-text-1);
+  --screen-text-placeholder: var(--game-text-2);
+  --ink: var(--game-text-1);
+  --ink2: var(--game-text-2);
+  --brand: var(--game-accent);
+  --brand-soft: var(--portal-accent-soft);
+  --dock-item-ink: var(--game-text-2);
+  --dock-fallback: var(--game-surface);
+  --ark-glass-btn-bg: var(--game-surface);
+}
+html.portal-shell[data-game-shell] .site-layout.screen-scope .site-header :is(.site-header__bar, .site-header__dock),
+html.portal-shell[data-game-shell] .site-layout .site-footer {
+  background: color-mix(in srgb, var(--game-shell-bg) 94%, transparent);
+  backdrop-filter: blur(16px);
+  border-color: var(--game-border);
+}
+html.portal-shell[data-game-shell] .site-layout.screen-scope {
+  --ark-sky: var(--game-shell-bg);
+}
+html.portal-shell[data-game-shell] .android-games {
+  --page: var(--game-shell-bg);
+  --card-elevated: var(--game-surface);
+  --ink: var(--game-text-1);
+  --ink2: var(--game-text-2);
+  --brand: var(--game-accent);
+}
+
+/* 在页面、遮罩和独立浮层上重新解析语义色，不改变其他工作区、资料卡或设置面板。 */
+html.portal-shell[data-game-shell] :is(
+  .match-stage, .game-archive, .opponent-picker__mask, .quick-message-popover,
+  .game-room__over-mask, .ddz-room__over-mask, .mahjong-room__mask, .nms-room__mask,
+  .wf-over, .nms-room__skill-pop, .nms-card-pop
+) {
+  color-scheme: dark;
+  --portal-bg: var(--game-shell-bg);
+  --portal-surface: var(--game-surface);
+  --porcelain-overlay: var(--game-surface);
+  --portal-soft: var(--game-surface-elevated);
+  --portal-text: var(--game-text-1);
+  --portal-muted: var(--game-text-2);
+  --portal-placeholder: var(--game-text-2);
+  --portal-accent: var(--game-accent);
+  --portal-accent-soft: #41362d;
+  --portal-ember: var(--game-accent);
+  --portal-primary: var(--game-accent);
+  --portal-primary-hover: #ffe6b2;
+  --portal-on-primary: var(--game-on-accent);
+  --portal-danger: #ffada5;
+  --portal-success: #80dfba;
+  --portal-warning: #ffe0a0;
+  --portal-info: #bbcdff;
+  --portal-border: var(--game-border);
+  --portal-hairline: #ffdf9d38;
+  --portal-paper-texture: none;
+  --screen-paper-noise: none;
+  --screen-bg-page: var(--game-shell-bg);
+  --screen-bg-wash: var(--game-surface-elevated);
+  --screen-bg-subtle: var(--game-surface-elevated);
+  --screen-border-base: var(--game-border);
+  --screen-border-light: var(--portal-hairline);
+  --screen-border-color-light: var(--portal-hairline);
+  --screen-color-gold: var(--game-accent);
+  --screen-bg-hover: var(--game-surface-elevated);
+  --screen-text-muted: var(--game-text-2);
+  --screen-bg-card: var(--game-surface);
+  --screen-bg-soft: var(--game-surface-elevated);
+  --screen-text-primary: var(--game-text-1);
+  --screen-text-regular: var(--game-text-1);
+  --screen-text-secondary: var(--game-text-2);
+  --screen-text-placeholder: var(--game-text-2);
+  --screen-text-on-primary: var(--game-on-accent);
+  --screen-border: var(--game-border);
+  --screen-border-color: var(--game-border);
+  --screen-border-hairline: var(--portal-hairline);
+  --screen-color-primary: var(--game-accent);
+  --screen-color-accent: var(--game-accent);
+  --screen-color-cinnabar: var(--game-accent);
+  --screen-color-cinnabar-soft: var(--portal-accent-soft);
+  --screen-color-indigo: var(--portal-info);
+  --screen-color-indigo-soft: #263c67;
+  --screen-color-danger: var(--portal-danger);
+  --screen-color-danger-soft: #53252e;
+  --screen-color-success: var(--portal-success);
+  --screen-color-success-soft: #123c34;
+  --screen-color-jade: var(--screen-color-success);
+  --screen-color-jade-soft: var(--screen-color-success-soft);
+  --screen-color-warning: var(--portal-warning);
+  --screen-color-warning-soft: #41362d;
+  color: var(--game-text-1);
+}
+/* NmsCards 由后台回放复用，只在游戏门户覆盖其独立卡片浮层。 */
+html.portal-shell[data-game-shell] .nms-card-pop,
+html.portal-shell[data-game-shell] .nms-card-pop::after {
+  background: var(--game-surface); border-color: var(--game-border);
+}
+html.portal-shell[data-game-shell] :is(.nms-card-pop__head strong, .nms-card-pop__desc, .nms-card-pop__suit) { color: var(--game-text-1); }
+html.portal-shell[data-game-shell] .nms-card-pop__suit.is-red { color: var(--portal-danger); }
+html.portal-shell[data-game-shell] :is(.nms-card-pop__meta, .nms-cards__empty, .ddz-cards__empty) { color: var(--game-text-2); }
+html.portal-shell[data-game-shell] .nms-card-pop .nms-card-pop__badge { color: var(--game-accent); background: var(--portal-accent-soft); }
+html.portal-shell[data-game-shell] .nms-card-pop.is-equipment .nms-card-pop__badge { color: var(--portal-success); background: var(--screen-color-success-soft); }
+html.portal-shell[data-game-shell] .nms-cards__type { color: #605748; }
+html.portal-shell[data-game-shell] .nms-cards__card.is-delay:not(.is-red) .nms-cards__name { color: #594384; }
+html.portal-shell[data-game-shell=ddz] .ddz-cards__card.is-joker:not(.is-red) { color: #312624; }
+html.portal-shell[data-game-shell=ddz] .ddz-cards__card.is-red { color: #a81722; }
+
+/* 固定布局不留浏览器预占的滚动条空槽，窄屏抽屉左右等距。 */
+html.portal-shell[data-game-shell] { scrollbar-gutter: auto; }

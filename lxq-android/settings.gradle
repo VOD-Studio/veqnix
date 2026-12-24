@@ -1,0 +1,20 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = uri('https://developer.hihonor.com/repo') } }
+            filter { includeGroup 'com.hihonor.mcs' }
+        }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Yunmenhu"
+include ':app'

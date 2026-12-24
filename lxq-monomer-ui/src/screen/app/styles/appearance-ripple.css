@@ -1,0 +1,92 @@
+@property --appearance-ripple-radius {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* 只保留 root 与波纹边缘，页面转场的命名元素一起收入 root。 */
+html[data-appearance-ripple] :not(.appearance-ripple-edge) {
+  view-transition-name: none !important;
+}
+
+html.appearance-ripple-freeze,
+html.appearance-ripple-freeze *,
+html.appearance-ripple-freeze *::before,
+html.appearance-ripple-freeze *::after {
+  transition: none !important;
+}
+
+.appearance-ripple-edge {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  view-transition-name: appearance-ripple-edge;
+}
+
+html[data-appearance-ripple]::view-transition-group(*),
+html[data-appearance-ripple]::view-transition-old(*),
+html[data-appearance-ripple]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-appearance-ripple]::view-transition-group(appearance-ripple-edge) { z-index: 1; }
+html[data-appearance-ripple]::view-transition-old(root) { z-index: 0; }
+html[data-appearance-ripple]::view-transition-new(root) {
+  z-index: 1;
+  background-color: var(--portal-bg, var(--screen-bg-page));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-appearance-ripple]::view-transition {
+    pointer-events: none;
+    animation: appearance-ripple-expand var(--motion-duration-420ms) var(--motion-ease) both;
+  }
+
+  html[data-appearance-ripple]::view-transition-new(root) {
+    clip-path: circle(var(--appearance-ripple-radius) at var(--appearance-ripple-x) var(--appearance-ripple-y));
+  }
+
+  html[data-appearance-ripple='porcelain']::view-transition {
+    animation: none;
+  }
+
+  html[data-appearance-ripple='porcelain']::view-transition-new(root) {
+    clip-path: none;
+    animation: porcelain-appearance-fade var(--motion-duration-180ms) var(--motion-ease-standard-out) both;
+  }
+
+  html[data-appearance-ripple='ink']::view-transition-new(appearance-ripple-edge) {
+    --appearance-ink-edge: color-mix(in srgb, var(--screen-ink-heavy) 36%, transparent);
+    background: radial-gradient(
+      circle at var(--appearance-ripple-x) var(--appearance-ripple-y),
+      transparent calc(var(--appearance-ripple-radius) - 6px),
+      var(--appearance-ink-edge) calc(var(--appearance-ripple-radius) - 1px),
+      transparent calc(var(--appearance-ripple-radius) + 6px)
+    );
+    filter: blur(1px);
+  }
+
+  html[data-appearance-ripple='tech']::view-transition-new(appearance-ripple-edge) {
+    --appearance-energy-halo: color-mix(in srgb, var(--portal-accent, var(--screen-color-accent)) 37%, transparent);
+    --appearance-energy-line: color-mix(in srgb, var(--portal-accent, var(--screen-color-accent)) 44%, white);
+    background: radial-gradient(
+      circle at var(--appearance-ripple-x) var(--appearance-ripple-y),
+      transparent calc(var(--appearance-ripple-radius) - 5px),
+      var(--appearance-energy-halo) calc(var(--appearance-ripple-radius) - .5px),
+      var(--appearance-energy-line) calc(var(--appearance-ripple-radius) - .5px) calc(var(--appearance-ripple-radius) + .5px),
+      var(--appearance-energy-halo) calc(var(--appearance-ripple-radius) + .5px),
+      transparent calc(var(--appearance-ripple-radius) + 5px)
+    );
+  }
+}
+
+@keyframes appearance-ripple-expand {
+  from { --appearance-ripple-radius: 0px; }
+  to { --appearance-ripple-radius: calc(var(--appearance-ripple-end) + 8px); }
+}
+
+@keyframes porcelain-appearance-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

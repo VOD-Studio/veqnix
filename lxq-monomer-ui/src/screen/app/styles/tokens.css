@@ -1,0 +1,216 @@
+/* ============================================================
+   云门户设计 Token —— 现代水墨风（数字宣纸 · 流动水墨）
+   宣纸底色 (#f7f4ec / #f2ede0) + 宣纸纤维纹理
+   墨色五阶（焦浓重淡清）：#1a1a1a、#3d3d3d、#6b6b6b、#a8a8a8、#d8d5cc
+   点缀色：朱砂红 #b3342a（印章、期号、CTA、hover）
+   辅助色：黛青 #2f3e46（次级 hover 与图标）
+   ============================================================ */
+:root {
+  /* 状态色按明暗选档，独立于 ink / tech 品牌强调色。 */
+  --status-success: #35664d;
+  --status-warning: #76551b;
+  --status-danger: #a23e34;
+  --status-info: #465f75;
+  --status-success-dark: #86e2b5;
+  --status-warning-dark: #f2cf88;
+  --status-danger-dark: #ffa7ad;
+  --status-info-dark: #98cef7;
+
+  /* 墨色五阶（核心灰阶与文字色彩系统） */
+  --screen-ink-charcoal: #1a1a1a;  /* 焦墨 */
+  --screen-ink-deep: #3d3d3d;      /* 浓墨 */
+  --screen-ink-heavy: #6b6b6b;     /* 重墨 */
+  --screen-ink-light: #a8a8a8;     /* 淡墨 */
+  --screen-ink-clear: #d8d5cc;     /* 清墨 */
+
+  /* 朱砂红（印章、期号、关键 CTA，<=5%） */
+  --screen-color-cinnabar: #b3342a;
+  --screen-color-cinnabar-hover: #96281f;
+  --screen-color-cinnabar-active: #7e211a;
+  --screen-color-cinnabar-soft: rgba(179, 52, 42, 0.1);
+
+  /* 黛青（次级 hover、图表、图标辅助） */
+  --screen-color-indigo: #2f3e46;
+  --screen-color-indigo-hover: #1e282d;
+  --screen-color-indigo-soft: rgba(47, 62, 70, 0.09);
+
+  /* 核心主色：焦墨 */
+  --screen-color-primary: #1a1a1a;
+  --screen-color-primary-hover: #3d3d3d;
+  --screen-color-primary-active: #0d0d0d;
+  --screen-color-primary-soft: rgba(26, 26, 26, 0.06);
+
+  /* 品牌强调映射为朱砂红 */
+  --screen-color-accent: #b3342a;
+  --screen-color-accent-hover: #96281f;
+  --screen-color-accent-soft: rgba(179, 52, 42, 0.1);
+  --screen-color-violet: #2f3e46;
+  --screen-color-violet-soft: rgba(47, 62, 70, 0.09);
+  --screen-color-gold: #c49e62;
+
+  --screen-color-success: var(--status-success);
+  --screen-color-success-soft: color-mix(in srgb, var(--screen-color-success) 12%, var(--screen-bg-card));
+  --screen-color-warning: var(--status-warning);
+  --screen-color-warning-soft: color-mix(in srgb, var(--screen-color-warning) 12%, var(--screen-bg-card));
+  --screen-color-danger: var(--status-danger);
+  --screen-color-danger-soft: color-mix(in srgb, var(--screen-color-danger) 12%, var(--screen-bg-card));
+  --screen-color-info: var(--status-info);
+  --screen-color-salary: #b3342a;
+
+  /* 文字体系：墨阶层次，保证正文对比度 >= 4.5:1 */
+  --screen-text-primary: #1a1a1a;     /* 焦墨，主标题与强调 */
+  --screen-text-regular: #3d3d3d;     /* 浓墨，正文内容（对比度 >7:1） */
+  --screen-text-secondary: #6b6b6b;   /* 重墨，次要文本（对比度 >4.5:1） */
+  --screen-text-tertiary: #8c887e;    /* 淡墨，时间戳与装饰性元信息 */
+  --screen-text-muted: #8c887e;       /* 淡墨修饰 */
+  --screen-text-placeholder: #a8a8a8; /* 清淡墨占位 */
+  --screen-text-on-primary: #f7f4ec;  /* 宣纸底白 */
+
+  /* 背景体系：宣纸底色与宣纸纤维 */
+  --screen-bg-page: #f7f4ec;          /* 宣纸主底色 */
+  --screen-bg-card: #fcfaf5;          /* 宣纸卡片底 */
+  --screen-bg-soft: #f2ede0;          /* 宣纸次底色 */
+  --screen-bg-subtle: #f2ede0;
+  --screen-bg-wash: #ece6d8;          /* 水墨留白洗色 */
+  --screen-bg-mask: rgba(26, 26, 26, 0.5);
+
+  /* 宣纸纤维微噪点（高性能无Filter矢量纤维纹理，杜绝实时着色器重绘掉帧） */
+  --screen-paper-noise: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='5' y='8' width='1.5' height='1.5' fill='%232f3e46' opacity='0.035'/%3E%3Crect x='28' y='14' width='1.2' height='1.2' fill='%231a1a1a' opacity='0.03'/%3E%3Crect x='45' y='22' width='1.5' height='1' fill='%233d3d3d' opacity='0.04'/%3E%3Crect x='14' y='36' width='1' height='1.5' fill='%231a1a1a' opacity='0.035'/%3E%3Crect x='36' y='42' width='1.5' height='1.5' fill='%232f3e46' opacity='0.03'/%3E%3Crect x='52' y='50' width='1.2' height='1.2' fill='%233d3d3d' opacity='0.04'/%3E%3Cline x1='18' y1='10' x2='22' y2='13' stroke='%233d3d3d' stroke-width='0.6' opacity='0.025'/%3E%3Cline x1='40' y1='32' x2='44' y2='30' stroke='%232f3e46' stroke-width='0.6' opacity='0.025'/%3E%3C/svg%3E");
+  /* 顶栏宣纸毛玻璃 */
+  --screen-bg-header: rgba(247, 244, 236, 0.85);
+  --screen-header-blur: saturate(140%) blur(12px);
+
+  /* 边框体系：淡墨细勾线 */
+  --screen-border-color: rgba(26, 26, 26, 0.12);
+  --screen-border-color-light: rgba(26, 26, 26, 0.07);
+  --screen-border-base: rgba(26, 26, 26, 0.12);
+  --screen-border-light: rgba(26, 26, 26, 0.07);
+  --screen-border-hairline: rgba(26, 26, 26, 0.08);
+  --screen-border-hover: rgba(26, 26, 26, 0.32);
+  --screen-border-focus: #b3342a;
+  --screen-control-border: #8b7760;
+
+  /* 字号阶梯 */
+  --screen-font-xs: 12px;
+  --screen-font-sm: 14px;
+  --screen-font-md: 16px;
+  --screen-font-lg: 19px;
+  --screen-font-xl: 22px;
+  --screen-font-xxl: 32px;
+  --screen-line-height: 1.85; /* 疏朗水墨行距 */
+
+  /* 字体栈：书法大标题 + 思源宋体正文 */
+  --screen-font-calligraphy: 'Ma Shan Zheng', 'Zhi Mang Xing', 'STKaiti', 'KaiTi', 'Kaiti SC', '楷体', serif;
+  --screen-font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --screen-font-sans: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  /* 角标/计时等小字号数字专用：无衬线等宽数字，避免衬线体 10px 数字笔画糊成一团 */
+  --screen-font-numeric: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+
+  /* 间距系统 */
+  --screen-space-xs: 6px;
+  --screen-space-sm: 10px;
+  --screen-space-md: 16px;
+  --screen-space-lg: 24px;
+  --screen-space-xl: 32px;
+
+  /* 圆角与水墨柔化：宣纸画页微圆角 */
+  --screen-radius-xs: 4px;
+  --screen-radius-sm: 6px;
+  --screen-radius-md: 10px;
+  --screen-radius-lg: 14px;
+  --screen-radius-pill: 9999px;
+
+  /* 水墨阴影：焦淡晕染多层模糊 */
+  --screen-shadow-subtle: 0 1px 3px 0 rgba(26, 26, 26, 0.04);
+  --screen-shadow-card: 0 2px 6px 0 rgba(26, 26, 26, 0.04), 0 1px 2px -1px rgba(26, 26, 26, 0.03);
+  --screen-shadow-hover: 0 12px 28px -4px rgba(26, 26, 26, 0.09), 0 4px 10px -2px rgba(47, 62, 70, 0.06);
+  --screen-shadow-elevated: 0 20px 36px -8px rgba(26, 26, 26, 0.12), 0 6px 14px -3px rgba(179, 52, 42, 0.06);
+  --screen-shadow-ink-halo: 0 0 0 1px rgba(26, 26, 26, 0.08), 0 12px 32px -4px rgba(26, 26, 26, 0.12), 0 0 24px rgba(47, 62, 70, 0.08);
+
+  /* 触控与动效 */
+  --screen-touch-min: 42px;
+  --screen-transition-fast: var(--motion-duration-160ms) var(--motion-ease-standard);
+  --screen-transition-normal: var(--motion-duration-260ms) var(--motion-ease-standard);
+  --screen-ease: var(--motion-ease-ink-reveal);
+
+  /* 导航条高度与版心 */
+  --screen-max-width: 1200px;
+  --screen-nav-height: 56px;
+
+  --screen-gradient-brand: #1a1a1a;
+  --screen-gradient-hero: #f7f4ec;
+  --screen-gradient-footer: #ece6d8;
+  --screen-route-progress: var(--screen-color-cinnabar);
+}
+
+:root:is([data-resolved-appearance='dark'], [data-portal-theme='tech'], .dark:not([data-resolved-appearance])) {
+  --status-success: var(--status-success-dark);
+  --status-warning: var(--status-warning-dark);
+  --status-danger: var(--status-danger-dark);
+  --status-info: var(--status-info-dark);
+}
+
+/* 暗色外观兼容旧根类与显式暗色的独立 screen。 */
+:where(html[data-resolved-appearance='dark'], html.dark:not([data-resolved-appearance])) .screen-scope,
+.screen-scope.dark {
+  --screen-color-primary: #fafafa;
+  --screen-color-primary-hover: #d4d4d4;
+  --screen-color-primary-active: #ffffff;
+  --screen-color-primary-soft: rgba(255, 255, 255, 0.1);
+
+  /* 夜宣纸仍沿用朱砂与黛青，不切回旧版蓝紫科技色 */
+  --screen-color-cinnabar: #cf655c;
+  --screen-color-cinnabar-hover: #df7c73;
+  --screen-color-cinnabar-active: #b74a41;
+  --screen-color-cinnabar-soft: rgba(207, 101, 92, 0.16);
+  --screen-color-indigo: #aab5b8;
+  --screen-color-indigo-hover: #c2cbce;
+  --screen-color-indigo-soft: rgba(170, 181, 184, 0.14);
+  --screen-color-accent: #cf655c;
+  --screen-color-accent-hover: #df7c73;
+  --screen-color-accent-soft: rgba(207, 101, 92, 0.16);
+  --screen-color-violet: #aab5b8;
+  --screen-color-violet-soft: rgba(170, 181, 184, 0.14);
+
+  --screen-text-primary: #fafafa;
+  --screen-text-regular: #d4d4d4;
+  --screen-text-secondary: #a3a3a3;
+  --screen-text-tertiary: #858585;
+  --screen-text-muted: #737373;
+  --screen-text-placeholder: #a3a3a3;
+  --screen-text-on-primary: #0a0a0a;
+
+  --screen-bg-page: #0a0a0a;
+  --screen-bg-card: #171717;
+  --screen-bg-soft: #262626;
+  --screen-bg-subtle: #262626;
+  --screen-bg-wash: #141414;
+  --screen-bg-mask: rgba(0, 0, 0, 0.6);
+  --screen-bg-header: rgba(10, 10, 10, 0.72);
+
+  --screen-border-color: rgba(255, 255, 255, 0.1);
+  --screen-border-color-light: rgba(255, 255, 255, 0.06);
+  --screen-border-base: rgba(255, 255, 255, 0.1);
+  --screen-border-light: rgba(255, 255, 255, 0.06);
+  --screen-border-hairline: rgba(255, 255, 255, 0.08);
+  --screen-border-hover: #525252;
+  --screen-border-focus: #f3a092;
+  --screen-control-border: #998775;
+
+  --screen-color-success: var(--status-success-dark);
+  --screen-color-success-soft: color-mix(in srgb, var(--screen-color-success) 12%, var(--screen-bg-card));
+  --screen-color-warning: var(--status-warning-dark);
+  --screen-color-warning-soft: color-mix(in srgb, var(--screen-color-warning) 12%, var(--screen-bg-card));
+  --screen-color-danger: var(--status-danger-dark);
+  --screen-color-danger-soft: color-mix(in srgb, var(--screen-color-danger) 12%, var(--screen-bg-card));
+  --screen-color-info: var(--status-info-dark);
+
+  --screen-shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --screen-shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.35), 0 1px 2px -1px rgba(0, 0, 0, 0.25);
+  --screen-shadow-hover: 0 8px 20px -4px rgba(0, 0, 0, 0.45), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+  --screen-shadow-elevated: 0 18px 30px -8px rgba(0, 0, 0, 0.5);
+
+  --screen-gradient-brand: #fafafa;
+  --screen-gradient-hero: #0a0a0a;
+  --screen-gradient-footer: #141414;
+}

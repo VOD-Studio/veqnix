@@ -1,0 +1,4 @@
+<paths>
+    <cache-path name="photos" path="capture/" />
+    <cache-path name="updates" path="updates/" />
+</paths>

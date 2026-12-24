@@ -1,0 +1,144 @@
+/* Only the viewport snapshots fade. Persistent UI keeps its live position. */
+html[data-portal-route-transition] .site-header { view-transition-name: portal-header; }
+html[data-portal-route-transition] .site-header__dock { view-transition-name: portal-dock; }
+html[data-portal-route-transition] .site-motion-scene { view-transition-name: portal-backdrop; }
+html[data-portal-route-transition] .portal-route-progress { view-transition-name: portal-progress; }
+
+html[data-portal-route-transition]::view-transition {
+  background-color: var(--portal-bg, var(--screen-bg-page));
+  pointer-events: none;
+}
+
+html[data-portal-route-transition]::view-transition-group(root) {
+  animation: none;
+  z-index: 0;
+}
+
+html[data-portal-route-transition]::view-transition-old(root) {
+  animation: portal-route-fade-out var(--motion-page-out) var(--motion-ease-out) both;
+  mix-blend-mode: normal;
+}
+
+html[data-portal-route-transition]::view-transition-new(root) {
+  animation: portal-route-fade-in var(--motion-page-in) var(--motion-ease) var(--motion-page-in-delay) both;
+  mix-blend-mode: normal;
+}
+
+html[data-portal-route-transition]::view-transition-group(portal-backdrop) { z-index: 1; }
+html[data-portal-route-transition]::view-transition-group(portal-header) { z-index: 3; }
+html[data-portal-route-transition]::view-transition-group(portal-dock) { z-index: 4; }
+html[data-portal-route-transition]::view-transition-group(portal-progress) { z-index: 5; }
+
+html[data-portal-route-transition]::view-transition-group(portal-backdrop),
+html[data-portal-route-transition]::view-transition-group(portal-header),
+html[data-portal-route-transition]::view-transition-group(portal-dock),
+html[data-portal-route-transition]::view-transition-group(portal-progress),
+html[data-portal-route-transition]::view-transition-new(portal-backdrop),
+html[data-portal-route-transition]::view-transition-new(portal-header),
+html[data-portal-route-transition]::view-transition-new(portal-dock),
+html[data-portal-route-transition]::view-transition-new(portal-progress),
+html[data-portal-route-transition]::view-transition-old(portal-backdrop),
+html[data-portal-route-transition]::view-transition-old(portal-header),
+html[data-portal-route-transition]::view-transition-old(portal-dock),
+html[data-portal-route-transition]::view-transition-old(portal-progress) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-portal-route-transition]::view-transition-old(portal-backdrop),
+html[data-portal-route-transition]::view-transition-old(portal-header),
+html[data-portal-route-transition]::view-transition-old(portal-dock),
+html[data-portal-route-transition]::view-transition-old(portal-progress) {
+  opacity: 0;
+}
+
+html[data-portal-route-transition]::view-transition-group(*.portal-shared) { z-index: 2; }
+
+html[data-portal-route-transition='morph']::view-transition-group(*.portal-shared) {
+  animation-duration: var(--motion-page-morph);
+  animation-timing-function: var(--motion-ease);
+}
+
+html[data-portal-route-transition='morph']::view-transition-old(*.portal-shared),
+html[data-portal-route-transition='morph']::view-transition-new(*.portal-shared) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* If the target did not render, the captured source fades out with the page. */
+html[data-portal-route-transition='fade']::view-transition-group(*.portal-shared) {
+  animation: none;
+}
+
+html[data-portal-route-transition='fade']::view-transition-old(*.portal-shared) {
+  animation: portal-route-fade-out var(--motion-page-out) var(--motion-ease-out) both;
+  mix-blend-mode: normal;
+}
+
+@keyframes portal-route-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes portal-route-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 底栏保持原位，新页从屏幕边缘滑入，旧页同向退让。只平移，不叠加缩放和淡入。 */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html[data-app-tab-direction]::view-transition-old(root) {
+    animation: app-tab-out var(--motion-duration-400ms) var(--motion-ease-standard-in-out) both;
+  }
+  html[data-app-tab-direction]::view-transition-new(root),
+  #portal-main[data-app-tab-fallback] > :first-child {
+    animation: app-tab-in var(--motion-duration-400ms) var(--motion-ease-standard-in-out) backwards;
+  }
+  html[data-app-tab-direction='back']::view-transition-old(root) { --tab-exit: 34%; }
+  html[data-app-tab-direction='back']::view-transition-new(root),
+  #portal-main[data-app-tab-fallback][data-app-tab-direction='back'] > :first-child { --tab-enter: -100%; }
+  #portal-main[data-app-tab-fallback] { overflow-x: clip; }
+  html[data-app-nav-direction='push']::view-transition-old(root) {
+    animation: app-push-out var(--motion-duration-420ms) var(--motion-ark-ease-sheet) both;
+  }
+  html[data-app-nav-direction='push']::view-transition-new(root) {
+    animation: app-push-in var(--motion-duration-420ms) var(--motion-ark-ease-sheet) both;
+  }
+  html[data-app-nav-direction='pop']::view-transition-old(root) {
+    animation: app-pop-out var(--motion-duration-400ms) var(--motion-ark-ease-sheet) both;
+  }
+  html[data-app-nav-direction='pop']::view-transition-new(root) {
+    animation: app-pop-in var(--motion-duration-400ms) var(--motion-ark-ease-sheet) both;
+  }
+  @keyframes app-tab-out {
+    to { transform: translateX(var(--tab-exit, -34%)); }
+  }
+  @keyframes app-tab-in {
+    from { transform: translateX(var(--tab-enter, 100%)); }
+  }
+  @keyframes app-push-out {
+    to { transform: translateX(-24%) scale(.965); opacity: .68; }
+  }
+  @keyframes app-push-in {
+    from { transform: translateX(100%); opacity: .94; }
+  }
+  @keyframes app-pop-out {
+    to { transform: translateX(100%); opacity: .92; }
+  }
+  @keyframes app-pop-in {
+    from { transform: translateX(-24%) scale(.965); opacity: .68; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-portal-route-transition] :is(.site-header, .site-header__dock, .site-motion-scene, .portal-route-progress) {
+    view-transition-name: none;
+  }
+
+  html[data-portal-route-transition]::view-transition-group(*),
+  html[data-portal-route-transition]::view-transition-old(*),
+  html[data-portal-route-transition]::view-transition-new(*) {
+    animation: none !important;
+  }
+}

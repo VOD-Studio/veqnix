@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.lxq</groupId>
+        <artifactId>lxq</artifactId>
+        <version>1.18.0</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <modules>
+        <module>lxq-common-log</module>
+        <module>lxq-common-core</module>
+        <module>lxq-common-redis</module>
+        <module>lxq-common-swagger</module>
+        <module>lxq-common-security</module>
+        <module>lxq-common-sensitive</module>
+        <module>lxq-common-datascope</module>
+        <module>lxq-common-datasource</module>
+    </modules>
+
+    <artifactId>lxq-common</artifactId>
+    <packaging>pom</packaging>
+
+    <description>
+        lxq-common通用模块
+    </description>
+
+</project>

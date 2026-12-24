@@ -1,0 +1,75 @@
+package com.lxq.cloud.module.ai.controller;
+
+import com.lxq.cloud.module.ai.entity.AiSensitiveWord;
+import com.lxq.cloud.module.ai.service.AiSensitiveWordService;
+import com.lxq.common.core.domain.R;
+import com.lxq.common.core.web.controller.BaseController;
+import com.lxq.common.core.web.page.TableDataInfo;
+import com.lxq.common.log.annotation.Log;
+import com.lxq.common.log.enums.BusinessType;
+import com.lxq.common.security.annotation.RequiresPermissions;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * AI 敏感词管理
+ *
+ * @author lxq
+ */
+@RestController
+@RequestMapping("/sensitive")
+public class AiSensitiveController extends BaseController
+{
+    private final AiSensitiveWordService sensitiveWordService;
+
+    public AiSensitiveController(AiSensitiveWordService sensitiveWordService)
+    {
+        this.sensitiveWordService = sensitiveWordService;
+    }
+
+    @RequiresPermissions("ai:sensitive:list")
+    @GetMapping("/list")
+    public TableDataInfo list(@RequestParam(value = "word", required = false) String word,
+                              @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
+                              @RequestParam(value = "pageSize", defaultValue = "20") int pageSize)
+    {
+        TableDataInfo table = new TableDataInfo();
+        table.setRows(sensitiveWordService.page(pageNum, pageSize, word).getRecords());
+        table.setTotal(sensitiveWordService.page(pageNum, pageSize, word).getTotal());
+        return table;
+    }
+
+    @RequiresPermissions("ai:sensitive:add")
+    @Log(title = "AI敏感词", businessType = BusinessType.INSERT)
+    @PostMapping
+    public R add(@RequestBody AiSensitiveWord entity)
+    {
+        sensitiveWordService.add(entity);
+        return R.ok();
+    }
+
+    @RequiresPermissions("ai:sensitive:edit")
+    @Log(title = "AI敏感词", businessType = BusinessType.UPDATE)
+    @PutMapping
+    public R edit(@RequestBody AiSensitiveWord entity)
+    {
+        sensitiveWordService.update(entity);
+        return R.ok();
+    }
+
+    @RequiresPermissions("ai:sensitive:remove")
+    @Log(title = "AI敏感词", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{id}")
+    public R remove(@PathVariable("id") Long id)
+    {
+        sensitiveWordService.delete(id);
+        return R.ok();
+    }
+}

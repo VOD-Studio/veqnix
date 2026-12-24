@@ -1,0 +1,310 @@
+/* 基础样式：轻量 reset + 排版（移动优先）
+ *
+ * 前端合并改造：原为全局 reset（html/body/#app 等元素选择器），与 lxq-cloud-ui 管理端
+ * （Element Plus + index.scss + 暗黑模式）共存会互相污染——现全部收进 .screen-scope 作用域。
+ * 传送到 body 的浮层按需单独适配。
+ * prefers-reduced-motion 为无副作用的全局可访问性规则，保持全局。 */
+
+/* 传送到 body 的浮层只共享字体、控件重置和主题变量，避免继承整页高度与背景。 */
+:is(.portal-overlay, .im-overlay) { color:var(--screen-text-primary); font:14px/1.5 var(--screen-font-sans); }
+:is(.portal-overlay, .im-overlay), :is(.portal-overlay, .im-overlay) *, :is(.portal-overlay, .im-overlay) *::before, :is(.portal-overlay, .im-overlay) *::after { box-sizing:border-box; scrollbar-width:thin; }
+:where(:is(.portal-overlay, .im-overlay)) :where(button,input,textarea,select) { font:inherit; }
+:where(:is(.portal-overlay, .im-overlay)) button { padding:0; background:none; border:none; cursor:pointer; color:inherit; }
+:where(:is(.portal-overlay, .im-overlay)) :where(h1,h2,h3,p,ul,ol,li,figure) { padding:0; margin:0; list-style:none; }
+:where(:is(.portal-overlay, .im-overlay)) a { color:inherit; }
+:where(:is(.portal-overlay, .im-overlay)) img { display:block; max-width:100%; }
+:where(:is(.portal-overlay, .im-overlay)) :focus-visible { outline:2px solid var(--screen-border-focus); outline-offset:2px; }
+
+.screen-scope,
+.screen-scope *,
+.screen-scope *::before,
+.screen-scope *::after {
+  box-sizing: border-box;
+}
+
+.screen-scope h1,
+.screen-scope h2,
+.screen-scope h3,
+.screen-scope h4,
+.screen-scope p,
+.screen-scope ul,
+.screen-scope ol,
+.screen-scope li,
+.screen-scope figure {
+  margin: 0;
+  padding: 0;
+}
+
+.screen-scope ul,
+.screen-scope ol {
+  list-style: none;
+}
+
+.screen-scope a {
+  color: var(--screen-color-primary);
+  text-decoration: none;
+}
+
+.screen-scope img {
+  max-width: 100%;
+  display: block;
+}
+
+.screen-scope button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+.screen-scope input,
+.screen-scope textarea,
+.screen-scope select {
+  font: inherit;
+}
+
+.screen-scope input::placeholder,
+.screen-scope textarea::placeholder {
+  color: var(--screen-text-placeholder);
+}
+
+/* 所有门户滚动容器共用“淡墨细轴”，避免聊天、弹窗与页面各自出现浏览器默认亮色滚动条。 */
+.screen-scope,
+.screen-scope * {
+  scrollbar-color: var(--screen-ink-light) transparent;
+  scrollbar-width: thin;
+}
+
+.screen-scope *::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.screen-scope *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.screen-scope *::-webkit-scrollbar-thumb {
+  background: var(--screen-ink-light);
+  border: 2px solid transparent;
+  border-radius: var(--screen-radius-pill);
+  background-clip: padding-box;
+}
+
+.screen-scope *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--screen-ink-heavy);
+}
+
+/* App 的页面、嵌套列表和挂到 body 的弹层都由手势滚动。兼容尚不支持 scrollbar-width 的 WebView。 */
+html[data-app-input] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-app-input],
+html[data-app-input] * {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+
+html[data-app-input]::-webkit-scrollbar,
+html[data-app-input] *::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* 保留输入控件的编辑态、按压和选中样式，不把还原焦点的控件画成键盘选区。 */
+html[data-app-input='touch'] :focus-visible:not(input, textarea, select, [contenteditable]),
+html[data-app-input='touch'] :is(.extract-confirm__option, .compact-chat-panel__button--file):has(:focus-visible) {
+  outline: none !important;
+}
+
+/* 原 body 样式并入作用域容器（门户根布局全屏，现代水墨宣纸质感） */
+.screen-scope {
+  font-family: var(--screen-font-sans);
+  font-size: var(--screen-font-sm);
+  line-height: var(--screen-line-height);
+  color: var(--screen-text-regular);
+  background-color: var(--screen-bg-page);
+  background-image: var(--screen-paper-noise);
+  background-repeat: repeat;
+  min-height: 100vh;
+  overflow-anchor: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 水墨标题默认采用书法或疏朗宋体 */
+.screen-scope h1,
+.screen-scope h2,
+.screen-scope h3 {
+  color: var(--screen-text-primary);
+  letter-spacing: 0.02em;
+}
+
+/* 水墨选区：朱砂印泥淡染感 */
+.screen-scope ::selection {
+  background: rgba(179, 52, 42, 0.16);
+  color: var(--screen-text-primary);
+}
+/* 键盘可达性：聚焦可见 */
+:where(html:not([data-app-input='touch'])) .screen-scope :focus-visible:not(:where(input[data-search-field], [data-search-field] > input)) {
+  outline: 2px solid var(--screen-color-primary);
+  outline-offset: 2px;
+}
+
+/* 搜索输入的焦点由原有圆角边框或底线承接，避免在文字区叠一道描边。 */
+.screen-scope :is(input[data-search-field], [data-search-field] > input) {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .screen-scope [data-search-field]:focus-within {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* 尊重减弱动效偏好（全局无副作用） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--motion-reduced-duration) !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: var(--motion-duration-0ms) !important;
+    transition-duration: var(--motion-reduced-duration) !important;
+  }
+}
+
+/* 由路由守卫按需挂到 body；不带 .screen-scope，确保后台布局不会继承门户 reset。 */
+.portal-route-progress {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2147482000;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-200ms) var(--motion-ease-standard);
+}
+
+.portal-route-progress::before {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--screen-route-progress), var(--screen-route-progress), transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--screen-route-progress) 62%, transparent);
+  transform: scaleX(var(--portal-route-progress, 0));
+  transform-origin: left center;
+  transition: transform var(--motion-duration-320ms) var(--motion-ease-reveal, var(--motion-ease));
+  content: '';
+}
+
+.portal-route-progress.is-visible { opacity: 1; }
+.portal-route-progress.is-complete::before { transition-duration: var(--motion-duration-150ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-route-progress::before {
+    width: 80%;
+    transform: none;
+  }
+}
+
+/* 页面容器：移动全宽 → 平板/桌面限宽居中 */
+.screen-scope .page-container {
+  width: 100%;
+  max-width: var(--screen-max-width);
+  margin: 0 auto;
+  padding: var(--screen-space-md);
+}
+
+@media (min-width: 768px) {
+  .screen-scope .page-container {
+    padding: var(--screen-space-lg);
+  }
+}
+
+@media (min-width: 1024px) {
+  .screen-scope .page-container {
+    padding: var(--screen-space-xl);
+  }
+}
+
+/* ================= 现代水墨公共工具类与动效 ================= */
+.screen-scope .font-calligraphy {
+  font-family: var(--screen-font-calligraphy);
+  letter-spacing: 0.05em;
+}
+
+.screen-scope .font-serif {
+  font-family: var(--screen-font-serif);
+}
+
+/* 宣纸卡片质感 */
+.screen-scope .ink-card-texture {
+  background-color: var(--screen-bg-card);
+  background-image: var(--screen-paper-noise);
+  border: 1px solid var(--screen-border-color);
+}
+
+/* 朱砂印章呼吸动效 */
+@keyframes cinnabar-breathe {
+  0%, 100% {
+    opacity: 0.75;
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 var(--screen-color-cinnabar-glow, rgba(179, 52, 42, 0.4));
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+    box-shadow: 0 0 8px 3px var(--screen-color-cinnabar-glow, rgba(179, 52, 42, 0.35));
+  }
+}
+
+/* 纯硬件加速的滚动展卷：只走合成层 transform 与 opacity，杜绝掉帧 */
+.screen-scope .ink-reveal-item {
+  opacity: 0;
+  transform: translateY(var(--motion-ink-reveal-distance));
+  transition: opacity var(--motion-ink-reveal-duration) var(--motion-ease-ink-reveal),
+              transform var(--motion-ink-reveal-duration) var(--motion-ease-ink-reveal);
+  will-change: opacity, transform;
+}
+
+.screen-scope .ink-reveal-item.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+/* 尊重减弱动效 */
+@media (prefers-reduced-motion: reduce) {
+  .screen-scope .ink-reveal-item {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* 触屏仅保留中性编辑态。Tab 会切回键盘焦点，不影响后台表单。 */
+:where(html[data-app-input='touch'], html[data-portal-touch]) :is(.screen-scope, .portal-overlay, .im-overlay) {
+  -webkit-tap-highlight-color: transparent;
+  & :is(:focus-visible, input, textarea, select, [contenteditable]) { outline:none !important; }
+  & :is(.chat-sidebar__search, .assistant-page__session-search, .assistant-page__input,
+        .apply-form__input, .share-gate__input-wrap, .subscribe__input, .site-header__search,
+        .music-page__search, .position-list__search, .hr-layout__search):focus-within,
+  & :is(.auth-form input, .login-form__input, .profile-card__rows input, .progress-query__input):focus:not(.is-error) {
+    outline:none !important;
+    border-color:var(--portal-control-border, var(--screen-border-color)) !important;
+    box-shadow:none !important;
+  }
+}
+@media (hover:none) and (pointer:coarse) {
+  :is(.screen-scope, .portal-overlay, .im-overlay) { -webkit-tap-highlight-color:transparent; }
+  html:not([data-app-input="keyboard"], [data-portal-keyboard]) :is(.screen-scope, .portal-overlay, .im-overlay)
+    :is(input, textarea, select, [contenteditable], button, a):focus { outline:none !important; }
+}
+@media (max-width:767px) {
+  .screen-scope .chat-window .chat-window__input:focus-within {
+    outline:none !important;
+    box-shadow:none !important;
+    border-color:transparent !important;
+  }
+}

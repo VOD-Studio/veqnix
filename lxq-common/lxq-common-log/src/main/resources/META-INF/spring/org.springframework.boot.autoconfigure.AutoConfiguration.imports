@@ -1,0 +1,2 @@
+com.lxq.common.log.service.AsyncLogService
+com.lxq.common.log.aspect.LogAspect

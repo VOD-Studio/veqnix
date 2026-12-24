@@ -1,0 +1,183 @@
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .site-layout.screen-scope {
+  background-image: var(--portal-ink-wash), var(--portal-paper-texture);
+  background-size: 100% min(75vh, 680px), auto;
+  background-repeat: no-repeat, repeat;
+}
+
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .site-layout .site-header__bar {
+  background-image: var(--portal-paper-texture);
+}
+
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .site-layout :is(.site-header__workspace, .site-header__actions, .site-header__center, .site-header__dock) {
+  background-image: var(--portal-paper-texture);
+}
+
+html:is(.portal-shell, .hr-editorial):not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .app-modal__sheet,
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .site-layout :is(.site-header__notify-panel, .site-header__profile-menu, .site-header__mobile, .site-header__switcher-menu) {
+  background-image: var(--portal-ink-wash), var(--portal-paper-texture);
+}
+
+html:is(.portal-shell, .hr-editorial):not([data-portal-theme='tech']) .app-modal__title {
+  font-family: var(--portal-serif);
+}
+
+html[data-portal-theme='tech'] .site-layout.screen-scope {
+  background-image:
+    radial-gradient(ellipse at 60% 0, rgb(24 81 105 / 25%), transparent 62%),
+    linear-gradient(90deg, rgb(118 196 222 / 4%) 1px, transparent 1px),
+    linear-gradient(rgb(118 196 222 / 4%) 1px, transparent 1px);
+  background-size: auto, 36px 36px, 36px 36px;
+}
+
+html[data-portal-theme='tech'] .site-layout :is(.site-header__workspace, .site-header__actions, .site-header__center, .site-header__dock) {
+  border-color: var(--portal-border);
+  border-radius: 12px;
+}
+
+html[data-portal-theme='tech'] .site-header--auth :is(.site-header__workspace, .site-header__actions, .site-header__center) {
+  border-color: transparent;
+}
+
+html[data-portal-theme='tech'] .site-header__workspace-name {
+  color: var(--portal-accent);
+  font-family: var(--portal-instrument);
+  letter-spacing: .19em;
+}
+
+html:is(.portal-shell, .hr-editorial)[data-portal-theme='tech'] :is(.app-modal__sheet, .yun-note) {
+  border-top-color: var(--portal-accent);
+  border-radius: 11px;
+}
+
+html[data-portal-theme='tech'] :is(.site-layout, .hr-layout) .site-header__theme-control {
+  color: var(--portal-accent);
+  background: color-mix(in srgb, var(--portal-accent-soft) 75%, transparent);
+}
+
+html[data-portal-theme='tech'] :is(.site-layout, .hr-layout) .app-button {
+  border-radius: 8px;
+}
+
+/* Keep the player's instance and queue while the header menu owns the viewport. */
+.site-layout:has(#site-more-services, #site-appearance) > :is(.site-music-player, .site-music-dock) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the pulse anchored while letting floating controls define their own positioning. */
+  :where(
+    :is(html.portal-shell, html.hr-editorial)
+    :is(.app-button, button.el-button):not([data-no-scene-pulse])
+  ) {
+    position: relative;
+  }
+
+  :is(html.portal-shell, html.hr-editorial):not(:where([data-portal-theme='porcelain']))
+    :is(.app-button--primary, .app-button--plain, button.el-button):not(:disabled, [aria-disabled='true'], [data-no-scene-pulse])::after {
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    background:
+      linear-gradient(109deg, transparent 7%, rgb(161 62 49 / 17%) 40%, rgb(255 249 222 / 32%) 51%, transparent 69%);
+    clip-path: inset(0 100% 0 0 round 7px);
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+  }
+
+  :is(html.portal-shell, html.hr-editorial):not(:where([data-portal-theme='porcelain']))
+    :is(.app-button--primary, .app-button--plain, button.el-button):is(:focus-visible, :active):not(:disabled, [aria-disabled='true'], [data-no-scene-pulse])::after {
+    animation: portal-control-ink var(--motion-duration-540ms) var(--portal-motion-ease) both;
+  }
+
+  :is(html[data-portal-theme='tech'].portal-shell, html[data-portal-theme='tech'].hr-editorial)
+    :is(.app-button--primary, .app-button--plain, button.el-button):not(:disabled, [aria-disabled='true'], [data-no-scene-pulse])::after {
+    background: linear-gradient(90deg, transparent 25%, rgb(159 255 247 / 47%) 49%, rgb(21 123 119 / 25%) 52%, transparent 64%);
+  }
+
+  :is(html.portal-shell, html.hr-editorial)
+    :is(button, a[href], [role='button']) :is(.app-avatar, img[data-fx-art]) {
+    transition: scale var(--motion-duration-280ms) var(--portal-motion-ease), box-shadow var(--motion-duration-280ms) var(--motion-ease-standard);
+  }
+
+  :is(html.portal-shell, html.hr-editorial):not(:where([data-app-input='touch']))
+    :is(button, a[href], [role='button']):focus-visible :is(.app-avatar, img[data-fx-art]) {
+    scale: 1.055;
+    box-shadow: 0 0 0 2px var(--portal-accent);
+  }
+
+  :where(html.portal-shell, html.hr-editorial) .screen-scope :where(button, a, input, select, textarea) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+    transition-duration: var(--portal-motion-fast);
+    transition-timing-function: var(--portal-motion-ease);
+  }
+
+  :where(.site-layout, .hr-layout) :is(.app-button, .site-header__dock-item, .site-header__bell-btn):active:not(:disabled) {
+    scale: .965;
+  }
+
+  .site-layout .site-header__unread-dot {
+    animation: portal-badge-in var(--motion-duration-300ms) var(--portal-motion-ease) backwards;
+  }
+
+  .site-layout .site-header__theme-control :is(svg, img) {
+    animation: portal-theme-icon-in var(--motion-duration-300ms) var(--portal-motion-ease) backwards;
+  }
+
+  html:is(.portal-shell, .hr-editorial) .screen-scope :is(.empty-state__icon, .empty-state__title) {
+    animation: portal-sheet-in var(--motion-duration-240ms) var(--portal-motion-ease) backwards;
+  }
+
+  html.portal-shell .image-lightbox[open] {
+    animation: portal-lightbox-in var(--motion-duration-310ms) var(--motion-ease-standard-out) both;
+  }
+
+  :where(html.portal-shell, html.hr-editorial) :is(.profile-panel, .moment-card) {
+    animation: portal-sheet-in var(--portal-motion-normal) var(--portal-motion-ease) backwards;
+  }
+
+  html.admin-editorial-shell .admin-editorial :is(.detail-btn, .el-button, .el-menu-item) {
+    transition: background-color var(--portal-motion-fast) var(--motion-ease-standard), color var(--portal-motion-fast) var(--motion-ease-standard),
+      border-color var(--portal-motion-fast) var(--motion-ease-standard), scale var(--portal-motion-fast) var(--portal-motion-ease);
+  }
+
+  html.admin-editorial-shell .admin-editorial :is(.detail-btn, .el-button):active:not(:disabled) { scale: .975; }
+
+  html.admin-editorial-shell :is(.el-drawer__header, .el-message-box__title) {
+    animation: portal-sheet-in var(--motion-duration-250ms) var(--portal-motion-ease) backwards;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(.site-layout, .hr-layout) :is(.app-button, .site-header__sign-in):hover:not(:disabled) { scale: 1.025; }
+    :where(.site-layout, .hr-layout) :is(.app-button, .site-header__sign-in):active:not(:disabled) { scale: .965; }
+
+    :is(html.portal-shell, html.hr-editorial)
+      :is(.app-button--primary, .app-button--plain, button.el-button):hover:not(:disabled, [aria-disabled='true'], [data-no-scene-pulse])::after {
+      animation: portal-control-ink var(--motion-duration-540ms) var(--portal-motion-ease) both;
+    }
+
+    :is(html.portal-shell, html.hr-editorial)
+      :is(button, a[href], [role='button']):hover:not(:disabled) :is(.app-avatar, img[data-fx-art]) {
+      scale: 1.045;
+      box-shadow: 0 0 0 1px var(--portal-accent), 0 0 14px color-mix(in srgb, var(--portal-accent) 30%, transparent);
+    }
+  }
+
+  @keyframes portal-control-ink {
+    0% { opacity: 0; clip-path: inset(0 87% 0 0 round 7px); }
+    32% { opacity: .92; }
+    100% { opacity: 0; clip-path: inset(0 0 0 77% round 7px); }
+  }
+
+  @keyframes portal-sheet-in {
+    from { opacity: .25; translate: 0 -7px; }
+  }
+  @keyframes portal-lightbox-in {
+    from { opacity: .5; }
+  }
+  @keyframes portal-badge-in {
+    from { opacity: 0; scale: .65; }
+    70% { scale: 1.12; }
+  }
+  @keyframes portal-theme-icon-in { from { opacity: .45; rotate: -24deg; } }
+}

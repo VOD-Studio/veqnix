@@ -1,0 +1,1066 @@
+/* 云门户 Android WebView 手机布局 */
+@import "./service-directory.css";
+@import "./android-profile.css";
+
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] {
+    --dock-item-ink: rgba(20, 22, 27, .66);
+    --seg-thumb: #FFFFFF;
+    --bubble-other-bg: #FFFFFF;
+    --bubble-other-ink: var(--ink);
+    --bubble-mine-bg: var(--brand);
+    --bubble-mine-ink: #FFFFFF;
+    --pin-glass: rgba(248, 249, 252, .86);
+  }
+
+  html.portal-shell[data-app-input]:is([data-resolved-appearance='dark'], [data-portal-theme='tech'], .dark:not([data-resolved-appearance])) {
+    --dock-item-ink: rgba(255, 255, 255, .62);
+    --seg-thumb: var(--tile);
+    --bubble-other-bg: var(--card);
+    --bubble-other-ink: var(--ink);
+    --bubble-mine-bg: color-mix(in srgb, var(--brand) 26%, #1C2B42);
+    --bubble-mine-ink: rgba(255, 255, 255, .94);
+    --pin-glass: rgba(36, 38, 42, .86);
+  }
+
+  html.portal-shell[data-app-input] .site-layout {
+    --portal-sans: var(--ark-sans);
+    --portal-serif: var(--ark-sans);
+    --screen-font-serif: var(--ark-sans);
+    --screen-font-sans: var(--ark-sans);
+    --screen-font-numeric: var(--ark-mono);
+    background: var(--page);
+  }
+
+  /* ------------------------------------------------------------------------
+     顶栏与底部悬浮玻璃胶囊 Dock（ArkClash 1.4 规格）
+     ------------------------------------------------------------------------ */
+  html.portal-shell[data-app-input] :is(.site-header, .chat-sidebar) {
+    & .site-header__bar {
+      box-shadow: none;
+      border-bottom: 0;
+      background: var(--dock-fallback);
+    }
+
+    &.site-header--has-dock .site-header__dock {
+      --sliding-selected-background: linear-gradient(145deg, var(--brand-soft), color-mix(in srgb, var(--brand) 6%, transparent));
+      --sliding-selected-shadow: inset 0 1px 0 var(--glass-card-border), inset 0 0 0 1px var(--brand-soft);
+      --sliding-selected-radius: 26px;
+      --sliding-highlight-background: transparent;
+      left: 50%;
+      right: auto;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 2px;
+      width: min(408px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+      height: 60px;
+      padding: 0 4px;
+      border: 0;
+      border-radius: 31px;
+      /* 将切换回弹和横竖屏重排时的滑块限定在胶囊内部。 */
+      overflow: clip;
+      background: var(--dock-fallback);
+      box-shadow: var(--glass-float-shadow);
+      transform: translateX(-50%);
+      transition:
+        transform var(--motion-duration-450ms) var(--motion-ark-ease-dock),
+        opacity var(--motion-duration-300ms) var(--motion-ark-ease);
+    }
+
+    & .site-header__dock-item {
+      flex: 1 1 0;
+      max-width: 64px;
+      min-width: 48px;
+      height: 52px;
+      min-height: 52px;
+      padding: 0;
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--dock-item-ink);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: .01em;
+      background: transparent;
+      transition: transform var(--motion-duration-160ms) var(--motion-ark-ease);
+    }
+
+    & .site-header__dock-item:active {
+      background: var(--press);
+    }
+
+    & .site-header__dock-item svg {
+      width: 24px;
+      height: 24px;
+      stroke-width: 1.8;
+    }
+
+    & .site-header__dock-item.is-active {
+      color: var(--brand);
+      font-weight: 680;
+    }
+
+    & .site-header__dock-item.is-active svg.app-icon--filled {
+      stroke-width: 0;
+      filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--brand) 25%, transparent));
+    }
+
+    & .site-header__dock-item .site-header__unread-dot {
+      top: 4px;
+      left: calc(50% + 8px);
+      min-width: 16px;
+      min-height: 16px;
+      padding: 0 4px;
+      background: var(--err-ink);
+      color: #FFFFFF;
+      font-family: var(--ark-mono);
+      font-size: 10px;
+      font-weight: 700;
+      box-shadow: 0 0 0 2px var(--dock-fallback);
+    }
+
+    & .site-header__unread-dot {
+      background: var(--err-ink);
+      color: #FFFFFF;
+    }
+
+    & .site-header__phone-title,
+    & .chat-sidebar__header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    /* 44px 圆形软玻璃图标按钮 */
+    & :is(.site-header__menu-button, .site-header__bell-btn, .yun-note-trigger, .chat-sidebar__tool) {
+      color: var(--ink);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--ark-glass-btn-bg);
+      box-shadow: var(--ark-glass-btn-shadow);
+      transition:
+        transform var(--motion-duration-180ms) var(--motion-ark-ease-spring),
+        background-color var(--motion-duration-200ms) var(--motion-ark-ease);
+    }
+
+    & :is(.site-header__menu-button, .site-header__bell-btn, .yun-note-trigger, .chat-sidebar__tool) svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    & :is(.site-header__menu-button, .site-header__bell-btn, .yun-note-trigger, .chat-sidebar__tool):active {
+      background: var(--press);
+    }
+
+    & .android-back {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      min-height: 48px;
+      font: 680 18px/1.3 var(--ark-sans);
+      letter-spacing: .2px;
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    & .site-header__mobile-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    & .site-header__mobile-title svg {
+      color: var(--brand);
+    }
+
+    & .site-header__mobile-nav a {
+      min-height: 50px;
+    }
+
+    & .site-header__mobile-nav a:has(.site-header__mobile-title) > svg {
+      display: none;
+    }
+
+    & .site-header__inner {
+      gap: 6px;
+    }
+
+    & :is(.site-header__center, .site-header__actions) {
+      gap: 6px;
+    }
+
+    & .chat-sidebar__header-actions {
+      gap: clamp(0px, 5vw - 16px, 6px);
+    }
+
+    & .conversation-item {
+      min-height: 76px;
+      gap: 13px;
+    }
+
+    & .conversation-item__top strong {
+      font-size: 16px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    & .conversation-item__bottom {
+      margin-top: 4px;
+      font-size: 13.5px;
+      color: var(--ink2);
+    }
+
+    & .conversation-entry.is-pinned {
+      background: color-mix(in srgb, var(--brand-soft) 65%, transparent);
+    }
+  }
+
+  /* 顶栏和底栏各模糊一次，避免每个按钮叠加一层背景采样。 */
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html.portal-shell[data-app-input] .site-header--has-dock .site-header__dock {
+      background: var(--dock-glass);
+      -webkit-backdrop-filter: var(--glass-float-filter);
+      backdrop-filter: var(--glass-float-filter);
+    }
+
+    html.portal-shell[data-app-input] .site-layout.screen-scope .site-header__bar {
+      background: color-mix(in srgb, var(--page) 68%, transparent);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+  }
+
+  /* 页面级冷调天空渐变 + 底部柔雾遮罩 */
+  html.portal-shell[data-app-input] .site-layout.screen-scope.site-layout--dock {
+    --portal-dock-space: 96px;
+    background: var(--ark-sky);
+    /* 底栏上方已经预留 16px，列表再留 4px。键盘弹出时沿用原间距。 */
+    & #portal-main .chat-sidebar__content { margin-bottom: 4px; }
+    & .site-header__bar {
+      background: color-mix(in srgb, var(--hero) 66%, transparent);
+      box-shadow: none;
+    }
+    & .site-header__bar::after { display: none; }
+    & .site-header__bar.is-sky {
+      background: transparent;
+      backdrop-filter: none;
+    }
+    & .site-header:not(:has(.site-header__mobile))::after {
+      content: '';
+      position: fixed;
+      pointer-events: none;
+      inset: auto 0 0;
+      z-index: 105;
+      height: calc(104px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(transparent, color-mix(in srgb, var(--page) 88%, transparent) 68%, var(--page) 100%);
+    }
+  }
+
+  /* 编辑态（打开常用服务编辑器等底部抽屉时）Dock 优雅下滑隐藏 */
+  html.portal-shell[data-app-input]:has(#home-shortcut-editor[open]) .site-header--has-dock .site-header__dock {
+    transform: translateX(-50%) translateY(130px);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  html.portal-shell[data-app-input] #home-shortcut-editor {
+    & .app-modal__header {
+      padding: 4px 16px 0 20px;
+      border: 0;
+    }
+    & .app-modal__title {
+      font: 680 20px/1.3 var(--ark-sans);
+      color: var(--ink);
+    }
+    & .app-modal__close {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--track);
+      color: var(--ink);
+    }
+    & .app-modal__footer {
+      border: 0;
+      padding: 8px 16px 18px;
+      gap: 10px;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     分段控件（48px 高度、24px 圆角、弹性滑块 thumb）
+     ------------------------------------------------------------------------ */
+  html.portal-shell[data-app-input] #portal-main :is(.chat-sidebar__tabs, .music-page__tabs, .forum-page__tabs .app-segmented__track, .app-segmented__track:not([data-variant='line'])) {
+    --sliding-selected-background: var(--seg-thumb);
+    --sliding-selected-radius: 20px;
+    --sliding-selected-shadow: var(--shadow-seg-thumb);
+    --sliding-highlight-background: transparent;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-height: 48px;
+    padding: 4px;
+    border: 0;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--glass-card-bg) 55%, var(--seg-track));
+    box-shadow: inset 0 0 0 1px var(--glass-card-border);
+
+    & button {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 20px;
+      box-shadow: none;
+      padding-inline: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--ark-sans);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink2);
+      background: transparent;
+      transition: color var(--motion-duration-350ms) var(--motion-ark-ease);
+    }
+
+    & :is(.is-active, [data-selected='true']) {
+      color: var(--brand);
+      font-weight: 680;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    & .app-segmented__indicator::after {
+      border-radius: 20px;
+      background: var(--seg-thumb);
+      box-shadow: var(--shadow-seg-thumb);
+    }
+
+    &:not([data-sliding-selected-visible]) button.is-active {
+      background: var(--seg-thumb);
+      box-shadow: var(--shadow-seg-thumb);
+    }
+  }
+
+  html.portal-shell[data-app-input] #portal-main .chat-sidebar__tabs {
+    margin: 10px 16px 8px;
+  }
+
+  html.portal-shell[data-app-input] #portal-main .chat-sidebar__tabs button {
+    font-size: clamp(13px, 3.6vw, 14.5px);
+    padding-inline: 4px;
+  }
+
+  html.portal-shell[data-app-input] #portal-main .forum-page__tabs {
+    width: 100%;
+    border: 0;
+    margin-block: 6px 12px;
+  }
+
+  /* ------------------------------------------------------------------------
+     聊天窗口、气泡、置顶条与连接状态呼吸点
+     ------------------------------------------------------------------------ */
+  html.portal-shell[data-app-input] .chat-window {
+    background: var(--page);
+
+    & .chat-window__header {
+      background: var(--glass-float-bg);
+      border-bottom: 0.5px solid var(--divider);
+      box-shadow: none;
+    }
+
+    & .chat-window__connection {
+      border: 0;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    & .chat-window__connection.is-connected {
+      color: var(--ok);
+      background: var(--ok-soft);
+    }
+
+    & .chat-window__connection.is-connected::before {
+      width: 6px;
+      height: 6px;
+      background: var(--ok);
+      box-shadow: 0 0 0 3px var(--ok-soft);
+    }
+
+    & .chat-window__connection:is(.is-connecting, .is-reconnecting) {
+      color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    & .chat-window__connection:is(.is-connecting, .is-reconnecting)::before {
+      width: 6px;
+      height: 6px;
+      background: var(--warn);
+      box-shadow: 0 0 0 3px var(--warn-soft);
+    }
+
+    & .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+      font-size: 15.5px;
+      line-height: 1.52;
+      border: 0;
+      border-radius: 6px 20px 20px 20px;
+      padding: 10px 14px;
+      background: var(--bubble-other-bg);
+      color: var(--bubble-other-ink);
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .is-mine .message-row__bubble:not(.is-big-emoji, [data-bubble-theme]) {
+      border-radius: 20px 6px 20px 20px;
+      background: var(--bubble-mine-bg);
+      color: var(--bubble-mine-ink);
+      box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--brand) 42%, transparent);
+    }
+
+    & .is-mine .message-row__bubble:not([data-bubble-theme]) a {
+      color: inherit;
+      text-decoration-color: currentColor;
+    }
+
+    & .message-row__time,
+    & .message-row__status,
+    & .message-row__group-read {
+      color: var(--ink3);
+      font-family: var(--ark-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    & .group-pin-bar__toggle {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 16px;
+      background: var(--pin-glass);
+      box-shadow: var(--app-card-shadow);
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    & .group-pin-bar__toggle[aria-expanded='true'] {
+      border-radius: 16px 16px 0 0;
+      border-bottom: 0.5px solid var(--divider);
+    }
+
+    & .group-pin-bar__action {
+      color: var(--brand);
+    }
+
+    & .group-pin-bar__list {
+      border: 0;
+      border-radius: 0 0 18px 18px;
+      background: var(--menu);
+      box-shadow: var(--shadow-menu);
+    }
+
+    & .chat-window__input {
+      border: 0;
+      border-radius: 20px;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+    }
+
+
+    & .chat-window__input-box {
+      border-radius: 20px;
+    }
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html.portal-shell[data-app-input] .chat-window :is(.chat-window__header, .group-pin-bar__toggle) {
+      -webkit-backdrop-filter: blur(20px) saturate(1.5);
+      backdrop-filter: blur(20px) saturate(1.5);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     主内容区统一卡片（24–28px 圆角 + v3 柔和多层阴影，无硬 1px 实线边框）
+     ------------------------------------------------------------------------ */
+  html.portal-shell[data-app-input] #portal-main {
+    & .chat-page:not(.is-floating, .is-chat-open),
+    & .chat-page__sidebar,
+    & .chat-sidebar {
+      background: transparent;
+    }
+
+    /* 聊天会话列表 */
+    & .chat-sidebar__search {
+      min-height: 46px;
+      margin: 6px 16px 0;
+      border: 0;
+      border-radius: 23px;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .chat-sidebar__content {
+      margin: 4px var(--app-gutter) 16px;
+      border-radius: 26px;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+      overflow-x: hidden;
+    }
+
+    & .chat-sidebar__content .conversation-item,
+    & .chat-sidebar__content .contact-item {
+      padding-inline: 14px;
+    }
+
+    & .chat-sidebar__content .conversation-item__copy,
+    & .chat-sidebar__content .contact-item__copy {
+      border-bottom-color: var(--divider);
+    }
+
+    & .conversation-entry:last-child .conversation-item__copy {
+      border-bottom: 0;
+    }
+
+    & .conversation-item__bottom b {
+      background: var(--brand);
+      color: var(--onbrand);
+    }
+
+    /* 游戏中心 */
+    & .android-games {
+      background: transparent;
+      padding: 6px var(--app-gutter) 16px;
+    }
+
+    & .android-games .game-center__demo {
+      margin-top: 12px;
+      background: var(--card-elevated);
+      color: var(--ink);
+      border: 0;
+      border-radius: 22px;
+      box-shadow: var(--app-card-shadow);
+    }
+    & .android-games .gomoku-demo__replay { color: var(--brand); }
+    & .android-games .gomoku-demo__result { color: var(--ink2); }
+
+    & .android-games .game-shelf {
+      gap: 12px;
+    }
+
+    & .android-games .game-entry {
+      border: 0;
+      border-radius: 26px;
+      box-shadow: var(--shadow-card);
+    }
+
+    & .android-games .game-entry strong {
+      font-family: var(--ark-sans);
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    & .android-games .game-entry > svg {
+      box-sizing: content-box;
+      padding: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .22);
+    }
+
+    /* 搜索胶囊 */
+    & :is(.forum-page__search, .music-page__search, .position-list__search) {
+      border: 0;
+      background: var(--card-elevated);
+      border-radius: 24px;
+      min-height: 48px;
+      box-shadow: var(--app-card-shadow);
+    }
+
+    /* 论坛 */
+    & .forum-page,
+    & .forum-page__tools {
+      background: transparent;
+      border: 0;
+    }
+
+    & .forum-page__publish {
+      min-height: 46px;
+      border-radius: 23px;
+      background: var(--brand);
+      color: var(--onbrand);
+      border: 0;
+      font-weight: 650;
+      box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--brand) 42%, transparent);
+    }
+
+    & .forum-card__author {
+      display: grid;
+      gap: 2px;
+      justify-items: start;
+    }
+
+    & .forum-card__author strong {
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+
+    & .forum-card__author time {
+      font-size: 12px;
+      color: var(--ink3);
+    }
+
+    & .forum-card__body h2 {
+      font: 680 18px/1.42 var(--ark-sans);
+      color: var(--ink);
+    }
+
+    & .forum-card__body p {
+      font: 450 15px/1.55 var(--ark-sans);
+      color: var(--ink2);
+    }
+
+    & .forum-card__comments {
+      min-height: 48px;
+      font-size: 13.5px;
+      color: var(--ink2);
+    }
+
+    & .forum-card__foot { margin: 0; }
+
+    & .forum-page__list {
+      padding-inline: var(--app-gutter);
+    }
+
+    & .forum-card {
+      padding: 16px 16px 4px;
+      border: 0;
+      background: var(--card-elevated);
+      border-radius: 26px;
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .forum-card + .forum-card { margin-top: 12px; }
+    & .forum-card + .forum-card::after { display: none; }
+
+    & .post-detail__title {
+      font: 700 24px/1.35 var(--ark-sans);
+      letter-spacing: .2px;
+      color: var(--ink);
+    }
+
+    & .post-detail__text p {
+      font-size: 16px;
+      line-height: 1.72;
+      margin-block: 12px;
+      color: var(--ink);
+    }
+
+    & :is(.post-detail__back, .moments-hero__back, .job-detail__back) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      font-size: 16px;
+      font-weight: 650;
+      color: var(--ink);
+      padding-inline: 0;
+      box-shadow: none;
+      background: none;
+      border: 0;
+    }
+
+    & :is(.post-detail__back, .moments-hero__back, .job-detail__back) svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    & :is(.job-detail, .moments-hero__inner, .subscribe, .resumes-page, .position-list__content, .music-page, .progress-query) {
+      padding-block: 8px 28px;
+    }
+
+    & :is(.position-list__intro, .music-page__head > div, .subscribe__title, .resumes-page__header h1) {
+      display: none;
+    }
+
+    & :is(.job-detail__head, .job-detail__section, .progress-query__card, .subscribe__form-card) {
+      padding: 18px;
+      background: var(--card-elevated);
+      border: 0;
+      border-radius: 26px;
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .position-list__grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 1fr;
+    }
+
+    & .job-card {
+      border: 0;
+      border-radius: 24px;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+      padding: 16px;
+    }
+
+    & :is(.job-detail__name, .moments-hero__copy h1) {
+      font: 700 24px/1.35 var(--ark-sans);
+      letter-spacing: .2px;
+    }
+
+    /* ----------------------------------------------------------------------
+       音乐页（Hero 极光氛围卡 + 封面大圆角柔影 + 弹性主色播放按钮）
+       ---------------------------------------------------------------------- */
+    & .music-page__head {
+      display: block;
+      padding: 0;
+      margin: 0;
+      border: 0;
+    }
+
+    & .music-page__account {
+      margin: 0;
+      border: 0;
+      border-radius: 24px;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+      padding: 2px 16px;
+    }
+
+    & .music-page__layout {
+      padding-top: 0;
+      margin-top: 12px;
+      gap: 14px;
+    }
+
+    & .music-page__playing {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    & .music-now {
+      position: relative;
+      overflow: hidden;
+      padding: 18px;
+      border: 0;
+      border-radius: 28px;
+      background:
+        radial-gradient(220px 150px at 14% 12%, var(--ark-bloom-cool), transparent 72%),
+        radial-gradient(190px 140px at 88% 8%, var(--ark-bloom-warm), transparent 72%),
+        var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .music-now__label { display: none; }
+
+    & .music-now:has(.music-now__cover.is-placeholder):not(:has(.music-now__play, .music-now__details)) {
+      display: none;
+    }
+
+    & .music-now__cover {
+      width: 68px;
+      border: 0;
+      border-radius: 18px;
+      box-shadow:
+        0 8px 22px -6px rgba(20, 30, 60, .26),
+        0 0 0 .5px rgba(255, 255, 255, .6);
+    }
+
+    & .music-now__copy h2 {
+      font-family: var(--ark-sans);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .1px;
+      color: var(--ink);
+    }
+
+    & .music-now__copy p {
+      font-size: 13px;
+      color: var(--ink2);
+    }
+
+    & .music-now__play {
+      width: 48px;
+      height: 48px;
+      background: var(--brand);
+      color: var(--onbrand);
+      box-shadow: 0 8px 20px -4px color-mix(in srgb, var(--brand) 48%, transparent);
+    }
+
+    & .music-now__timeline input {
+      --track: var(--divider);
+      --fill: linear-gradient(to right, var(--brand) var(--music-progress), var(--track) var(--music-progress));
+    }
+
+    & .music-now__details {
+      border-top: 0.5px solid var(--divider);
+      padding-top: 8px;
+    }
+
+    & .music-page__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    & .music-page__section-title {
+      font: 700 19px/1.35 var(--ark-sans);
+      letter-spacing: .2px;
+      margin: 20px 0 12px;
+      color: var(--ink);
+    }
+
+    & .music-card__cover {
+      border: 0;
+      border-radius: 20px;
+      box-shadow: var(--app-card-shadow);
+    }
+
+    & .music-card__play {
+      background: var(--brand);
+      color: var(--onbrand);
+      box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--brand) 48%, transparent);
+    }
+
+    & .music-page__chips button {
+      border: 0;
+      background: var(--card-elevated);
+      box-shadow: var(--app-card-shadow);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    /* 登录 */
+    & .auth-form input:not(.is-error):not(:focus),
+    & .login-form__input:not(.is-error):not(:focus) {
+      background: var(--tile);
+      border-color: transparent;
+    }
+
+    & .auth-form input,
+    & .login-form__input {
+      border-radius: 16px;
+      min-height: 48px;
+    }
+
+
+  }
+}
+
+/* --------------------------------------------------------------------------
+   全屏子页面顶栏与个人名片（支持 320px/412px 全屏契约）
+   -------------------------------------------------------------------------- */
+html.portal-shell[data-app-input] {
+  & .app-page-bar {
+    display: grid;
+    grid-template-columns: 52px 1fr 52px;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 56px;
+    font: 680 18px/1.35 var(--ark-sans, system-ui, sans-serif);
+    letter-spacing: .2px;
+    text-align: center;
+    color: var(--ink, var(--portal-text));
+    background: var(--page, var(--portal-bg));
+    border-bottom: 0.5px solid var(--divider, var(--portal-border));
+  }
+
+  & .app-page-bar button {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  & .im-overlay.profile-card {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--page, var(--portal-bg));
+    box-shadow: none;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+
+    & .profile-card__head {
+      background: var(--card-elevated, var(--portal-surface));
+      color: var(--ink, var(--portal-text));
+      padding: 24px 20px 16px;
+      gap: 16px;
+    }
+
+    & .profile-card__title { gap: 8px; }
+    & .profile-card__title strong { font-size: 22px; font-weight: 700; }
+    & .profile-card__presence,
+    & .profile-card__account { font-size: 14px; color: var(--ink2, var(--portal-muted)); }
+    & .profile-card__meta { padding: 0 20px 20px; background: var(--card-elevated, var(--portal-surface)); }
+    & .profile-card__tag { font-size: 13px; }
+    & .profile-card__moments {
+      width: calc(100% - 32px);
+      padding: 8px 18px;
+      margin: 12px 16px;
+      min-height: 60px;
+      background: var(--card-elevated, var(--portal-surface));
+      border: 0;
+      border-radius: 22px;
+      box-shadow: var(--app-card-shadow);
+    }
+    & .profile-card__moments small { display: none; }
+    & .profile-card__moments strong { font-size: 16px; }
+    & .profile-card__rows {
+      padding: 0 18px;
+      margin: 12px 16px;
+      background: var(--card-elevated, var(--portal-surface));
+      border-radius: 22px;
+      box-shadow: var(--app-card-shadow);
+    }
+    & .profile-card__rows li { font-size: 15px; min-height: 56px; padding-block: 6px; }
+    & .profile-card__rows input { font-size: 16px; min-height: 48px; padding-inline: 12px; border: 0; border-radius: 12px; background: var(--tile, var(--portal-soft)); }
+    & .profile-card__remark-head { min-height: 36px; font-size: 14px; }
+    & .profile-card__remark-head button { min-height: 44px; font-size: 14px; color: var(--brand, var(--portal-accent)); }
+    & .profile-card__primary-actions { padding: 14px 16px; }
+    & .profile-card__primary-actions button {
+      min-height: 50px;
+      font-size: 16px;
+      font-weight: 650;
+      border-radius: 25px;
+      background: var(--brand, var(--portal-accent));
+      color: var(--onbrand, var(--portal-accent-on));
+      border: 0;
+    }
+    & :is(.profile-card__context-actions, .profile-card__edit-actions) button { min-height: 48px; font-size: 15px; border-radius: 16px; }
+  }
+
+  &:has(.profile-card) { overflow: hidden; }
+}
+
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] {
+    & .site-header:has(.site-header__mobile) { z-index: 1050; }
+    & .site-header:has(.site-header__mobile) :is(.site-header__dock, .site-header__bar) { visibility: hidden; }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   ArkClash 物理弹性动效层（全部使用 --motion-* token，遵守 prefers-reduced-motion）
+   -------------------------------------------------------------------------- */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html.portal-shell[data-app-input] {
+    /* 主导航横移时不重复播放身份卡动效。 */
+    & .site-header:not(.site-header--has-dock) .site-header__bar {
+      animation: ark-header-fade var(--motion-duration-400ms) var(--motion-ark-ease) backwards;
+    }
+    & #portal-main[data-app-tab-direction] :is(.profile-hero__copy, .profile-hero__avatar) {
+      animation: none;
+    }
+
+    /* Dock 图标弹性出现 */
+    & .site-header__bar {
+      transition: background-color var(--motion-duration-180ms) var(--motion-ark-ease);
+    }
+    & .site-header__dock-item.is-active svg {
+      animation: app-icon-pop var(--motion-duration-360ms) var(--motion-ark-ease-fluid);
+    }
+
+    /* 分段控件弹性滑块曲线 */
+    & .site-header__dock {
+      --motion-indicator: var(--motion-duration-360ms);
+      --motion-ease: var(--motion-ark-ease-spring);
+    }
+    & :is(.chat-sidebar__tabs, .music-page__tabs, .app-segmented__track) {
+      --motion-indicator: var(--motion-duration-450ms);
+      --motion-ease: var(--motion-ark-ease-spring);
+    }
+
+    /* 卡片按压反馈 scale(.97) 与回弹 */
+    & :is(.forum-card, .job-card, .android-games a, .music-now, .music-card) {
+      transition:
+        transform var(--motion-duration-250ms) var(--motion-ark-ease),
+        opacity var(--motion-duration-240ms) var(--motion-ark-ease),
+        box-shadow var(--motion-duration-300ms) var(--motion-ark-ease);
+      &:active {
+        transform: scale(.97);
+        transition-duration: var(--motion-duration-130ms);
+      }
+    }
+
+    /* Dock Tab 按压反馈 scale(.94) */
+    & .site-header__dock-item:active {
+      transform: scale(.94);
+      transition-duration: var(--motion-duration-130ms);
+    }
+
+    /* 圆形玻璃按钮 & 播放主钮按压反馈 scale(.92) */
+    & :is(.site-header__menu-button, .site-header__bell-btn, .yun-note-trigger, .chat-sidebar__tool, .music-now__play):active {
+      transform: scale(.92);
+      transition-duration: var(--motion-duration-130ms);
+    }
+
+    & #portal-main .music-page__tabs {
+      animation: ark-seg-arrive var(--motion-duration-500ms) var(--motion-ark-ease) var(--motion-duration-160ms) backwards;
+    }
+
+    /* 列表卡片组错峰入场 */
+    & .music-now {
+      animation: app-arrive var(--motion-duration-500ms) var(--motion-ark-ease-enter) backwards;
+    }
+
+    /* 在线状态点柔和光晕呼吸（受 data-ambient-paused 控制） */
+    &:not([data-ambient-paused], [data-ambient-inactive]) .chat-window__connection.is-connected::before {
+      animation: ark-status-breathe var(--motion-duration-2400ms) var(--motion-ease-standard-in-out) infinite alternate;
+    }
+
+  }
+
+  @keyframes ark-header-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes ark-seg-arrive {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes app-icon-pop {
+    0% { transform: scale(.82); opacity: .64; }
+    46% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes app-arrive {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  @keyframes ark-status-breathe {
+    from { box-shadow: 0 0 0 3px var(--ok-soft); }
+    to { box-shadow: 0 0 0 6px var(--ok-soft); }
+  }
+
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  html.portal-shell[data-app-input] * {
+    scroll-behavior: auto;
+  }
+}

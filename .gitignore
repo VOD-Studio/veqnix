@@ -1,0 +1,90 @@
+######################################################################
+# Build Tools
+
+node_modules/
+.gradle
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+*.p12
+**/signing.properties
+**/local.properties
+/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+######################################################################
+# IDE
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### JRebel ###
+rebel.xml
+### NetBeans ###
+nbproject/private/
+build/*
+nbbuild/
+dist/
+nbdist/
+.nb-gradle/
+
+######################################################################
+# Others
+*.log
+*.xml.versionsBackup
+*.swp
+
+!*/build/*.java
+!*/build/*.html
+!*/build/*.xml
+# Nacos 发布器本地缓存（机器相关路径）
+nacos-config/.publisher-*.txt
+
+# 部署包构建产物（fat jar 单个可达 1GB+，禁止入库）
+deploy-server/**/jar/
+
+# 冒烟脚本字节码缓存
+__pycache__/
+
+# 本地临时文件、截图与调试脚本
+.scratch/
+/data/
+/logs/
+
+# 敏感环境配置与本机密钥（仅提交 *.example 模板）
+.env
+.env.*
+!.env.example
+!lxq-monomer-ui/.env.development
+!lxq-monomer-ui/.env.production
+!lxq-monomer-ui/.env.staging
+*.env
+!*.env.example
+application-local*.yml
+application-local*.properties
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.ppk
+
+# 本地 Docker 依赖配置与线下仿真环境
+/deploy/dev/.env
+/deploy/sim/

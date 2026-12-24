@@ -1,0 +1,19 @@
+# 只有联邦公网端点进入 Kizuna，应用适配接口仅在容器网络可达。
+set $lxq_kizuna_origin kizuna:8448;
+location = /screen-api/internal/kizuna { return 404; }
+location ^~ /screen-api/internal/kizuna/ { return 404; }
+location = /prod-api/internal/kizuna { return 404; }
+location ^~ /prod-api/internal/kizuna/ { return 404; }
+
+location = /.well-known/kizuna {
+    proxy_pass http://$lxq_kizuna_origin$request_uri;
+    proxy_set_header Host $http_host;
+}
+
+location ^~ /_kizuna/v1/ {
+    proxy_pass http://$lxq_kizuna_origin$request_uri;
+    proxy_set_header Host $http_host;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
+    client_max_body_size 4m;
+}

@@ -1,0 +1,174 @@
+/**
+ * 全局移动端适配样式
+ * 断点 991px（与 src/layout/index.vue 的 device 判定 width-1 < 992 保持同源一致），
+ * 消除"device 已是 mobile 但页面 CSS 仍是桌面样式"的 769~991px 断层。
+ *
+ * 分层策略：
+ *  - 本文件只做全站通用的布局兜底（查询表单堆叠、弹窗宽度上限、密度收窄等）；
+ *  - 页面级结构性差异（操作列 fixed、大弹窗 fullscreen、树面板堆叠等）由各页面
+ *    配合 src/composables/useDevice.js 的 useDevice() 处理（解构出 isMobile）。
+ *  - 已有页面级 @media 规则（ai/resume 等）叠加在本文件之上，互不冲突。
+ */
+@media (max-width: 991px) {
+
+  /* ---------- 页面容器密度 ---------- */
+  .app-container {
+    padding: 10px;
+  }
+
+  .el-card__body {
+    padding: 12px !important;
+  }
+
+  /* ---------- 行内查询表单：堆叠为纵向，控件占满整行 ---------- */
+  /* 覆盖 lxq.scss 的 200px 默认宽与各页面内联 style="width: 200px"（!important 压过内联样式） */
+  .el-form--inline .el-form-item {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    margin-right: 0;
+  }
+
+  /* 日期区间在多处有桌面端的行内固定宽度，窄屏与其他筛选项对齐。 */
+  .el-form--inline .el-form-item:has(.el-range-editor) {
+    width: 100% !important;
+  }
+
+  .el-form--inline .el-form-item__label {
+    flex-shrink: 0;
+  }
+
+  .el-form--inline .el-form-item__content {
+    flex: 1;
+    min-width: 0;
+
+    .el-input,
+    .el-cascader,
+    .el-select,
+    .el-autocomplete,
+    .el-date-editor,
+    .el-input-number {
+      width: 100% !important;
+    }
+  }
+
+  /* ---------- 弹窗：不超屏、留足纵向空间、内部可滚 ---------- */
+  /* width 走各页面原值，仅用 max-width 收口（500px 弹窗在 900px 视口保持原宽，在手机上收到 94vw） */
+  .el-dialog:not(.is-fullscreen) {
+    max-width: 94vw;
+    margin-top: 3vh !important;
+    margin-bottom: 4vh;
+
+    /* 弹窗体内部滚动，标题/底部按钮保持可见 */
+    .el-dialog__body {
+      max-height: calc(88vh - 140px);
+      max-height: calc(88dvh - 140px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+
+  /* lxq.scss 的 .el-dialog.scrollbar 70vh 上限在小屏偏大，同步收紧 */
+  .el-dialog.scrollbar .el-dialog__body {
+    max-height: calc(88vh - 160px);
+    max-height: calc(88dvh - 160px) !important;
+  }
+
+  /* 弹窗内表单：label 上置堆叠，内容占满整行（覆盖 label-width="80px" 等内联宽度；已 label-top 的表单天然排除） */
+  .el-dialog:not(.is-fullscreen) .el-form:not(.el-form--inline):not(.el-form--label-top) .el-form-item {
+    display: block;
+
+    .el-form-item__label {
+      display: flex;
+      justify-content: flex-start;
+      width: auto !important;
+      height: auto;
+      line-height: 1.6;
+      padding: 0 0 4px 0;
+    }
+
+    .el-form-item__content {
+      margin-left: 0 !important;
+    }
+  }
+
+  /* 确认框 / 消息框 */
+  .el-message-box {
+    max-width: 92vw;
+  }
+
+  /* 抽屉：写死 size 像素的侧向抽屉收口 */
+  .el-drawer.ltr,
+  .el-drawer.rtl {
+    max-width: 94vw;
+  }
+
+  .el-drawer.ttb,
+  .el-drawer.btt {
+    max-height: 85vh;
+  }
+
+  /* ---------- 表格密度（横向滚动由 el-table 自身提供） ---------- */
+  .el-table {
+    font-size: 12px;
+
+    .el-table__header-wrapper th.el-table__cell {
+      height: 34px !important;
+    }
+
+    .el-table__cell .cell {
+      padding: 0 6px;
+    }
+  }
+
+  /* ---------- Tabs 头部允许横向滑动 ---------- */
+  .el-tabs__nav-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ---------- 分页器：隐藏跳页与每页条数（从 lxq.scss 768px 上移统一到 991px） ---------- */
+  .pagination-container .el-pagination {
+    > .el-pagination__jump {
+      display: none !important;
+    }
+
+    > .el-pagination__sizes {
+      display: none !important;
+    }
+  }
+
+  /* ---------- 树形侧栏布局：纵向堆叠（system/user 等左树右表页面） ---------- */
+  .tree-sidebar-manage-wrap {
+    flex-direction: column;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* TreePanel 拖拽宽度在移动端改为占满整行、限高内部滚动（!important 压过内联 px 宽度） */
+  .tree-sidebar-manage-wrap .tree-sidebar {
+    width: 100% !important;
+    max-width: 100%;
+    max-height: 42vh;
+    border-right: none;
+    border-bottom: 1px solid var(--el-border-color-light, #e8eaed);
+  }
+
+  /* 触屏上禁用拖拽手柄与折叠按钮，避免误触 */
+  .tree-sidebar-manage-wrap .tree-sidebar .resize-handle,
+  .tree-sidebar-manage-wrap .tree-sidebar .collapse-button-container {
+    display: none;
+  }
+
+  /* ---------- 弹窗内的多列表单栅格：堆叠为单列（覆盖 el-col :span="12" 等） ---------- */
+  .el-dialog .el-row > .el-col {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* ---------- 通用左右分栏容器兜底 ---------- */
+  .flex-wrap-container {
+    flex-direction: column;
+  }
+}

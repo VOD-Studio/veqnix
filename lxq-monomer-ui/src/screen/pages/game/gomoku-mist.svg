@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a8d6c9"/><stop offset=".45" stop-color="#f4ebc9"/><stop offset=".7" stop-color="#8abfb2"/><stop offset="1" stop-color="#205956"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#175250"/><stop offset=".8" stop-color="#74978a" stop-opacity=".25"/><stop offset="1" stop-color="#d0dfbb" stop-opacity="0"/>
+    </linearGradient>
+    <path id="ridge" d="M-50 110L14 145L38 115L54 84L85 76L98 43L125 53L186 178L208 192L248 158L285 82L314 70L330 38L350 48L373 94L408 110L439 267L524 210L557 171L580 160L612 198L678 205L772 308L855 267L882 227L921 207L975 85L998 104L1012 73L1034 42L1069 60L1100 168L1132 201L1157 130L1174 122L1227 16L1248 44L1272 20L1310 64V455H-50Z"/>
+    <g id="spruce" fill="#133e3e">
+      <path d="M0 -106L-13 -63L-7 -64L-20 -40L-12 -41L-29 -11L-5 -20L-3 0H3L4 -22L28 -13L10 -43L19 -36L9 -64L15 -62Z"/>
+    </g>
+    <g id="group">
+      <use href="#spruce"/><use href="#spruce" transform="translate(43 10) scale(.5)"/>
+      <use href="#spruce" transform="translate(72 16) scale(.8)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1300V900H0Z"/>
+  <circle fill="#e48d65" opacity=".8" cx="1090" cy="193" r="81"/>
+  <g fill="none" stroke="#506e64" stroke-linecap="round" stroke-width="3">
+    <path d="M145 112Q163 114 167 125Q173 112 195 107M209 145Q222 145 224 153Q231 142 245 141M85 165Q99 163 108 170Q109 163 120 160"/>
+  </g>
+  <g fill="url(#ink)">
+    <use href="#ridge" y="160" opacity=".4"/>
+    <use href="#ridge" transform="translate(1300 235) scale(-1 1)" opacity=".67"/>
+    <use href="#ridge" y="389" opacity=".9"/>
+  </g>
+  <path fill="#e0ebd3" opacity=".45" d="M0 564Q190 515 530 579T1300 522V550Q1051 656 456 582T0 604Z"/>
+  <path fill="#225d58" d="M0 591L163 662L274 725L400 753L582 791L759 765L1075 731L1300 580V900H0Z"/>
+  <use href="#group" transform="translate(28 675) scale(1.8)"/><use href="#group" transform="translate(1178 685) scale(1.6)"/>
+  <use href="#group" transform="translate(209 743) scale(.9)"/><use href="#group" transform="translate(1040 768) scale(.8)"/>
+  <path fill="#133e3e" d="M0 606Q92 645 288 741T789 839Q1100 755 1300 624V900H0Z"/>
+</svg>

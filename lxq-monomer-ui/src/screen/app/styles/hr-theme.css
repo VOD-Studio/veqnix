@@ -1,0 +1,173 @@
+/* The HR workspace maps its semantic roles to the active portal palette. */
+.hr-theme {
+  --hr-bg: var(--screen-bg-page);
+  --hr-card: var(--screen-bg-card);
+  --hr-ink: var(--screen-text-primary);
+  --hr-ink-soft: var(--screen-text-regular);
+  --hr-muted: var(--screen-text-secondary);
+  --hr-line: var(--screen-border-hairline);
+  --hr-line-strong: var(--screen-border-color);
+  --hr-border: var(--hr-line-strong);
+  --hr-text-secondary: var(--hr-muted);
+
+  --hr-accent: var(--screen-color-accent);
+  --hr-accent-soft: var(--screen-color-accent-soft);
+  --hr-violet: var(--screen-color-accent);
+  --hr-violet-soft: var(--screen-color-accent-soft);
+
+  --hr-sage: var(--screen-color-success);
+  --hr-slate: var(--screen-color-info);
+  --hr-sand: var(--screen-color-warning);
+  --hr-clay: var(--screen-color-danger);
+
+  --hr-font-serif: var(--screen-font-serif);
+  --hr-font-sans: var(--screen-font-sans);
+
+  background-color: var(--hr-bg);
+  color: var(--hr-ink);
+  font-family: var(--hr-font-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  min-height: 100vh;
+}
+
+/* ---------- 排版阶层 ---------- */
+.hr-theme h1, .hr-theme h2, .hr-theme h3 {
+  font-family: var(--hr-font-serif);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* 展示级标题（封面/头版） */
+.hr-display {
+  font-family: var(--hr-font-serif);
+  font-size: clamp(29px, 4.1vw, 44px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+/* 章节编号标题：「一、核心摘要」 */
+.hr-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--hr-font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.hr-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--hr-line-strong);
+  align-self: center;
+}
+
+.hr-section-title__no {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--hr-violet);
+  letter-spacing: 2px;
+}
+
+/* 小号编辑标签（大写字距，元信息用） */
+.hr-label {
+  font-size: 12px;
+  color: var(--hr-muted);
+  letter-spacing: 2px;
+}
+
+/* ---------- 状态：圆点 + 文字（非胶囊徽章） ---------- */
+.hr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--hr-ink-soft);
+  white-space: nowrap;
+}
+
+.hr-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hr-muted);
+}
+
+.hr-status.is-running::before   { background: var(--hr-slate); }
+.hr-status.is-waiting::before   { background: var(--hr-sand); }
+.hr-status.is-passed::before    { background: var(--hr-sage); }
+.hr-status.is-rejected::before,
+.hr-status.is-failed::before    { background: var(--hr-clay); }
+
+/* ---------- 文章流行 ---------- */
+.hr-feed {
+  display: flex;
+  flex-direction: column;
+}
+
+.hr-feed__item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 8px;
+  border-bottom: 1px solid var(--hr-line);
+  cursor: pointer;
+  transition: background var(--motion-duration-180ms) var(--motion-ease-standard);
+}
+
+.hr-feed__item:first-child {
+  border-top: 1px solid var(--hr-line);
+}
+
+.hr-feed__item:hover {
+  background: var(--screen-bg-soft);
+}
+
+.hr-feed__item:focus-visible {
+  outline: 2px solid var(--hr-accent);
+  outline-offset: -2px;
+}
+
+/* ---------- 卡片（克制使用：仅封面/表单容器） ---------- */
+.hr-card {
+  background: var(--hr-card);
+  border: 1px solid var(--hr-line);
+  border-radius: 10px;
+}
+
+/* ---------- 页面容器 ---------- */
+.hr-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 20px 80px;
+}
+
+/* 长文阅读列 */
+.hr-page--article {
+  max-width: 720px;
+}
+
+@media (min-width: 768px) {
+  .hr-page {
+    padding: 48px 32px 100px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hr-theme :is(.candidates__header, .position-manage__masthead, .rule-manage__masthead, .flow-result__cover) {
+    animation: hr-page-intro var(--motion-duration-430ms) var(--screen-ease) backwards;
+  }
+
+  .hr-theme .flow-result__cover-copy h1 {
+    animation: hr-page-intro var(--motion-duration-360ms) var(--screen-ease) var(--motion-duration-85ms) backwards;
+  }
+}
+
+@keyframes hr-page-intro {
+  from { opacity: .52; translate: 0 10px; }
+}

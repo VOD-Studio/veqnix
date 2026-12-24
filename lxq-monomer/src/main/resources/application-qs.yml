@@ -1,0 +1,24 @@
+# 本地快速启动（QS）环境：连接本机 MySQL 3306 的 monomer-lxq-cloud 库。
+# 密码优先由 LXQ_QS_MYSQL_PASSWORD 环境变量提供，也可存入用户目录的本机配置文件。
+spring:
+  config:
+    import: optional:file:${user.home}/.lxq/monomer-qs-db.properties
+
+MYSQL_HOST: ${LXQ_QS_MYSQL_HOST:127.0.0.1}
+MYSQL_PORT: ${LXQ_QS_MYSQL_PORT:3306}
+MYSQL_USER: ${LXQ_QS_MYSQL_USER:root}
+MYSQL_PASSWORD: ${LXQ_QS_MYSQL_PASSWORD:change-me}
+
+FILE_PATH: ${LXQ_QS_FILE_PATH:./data/uploadPath}
+FILE_DOMAIN: ${FILE_DOMAIN:http://127.0.0.1:9299}
+GATEWAY_URL: ${GATEWAY_URL:http://127.0.0.1:9299}
+
+music:
+  credential-key: ${MUSIC_CREDENTIAL_KEY:dev-only-music-credential-key-replace-in-prod}
+  stream:
+    signing-key: ${MUSIC_STREAM_SIGNING_KEY:}
+
+file:
+  domain: ${FILE_DOMAIN:http://127.0.0.1:9299}
+  path: ${FILE_PATH:./data/uploadPath}
+  prefix: /statics

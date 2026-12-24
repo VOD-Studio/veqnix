@@ -1,0 +1,302 @@
+package com.lxq.cloud.module.im.federation;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.lxq.cloud.module.im.attachment.*;
+import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskMapper;
+import com.lxq.cloud.module.im.collab.service.*;
+import com.lxq.cloud.module.im.group.bot.*;
+import com.lxq.cloud.module.im.group.bot.capabilities.*;
+import com.lxq.cloud.module.im.group.dto.SendGroupMessageRequest;
+import com.lxq.cloud.module.im.group.mapper.ImGroupMessageMapper;
+import com.lxq.cloud.module.im.group.service.*;
+import com.lxq.cloud.module.im.realtime.ImRealtimePublisher;
+import com.lxq.cloud.module.im.service.*;
+import com.lxq.common.core.exception.ServiceException;
+import com.lxq.monomer.config.ds.ImDbConfig;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.*;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/** 两个独立站点的应用/数据库，以适配器消息和本机 HTTP 媒体代理重放联邦事件。 */
+@EnabledIfEnvironmentVariable(named="LXQ_BOT_FED_IT", matches="isolated")
+class GroupBotFederationIT
+{
+    @EnableTransactionManagement static class Tx {}
+    @TempDir Path root;
+    final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    final long homeId = ThreadLocalRandom.current().nextLong(1000000,9000000);
+    final long shadow = 8000000000000000L + homeId;
+    long seq;
+    HttpServer proxy;
+    Site home, peer;
+
+    class Site implements AutoCloseable
+    {
+        final AnnotationConfigApplicationContext app = new AnnotationConfigApplicationContext();
+        final JdbcTemplate db;
+        final String domain;
+        final long group;
+        final long user;
+        final ImFederationStore store;
+        final ImGroupTaskService tasks;
+        final ImGroupMessageService chat;
+        final ImGroupPinService pins;
+        final ImGroupService groups;
+        final ImAttachmentService files;
+        final ImGroupBotAiGateway model = mock(ImGroupBotAiGateway.class);
+
+        Site(boolean owner) throws Exception
+        {
+            domain = owner ? "home.test" : "peer.test";
+            group = owner ? homeId : homeId+1;
+            user = owner ? homeId : homeId+1;
+            String schema = owner ? "monomer-lxq-cloud" : System.getenv().getOrDefault("LXQ_BOT_PEER_SCHEMA","bot_peer");
+            int port = Integer.parseInt(System.getenv("LXQ_BOT_SQL_PORT"));
+            var ds = new DriverManagerDataSource("jdbc:mysql://127.0.0.1:"+port+"/"+schema+
+                    "?allowPublicKeyRetrieval=true&sslMode=DISABLED&serverTimezone=GMT%2B8",
+                    "root",System.getenv("LXQ_BOT_SQL_PASSWORD"));
+            db = new JdbcTemplate(ds);
+            assertEquals("sandbox",db.queryForObject("SELECT flag FROM bot_live_it_marker",String.class));
+            var factory = app.getBeanFactory();
+            factory.registerSingleton("imDataSource",ds);
+            factory.registerSingleton("imTransactionManager",new DataSourceTransactionManager(ds));
+            factory.registerSingleton("json",json);
+            factory.registerSingleton("model",model);
+            for (var type: List.of(ImOnlineService.class,ImFederationControlClient.class,
+                    ImFederationPolls.class,ImRealtimePublisher.class,ImGroupVoteService.class))
+                factory.registerSingleton(type.getSimpleName(),mock(type));
+            app.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", Map.of(
+                    "file.path",root.resolve(domain).resolve("public").toString(),
+                    "lxq.im.federation.domain",domain,"lxq.im.federation.enabled","true",
+                    "lxq.im.federation.control-url","http://127.0.0.1:"+proxy.getAddress().getPort(),
+                    "lxq.im.federation.control-secret","example")));
+            app.register(Tx.class, ImDbConfig.class,ImGroupService.class,ImGroupBotService.class,
+                    ImMessageContentValidator.class,ImGroupMessageService.class,ImGroupPinService.class,
+                    ImGroupTaskService.class,ImGroupBotResponder.class,ImGroupBotCapabilityRegistry.class,
+                    ImGroupBotAttachmentReader.class,ImBotFederatedVideoReader.class,
+                    ImFederationStore.class,ImFederationMedia.class,ImAttachmentService.class,
+                    ImFederationPreferenceService.class,ImFederationCollaboration.class,
+                    ListGroupCollabCapability.class,CreateGroupTaskCapability.class,FinishGroupTaskCapability.class,
+                    UpdateGroupAnnouncementCapability.class,ManageGroupPinCapability.class);
+            app.refresh();
+            store=app.getBean(ImFederationStore.class);
+            tasks=app.getBean(ImGroupTaskService.class);
+            chat=app.getBean(ImGroupMessageService.class);
+            pins=app.getBean(ImGroupPinService.class);
+            groups=app.getBean(ImGroupService.class);
+            files=app.getBean(ImAttachmentService.class);
+            db.update("INSERT IGNORE INTO sys_user(user_id,user_name,nick_name,email) VALUES(?,?,?,?)",
+                    user,"u"+user,domain,user+"@"+domain);
+            db.update("INSERT INTO im_group(id,group_name,owner_id,member_count) VALUES(?,'跨站测试',?,2)",group,owner?user:shadow);
+            String remote = owner ? (homeId+1)+"@peer.test" : homeId+"@home.test";
+            db.update("INSERT INTO im_federation_shadow_user(user_id,federation_id,display_name) VALUES(?,?,?)",shadow,remote,"对站");
+            db.update("INSERT INTO im_group_member(group_id,user_id,role) VALUES(?,?,?),(?,?,?)",
+                    group,user,owner?1:3,group,shadow,owner?3:1);
+            db.update("INSERT INTO im_federation_room(group_id,federation_room_id,owner_domain,role) VALUES(?,?,'home.test',?)",
+                    group,"g"+homeId+"@home.test",owner?"owner":"mirror");
+        }
+
+        long send(int type, String body)
+        {
+            var r = new SendGroupMessageRequest();
+            r.setGroupId(group);
+            r.setClientMsgId(UUID.randomUUID().toString());
+            r.setMsgType(type);
+            r.setContent(body);
+            return chat.send(user,r).getMsgId();
+        }
+
+        long relay(Site dest, String type) throws Exception
+        {
+            var row = db.queryForMap("SELECT * FROM im_federation_outbox WHERE group_id=? AND event_type=? ORDER BY cursor_id DESC LIMIT 1",group,type);
+            var event = json.createObjectNode();
+            event.put("seq",++seq).put("federation_id","E"+homeId+"s"+seq+"@"+domain)
+                    .put("event_type",type).put("sender_federation_id",user+"@"+domain)
+                    .put("fallback_text",row.get("fallback_text").toString());
+            ObjectNode data = (ObjectNode)json.readTree(row.get("payload").toString());
+            if (type.equals(ImFederationStore.MEDIA))
+            {
+                ObjectNode item = (ObjectNode)data.path("items").path(0);
+                String id = item.path("media_id").asText()+"@"+domain;
+                item.put("media_id",id).put("url","/local/v1/media/"+id+"?exp=2000000000&sig=abcdefghijklmnopqrstuvw");
+            }
+            event.set("content",data);
+            if (row.get("txn_id") != null)
+            {
+                event.put("txn_id",row.get("txn_id").toString());
+                store.ackMessage(group,event);
+                store.ackMessage(group,event);
+            }
+            var result = dest.store.writeMessage(dest.group,event);
+            assertEquals(result.get("local_message_id"),dest.store.writeMessage(dest.group,event).get("local_message_id"));
+            return Long.parseLong(result.get("local_message_id").toString());
+        }
+
+        @Override public void close() { app.close(); }
+    }
+
+    @BeforeEach void setup() throws Exception
+    {
+        proxy=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        proxy.createContext("/local/v1/media/", exchange -> {
+            String address=exchange.getRequestURI().getPath().substring("/local/v1/media/".length());
+            var file=(address.endsWith("@peer.test") ? peer : home).store.downloadMedia(address.split("@")[0]);
+            byte[] bytes=file.resource().getContentAsByteArray();
+            exchange.getResponseHeaders().set("Content-Type",file.mimeType());
+            exchange.sendResponseHeaders(200,bytes.length);
+            try (var output=exchange.getResponseBody()) { output.write(bytes); }
+        });
+        proxy.start();
+        home=new Site(true);
+        peer=new Site(false);
+    }
+
+    @AfterEach void close()
+    {
+        if (proxy!=null) proxy.stop(0);
+        if (home!=null) home.close();
+        if (peer!=null) peer.close();
+    }
+
+    @Test void directFile() throws Exception
+    {
+        for (var site : List.of(home,peer))
+            site.db.update("UPDATE im_federation_room SET kind='direct' WHERE group_id=?",site.group);
+        byte[] data = "export const value = 42".getBytes(StandardCharsets.UTF_8);
+        var file = home.files.upload(home.user,new MockMultipartFile("file","测试.js","application/javascript",data));
+        home.send(9,json.writeValueAsString(Map.of("attachmentId",file.attachmentId())));
+        long id = home.relay(peer,ImFederationStore.MEDIA);
+        String body = peer.db.queryForObject("SELECT content FROM im_group_message WHERE id=?",String.class,id);
+        String attachment = json.readTree(body).path("attachmentId").asText();
+        assertNotEquals(file.attachmentId(),attachment);
+        assertArrayEquals(data, peer.files.download(peer.user, attachment).content().getContentAsByteArray());
+        assertThrows(ServiceException.class, () -> peer.files.download(home.user, attachment));
+    }
+
+    @Test void sharedTools() throws Exception
+    {
+        var ctx = new ImGroupBotCapability.BotActionContext(home.group,"群",home.user,"群主",1,123L,null,true);
+        var taskMapper=home.app.getBean(ImGroupTaskMapper.class);
+        var messages=home.app.getBean(ImGroupMessageMapper.class);
+        assertThrows(ServiceException.class,()->peer.groups.updateAnnouncement(peer.user,peer.group,"非法"));
+        String saved=home.app.getBean(UpdateGroupAnnouncementCapability.class).execute(ctx,Map.of("content","九点集合"));
+        assertTrue(saved.contains("已提交"),saved);
+        assertNull(messages.sharedAnnouncement(home.group,0));
+        home.relay(peer,ImFederationCollaboration.ANNOUNCEMENT);
+        assertEquals("九点集合",messages.sharedAnnouncement(home.group,0));
+        assertEquals("九点集合",peer.groups.getAnnouncement(peer.user,peer.group).getContent());
+
+        var localOnly=new com.lxq.cloud.module.im.collab.dto.CreateGroupTaskRequest();
+        localOnly.setTitle("只在本站");
+        var privateTask=home.tasks.create(home.user,home.group,localOnly);
+        assertEquals(1,privateTask.getTotal());
+        assertThrows(ServiceException.class,()->home.tasks.finish(home.user,home.group,privateTask.getTaskId(),true,true));
+        assertTrue(taskMapper.sharedBotTasks(home.group,null).isEmpty());
+        peer.send(1,"制造不同的站内编号");
+        var invalid=json.createObjectNode();
+        invalid.put("event_type",ImFederationCollaboration.ANNOUNCEMENT)
+                .put("sender_federation_id",peer.user+"@peer.test").put("fallback_text","非法").put("seq",++seq)
+                .put("federation_id","Invalid"+homeId+"@peer.test").putObject("content").put("content","非法");
+        home.store.writeMessage(home.group,invalid);
+        assertEquals("九点集合",home.groups.getAnnouncement(home.user,home.group).getContent());
+        peer.send(1,"本地第二条");
+        peer.send(1,"本地第三条");
+        byte[] bytes="测试内容五六七".getBytes(StandardCharsets.UTF_8);
+        var file=peer.files.upload(peer.user,new MockMultipartFile("file","报告.txt","text/plain",bytes));
+        long remote=peer.send(9,json.writeValueAsString(Map.of("attachmentId",file.attachmentId())));
+        String randomMediaId=peer.db.queryForObject("SELECT media_id FROM im_federation_message WHERE message_id=?",String.class,remote);
+        var media=home.app.getBean(ImFederationMedia.class);
+        var invalidItem=json.createObjectNode().put("media_id",randomMediaId+"@peer.test")
+                .put("url","https://example.invalid/other").put("size",bytes.length)
+                .put("mime_type","text/plain").put("alt","报告.txt");
+        assertNull(media.importFile(invalidItem,"peer.test",shadow,home.files));
+        invalidItem.put("url","/local/v1/media/"+randomMediaId+"@peer.test?exp=2000000000&sig=abcdefghijklmnopqrstuvw");
+        assertNull(media.importFile(invalidItem,"other.test",shadow,home.files));
+        assertNull(media.importFile(invalidItem.put("size",bytes.length-1),"peer.test",shadow,home.files));
+        long local=peer.relay(home,ImFederationStore.MEDIA);
+        assertNotEquals(remote,local);
+        var source=home.chat.visibleToBot(home.user,home.group,local);
+        assertEquals(9,source.getMsgType(),source.getContent());
+        assertNotEquals(file.attachmentId(),json.readTree(source.getContent()).path("attachmentId").asText());
+        var pin=home.app.getBean(ManageGroupPinCapability.class);
+        String pinned=pin.execute(ctx,Map.of("messageId",local));
+        assertTrue(pinned.contains("已提交"),pinned);
+        home.relay(peer,ImFederationCollaboration.PIN);
+        assertEquals(remote,peer.pins.pins(peer.user,peer.group).get(0).getMessageId());
+
+        peer.db.update("INSERT INTO im_group_task(group_id,creator_id,title,description) VALUES(?,?,'本地旧任务',''),(?,?,'旧任务二','')",
+                peer.group,peer.user,peer.group,peer.user);
+        var created=home.app.getBean(CreateGroupTaskCapability.class).execute(ctx,Map.of("title","交周报","description","周三前"));
+        assertTrue(created.contains("已提交"),created);
+        assertTrue(taskMapper.sharedBotTasks(home.group,null).isEmpty());
+        home.relay(peer,ImFederationCollaboration.TASK);
+        long task=taskMapper.sharedBotTasks(home.group,null).get(0).getId();
+        long mirror=peer.app.getBean(ImGroupTaskMapper.class).sharedBotTasks(peer.group,null).get(0).getId();
+        assertNotEquals(task,mirror);
+        assertEquals(1,taskMapper.sharedBotTasks(home.group,null).size());
+        assertEquals(2,peer.tasks.detail(peer.user,peer.group,mirror).getTotal());
+        peer.tasks.confirm(peer.user,peer.group,mirror);
+        peer.relay(home,ImFederationCollaboration.TASK_CHANGE);
+        assertEquals(1,home.tasks.detail(home.user,home.group,task).getConfirmedCount());
+        home.tasks.confirm(home.user,home.group,task);
+        home.relay(peer,ImFederationCollaboration.TASK_CHANGE);
+        assertEquals(2,peer.tasks.detail(peer.user,peer.group,mirror).getConfirmedCount());
+        assertThrows(ServiceException.class,()->peer.tasks.finish(peer.user,peer.group,mirror,false));
+
+        CompletableFuture<String> observed=new CompletableFuture<>();
+        when(home.model.generateReply(any(),any())).thenAnswer(call->{
+            try
+            {
+                ImGroupBotAiGateway.BotRequest req=call.getArgument(0);
+                ImGroupBotAiGateway.GroupScopeTools tools=call.getArgument(1);
+                assertTrue(tools.shared());
+                assertEquals(List.of("list_group_collab"),req.capabilities().stream().map(ImGroupBotCapability::name).toList());
+                var document=tools.attachment(local).document();
+                assertArrayEquals(bytes,document.content().getContentAsByteArray());
+                String result=req.capabilities().get(0).execute(req.actionContext(),Map.of("kind","task"));
+                observed.complete(tools.getGroupOverview()+result);
+            }
+            catch(Throwable ex) { observed.completeExceptionally(ex); }
+            return "已核对";
+        });
+        peer.send(1,"@云小助 查公告、置顶、报告和任务");
+        peer.relay(home,ImFederationStore.TEXT);
+        String overview=observed.get(12,TimeUnit.SECONDS);
+        for (String word:List.of("九点集合","报告.txt","交周报","2/2")) assertTrue(overview.contains(word),overview);
+        assertFalse(overview.contains("只在本站"));
+        assertTrue(home.app.getBean(FinishGroupTaskCapability.class).execute(ctx,Map.of("taskId",task,"cancel",true)).contains("已取消"));
+        home.relay(peer,ImFederationCollaboration.TASK_CHANGE);
+        assertEquals(2,peer.tasks.detail(peer.user,peer.group,mirror).getStatus());
+        home.pins.changeSharedPin(home.user,home.group,local,false);
+        home.relay(peer,ImFederationCollaboration.PIN);
+        assertTrue(peer.pins.pins(peer.user,peer.group).isEmpty());
+        home.groups.updateAnnouncement(home.user,home.group,"");
+        home.relay(peer,ImFederationCollaboration.ANNOUNCEMENT);
+        assertEquals("",peer.groups.getAnnouncement(peer.user,peer.group).getContent());
+        String id=json.readTree(source.getContent()).path("attachmentId").asText();
+        home.store.redactMessage(home.group,source.getFederationId(),json.createObjectNode()
+                .put("seq",++seq).put("redact_federation_id","R"+homeId+"@peer.test"));
+        assertNull(home.chat.visibleToBot(home.user,home.group,local));
+        assertThrows(ServiceException.class,()->home.files.downloadGroupAttachment(home.user,home.group,local,id));
+        home.db.update("UPDATE im_group_member SET join_message_id=? WHERE group_id=? AND user_id=?",local+10,home.group,shadow);
+        assertThrows(ServiceException.class,()->home.tasks.detail(shadow,home.group,task));
+        assertNull(messages.sharedAnnouncement(home.group,local+10));
+        assertThrows(ServiceException.class,()->home.pins.changeSharedPin(home.user,home.group,local,true));
+        assertTrue(taskMapper.sharedBotTasks(home.group,null).isEmpty());
+    }
+}

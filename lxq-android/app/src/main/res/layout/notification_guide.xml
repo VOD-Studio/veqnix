@@ -1,0 +1,37 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/guide_mask" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:importantForAccessibility="no">
+    <ScrollView android:id="@+id/guide_sheet" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_gravity="bottom"
+        android:background="@drawable/portal_sheet" android:clickable="true" android:focusable="true" android:scrollbars="none">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingBottom="16dp">
+            <View android:layout_width="36dp" android:layout_height="4dp"
+                android:layout_gravity="center_horizontal" android:layout_marginTop="10dp"
+                android:background="@drawable/notification_secondary" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="18dp" android:gravity="center_vertical">
+                <ImageView android:id="@+id/guide_icon" android:layout_width="36dp" android:layout_height="36dp"
+                    android:background="@drawable/notification_secondary" android:padding="6dp"
+                    android:importantForAccessibility="no" />
+                <TextView android:id="@+id/guide_title" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                    android:fontFamily="sans-serif-medium" android:textSize="18sp"
+                    android:textColor="?android:attr/textColorPrimary" />
+            </LinearLayout>
+            <TextView android:id="@+id/guide_message" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:layout_marginBottom="22dp" android:textSize="14sp" android:lineSpacingMultiplier="1.3"
+                android:textColor="?android:attr/textColorSecondary" />
+            <Button android:id="@+id/guide_confirm" style="@style/NotificationAction"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:background="@drawable/notification_primary"
+                android:textColor="?android:attr/textColorPrimaryInverse" />
+            <Button android:id="@+id/guide_later" style="@style/NotificationAction"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:background="@drawable/notification_secondary"
+                android:textColor="?android:attr/textColorPrimary" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

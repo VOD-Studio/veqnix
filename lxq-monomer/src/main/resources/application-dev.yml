@@ -1,0 +1,24 @@
+# ============================================================
+# 开发环境（本机 MySQL 3307 + Redis 6379）
+# 用法：SPRING_PROFILES_ACTIVE=dev
+# ============================================================
+
+# ---- 数据库（application.yml 中 jdbc url 的 ${MYSQL_HOST}/${MYSQL_PORT} 占位在此解析） ----
+MYSQL_HOST: ${MYSQL_HOST:127.0.0.1}
+MYSQL_PORT: ${MYSQL_PORT:3307}
+
+# ---- 文件路径 ----
+FILE_PATH: ${FILE_PATH:./data/uploadPath}
+FILE_DOMAIN: ${FILE_DOMAIN:http://127.0.0.1:9299}
+
+# ---- 对外地址 ----
+GATEWAY_URL: ${GATEWAY_URL:http://127.0.0.1:9299}
+
+# ---- 开发占位密钥（仅限本地开发库；生产必须通过环境变量注入独立强随机密钥） ----
+security:
+  config-encryption-key: ${APP_CONFIG_ENCRYPTION_KEY:dev-only-config-encryption-key-replace-in-prod}
+
+music:
+  credential-key: ${MUSIC_CREDENTIAL_KEY:dev-only-music-credential-key-replace-in-prod}
+  stream:
+    signing-key: ${MUSIC_STREAM_SIGNING_KEY:}

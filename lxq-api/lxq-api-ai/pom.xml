@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.lxq</groupId>
+        <artifactId>lxq-api</artifactId>
+        <version>1.18.0</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>lxq-api-ai</artifactId>
+
+    <description>
+        lxq-api-ai 智能问答接口模块（其他微服务经此调用 lxq-modules-ai 的大模型能力，
+        模型选择/密钥/服务商配置统一由 ai 模块的"模型配置管理"维护）
+    </description>
+
+    <dependencies>
+
+        <!-- Lxq Common Core -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-core</artifactId>
+        </dependency>
+
+    </dependencies>
+
+</project>

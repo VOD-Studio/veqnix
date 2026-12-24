@@ -1,0 +1,84 @@
+/* 五种游戏共用抽屉；宽屏普通模式仍保留并排的常驻侧栏。 */
+.match-stage .table-room__shade {
+  position: fixed; inset: 0; z-index: 490;
+  background: rgba(5, 8, 15, .52);
+  touch-action: none;
+}
+.screen-scope.match-stage[data-game] .table-room__drawer {
+  position: fixed; z-index: 500; inset: auto 16px 16px auto;
+  width: clamp(360px, 28vw, 440px);
+  height: min(720px, calc(100dvh - 80px));
+  min-height: 0; max-height: none; overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--game-surface);
+  border: 1px solid var(--game-border); border-radius: 18px;
+  box-shadow: 0 12px 40px #05080f66;
+}
+.match-stage .nms-room__side.table-room__drawer { gap: 0; }
+.match-stage .nms-room__side.table-room__drawer :is(.nms-room__chat, .nms-room__logs) {
+  background: transparent; border: 0; border-radius: 0;
+}
+.screen-scope.match-stage .match-chat-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 8px 10px; background: #ffffff08; border-bottom: 1px solid var(--game-border);
+}
+.screen-scope.match-stage .match-chat-head > button {
+  min-height: 32px; min-width: 32px; padding-inline: 7px; font-size: 13px;
+  color: var(--game-text-2); background: transparent; border: 1px solid var(--game-border);
+  border-radius: 9px; cursor: pointer;
+}
+.screen-scope.match-stage .match-chat-head > :is(strong, button[aria-pressed], button.is-on) {
+  font-size: 15px; font-weight: 600; border: none; padding-inline: 2px;
+}
+.screen-scope.match-stage .match-chat-head > :is(button[aria-pressed=true], button.is-on, button:enabled:hover) {
+  color: var(--game-accent); background: #ffda891a;
+}
+.match-stage .match-chat-head .quick-message-picker { margin-left: auto; }
+.screen-scope.match-stage :is(.game-room__chat-main, .ddz-room__chat-main, .mahjong-room__chat-main) small,
+.screen-scope.match-stage :is(.nms-room__chat-meta, .werewolf-room__msg-name, .nms-room__chat-meta :is(i, b)) {
+  color: var(--game-text-2); font-size: 12px; line-height: 16px; overflow-wrap: anywhere;
+}
+.screen-scope.match-stage .werewolf-room__msg-name i { font-style: normal; }
+.screen-scope.match-stage .werewolf-room__chat-empty,
+.screen-scope.match-stage .nms-room__log-list p { font-size: 13px; }
+.screen-scope.match-stage .wf-wolfchat__item { font-size: 14px; overflow-wrap: anywhere; }
+.screen-scope.match-stage .chat-bubble {
+  margin: 0; padding: 8px 12px; width: fit-content; max-width: 100%;
+  background: var(--game-surface-elevated); color: #f4f6fa;
+  line-height: 1.5; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.screen-scope.match-stage .chat-bubble[data-chat-side=self] { background: var(--game-mine); color: white; }
+.screen-scope.match-stage .match-composer {
+  --input-height: 40px;
+  flex: none; display: flex; align-items: center; padding: 9px 10px; gap: 7px; background: #0001;
+}
+.screen-scope.match-stage .match-composer > :is(input, textarea) {
+  height: var(--input-height); min-height: var(--input-height); min-width: 0; flex: 1; padding: 6px 10px;
+  color: var(--game-text-1); background: var(--game-shell-bg); border: 1px solid var(--game-border);
+  border-radius: 9px; resize: none; font: inherit; font-size: 14px; line-height: 24px;
+}
+.screen-scope.match-stage .match-composer > :is(input, textarea):focus { border-color: var(--game-accent); }
+.screen-scope.match-stage .match-composer > button {
+  /* 透明边缘扩充点击区域，按钮色块与 38/40px 输入框等高。 */
+  flex: none; box-sizing: border-box; height: 44px; min-height: 44px; min-width: 44px; padding: 0 14px;
+  font-weight: 600; font-size: 13.5px; border: 0 solid transparent; border-radius: 11px;
+  border-block-width: calc((44px - var(--input-height)) / 2);
+  color: var(--game-on-accent); background: var(--game-accent) padding-box; cursor: pointer;
+}
+.screen-scope.match-stage .match-composer > button:hover { background-color: var(--portal-primary-hover); }
+.screen-scope.match-stage .match-composer > button:disabled {
+  color: var(--game-text-2); background-color: #ffffff12; opacity: 1; cursor: not-allowed;
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  .screen-scope.match-stage[data-game] .table-room__drawer {
+    inset: auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;
+    width: auto; height: min(68dvh, 520px);
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .screen-scope.match-stage[data-game] .table-room__drawer {
+    inset: 8px 8px auto auto; width: min(360px, 52vw); height: calc(100dvh - 16px);
+  }
+  .screen-scope.match-stage .match-composer { --input-height: 38px; padding: 5px 7px; }
+  .screen-scope.match-stage .match-chat-head { padding: 5px 7px; gap: 4px; }
+}

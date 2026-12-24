@@ -1,0 +1,187 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+    id 'org.jetbrains.kotlin.android' version '2.2.21'
+}
+
+def props = { name ->
+    def result = new Properties()
+    def f = rootProject.file(name)
+    if (f.exists()) f.withInputStream { result.load(it) }
+    result
+}
+def local = props('local.properties')
+def qqApps = ['debug', 'release'].collectEntries { variant ->
+    def key = "${variant}.QQ_ANDROID_APP_ID"
+    def id = providers.gradleProperty(key).getOrElse(local.getProperty(key, '')).trim()
+    if (id && !(id ==~ /[0-9]{5,20}/)) throw new GradleException("Invalid ${key}")
+    [(variant): id]
+}
+def signing = props('signing.properties')
+// Debug and release use separate application registrations. No secret used by the
+// REST API belongs in either APK. Unconfigured builds have no push SDK at all.
+def push = props('push.properties')
+def channels = [
+    xiaomi: ['XIAOMI_APPID', 'XIAOMI_APPKEY'],
+    oppo: ['OPPO_APPID', 'OPPO_APPKEY', 'OPPO_APPSECRET'],
+    vivo: ['VIVO_APPID', 'VIVO_APPKEY'],
+    honor: ['HONOR_APPID']
+]
+def pushOptions = { variant ->
+    def values = [:]
+    (['JPUSH_APPKEY'] + channels.values().flatten()).each { name ->
+        def value = providers.gradleProperty("${variant}.${name}").getOrElse(push.getProperty("${variant}.${name}", '')).trim()
+        if (value) {
+            if (!(value ==~ /[a-zA-Z0-9_-]{1,160}/)) throw new GradleException("Invalid ${variant}.${name}")
+            values[name] = name.startsWith('OPPO_') && !value.startsWith('OP-') ? 'OP-' + value : value
+        }
+    }
+    if (values && !(values.JPUSH_APPKEY ==~ /[a-fA-F0-9]{24}/)) throw new GradleException("Check ${variant}.JPUSH_APPKEY")
+    channels.each { channel, fields ->
+        if (fields.any { values[it] } && !fields.every { values[it] }) throw new GradleException("Incomplete ${variant}.${channel} configuration")
+    }
+    values
+}
+def registrations = [debug: pushOptions('debug'), release: pushOptions('release')]
+def releaseUrl = providers.gradleProperty('releaseOrigin').getOrElse(local.getProperty('releaseOrigin', 'https://example.com')).trim()
+def releaseUri = URI.create(releaseUrl)
+if (releaseUri.scheme != 'https' || !releaseUri.host || !(releaseUri.host ==~ /[a-zA-Z0-9.-]+/) ||
+    releaseUri.userInfo || releaseUri.path || releaseUri.query != null || releaseUri.fragment != null ||
+    releaseUri.port == 0 || releaseUri.port > 65535 || releaseUri.rawAuthority.endsWith(':')) {
+    throw new GradleException('releaseOrigin requires a bare HTTPS origin (e.g. https://your-domain.com)')
+}
+def releaseHostPattern = '(.+\\.)?' + java.util.regex.Pattern.quote(releaseUri.host.toLowerCase())
+def debugUrl = providers.gradleProperty('testOrigin').getOrElse(local.getProperty('testOrigin', ''))
+def lab = URI.create(debugUrl ?: 'https://unconfigured.invalid')
+if (lab.scheme != 'https' || !lab.host || !(lab.host ==~ /[a-zA-Z0-9.-]+/) ||
+    lab.host.toLowerCase().replaceAll(/\.+$/, '').matches(releaseHostPattern) ||
+    lab.userInfo || lab.path || lab.query != null || lab.fragment != null ||
+    lab.port == 0 || lab.port > 65535 || lab.rawAuthority.endsWith(':')) {
+    throw new GradleException('testOrigin requires a separate bare HTTPS test origin')
+}
+def ca = providers.gradleProperty('testCa').getOrElse(local.getProperty('testCa', ''))
+def debugResources = layout.buildDirectory.dir("generated/labResources")
+def generateTrust = tasks.register("generateTestTrust") {
+    inputs.property("host", lab.host)
+    if (ca) inputs.file(rootProject.file(ca))
+    outputs.dir(debugResources)
+    doLast {
+        def dir = debugResources.get().asFile
+        def anchor = new File(dir, 'raw/lab_ca.crt')
+        def config = new File(dir, 'xml/network_security_config.xml')
+        if (ca) {
+            anchor.parentFile.mkdirs()
+            anchor.bytes = rootProject.file(ca).bytes
+        } else {
+            anchor.delete()
+        }
+        config.parentFile.mkdirs()
+        config.text = """<network-security-config>
+            <base-config cleartextTrafficPermitted="false"/>
+            ${ca ? '<domain-config><domain includeSubdomains="false">' + lab.host + '</domain><trust-anchors><certificates src="@raw/lab_ca"/></trust-anchors></domain-config>' : ''}
+        </network-security-config>"""
+    }
+}
+
+android {
+    namespace 'com.lxq.yunmenhu'
+    compileSdk 36
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'com.lxq.yunmenhu'
+        minSdk 24
+        targetSdk 35
+        versionCode 10
+        versionName '1.5.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        if (!signing.isEmpty()) {
+            production {
+                storeFile rootProject.file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            buildConfigField 'String', 'ORIGIN', '"' + debugUrl + '"'
+            manifestPlaceholders = [linkHost: lab.host]
+            resValue 'string', 'app_name', '云门户测试版'
+            if (project.hasProperty('testVersionCode')) {
+                def code = project.property('testVersionCode').toInteger()
+                androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+                    variant.outputs.each { it.versionCode.set(code) }
+                }
+            }
+        }
+        release {
+            buildConfigField 'String', 'ORIGIN', '"' + releaseUrl + '"'
+            manifestPlaceholders = [linkHost: releaseUri.host]
+            resValue 'string', 'app_name', '云门户'
+            if (!signing.isEmpty()) signingConfig signingConfigs.production
+        }
+    }
+    buildFeatures { buildConfig true }
+    registrations.each { variant, values ->
+        def sources = sourceSets.getByName(variant)
+        def qqId = qqApps[variant]
+        buildTypes.getByName(variant).buildConfigField 'String', 'QQ_ID', '"' + qqId + '"'
+        if (qqId) {
+            sources.java.srcDir('src/qq/java')
+            buildTypes.getByName(variant).manifestPlaceholders.put('qqId', qqId)
+        } else {
+            sources.java.srcDir('src/noQq/java')
+        }
+        buildTypes.getByName(variant).buildConfigField 'String', 'PUSH_KEY', '"' + (values.JPUSH_APPKEY ?: '') + '"'
+        sources.java.srcDir(values ? 'src/push/java' : 'src/localOnly/java')
+        if (values) {
+            sources.manifest.srcFile('src/push/AndroidManifest.xml')
+            buildTypes.getByName(variant).manifestPlaceholders.putAll(values + [JPUSH_CHANNEL: 'yunmenhu'])
+        }
+    }
+    sourceSets.debug.res.srcDir(debugResources)
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.configureEach { if (name == "preDebugBuild") dependsOn generateTrust }
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    if (qqApps[variant.name]) variant.sources.manifests.addStaticManifestFile('src/qq/AndroidManifest.xml')
+}
+
+dependencies {
+    qqApps.each { variant, id ->
+        if (id) {
+            def sdk = rootProject.file(providers.gradleProperty('qqSdkJar').getOrElse(local.getProperty('qqSdkJar', 'qq-sdk.jar')))
+            if (!sdk.isFile() || java.security.MessageDigest.getInstance('SHA-256').digest(sdk.bytes).encodeHex().toString() !=
+                    '61695ec6f96e03bd1af1be91c85f5f6beed3b581d295e70803e7c0dc1aff7f66') {
+                throw new GradleException('请设置 qqSdkJar 为 QQ 互联 Android 3.5.20 官方 lite.jar')
+            }
+            add("${variant}Implementation", files(sdk))
+        }
+    }
+    registrations.each { variant, values ->
+        if (values) {
+            add("${variant}Implementation", 'cn.jiguang.sdk:jpush:6.3.1') {
+                exclude group: 'cn.jiguang.sdk', module: 'jcore'
+            }
+            add("${variant}Implementation", 'cn.jiguang.sdk:jcore:5.6.0')
+            channels.each { channel, fields ->
+                if (values[fields.first()]) add("${variant}Implementation", "cn.jiguang.sdk.plugin:${channel}:6.3.1")
+            }
+        }
+    }
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test:runner:1.5.0'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+}

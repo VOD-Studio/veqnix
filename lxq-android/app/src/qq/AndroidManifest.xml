@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.tencent.mobileqq" />
+    </queries>
+    <application>
+        <activity android:name=".QqLoginActivity" android:exported="false" android:theme="@style/Theme.Portal.Translucent"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density" />
+        <activity android:name=".QqShareActivity" android:exported="false" android:theme="@style/Theme.Portal.Translucent"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density" />
+        <activity android:name="com.tencent.tauth.AuthActivity" android:exported="true"
+            android:noHistory="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tencent${qqId}" />
+            </intent-filter>
+        </activity>
+        <activity android:name="com.tencent.connect.common.AssistActivity" android:exported="false"
+            android:configChanges="orientation|keyboardHidden|screenSize"
+            android:screenOrientation="behind" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

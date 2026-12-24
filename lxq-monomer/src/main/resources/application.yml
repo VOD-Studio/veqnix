@@ -1,0 +1,417 @@
+# ============================================================
+# LXQ 单体应用主配置
+# 环境：默认 dev；可通过 SPRING_PROFILES_ACTIVE 切换 prod 或 qs。
+# 端口：9299（主 HTTP）
+# ============================================================
+server:
+  port: 9299
+  tomcat:
+    uri-encoding: UTF-8
+    accept-count: 1000
+    threads:
+      max: 800
+      min-spare: 10
+
+spring:
+  application:
+    name: lxq-monomer
+  main:
+    # 遗留代码存在字段注入形成的循环依赖，沿用 Boot 2.x 行为允许之
+    allow-circular-references: true
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  mvc:
+    servlet:
+      # 在启动阶段初始化 DispatcherServlet，避免由首个请求承担初始化。
+      load-on-startup: 1
+  task:
+    scheduling:
+      pool:
+        # 音乐账号上游刷新可在另一线程执行，避免阻塞 AI 任务续租和派发。
+        size: ${LXQ_SCHEDULER_THREADS:2}
+  # 文件上传（请求需预留 multipart 边界开销；IM 附件采用 4 MB 分片，单文件最多 500 MB）
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 110MB
+  # JSON 日期统一按东八区：@JsonFormat(pattern=…) 未写 timezone 时 Jackson 默认按 UTC 序列化，
+  # 日志管理（操作/登录日志）等时间会比北京时间少 8 小时（2026-11-08 实锤：DB 23:20 → API 15:20）
+  jackson:
+    time-zone: GMT+8
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  # ============ 邮件（email 与 resume 共用 SMTP；全部凭据由环境变量注入） ============
+  mail:
+    host: ${EMAIL_SMTP_HOST:smtp.qq.com}
+    port: ${EMAIL_SMTP_PORT:465}
+    username: ${EMAIL_SMTP_USERNAME:}
+    password: ${EMAIL_SMTP_PASSWORD:}
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: ${EMAIL_SMTP_AUTH:true}
+          ssl:
+            enable: ${EMAIL_SMTP_SSL:true}
+          timeout: 5000
+  # ============ Spring AI / Kimi（模型在 ChatModelConfig 手工构建，关闭自动装配） ============
+  ai:
+    model:
+      chat: none
+      embedding: none
+    mcp:
+      client:
+        enabled: false
+    openai:
+      api-key: ${KIMI_API_KEY_GS:EMPTY_KEY}
+      base-url: https://api.kimi.com/coding
+      chat:
+        options:
+          model: kimi-k3
+          temperature: 1
+          max_tokens: 8192
+          top_p: 0.95
+
+# ============ 单体唯一数据源（Hikari，monomer-lxq-cloud） ============
+# 2026-09-10 六库合并后全平台只有这一个库；原先按模块拆的 8 个连接池已收敛为 1 个（MonomerDataSourceConfig 以各模块旧 bean 名
+# 注册别名，各模块 @Qualifier / @Transactional(value="xxxTransactionManager") 无需改动）。
+monomer:
+  datasource:
+    jdbc-url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/monomer-lxq-cloud?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&sslMode=PREFERRED&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:change-me}
+    # 原 8 池合计最多 87 连接；单池取 40（请求线程 + AI/IM 异步 + 定时任务，REQUIRES_NEW 场景需要一个线程同时持有两个连接，留足余量）
+    maximum-pool-size: 40
+    minimum-idle: 5
+    connection-timeout: 30000
+    data-source-properties:
+      # 每个物理连接复用常见 SQL 的客户端解析结果，限制条数和 SQL 长度。
+      cachePrepStmts: true
+      prepStmtCacheSize: 128
+      prepStmtCacheSqlLimit: 2048
+
+# ============ email 模块 ============
+mail:
+  config-encryption-key: ${MAIL_CONFIG_ENCRYPTION_KEY:}
+  debug:
+    enabled: ${MAIL_DEBUG_ENABLED:false}
+    target: ${MAIL_DEBUG_TARGET:}
+
+weather:
+  hf:
+    host: ${WEATHER_HF_HOST:}
+    private-key: ${WEATHER_HF_PRIVATE_KEY:}
+    kid: ${WEATHER_HF_KID:}
+    sub: ${WEATHER_HF_SUB:}
+    realWeatherUrl: /v7/weather/now
+    selectCityCodeUrl: /geo/v2/city/lookup
+
+# ============ AI 模块 ============
+ai:
+  kimi:
+    context-window: 20
+    summary-threshold: 40
+    timeout-seconds: 120
+  sql:
+    max-rows: 100
+    query-timeout-seconds: 15
+    sensitive-columns: password,passwd,phone,mobile,id_card,idcard,bank_card,secret,token,api_key,private_key,auth_config
+    exclude-tables: qrtz_,gen_table,graph_,ip_record,resume_file
+  # 多模态附件（图片走视觉模型 / 文档抽文本注入上下文；单图 10MB 为百炼 qwen-vl 限制）
+  attachment:
+    max-count: 6
+    image-max-size: 10485760
+    file-max-size: 52428800
+    text-max-length: 24000
+  # 全局知识库（2026-11-08，管理员在后台上传制度/手册/FAQ，AI 助手经 searchKnowledge 工具检索）
+  # 向量模型不在这里配：后台「AI助手→模型配置」新增「向量模型」类型并启用即可（与文本/视觉模型一样热切换），
+  # 没有启用的向量模型 → 自动降级纯关键词检索（MySQL FULLTEXT ngram），功能不瘫。
+  knowledge:
+    # 向量缓存内存预算（MB）：超出预算的向量不再载入（检索用已载入部分 + 关键词路），并告警一次
+    cache-max-mb: 256
+    # 向量路最低余弦相似度：低于它的块视为无关，不进融合。0.3 是针对百炼 text-embedding-v4 的经验值
+    # （相关片段通常 0.4~0.7、无关 0.1~0.25），换模型后须用后台「检索测试」实测校准——
+    # 太高会让向量路形同虚设（只剩关键词），太低会把无关块混进结果
+    vector-min-score: ${AI_KNOWLEDGE_VECTOR_MIN_SCORE:0.3}
+    # 对话前置检索门控（方案 C）：本轮问题与知识库有足够词面重合才挂 searchKnowledge 工具，
+    # 不命中就不多一轮工具调用。覆盖率 = 问题关键词二元组命中 top 文档块的比例
+    gate-min-coverage: 0.4
+    gate-min-hits: 2
+    # 词面不重合的近义问法（如"怎么算赢"对"胜负条件"）门控默认看不到；打开后对每轮问题多一次
+    # embedding 调用做语义门控（约 100~300ms），仅 embedding 可用时生效
+    gate-use-embedding: false
+    gate-vector-threshold: 0.55
+  # 意图兜底（2026-11-15）：关键词（查询/写意图正则与老三域修改正则）全部未命中时，
+  # 让模型自己做一次轻量意图判断再决定挂不挂工具——只改触发层，数据边界仍在工具内服务端强制；
+  # 老三域（资料/邮件/简历）由模型把口语改写成规范句式后仍走确定性正则解析。分类失败自动按常规问答降级。
+  intent-fallback:
+    enabled: true
+    # 随分类器送入的最近历史条数：识别“张三”这类只在上一轮语境里有含义的补答
+    history-messages: 4
+    # 分类器输入的问题截断（字符）
+    max-question-chars: 500
+  # NL2SQL 只读池（单条 platform，只读账号需授予 monomer-lxq-cloud 的 SELECT 权限）
+  datasources:
+    platform:
+      label: 平台统一库（用户/字典/邮件/简历/论坛/IM）
+      url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/monomer-lxq-cloud?useUnicode=true&characterEncoding=utf8&sslMode=PREFERRED&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+      username: ${AI_READONLY_DB_USER:lxq_ai_ro}
+      password: ${AI_READONLY_DB_PASSWORD:change-me-ro}
+      primary: true
+
+# ============ resume 模块 ============
+hr:
+  ai:
+    mock: false
+    timeout-seconds: 60
+    retry-times: 3
+  mail:
+    enabled: ${HR_MAIL_ENABLED:true}
+    hr-address: ${HR_MAIL_ADDRESS:}
+  share:
+    secret: ${HR_SHARE_SECRET:}
+  offer:
+    output-dir: ./data/offers
+  upload:
+    dir: ./data/uploads
+  flow:
+    min-node-ms: 0
+
+# ============ im 模块 ============
+im:
+  push:
+    app-key: ${LXQ_JPUSH_APP_KEY:}
+    master-secret: ${LXQ_JPUSH_MASTER_SECRET:}
+    package-name: ${LXQ_JPUSH_PACKAGE_NAME:com.lxq.yunmenhu}
+  websocket:
+    allowed-origin-patterns: ${IM_ALLOWED_ORIGIN_PATTERNS:http://*,https://*}
+
+# ============ game 模块（五子棋 2026-09-14；斗地主 2026-09-15；牛马杀 2026-09-16） ============
+game:
+  websocket:
+    allowed-origin-patterns: ${GAME_ALLOWED_ORIGIN_PATTERNS:http://*,https://*}
+  # 断线判胜：对方 game WS 全端断开超过该秒数后，己方可申请判胜（服务端按 Redis 离线时间戳校验）
+  disconnect-timeout-seconds: 120
+  # 斗地主每步限时（秒）：叫分/出牌共用；超时自动不叫/过牌，首出超时自动出最小单张
+  ddz:
+    action-timeout-seconds: 30
+  # 牛马杀（2026-09-16 新增）：单步应答限时（防御/救援/投票等）与出牌阶段限时（秒）；
+  # 超时按默认处理（不响应/自动弃牌/弃权票/结束出牌），任何玩家都不会锁死游戏。
+  # 经济参数（2026-09-17 平衡性调整）：life-cost=每整圈每名员工的生活成本（存款不足则扣 1 点体力）；
+  # life-cost-to-company=其中转入公账的部分（其余视为消费离场——原 500/300 会让公账单向通胀）
+  nms:
+    action-timeout-seconds: 30
+    play-timeout-seconds: 60
+    life-cost: 300
+    life-cost-to-company: 100
+  # 红中麻将（2026-12-16 新增）：出牌与碰杠应答共用的单步限时（秒）；超时=系统代打一张最无用的牌 / 过。
+  # 规则本身（含字牌 112/136、底分、番数表、杠分）是创建房间时的 RuleConfig，按房间落 rule_json，不走全局配置。
+  mahjong:
+    action-timeout-seconds: 30
+
+# ============ music 模块（2026-10-30 起自研对接各音乐平台，不再依赖 kite） ============
+# 平台凭据（网易云 cookie 等）以 credential-key 做 AES-GCM 加密后入库 music_account；密钥只放环境变量，
+# 未配置时只能匿名浏览/播放，不能绑定平台账号。没有任何已开启平台时门户播放器/音乐页整体隐藏。
+# 新增平台 = 实现 MusicProvider 并在 providers 下打开开关（ID 前缀即平台编码，如 qq:xxx）
+music:
+  default-provider: netease
+  providers:
+    netease:
+      enabled: ${MUSIC_NETEASE_ENABLED:true}
+      # 单次上游请求超时（含 TLS 握手）。网易云对机房 IP 偶发慢速握手（实测 TLS 19s），
+      # 10s 会把慢而通的请求打成超时连环触发熔断，默认放宽到 30，可用环境变量覆盖
+      timeout-seconds: ${MUSIC_NETEASE_TIMEOUT_SECONDS:30}
+      proxy: ${MUSIC_NETEASE_PROXY:}
+  credential-key: ${MUSIC_CREDENTIAL_KEY:}
+  stream:
+    # 播放链接 HMAC 密钥（≥16 字符）；留空则每次启动随机，重启后旧链接失效、播放器自动重取
+    signing-key: ${MUSIC_STREAM_SIGNING_KEY:}
+    # 匿名（站点歌单）链接有效期
+    ttl-hours: 6
+    # 登录用户链接带其平台会员权益，有效期短，退出登录后很快作废（播放器过期自动重取）
+    user-ttl-minutes: 60
+  # 音质上限 standard/exhigh/lossless/hires（越高越耗流量与上游额度）
+  quality: ${MUSIC_QUALITY:exhigh}
+  # 平台登录态每日续期并回写新凭据
+  refresh-cron: "0 30 4 * * ?"
+
+# ============ file 模块（domain 默认指向本机 9299，生产由环境变量覆盖） ============
+file:
+  domain: ${FILE_DOMAIN:http://127.0.0.1:9299}
+  path: ${FILE_PATH:./data/uploadPath}
+  prefix: /statics
+
+minio:
+  url: ${MINIO_URL:http://127.0.0.1:9000}
+  accessKey: ${MINIO_ACCESS_KEY:}
+  secretKey: ${MINIO_SECRET_KEY:}
+  bucketName: ${MINIO_BUCKET:lxq}
+
+referer:
+  enabled: false
+  allowed-domains: localhost,127.0.0.1
+
+# ============ gen 代码生成 ============
+gen:
+  author: lxq
+  packageName: com.lxq.system
+  autoRemovePre: false
+  tablePrefix: sys_
+  allowOverwrite: false
+
+# ============ 鉴权/安全 ============
+security:
+  # 后台「站点与集成配置」敏感项 AES-256-GCM 加密主密钥（至少 16 位，仅由环境变量注入）
+  config-encryption-key: ${APP_CONFIG_ENCRYPTION_KEY:}
+  jwt:
+    # 生产环境务必通过 JWT_SECRET 注入强随机密钥；留空时仅使用进程级随机密钥（重启后旧会话失效）
+    secret: ${JWT_SECRET:}
+  captcha:
+    enabled: true   # 登录图形验证码（防暴力破解/撞库）；关闭后前端 /code 返回 captchaEnabled:false 自动隐藏
+    type: math
+  xss:
+    enabled: false
+    excludeUrls:
+      - /system/notice
+  ignore:
+    whites:
+      - /code
+      # 独立设备凭据，仅可读取当前会话的未读计数，由 ImDeviceController 逐次校验。
+      - /api/im/device/unread
+      - /auth/logout
+      - /auth/login
+      - /auth/register
+      - /auth/register/availability
+      - /auth/email/code
+      - /auth/password/reset
+      - /auth/social/providers
+      - /auth/social/*/start
+      - /auth/social/*/callback
+      - /auth/qq/callback
+      - /auth/social/session
+      - /auth/social/exchange
+      - /auth/social/app/login
+      - /auth/social/app/login/exchange
+      - /auth/social/app/qq-native
+      - /system/release/version
+      - /system/site/public
+      # 微信登录匿名链路（状态/授权地址/回调/票据/绑定；登录态的 bind-url/binding/unbind 不进白名单）
+      - /auth/wechat/status
+      - /auth/wechat/login-url
+      - /auth/wechat/callback
+      - /auth/wechat/ticket
+      - /auth/wechat/ticket-info
+      - /auth/wechat/bind
+      - /*/v2/api-docs
+      - /*/v3/api-docs
+      - /v3/api-docs/**
+      - /csrf
+      - /file/statics/**
+      # 聊天图片缩略图（按需缩放+磁盘缓存，匿名只读；缩不了时端点原样回源文件字节）
+      - /file/thumb/**
+      # 静态资源双注册的另一半（file 模块 ResourcesConfig 同时映射 /statics/** 与 /file/statics/**）
+      - /statics/**
+      - /resume/api/candidates
+      - /resume/api/flow/**
+      - /resume/api/share/**
+      - /resume/api/positions/enabled
+      - '/resume/api/positions/enabled/{id:[0-9]+}'
+      - /resume/api/positions/popular
+      # 论坛：仅匿名浏览类端点（browse 控制器只读；白名单命中即跳过 token 注入，写操作路径不得进入白名单）
+      - /forum/browse/**
+      # 云音乐：匿名站点歌单只读数据 + 签名播放跳转（身份由 HMAC 签名承载；账号/写操作端点不得进入这两个前缀）
+      - /api/music/public/**
+      - /api/music/stream/**
+
+# ============ springdoc（按模块分组，路径 /v3/api-docs/{group}） ============
+springdoc:
+  gatewayUrl: ${GATEWAY_URL:http://127.0.0.1:9299}
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+  group-configs:
+    - group: auth
+      packages-to-scan: com.lxq.auth
+    - group: system
+      packages-to-scan: com.lxq.system
+    - group: gen
+      packages-to-scan: com.lxq.gen
+    - group: job
+      packages-to-scan: com.lxq.job
+    - group: file
+      packages-to-scan: com.lxq.file
+    - group: email
+      packages-to-scan: com.lxq.cloud.module.email
+    - group: resume
+      packages-to-scan: com.lxq.cloud.module.resume
+    - group: ai
+      packages-to-scan: com.lxq.cloud.module.ai
+    - group: im
+      packages-to-scan: com.lxq.cloud.module.im
+    - group: forum
+      packages-to-scan: com.lxq.cloud.module.forum
+    - group: game
+      packages-to-scan: com.lxq.cloud.module.game
+    - group: music
+      packages-to-scan: com.lxq.cloud.module.music
+
+# ============ 监控端点（默认仅暴露健康检查与基础信息，按需通过环境变量放开） ============
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_INCLUDE:health,info}
+
+logging:
+  config: classpath:logback-monomer.xml
+  level:
+    com.lxq: info
+    org.springframework: warn
+    # Hibernate 启动的连接池摘要：对 Hikari 内部细节（driver/autocommit/isolation/pool size）
+    # 反射读取不兼容只会打 undefined/unknown（数据库版本等真实信息已正常获取），纯信息性噪音，压掉
+    org.hibernate.orm.connections.pooling: warn
+
+# ============ 微信登录（开放平台网站应用扫码；公众号网页授权预留） ============
+# appid/secret 填齐并置 enabled=true 才暴露微信入口；secret 仅后端持有，永不下发前端
+social:
+  qq:
+    enabled: ${SOCIAL_QQ_ENABLED:false}
+    client-id: ${SOCIAL_QQ_CLIENT_ID:}
+    android-client-id: ${SOCIAL_QQ_ANDROID_CLIENT_ID:}
+    web-union-enabled: ${SOCIAL_QQ_WEB_UNION_ENABLED:false}
+    union-enabled: ${SOCIAL_QQ_UNION_ENABLED:true}
+    client-secret: ${SOCIAL_QQ_CLIENT_SECRET:}
+    redirect-uri: ${SOCIAL_QQ_REDIRECT_URI:}
+    portal-origin: ${SOCIAL_QQ_PORTAL_ORIGIN:}
+    demo: ${SOCIAL_QQ_DEMO:false}
+    provider-base: ${SOCIAL_QQ_PROVIDER_BASE:}
+    authorize-url: ${SOCIAL_QQ_AUTHORIZE_URL:}
+  google:
+    enabled: ${SOCIAL_GOOGLE_ENABLED:false}
+    client-id: ${SOCIAL_GOOGLE_CLIENT_ID:}
+    client-secret: ${SOCIAL_GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${SOCIAL_GOOGLE_REDIRECT_URI:}
+    portal-origin: ${SOCIAL_GOOGLE_PORTAL_ORIGIN:}
+    proxy-url: ${SOCIAL_GOOGLE_PROXY_URL:}
+    demo: ${SOCIAL_GOOGLE_DEMO:false}
+    provider-base: ${SOCIAL_GOOGLE_PROVIDER_BASE:}
+    authorize-url: ${SOCIAL_GOOGLE_AUTHORIZE_URL:}
+
+wechat:
+  website:
+    enabled: ${WECHAT_WEBSITE_ENABLED:false}
+    appid: ${WECHAT_WEBSITE_APPID:}
+    secret: ${WECHAT_WEBSITE_SECRET:}
+  oa:
+    enabled: ${WECHAT_OA_ENABLED:false}
+    appid: ${WECHAT_OA_APPID:}
+    secret: ${WECHAT_OA_SECRET:}
+  # 微信回调的后端基址（拼接 redirect_uri）：生产示例 https://example.com/prod-api（授权回调域须与开放平台配置一致）
+  redirect-base: ${WECHAT_REDIRECT_BASE:http://127.0.0.1:9299}
+  # 回调处理完成后 302 回前端统一入口页的基址
+  portal-base: ${WECHAT_PORTAL_BASE:http://localhost}

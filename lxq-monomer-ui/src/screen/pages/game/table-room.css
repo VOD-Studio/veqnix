@@ -1,0 +1,76 @@
+/* 对战房间共用的工具栏、放大模式和聊天抽屉。 */
+.table-room {
+  width: min(100%, 2080px);
+  margin-inline: auto;
+  min-width: 0;
+  padding: 0 14px 12px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--screen-nav-height, 68px));
+  min-height: 540px;
+  transition-property: none;
+}
+.table-room.is-expanded {
+  position: fixed; z-index: 130; inset: 0; height: 100dvh; width: 100%;
+  padding: 0 6px 6px;
+}
+.table-room__head {
+  display: flex; align-items: center; gap: 12px; padding: 9px 0;
+}
+.table-room__head .room-status {
+  flex: 1; min-width: 0; min-height: 38px; border: 0; border-radius: 10px; padding-block: 3px;
+}
+.table-room__title { min-width: 0; }
+.table-room__title h1 { color: var(--screen-text-primary); font: 700 19px/1.25 var(--portal-serif,serif); }
+.table-room__title span {
+  color: var(--screen-text-secondary); display: block; font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.table-room__tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.table-room__head > button, .table-room__tools button, .table-room__close {
+  display: inline-flex; gap: 5px; justify-content: center; align-items: center;
+  border-radius: 9px; border: 1px solid var(--screen-border-color);
+  font-weight: 600; line-height: 1.4; font-size: 13px;
+  color: var(--screen-text-secondary); background: var(--screen-bg-card);
+  min-height: 36px; padding: 0 12px; cursor: pointer;
+}
+.table-room__tools button.is-danger { color: var(--screen-color-danger); }
+.table-room__tools button.is-primary { background: var(--screen-color-cinnabar); color: var(--screen-text-on-primary); }
+.table-room__head button:enabled:hover, .table-room__tools button[aria-pressed=true] {
+  border-color: var(--screen-color-cinnabar); color: var(--screen-color-cinnabar);
+  background: var(--screen-color-cinnabar-soft);
+}
+.table-room button:disabled { cursor: default; }
+.table-room__body {
+  display: grid; flex: 1; min-height: 0; gap: 12px;
+  grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr);
+}
+.table-room__body.has-chat { grid-template-columns: minmax(0,1fr) clamp(298px,22vw,362px); }
+:global(body:has(.table-room.is-running) .floating-ai-orb) { display: none; }
+:global(body:has(.table-room.is-expanded)) { overflow: hidden; }
+@media (max-width: 850px) {
+  .table-room { padding: 0 5px 6px; min-height: 480px; }
+  .table-room__head { flex-wrap: wrap; padding: 6px 1px; gap: 5px; }
+  .table-room__head .room-status { flex-basis: 100%; order: 3; min-height: 30px; font-size: 11px; }
+  .table-room__head :deep(.room-status__action) { font-size: 13px; }
+  .table-room__title { flex: 1; }
+  .table-room__title h1 { font-size: 16px; }
+  .table-room__head > button, .table-room__tools button { padding: 0 7px; font-size: 12px; }
+  .table-room__tools { gap: 4px; }
+}
+@media (max-width: 380px) {
+  .table-room__title span { display: none; }
+  .table-room__head > button, .table-room__tools button { padding: 0 5px; }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .table-room.is-running {
+    position: fixed; inset: 0; height: 100dvh; min-height: 0; z-index: 130;
+    width: 100%; padding: 0 4px 4px;
+  }
+  .table-room__head { flex-wrap: nowrap; gap: 6px; padding: 4px 0; }
+  .table-room__head > button, .table-room__tools button { min-height: 32px; padding: 0 7px; }
+  .table-room__title { flex: none; }
+  .table-room__title span, .table-room:not(.is-expanded) .table-room__tools .expand-button { display: none; }
+  .table-room__head .room-status { order: initial; flex: 1; min-height: 30px; font-size: 11px; }
+  .table-room__head :deep(.room-status__action) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+}

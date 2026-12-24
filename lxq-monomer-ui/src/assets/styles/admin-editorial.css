@@ -1,0 +1,773 @@
+/* The route root also scopes Element Plus overlays appended to body. */
+html.admin-editorial-shell {
+  --admin-bg: var(--portal-bg);
+  --admin-surface: var(--portal-surface);
+  --admin-overlay: color-mix(in srgb, var(--portal-surface) 84%, var(--portal-soft));
+  --admin-header: var(--portal-soft);
+  --admin-hover: color-mix(in srgb, var(--admin-header) 65%, var(--admin-surface));
+  --admin-striped: color-mix(in srgb, var(--admin-header) 32%, var(--admin-surface));
+  --admin-selected: var(--portal-accent-soft);
+  --admin-border: var(--portal-border);
+  --admin-control-border: var(--portal-control-border);
+  --admin-divider: var(--portal-hairline);
+  --admin-text: var(--portal-text);
+  --admin-muted: var(--portal-muted);
+  --admin-accent: var(--portal-accent);
+  --admin-action: var(--portal-primary);
+  --admin-action-hover: var(--portal-primary-hover);
+  --admin-on-color: var(--portal-on-primary);
+  --admin-sans: var(--portal-sans);
+  --admin-mono: var(--portal-mono);
+  --admin-scrim: color-mix(in srgb, var(--portal-text) 12%, #000);
+  --admin-shadow: 0 9px 24px color-mix(in srgb, var(--admin-scrim) 17%, transparent);
+
+  --el-color-primary: var(--admin-accent);
+  --el-color-primary-light-2: color-mix(in srgb, var(--admin-accent) 80%, var(--admin-surface));
+  --el-color-primary-light-3: color-mix(in srgb, var(--admin-accent) 72%, var(--admin-surface));
+  --el-color-primary-light-4: color-mix(in srgb, var(--admin-accent) 60%, var(--admin-surface));
+  --el-color-primary-light-5: color-mix(in srgb, var(--admin-accent) 50%, var(--admin-surface));
+  --el-color-primary-light-6: color-mix(in srgb, var(--admin-accent) 40%, var(--admin-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--admin-accent) 32%, var(--admin-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--admin-accent) 22%, var(--admin-surface));
+  --el-color-primary-light-9: var(--admin-selected);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--admin-accent) 83%, var(--admin-text));
+
+  --el-color-success: var(--portal-success);
+  --el-color-success-light-3: color-mix(in srgb, var(--el-color-success) 70%, var(--admin-surface));
+  --el-color-success-light-5: color-mix(in srgb, var(--el-color-success) 50%, var(--admin-surface));
+  --el-color-success-light-7: color-mix(in srgb, var(--el-color-success) 30%, var(--admin-surface));
+  --el-color-success-light-8: color-mix(in srgb, var(--el-color-success) 22%, var(--admin-surface));
+  --el-color-success-light-9: color-mix(in srgb, var(--el-color-success) 12%, var(--admin-surface));
+  --el-color-success-dark-2: color-mix(in srgb, var(--el-color-success) 83%, var(--admin-text));
+
+  --el-color-warning: var(--portal-warning);
+  --el-color-warning-light-3: color-mix(in srgb, var(--el-color-warning) 70%, var(--admin-surface));
+  --el-color-warning-light-5: color-mix(in srgb, var(--el-color-warning) 50%, var(--admin-surface));
+  --el-color-warning-light-7: color-mix(in srgb, var(--el-color-warning) 30%, var(--admin-surface));
+  --el-color-warning-light-8: color-mix(in srgb, var(--el-color-warning) 22%, var(--admin-surface));
+  --el-color-warning-light-9: color-mix(in srgb, var(--el-color-warning) 12%, var(--admin-surface));
+  --el-color-warning-dark-2: color-mix(in srgb, var(--el-color-warning) 83%, var(--admin-text));
+
+  --el-color-danger: var(--portal-danger);
+  --el-color-danger-light-3: color-mix(in srgb, var(--el-color-danger) 70%, var(--admin-surface));
+  --el-color-danger-light-5: color-mix(in srgb, var(--el-color-danger) 50%, var(--admin-surface));
+  --el-color-danger-light-7: color-mix(in srgb, var(--el-color-danger) 30%, var(--admin-surface));
+  --el-color-danger-light-8: color-mix(in srgb, var(--el-color-danger) 22%, var(--admin-surface));
+  --el-color-danger-light-9: color-mix(in srgb, var(--el-color-danger) 12%, var(--admin-surface));
+  --el-color-danger-dark-2: color-mix(in srgb, var(--el-color-danger) 83%, var(--admin-text));
+  --el-color-error: var(--el-color-danger);
+  --el-color-error-light-3: var(--el-color-danger-light-3);
+  --el-color-error-light-5: var(--el-color-danger-light-5);
+  --el-color-error-light-7: var(--el-color-danger-light-7);
+  --el-color-error-light-8: var(--el-color-danger-light-8);
+  --el-color-error-light-9: var(--el-color-danger-light-9);
+  --el-color-error-dark-2: var(--el-color-danger-dark-2);
+
+  --el-color-info: var(--portal-info);
+  --el-color-info-light-3: color-mix(in srgb, var(--el-color-info) 70%, var(--admin-surface));
+  --el-color-info-light-5: color-mix(in srgb, var(--el-color-info) 50%, var(--admin-surface));
+  --el-color-info-light-7: color-mix(in srgb, var(--el-color-info) 30%, var(--admin-surface));
+  --el-color-info-light-8: color-mix(in srgb, var(--el-color-info) 22%, var(--admin-surface));
+  --el-color-info-light-9: color-mix(in srgb, var(--el-color-info) 12%, var(--admin-surface));
+  --el-color-info-dark-2: color-mix(in srgb, var(--el-color-info) 83%, var(--admin-text));
+
+  --el-bg-color: var(--admin-surface);
+  --el-bg-color-page: var(--admin-bg);
+  --el-bg-color-overlay: var(--admin-overlay);
+  --el-fill-color-blank: var(--admin-surface);
+  --el-fill-color-extra-light: var(--admin-striped);
+  --el-fill-color-lighter: var(--admin-striped);
+  --el-fill-color-light: var(--admin-hover);
+  --el-fill-color: var(--admin-header);
+  --el-fill-color-dark: var(--admin-selected);
+  --el-fill-color-darker: color-mix(in srgb, var(--admin-accent) 24%, var(--admin-header));
+  --el-text-color-primary: var(--admin-text);
+  --el-text-color-regular: var(--admin-text);
+  --el-text-color-secondary: var(--admin-muted);
+  --el-text-color-placeholder: var(--portal-placeholder);
+  --el-text-color-disabled: color-mix(in srgb, var(--admin-muted) 70%, var(--admin-surface));
+  --el-border-color: var(--admin-control-border);
+  --el-border-color-light: var(--admin-divider);
+  --el-border-color-lighter: var(--admin-divider);
+  --el-border-color-extra-light: var(--admin-divider);
+  --el-border-color-dark: color-mix(in srgb, var(--admin-border) 76%, var(--admin-muted));
+  --el-border-color-darker: color-mix(in srgb, var(--admin-border) 60%, var(--admin-muted));
+  --el-border-color-hover: var(--admin-control-border);
+  --el-disabled-bg-color: var(--admin-striped);
+  --el-disabled-text-color: var(--el-text-color-disabled);
+  --el-disabled-border-color: var(--admin-divider);
+  --el-box-shadow: var(--admin-shadow);
+  --el-box-shadow-light: var(--admin-shadow);
+  --el-box-shadow-lighter: 0 2px 6px color-mix(in srgb, var(--admin-scrim) 9%, transparent);
+  --el-box-shadow-dark: var(--admin-shadow);
+  --el-mask-color: color-mix(in srgb, var(--admin-surface) 86%, transparent);
+  --el-mask-color-extra-light: color-mix(in srgb, var(--admin-surface) 60%, transparent);
+  --el-overlay-color: color-mix(in srgb, var(--admin-scrim) 72%, transparent);
+  --el-overlay-color-light: color-mix(in srgb, var(--admin-scrim) 60%, transparent);
+  --el-overlay-color-lighter: color-mix(in srgb, var(--admin-scrim) 48%, transparent);
+  --el-border-radius-base: 7px;
+  --el-border-radius-small: 5px;
+  --el-font-family: var(--admin-sans);
+  --el-scrollbar-bg-color: var(--admin-muted);
+  --el-scrollbar-hover-bg-color: var(--admin-accent);
+
+  --admin-sidebar-bg: var(--admin-surface);
+  --navbar-bg: var(--admin-surface);
+  --navbar-text: var(--admin-text);
+  --navbar-hover-bg: var(--admin-hover);
+  --tags-bg: var(--admin-surface);
+  --tags-item-bg: var(--admin-surface);
+  --tags-item-text: var(--admin-muted);
+  --tags-item-border: var(--admin-divider);
+  --tags-close-hover: var(--admin-header);
+  --tags-card-active-bg: var(--admin-selected);
+  --tags-card-active-border: var(--admin-border);
+  --tags-card-active-text: var(--admin-accent);
+  --bg-color: var(--admin-bg);
+  --bg-color-dark: var(--admin-bg);
+
+  --dict-drawer-title-color: var(--admin-text);
+  --dict-drawer-subtext-color: var(--admin-muted);
+  --dict-drawer-card-bg: var(--admin-surface);
+  --dict-drawer-border-color: var(--admin-border);
+  --dict-drawer-cell-divider: var(--admin-divider);
+  --notice-title-color: var(--admin-text);
+  --notice-meta-color: var(--admin-muted);
+  --notice-meta-icon-color: var(--admin-muted);
+  --notice-border-color: var(--admin-divider);
+  --notice-body-bg: var(--admin-surface);
+  --notice-body-shadow: none;
+  --notice-content-color: var(--admin-text);
+  --notice-drawer-body-bg: var(--admin-overlay);
+  --notice-divider-gradient: linear-gradient(to right, transparent, var(--admin-divider), transparent);
+  --notice-divider-dot-color: var(--admin-border);
+  --notice-blockquote-bg: var(--admin-striped);
+  --notice-blockquote-border: var(--admin-border);
+  --notice-table-border: var(--admin-divider);
+  --notice-table-header-bg: var(--admin-header);
+  --notice-tag-notify-bg: var(--el-color-warning-light-9);
+  --notice-tag-notify-color: var(--el-color-warning);
+  --notice-tag-announce-bg: var(--el-color-success-light-9);
+  --notice-tag-announce-color: var(--el-color-success);
+  scrollbar-color: var(--admin-border) transparent;
+}
+
+html.admin-editorial-shell body,
+.admin-editorial {
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--admin-sans);
+}
+
+html.admin-editorial-shell #nprogress .bar {
+  background: var(--admin-accent);
+}
+
+html.admin-editorial-shell #nprogress .peg {
+  box-shadow: none;
+}
+
+.admin-editorial .sidebar-container {
+  background: var(--admin-sidebar-bg);
+  border-inline-end: 1px solid var(--admin-divider);
+}
+
+.admin-editorial .sidebar-logo-container {
+  background-color: var(--admin-sidebar-bg);
+  border-block-end: 1px solid var(--admin-divider);
+}
+
+.admin-editorial .sidebar-title {
+  color: var(--admin-text);
+  font-weight: 650;
+}
+
+.admin-editorial :is(.navbar, .tags-view-container) {
+  border-block-end: 1px solid var(--admin-divider);
+  box-shadow: none;
+}
+
+.admin-editorial .app-main {
+  background-color: var(--admin-bg);
+  background-image: var(--portal-paper-texture);
+}
+
+html.admin-editorial-shell {
+  --admin-panel-shadow: 0 1px 2px color-mix(in srgb, var(--admin-scrim) 14%, transparent);
+  --admin-rail: #292a24;
+  --admin-rail-active: #43453d;
+  --admin-rail-text: #d6d7cc;
+  --admin-rail-marker: #dda493;
+}
+
+html.admin-workbench-shell:not([data-portal-theme='tech'], [data-portal-theme='porcelain']):not([data-resolved-appearance='dark']) {
+  --admin-bg: #eeeee9;
+  --admin-surface: #fafaf7;
+  --admin-header: #ecece6;
+  --admin-border: #d8d8d0;
+  --admin-divider: #e0e0d8;
+}
+
+html.admin-workbench-shell[data-portal-theme='tech'] {
+  --admin-bg: #0a1621;
+  --admin-surface: #102332;
+  --admin-rail: #08121a;
+  --admin-rail-active: #183543;
+  --admin-rail-text: #b8d6df;
+  --admin-rail-marker: var(--admin-accent);
+}
+
+.admin-editorial {
+  --admin-workspace-gutter: clamp(16px, 1.35vw, 26px);
+}
+
+.admin-editorial.admin-workbench {
+  --admin-nav-inset: 14px;
+  --admin-nav-gap: 8px;
+  --admin-rail-width: 64px;
+  --admin-directory-width: clamp(172px, 14vw, 236px);
+  --admin-nav-width: calc(var(--admin-nav-inset) + var(--admin-rail-width));
+}
+
+.admin-editorial.admin-workbench.openSidebar:has(.workspace-directory__section) {
+  --admin-nav-width: calc(var(--admin-nav-inset) + var(--admin-rail-width) + var(--admin-nav-gap) + var(--admin-directory-width));
+}
+
+.admin-workbench:not(:has(.workspace-directory__section)) #admin-show-directory { display: none; }
+
+#app .admin-editorial.admin-workbench > .main-container {
+  margin-left: var(--admin-nav-width);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: none;
+}
+
+#app .admin-editorial.admin-workbench-fixed > .main-container {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.admin-workbench > .main-container > .workspace-header {
+  position: relative;
+  z-index: 9;
+  flex: none;
+}
+
+.admin-workbench .workspace-header .tags-view-container {
+  width: auto;
+  margin-inline: var(--admin-workspace-gutter);
+}
+
+.admin-workbench > .main-container > .app-main {
+  min-height: 0;
+  background: transparent;
+}
+
+.admin-workbench.admin-workbench-fixed > .main-container > .app-main {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.admin-workbench-page > .main-container {
+  background: var(--admin-surface);
+}
+
+.admin-workbench-page .navbar.workspace-toolbar { height: 62px; }
+
+.admin-workbench-page .page-shell {
+  --page-shell-gutter: var(--admin-workspace-gutter);
+}
+
+.admin-workbench-page .page-shell__header { background: var(--admin-surface); }
+
+.admin-workbench-page .page-shell__title {
+  font-size: clamp(19px, 1.8vw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.admin-workbench-page .app-container { padding-inline: var(--admin-workspace-gutter); }
+
+/* Element Plus gutters only space columns horizontally when cards wrap. */
+.app-container > .el-row.admin-panel-row { row-gap: 16px; }
+
+@media (min-width: 768px) {
+  #app .admin-editorial.admin-workbench-page > .main-container {
+    margin: var(--admin-nav-inset) var(--admin-nav-inset) var(--admin-nav-inset) calc(var(--admin-nav-width) + 10px);
+    border: 1px solid var(--admin-divider);
+    border-radius: 16px;
+    box-shadow: var(--admin-panel-shadow);
+  }
+
+  #app .admin-editorial.admin-workbench-fixed.admin-workbench-page > .main-container {
+    height: calc(100dvh - 2 * var(--admin-nav-inset));
+    min-height: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-editorial { --admin-workspace-gutter: 12px; }
+  #app .admin-editorial.admin-workbench > .main-container { margin-left: 0; }
+  .admin-workbench.admin-workbench-fixed { display: flex; flex-direction: column; height: 100dvh; }
+  .admin-workbench.admin-workbench-fixed::after { display: none; }
+  #app .admin-editorial.admin-workbench-fixed > .main-container { flex: 1; min-height: 0; height: auto; }
+}
+
+html.admin-editorial-shell .el-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--admin-muted);
+  --el-menu-active-color: var(--admin-accent);
+  --el-menu-hover-text-color: var(--admin-text);
+  --el-menu-hover-bg-color: var(--admin-hover);
+  --el-menu-border-color: var(--admin-divider);
+}
+
+html.admin-editorial-shell .el-menu--popup {
+  --el-menu-bg-color: var(--admin-overlay);
+  border: 1px solid var(--admin-divider);
+}
+
+html.admin-editorial-shell :is(.admin-sliding-menu, .el-menu--popup[data-sliding-highlight]) {
+  --sliding-highlight-background: var(--admin-hover);
+  --sliding-highlight-radius: var(--el-border-radius-base);
+  --sliding-selected-background: var(--admin-selected);
+  --sliding-selected-radius: var(--el-border-radius-base);
+}
+
+html.admin-editorial-shell .admin-sliding-menu.el-menu--collapse {
+  --sliding-highlight-radius: 0px;
+  --sliding-selected-radius: 0px;
+}
+
+html.admin-editorial-shell .admin-sliding-menu[data-sliding-highlight],
+html.admin-editorial-shell .admin-sliding-menu[data-sliding-highlight] .el-menu--inline {
+  --el-menu-hover-bg-color: transparent;
+}
+
+html.admin-editorial-shell .el-menu--popup[data-sliding-highlight] :is(.el-menu-item, .el-sub-menu__title) {
+  background-color: transparent;
+}
+
+html.admin-editorial-shell .admin-sliding-dropdown {
+  --sliding-highlight-background: var(--admin-hover);
+  --sliding-highlight-radius: var(--el-border-radius-base);
+}
+
+html.admin-editorial-shell .admin-sliding-dropdown[data-sliding-highlight] .el-dropdown-menu__item:is(:hover, :focus) {
+  background-color: transparent;
+}
+
+html.admin-editorial-shell .el-select-dropdown__list[data-sliding-highlight] {
+  --sliding-highlight-background: var(--admin-hover);
+}
+
+html.admin-editorial-shell .el-select-dropdown__list[data-sliding-highlight] .el-select-dropdown__item.is-hovering {
+  background-color: transparent;
+}
+
+html.admin-editorial-shell .admin-sliding-card-list {
+  --sliding-highlight-background: var(--admin-selected);
+  --sliding-highlight-radius: 14px;
+}
+
+html.admin-editorial-shell .admin-sliding-card-list[data-sliding-highlight] .user-card {
+  background: color-mix(in srgb, var(--admin-surface) 54%, transparent);
+}
+
+html.admin-editorial-shell .el-menu-item.is-active {
+  background-color: var(--admin-selected);
+}
+
+html.admin-editorial-shell :is(.admin-sliding-menu, .el-menu--popup)[data-sliding-selected] .el-menu-item.is-active {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+html.admin-editorial-shell :is(.sidebar-container, .admin-sidebar-popper) :is(.admin-sliding-menu, .el-menu--popup)[data-sliding-selected] {
+  --sliding-selected-shadow: inset 2px 0 var(--admin-accent);
+}
+
+html.admin-editorial-shell .el-sub-menu.is-active > .el-sub-menu__title {
+  color: var(--admin-accent);
+}
+
+.admin-editorial.openSidebar .sidebar-container :is(.el-menu-item, .el-sub-menu__title) {
+  border-radius: var(--el-border-radius-base);
+}
+
+html.admin-editorial-shell .el-card {
+  --el-card-bg-color: var(--admin-surface);
+  --el-card-border-color: var(--admin-divider);
+  --el-card-border-radius: 9px;
+  box-shadow: none;
+}
+
+html.admin-editorial-shell .el-table {
+  --el-table-bg-color: var(--admin-surface);
+  --el-table-tr-bg-color: var(--admin-surface);
+  --el-table-expanded-cell-bg-color: var(--admin-surface);
+  --el-table-header-bg-color: var(--admin-header);
+  --el-table-header-text-color: var(--admin-text);
+  --el-table-text-color: var(--admin-text);
+  --el-table-border-color: var(--admin-divider);
+  --el-table-row-hover-bg-color: var(--admin-hover);
+  --el-table-current-row-bg-color: var(--admin-selected);
+  --el-table-fixed-box-shadow: var(--el-box-shadow-lighter);
+  --el-table-fixed-left-column: inset -1px 0 var(--admin-divider);
+  --el-table-fixed-right-column: inset 1px 0 var(--admin-divider);
+  border-radius: var(--el-border-radius-base);
+}
+
+html.admin-editorial-shell .el-table__fixed-right-patch {
+  background-color: var(--el-table-header-bg-color);
+}
+
+html.admin-editorial-shell .el-table .el-table__body td.el-table__cell {
+  transition: background-color var(--motion-duration-120ms) var(--motion-ease-standard);
+}
+
+html.admin-editorial-shell .admin-sliding-table {
+  --el-table-tr-bg-color: transparent;
+  --el-table-row-hover-bg-color: transparent;
+  --sliding-highlight-background: var(--admin-hover);
+}
+
+html.admin-editorial-shell .admin-sliding-table .el-table__body .current-row > td.el-table__cell {
+  --el-table-row-hover-bg-color: var(--el-table-current-row-bg-color);
+}
+
+html.admin-editorial-shell .el-table .admin-table-row--selected > td.el-table__cell {
+  --el-table-tr-bg-color: var(--admin-selected);
+  background-color: var(--admin-selected);
+}
+
+html.admin-editorial-shell .el-table .admin-table-row--selected > td.el-table__cell:first-child {
+  box-shadow: inset 2px 0 var(--admin-accent);
+}
+
+html.admin-editorial-shell .el-table .el-scrollbar__wrap { scroll-behavior: auto; }
+
+@media (max-width: 991px) {
+  .admin-editorial .app-main .el-form--inline .el-form-item {
+    margin-right: 0;
+  }
+}
+
+html.admin-editorial-shell .el-table :is(button, a):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: -2px;
+}
+
+html.admin-editorial-shell .el-table .el-checkbox:has(.el-checkbox__original:focus-visible) .el-checkbox__inner {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+html.admin-editorial-shell .el-tree {
+  --el-tree-node-hover-bg-color: var(--admin-hover);
+  --el-tree-text-color: var(--admin-text);
+  --el-tree-expand-icon-color: var(--admin-muted);
+}
+
+html.admin-editorial-shell .admin-sliding-tree[data-sliding-highlight] {
+  --el-tree-node-hover-bg-color: transparent;
+  --sliding-highlight-background: var(--admin-hover);
+  --sliding-highlight-radius: 4px;
+  --sliding-selected-background: var(--el-color-primary-light-9);
+  --sliding-selected-radius: 4px;
+}
+
+html.admin-editorial-shell .el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content,
+html.admin-editorial-shell .el-tree-select__popper .el-tree-node.is-current > .el-tree-node__content {
+  background-color: var(--admin-selected);
+  color: var(--admin-accent);
+}
+
+html.admin-editorial-shell .el-pagination {
+  --el-pagination-border-radius: var(--el-border-radius-small);
+  --el-pagination-button-bg-color: var(--admin-header);
+  --el-pagination-button-disabled-bg-color: var(--el-disabled-bg-color);
+}
+
+html.admin-editorial-shell .el-pagination.is-background .el-pager li.is-active {
+  color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-button--primary { --admin-button-color: var(--admin-action); }
+html.admin-editorial-shell .el-button--success { --admin-button-color: var(--el-color-success); }
+html.admin-editorial-shell .el-button--warning { --admin-button-color: var(--el-color-warning); }
+html.admin-editorial-shell .el-button--danger { --admin-button-color: var(--el-color-danger); }
+html.admin-editorial-shell .el-button--info { --admin-button-color: var(--el-color-info); }
+
+html.admin-editorial-shell .el-button:is(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info):not(.is-text, .is-link) {
+  --el-button-hover-text-color: var(--admin-on-color);
+  --el-button-active-text-color: var(--admin-on-color);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--admin-button-color) 87%, var(--admin-surface));
+  --el-button-hover-border-color: var(--el-button-hover-bg-color);
+  --el-button-active-bg-color: color-mix(in srgb, var(--admin-button-color) 87%, var(--admin-text));
+  --el-button-active-border-color: var(--el-button-active-bg-color);
+  --el-button-disabled-text-color: var(--el-disabled-text-color);
+  --el-button-disabled-bg-color: var(--el-disabled-bg-color);
+  --el-button-disabled-border-color: var(--el-disabled-border-color);
+}
+
+html.admin-editorial-shell .el-button:is(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info):not(.is-plain, .is-text, .is-link) {
+  --el-button-bg-color: var(--admin-button-color);
+  --el-button-border-color: var(--admin-button-color);
+  --el-button-text-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-button--primary:not(.is-plain, .is-text, .is-link) {
+  --el-button-hover-bg-color: var(--admin-action-hover);
+}
+
+html.admin-editorial-shell .el-checkbox {
+  --el-checkbox-checked-icon-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-checkbox-button {
+  --el-checkbox-button-checked-text-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-radio {
+  --el-radio-input-border-color-hover: var(--admin-accent);
+}
+
+html.admin-editorial-shell .el-radio-button .el-radio-button__inner {
+  --el-radio-button-checked-text-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-radio-group[data-sliding-selected] {
+  --sliding-highlight-background: var(--admin-hover);
+  --sliding-highlight-radius: var(--el-border-radius-base);
+  --sliding-selected-background: var(--admin-selected);
+  --sliding-selected-radius: var(--el-border-radius-base);
+}
+
+html.admin-editorial-shell .el-radio-group[data-sliding-selected] .el-radio-button:not(.is-disabled) > .el-radio-button__inner {
+  background-color: color-mix(in srgb, var(--el-button-bg-color, var(--el-fill-color-blank)) 45%, transparent);
+}
+
+html.admin-editorial-shell .el-radio-group[data-sliding-selected] .el-radio-button.is-active:not(.is-disabled) > .el-radio-button__inner {
+  color: var(--admin-accent);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+html.admin-editorial-shell .el-radio__input.is-checked .el-radio__inner::after {
+  background-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-tag.el-tag--dark {
+  --el-tag-text-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-switch.is-checked .el-switch__action {
+  background-color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell :is(.el-badge__content, .el-progress-bar__innerText, .el-alert.is-dark) {
+  color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell :is(.el-input, .el-input-number, .el-select, .el-textarea) {
+  --el-input-focus-border-color: var(--admin-accent);
+  --el-select-input-focus-border-color: var(--admin-accent);
+}
+
+html.admin-editorial-shell :is(.el-date-table, .el-month-table, .el-year-table)
+  td:is(.current:not(.disabled), .start-date, .end-date, .selected) .el-date-table-cell__text {
+  color: var(--admin-on-color);
+}
+
+html.admin-editorial-shell .el-date-table td.in-range .el-date-table-cell {
+  background-color: var(--admin-selected);
+}
+
+html.admin-editorial-shell .el-empty {
+  --el-empty-fill-color-0: var(--admin-surface);
+  --el-empty-fill-color-1: var(--admin-overlay);
+  --el-empty-fill-color-2: var(--admin-striped);
+  --el-empty-fill-color-3: var(--admin-striped);
+  --el-empty-fill-color-4: var(--admin-hover);
+  --el-empty-fill-color-5: var(--admin-header);
+  --el-empty-fill-color-6: var(--admin-header);
+  --el-empty-fill-color-7: var(--admin-divider);
+  --el-empty-fill-color-8: var(--admin-border);
+  --el-empty-fill-color-9: var(--admin-border);
+}
+
+html.admin-editorial-shell :is(.el-dialog, .el-drawer, .el-message-box) {
+  --el-dialog-bg-color: var(--admin-overlay);
+  --el-drawer-bg-color: var(--admin-overlay);
+  background-color: var(--admin-overlay);
+  border: 1px solid var(--admin-divider);
+}
+
+html.admin-editorial-shell :is(.dialog-fade-enter-active, .dialog-fade-leave-active) {
+  --el-transition-duration: var(--admin-nav-float-duration);
+}
+
+html.admin-editorial-shell .dialog-fade-enter-active .el-overlay-dialog {
+  --admin-dialog-rise: 6px;
+  animation-name: admin-dialog-enter;
+  animation-timing-function: var(--motion-ease);
+}
+
+html.admin-editorial-shell[data-portal-theme='tech'] .dialog-fade-enter-active .el-overlay-dialog {
+  --admin-dialog-rise: 4px;
+}
+
+html.admin-editorial-shell .dialog-fade-leave-active .el-overlay-dialog {
+  animation-name: admin-dialog-leave;
+  animation-timing-function: var(--motion-ease-out);
+}
+
+@keyframes admin-dialog-enter {
+  from { opacity: 0; translate: 0 var(--admin-dialog-rise); }
+}
+
+@keyframes admin-dialog-leave {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.admin-editorial-shell .dialog-fade-enter-active .el-overlay-dialog,
+  html.admin-editorial-shell[data-portal-theme='tech'] .dialog-fade-enter-active .el-overlay-dialog {
+    --admin-dialog-rise: 0px;
+  }
+
+  html.admin-editorial-shell :is(.el-drawer-fade-enter-from, .el-drawer-fade-leave-to) .el-drawer {
+    transform: none;
+  }
+}
+
+html.admin-editorial-shell :is(.el-dialog__header, .el-drawer__header, .el-message-box__header) {
+  border-block-end: 1px solid var(--admin-divider);
+}
+
+html.admin-editorial-shell :is(.el-dialog__footer, .el-drawer__footer, .el-message-box__btns) {
+  border-block-start: 1px solid var(--admin-divider);
+}
+
+html.admin-editorial-shell .el-popper.is-dark {
+  --el-popover-bg-color: var(--admin-overlay);
+  --el-popover-border-color: var(--admin-border);
+  --el-popover-title-text-color: var(--admin-text);
+  color: var(--admin-text);
+  background: var(--admin-overlay);
+  border-color: var(--admin-border);
+}
+
+html.admin-editorial-shell .el-popper.is-dark .el-popper__arrow::before {
+  background: var(--admin-overlay);
+  border-color: var(--admin-border);
+}
+
+html.admin-editorial-shell {
+  --admin-nav-float-offset: 6px;
+  --admin-nav-float-duration: var(--motion-duration-280ms);
+  --admin-drawer-duration: var(--motion-duration-300ms);
+}
+
+html.admin-editorial-shell[data-portal-theme='tech'] {
+  --admin-nav-float-offset: 4px;
+  --admin-nav-float-duration: var(--motion-duration-240ms);
+  --admin-drawer-duration: var(--motion-duration-280ms);
+}
+
+html.admin-editorial-shell .el-popper.admin-sidebar-popper {
+  --admin-sidebar-popover-x: 0px;
+  --admin-sidebar-popover-y: 0px;
+}
+
+html.admin-editorial-shell .admin-sidebar-popper[data-popper-placement^='right'] {
+  --admin-sidebar-popover-x: calc(-1 * var(--admin-nav-float-offset));
+}
+
+html.admin-editorial-shell .admin-sidebar-popper[data-popper-placement^='left'] {
+  --admin-sidebar-popover-x: var(--admin-nav-float-offset);
+}
+
+html.admin-editorial-shell .admin-sidebar-popper[data-popper-placement^='bottom'] {
+  --admin-sidebar-popover-y: calc(-1 * var(--admin-nav-float-offset));
+}
+
+html.admin-editorial-shell .admin-sidebar-popper[data-popper-placement^='top'] {
+  --admin-sidebar-popover-y: var(--admin-nav-float-offset);
+}
+
+html.admin-editorial-shell .el-popper.admin-sidebar-popper:is(.el-zoom-in-left-enter-active, .el-zoom-in-left-leave-active) {
+  transition: opacity var(--admin-nav-float-duration) var(--motion-ease),
+              translate var(--admin-nav-float-duration) var(--motion-ease);
+  transform: none;
+}
+
+html.admin-editorial-shell .el-popper.admin-sidebar-popper:is(.el-zoom-in-left-enter-from, .el-zoom-in-left-leave-to) {
+  translate: var(--admin-sidebar-popover-x) var(--admin-sidebar-popover-y);
+}
+
+html.admin-editorial-shell :is(.notice-popover, .admin-account-popper):is(.el-fade-in-linear-enter-active, .el-fade-in-linear-leave-active, .el-zoom-in-top-enter-active, .el-zoom-in-top-leave-active) {
+  transform: none;
+  transition: opacity var(--admin-nav-float-duration) var(--motion-ease);
+}
+
+html.admin-editorial-shell .el-popper.notice-popover {
+  max-width: calc(100vw - 20px);
+  padding: 0;
+}
+
+html.admin-editorial-shell :is(.el-drawer-fade-enter-active, .el-drawer-fade-leave-active) {
+  --el-transition-duration: var(--admin-drawer-duration);
+}
+
+html.admin-editorial-shell :is(.admin-sidebar-popper, .navbar, .el-menu--popup[data-sliding-highlight])
+  :is(a, button, [role='menuitem']):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: -3px;
+}
+
+html.admin-editorial-shell :is(.sidebar-container, .admin-sidebar-popper) .el-menu-item.is-active {
+  box-shadow: inset 2px 0 var(--admin-accent);
+}
+
+html.admin-editorial-shell .el-loading-spinner .path { animation: none; }
+
+html.admin-editorial-shell[data-ambient-inactive] :is(.el-icon.is-loading, .el-loading-spinner .circular) {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.admin-editorial-shell,
+  html.admin-editorial-shell[data-portal-theme='tech'] {
+    --admin-nav-float-offset: 0px;
+    --admin-nav-float-duration: var(--motion-duration-0ms);
+    --admin-drawer-duration: var(--motion-duration-0ms);
+  }
+
+  html.admin-editorial-shell .el-table .el-table__body td.el-table__cell {
+    transition: none;
+  }
+
+  html.admin-editorial-shell :is(.el-icon.is-loading, .el-loading-spinner .circular) {
+    animation: none;
+  }
+}
+
+html.admin-editorial-shell .el-image-viewer__mask {
+  background: var(--el-overlay-color);
+  opacity: 1;
+}
+
+html.admin-editorial-shell :is(.el-image-viewer__btn, .el-image-viewer__actions) {
+  color: var(--admin-text);
+  background-color: var(--admin-overlay);
+  border: 1px solid var(--admin-border);
+}
+
+html.admin-editorial-shell :where(.admin-editorial, .el-overlay, .el-popper, .el-image-viewer__wrapper)
+  :is(a, button, [role='button'], [role='menuitem']):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,74 @@
+export const APPEARANCE_STORAGE_KEY = 'lxq-portal-appearance:v1'
+export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
+const THEME_STORAGE_KEY = 'lxq-portal-theme'
+
+export const PORTAL_THEMES = [
+  { value: 'porcelain', label: '轻白' },
+  { value: 'ink', label: '水墨' },
+  { value: 'tech', label: '科技' }
+]
+const DEFAULT_PREFERENCES = { theme: PORTAL_THEMES[0].value, appearance: 'light' }
+
+function isTheme(value) {
+  return PORTAL_THEMES.some((option) => option.value === value)
+}
+
+export function normalizeTheme(value) {
+  return isTheme(value) ? value : DEFAULT_PREFERENCES.theme
+}
+
+export function nextPortalTheme(value) {
+  const index = PORTAL_THEMES.findIndex((option) => option.value === value)
+  return PORTAL_THEMES[(index + 1) % PORTAL_THEMES.length]
+}
+
+export function normalizeAppearance(value) {
+  return value === 'light' || value === 'dark' ? value : 'system'
+}
+
+export function readStorage(key) {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeStorage(key, value) {
+  try {
+    globalThis.localStorage?.setItem(key, value)
+  } catch { /* 当前会话仍可切换。 */ }
+}
+
+export function readAppearancePreferences() {
+  // Keep the parser-blocking script in index.html in sync with the same preference contract.
+  let stored
+  try { stored = JSON.parse(readStorage(APPEARANCE_STORAGE_KEY)) } catch { /* 回退到旧偏好。 */ }
+  if (isTheme(stored?.theme)) {
+    return { theme: stored.theme, appearance: normalizeAppearance(stored.appearance) }
+  }
+  const legacy = readStorage(THEME_STORAGE_KEY)
+  if (!isTheme(legacy)) return { ...DEFAULT_PREFERENCES }
+  const preferences = { theme: legacy, appearance: 'system' }
+  writeAppearancePreferences(preferences)
+  return preferences
+}
+
+export function writeAppearancePreferences(preferences) {
+  writeStorage(APPEARANCE_STORAGE_KEY, JSON.stringify(preferences))
+  writeStorage(THEME_STORAGE_KEY, preferences.theme)
+}
+
+export function resolveAppearance({ theme, appearance }, systemDark) {
+  return theme === 'tech' || appearance === 'dark' || (appearance === 'system' && systemDark) ? 'dark' : 'light'
+}
+
+export function syncAppearance(preferences, systemDark, root = globalThis.document?.documentElement) {
+  const resolved = resolveAppearance(preferences, systemDark)
+  if (!root) return resolved
+  if (preferences.theme === 'ink') delete root.dataset.portalTheme
+  else root.dataset.portalTheme = preferences.theme
+  root.dataset.appearance = preferences.appearance
+  root.dataset.resolvedAppearance = resolved
+  return resolved
+}

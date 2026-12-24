@@ -1,0 +1,59 @@
+# ============================================================
+# 本地开发依赖服务：MySQL(3307) + Redis(6379)
+# 用法：docker compose up -d   （在 deploy/dev/ 下执行，或加 -f 指定本文件）
+#
+# 环境变量（shell export 或同目录 .env 均可覆盖，默认值与
+# lxq-monomer/src/main/resources/application.yml 的占位保持一致）：
+#   MYSQL_PORT      应用连接端口   ${MYSQL_PORT:3307}
+#   MYSQL_PASSWORD  root 密码      ${MYSQL_PASSWORD:change-me}
+#   MYSQL_IMAGE     MySQL 镜像     默认 8.4，与生产及数据库迁移客户端一致
+#   REDIS_PORT      Redis 端口     ${REDIS_PORT:6379}
+#   REDIS_IMAGE     Redis 镜像     默认 5.0
+#   TZ              容器时区       默认 Asia/Shanghai（与应用 GMT+8 序列化一致）
+#
+# 数据卷随 Compose 项目隔离，down 保留数据。数据库和缓存端口仅供本机应用使用。
+# 首次启动应用前按 docs/单体应用部署与配置手册.md §3 初始化数据库。
+# ============================================================
+name: lxq-monomer-dev
+
+services:
+  mysql:
+    image: mysql:${MYSQL_IMAGE:-8.4}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-change-me}
+      TZ: ${TZ:-Asia/Shanghai}
+    # lower_case_table_names=1：初始化时即定死，之后不可更改；
+    # 库内表名全小写，1 与生产 0 的差异对本库无行为影响
+    command: --lower-case-table-names=1
+    volumes:
+      - lxq-mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP --host=127.0.0.1
+          --user=root --batch --skip-column-names --execute="SELECT 1" >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  redis:
+    image: redis:${REDIS_IMAGE:-5.0}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - lxq-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  lxq-mysql-data:
+  lxq-redis-data:

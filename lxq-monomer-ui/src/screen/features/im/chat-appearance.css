@@ -1,0 +1,262 @@
+:is(.screen-scope, .portal-overlay) .chat-bubble {
+  --bubble-bg: var(--portal-surface, var(--screen-bg-card));
+  --bubble-ink: var(--screen-text-primary);
+  --bubble-border: var(--screen-border-color-light);
+  --bubble-radius: 15px;
+  --bubble-cut: 5px;
+  --bubble-left-corner: var(--bubble-cut);
+  --bubble-right-corner: var(--bubble-radius);
+  min-width: 0;
+  color: var(--bubble-ink);
+  background-color: var(--bubble-bg);
+  background-image: var(--bubble-texture, none);
+  border: 1px solid var(--bubble-border);
+  border-radius: var(--bubble-left-corner) var(--bubble-right-corner) var(--bubble-radius) var(--bubble-radius);
+  overflow-wrap: anywhere;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-chat-side='self'] {
+  --bubble-left-corner: var(--bubble-radius);
+  --bubble-right-corner: var(--bubble-cut);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-chat-side='self']:not([data-bubble-theme]) {
+  --bubble-bg: color-mix(in srgb, var(--portal-accent, var(--screen-color-accent)) 12%, var(--portal-surface, var(--screen-bg-card)));
+  --bubble-border: transparent;
+}
+
+:where(html[data-portal-theme='tech']) :is(.screen-scope, .portal-overlay) .chat-bubble {
+  --bubble-radius: 10px;
+  --bubble-cut: 3px;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme] {
+  --bubble-cut: 5px;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='ink'] {
+  --bubble-bg: #26221d;
+  --bubble-self-bg: #332d25;
+  --bubble-ink: #f5efe4;
+  --bubble-border: #3b342b;
+  --bubble-cut: 3px;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='paper'] {
+  --bubble-bg: #fffdf8;
+  --bubble-self-bg: #f6efe1;
+  --bubble-ink: #302a23;
+  --bubble-border: #e2ddd2;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='washi'] {
+  --bubble-bg: #f5efe3;
+  --bubble-self-bg: #efe3d0;
+  --bubble-ink: #3b3329;
+  --bubble-border: #ded3c1;
+  --bubble-texture: repeating-linear-gradient(163deg, transparent 0 3px, rgb(111 80 43 / .035) 3px 4px, transparent 4px 9px);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='mint'] {
+  --bubble-bg: #effaf5;
+  --bubble-self-bg: #d9f2e6;
+  --bubble-ink: #1f3d33;
+  --bubble-border: #c9e8da;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='sunset'] {
+  --bubble-bg: #fff4e8;
+  --bubble-self-bg: #ffe2ca;
+  --bubble-ink: #4a2c1c;
+  --bubble-border: #f0d2b6;
+  --bubble-sunset-edge: #ffead7;
+  --bubble-texture: linear-gradient(160deg, var(--bubble-bg), var(--bubble-sunset-edge));
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='midnight'] {
+  --bubble-bg: #1d2637;
+  --bubble-self-bg: #27344d;
+  --bubble-ink: #e8eefc;
+  --bubble-border: #33415c;
+  --bubble-cut: 3px;
+  --bubble-texture:
+    radial-gradient(circle at 8px 7px, rgb(232 238 252 / .25) 1px, transparent 1px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 7px), rgb(232 238 252 / .2) 1px, transparent 1px);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='sakura'] {
+  --bubble-bg: #fff8fa;
+  --bubble-self-bg: #fde7ed;
+  --bubble-ink: #4a2a35;
+  --bubble-border: #f2d6de;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='ocean'] {
+  --bubble-bg: #f1f8fc;
+  --bubble-self-bg: #dff0f8;
+  --bubble-ink: #16394a;
+  --bubble-border: #cee4ef;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='lavender'] {
+  --bubble-bg: #f8f5ff;
+  --bubble-self-bg: #efe8fb;
+  --bubble-ink: #3b2f52;
+  --bubble-border: #e1d7f4;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble:is([data-bubble-theme='cat'], [data-bubble-theme='dog']) {
+  background-position: 4px 1px;
+  background-size: 39px 28px;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='cat'] {
+  --bubble-bg: #fff3f5;
+  --bubble-self-bg: #ffe5ec;
+  --bubble-ink: #482635;
+  --bubble-border: #e9b7c6;
+  --paw-print: color-mix(in srgb, #b5597a 23%, var(--bubble-bg));
+  --paw-speckle: color-mix(in srgb, #b5597a 13%, var(--bubble-bg));
+  --bubble-texture:
+    radial-gradient(ellipse 3.8px 2.8px at 12px 12px, var(--paw-print) 90%, transparent),
+    radial-gradient(ellipse 1.5px 1.8px at 7.3px 8.3px, var(--paw-print) 85%, transparent),
+    radial-gradient(ellipse 1.5px 1.9px at 11px 6px, var(--paw-print) 85%, transparent),
+    radial-gradient(ellipse 1.5px 1.8px at 15.4px 7.6px, var(--paw-print) 85%, transparent),
+    radial-gradient(circle 1.2px at 30px 22px, var(--paw-speckle) 85%, transparent);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='dog'] {
+  --bubble-bg: #fff5e7;
+  --bubble-self-bg: #ffebd0;
+  --bubble-ink: #473119;
+  --bubble-border: #e4c392;
+  --bone-print: color-mix(in srgb, #a67248 23%, var(--bubble-bg));
+  --bone-speckle: color-mix(in srgb, #a67248 13%, var(--bubble-bg));
+  --bubble-texture:
+    radial-gradient(circle 1.8px at 8px 8.4px, var(--bone-print) 85%, transparent),
+    radial-gradient(circle 1.8px at 8px 11.5px, var(--bone-print) 85%, transparent),
+    radial-gradient(circle 1.8px at 16px 8.4px, var(--bone-print) 85%, transparent),
+    radial-gradient(circle 1.8px at 16px 11.5px, var(--bone-print) 85%, transparent),
+    radial-gradient(ellipse 4.8px 1.4px at 12px 10px, var(--bone-print) 90%, transparent),
+    radial-gradient(circle 1.2px at 29px 21px, var(--bone-speckle) 85%, transparent);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme][data-chat-side='self'] {
+  --bubble-bg: var(--bubble-self-bg);
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble[data-bubble-theme='sunset'][data-chat-side='self'] {
+  --bubble-sunset-edge: #ffd6b7;
+}
+
+:is(.screen-scope, .portal-overlay) .chat-bubble--prose {
+  background: none;
+  border: 0;
+}
+
+.im-title-strip {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: 15px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+/* 先占满第一行的高度，首枚宽于容器时也会整体落入隐去的第二行。 */
+.im-title-strip::before {
+  content: '';
+  flex: 0 0 0;
+  block-size: 15px;
+}
+
+.im-title-strip > .im-title + .im-title {
+  margin-inline-start: 3px;
+}
+
+:is(.im-title, .message-row__role) {
+  box-sizing: border-box;
+  display: inline-flex;
+  block-size: 15px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 4px;
+  border: 1px solid var(--title-border);
+  border-radius: 999px;
+  background: var(--title-bg);
+  color: var(--title-fg);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.im-title {
+  --title-fg: var(--title-light-fg);
+  --title-bg: rgb(var(--title-rgb) / var(--title-bg-alpha, .14));
+  --title-border: rgb(var(--title-rgb) / var(--title-border-alpha, .34));
+}
+
+.im-title[data-color='gold'] {
+  --title-light-fg: #7a4d12;
+  --title-dark-fg: #f0c979;
+  --title-rgb: 201 151 58;
+  --title-bg-alpha: .16;
+  --title-border-alpha: .38;
+}
+
+.im-title[data-color='violet'] {
+  --title-light-fg: #6042a0;
+  --title-dark-fg: #c7b0f0;
+  --title-rgb: 124 92 196;
+  --title-bg-alpha: .15;
+  --title-border-alpha: .36;
+}
+
+.im-title[data-color='cyan'] {
+  --title-light-fg: #0d6875;
+  --title-dark-fg: #8fdbe4;
+  --title-rgb: 28 148 166;
+}
+
+.im-title[data-color='rose'] {
+  --title-light-fg: #983b5c;
+  --title-dark-fg: #f0a8bf;
+  --title-rgb: 196 76 116;
+}
+
+.im-title[data-color='green'] {
+  --title-light-fg: #2b6542;
+  --title-dark-fg: #9fd4b4;
+  --title-rgb: 58 140 90;
+}
+
+.im-title[data-color='slate'] {
+  --title-light-fg: #46505f;
+  --title-dark-fg: #c3ccda;
+  --title-rgb: 90 104 124;
+}
+
+:root:is([data-resolved-appearance='dark'], [data-portal-theme='tech']) .im-title {
+  --title-fg: var(--title-dark-fg);
+  --title-bg-alpha: .22;
+  --title-border-alpha: .45;
+}
+
+.message-row__role {
+  --title-accent: var(--portal-accent, var(--screen-color-accent));
+  --title-fg: color-mix(in srgb, var(--title-accent) 62%, var(--screen-text-primary));
+  --title-bg: color-mix(in srgb, var(--title-accent) 15%, transparent);
+  --title-border: color-mix(in srgb, var(--title-accent) 42%, transparent);
+}
+
+.chat-feedback {
+  color: var(--screen-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-feedback[data-tone='active'] { color: var(--screen-color-accent); }
+.chat-feedback[data-tone='error'] { color: var(--screen-color-danger); }

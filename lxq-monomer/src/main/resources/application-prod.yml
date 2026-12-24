@@ -1,0 +1,36 @@
+# ============================================================
+# 生产环境（Docker Compose 部署；全部密钥与真实域名由外部环境变量注入）
+# 用法：SPRING_PROFILES_ACTIVE=prod
+# ============================================================
+
+# ---- 数据库（Compose 注入服务名 mysql；账号密码通过环境变量或 /etc/lxq-dt/database.env 注入） ----
+MYSQL_HOST: ${MYSQL_HOST:127.0.0.1}
+MYSQL_PORT: ${MYSQL_PORT:3306}
+
+# ---- 文件路径 ----
+FILE_PATH: ${FILE_PATH:/opt/lxq-dt/data/uploadPath}
+FILE_DOMAIN: ${LXQ_PUBLIC_ORIGIN:https://example.com}
+
+# ---- 对外地址 ----
+GATEWAY_URL: ${LXQ_PUBLIC_ORIGIN:https://example.com}
+
+# ---- 微信登录（上线时在外部 env 文件配置 appid/secret 后开启） ----
+WECHAT_REDIRECT_BASE: ${LXQ_PUBLIC_ORIGIN:https://example.com}/prod-api
+WECHAT_PORTAL_BASE: ${LXQ_PUBLIC_ORIGIN:https://example.com}
+
+# ---- AI 兜底模型密钥（推荐在管理后台「AI助手 → 模型配置」维护；如需兜底请通过 KIMI_API_KEY_GS 注入） ----
+spring:
+  ai:
+    openai:
+      api-key: ${KIMI_API_KEY_GS:EMPTY_KEY}
+
+im:
+  websocket:
+    allowed-origin-patterns: ${IM_ALLOWED_ORIGIN_PATTERNS:${LXQ_PUBLIC_ORIGIN:https://example.com}}
+
+game:
+  websocket:
+    allowed-origin-patterns: ${GAME_ALLOWED_ORIGIN_PATTERNS:${LXQ_PUBLIC_ORIGIN:https://example.com}}
+
+# ---- 生产密钥（JWT_SECRET / HR_SHARE_SECRET / MAIL_CONFIG_ENCRYPTION_KEY / MUSIC_* 等均由外部 env 注入） ----
+

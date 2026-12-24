@@ -1,0 +1,21 @@
+package com.lxq.cloud.module.game.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+/**
+ * 创建斗地主房间请求。
+ *
+ * @author lxq
+ */
+@Data
+public class DdzCreateRoomRequest
+{
+    /** 人数模式（3=三人一副牌 4=四人两副牌） */
+    @NotNull(message = "人数模式不能为空")
+    @Min(value = 3, message = "人数模式只支持 3 人或 4 人")
+    @Max(value = 4, message = "人数模式只支持 3 人或 4 人")
+    private Integer playerMode;
+}

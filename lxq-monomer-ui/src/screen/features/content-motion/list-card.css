@@ -1,0 +1,30 @@
+.portal-list-card {
+  --list-card-shadow: 0 9px 22px -16px color-mix(in srgb, var(--portal-signature) 44%, transparent);
+}
+
+html[data-portal-theme='tech'] .portal-list-card {
+  --list-card-shadow: 0 4px 16px -10px color-mix(in srgb, var(--portal-accent) 52%, transparent);
+}
+
+:where(html:not([data-app-input='touch'])) .portal-list-card:is(:focus-visible, :has(:focus-visible)) {
+  box-shadow: var(--list-card-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .portal-list-card:hover { box-shadow: var(--list-card-shadow); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-scope .portal-list-card {
+    transition: translate var(--portal-motion-fast, 150ms) var(--motion-ease),
+      box-shadow var(--portal-motion-fast, 150ms) var(--motion-ease);
+  }
+
+  :where(html:not([data-app-input='touch'])) .portal-list-card:is(:focus-visible, :has(:focus-visible)) {
+    translate: 0 calc(-1 * var(--motion-hover-lift, 2px));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .portal-list-card:hover { translate: 0 calc(-1 * var(--motion-hover-lift, 2px)); }
+  }
+}

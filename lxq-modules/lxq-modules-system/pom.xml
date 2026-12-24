@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.lxq</groupId>
+        <artifactId>lxq-modules</artifactId>
+        <version>1.18.0</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+	
+    <artifactId>lxq-modules-system</artifactId>
+
+    <description>
+        lxq-modules-system系统模块
+    </description>
+	
+    <dependencies>
+    	
+    	<!-- SpringCloud Alibaba Nacos -->
+        
+        <!-- SpringCloud Alibaba Nacos Config -->
+        
+    	<!-- SpringCloud Alibaba Sentinel -->
+        
+    	<!-- SpringBoot Actuator -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        
+        <!-- Mysql Connector -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+        </dependency>
+        
+        <!-- Lxq Common DataSource -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-datasource</artifactId>
+        </dependency>
+        
+        <!-- Lxq Common DataScope -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-datascope</artifactId>
+        </dependency>
+        
+        <!-- Lxq Common Log -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-log</artifactId>
+        </dependency>
+        
+        <!-- Lxq Common Swagger -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-swagger</artifactId>
+        </dependency>
+
+        <!-- 服务器监控（oshi：CPU/内存/JVM/磁盘实时信息，2026-09-15 恢复） -->
+        <dependency>
+            <groupId>com.github.oshi</groupId>
+            <artifactId>oshi-core</artifactId>
+            <version>6.4.0</version>
+        </dependency>
+
+        <!-- Redis 缓存监控（2026-09-15 恢复） -->
+        <dependency>
+            <groupId>com.lxq</groupId>
+            <artifactId>lxq-common-redis</artifactId>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+        </plugins>
+    </build>
+   
+</project>

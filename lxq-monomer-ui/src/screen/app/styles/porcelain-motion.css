@@ -1,0 +1,661 @@
+/* ==========================================================================
+   轻白主题动效层（仅作用于 html[data-portal-theme='porcelain']）
+
+   与另外两套主题的差异：
+   - 水墨风：宣纸肌理、卷轴/笔触揭示、薄雾远山，620ms 级慢节奏、大位移。
+   - 科技风：深色发光边框、扫描线、星尘粒子、HUD 角标，高密度循环。
+   - 轻白风：克制的“纸面响应”——1px 轻抬、柔影、细线微光、浅紫光泽。
+     只做表面与空间姿态的反馈，不改变文字颜色与文字位置。
+
+   约束：
+   1. 所有时长只使用 motion.css 中的 --motion-* token。
+   2. 常驻循环仅顶栏 1 条细线呼吸；受 reduced-motion、背景动效暂停、页面隐藏约束。
+   3. 不改变布局尺寸，不引入模糊大光圈；所有过渡使用可合成属性。
+   4. 全局入口在 main.js 中最后加载，确保覆盖门户、HR、后台与 body 级浮层。
+   ========================================================================== */
+
+html[data-portal-theme='porcelain'] {
+  --porcelain-motion-ease: var(--motion-ease-ink-reveal);
+  --porcelain-motion-fast: var(--motion-duration-120ms);
+  --porcelain-motion-base: var(--motion-duration-180ms);
+  --porcelain-motion-slow: var(--motion-duration-320ms);
+  --porcelain-motion-line: color-mix(in srgb, var(--portal-accent) 46%, transparent);
+  --porcelain-motion-wash: color-mix(in srgb, var(--portal-accent) 8%, transparent);
+  --porcelain-motion-sheen: linear-gradient(
+    110deg,
+    transparent 32%,
+    color-mix(in srgb, var(--portal-accent) 17%, transparent) 50%,
+    transparent 68%
+  );
+  --porcelain-motion-shadow-card:
+    0 10px 26px -16px rgb(22 21 29 / .26),
+    0 2px 6px -2px rgb(22 21 29 / .06);
+  --porcelain-motion-shadow-float:
+    0 18px 42px -22px rgb(22 21 29 / .34),
+    0 3px 10px -4px rgb(22 21 29 / .08);
+
+  /* 轻白统一采用 1px 的克制抬升，覆盖门户列表卡片沿用同一 token。 */
+  --motion-hover-lift: 1px;
+}
+
+html[data-portal-theme='porcelain']:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])) {
+  --porcelain-motion-sheen: linear-gradient(
+    110deg,
+    transparent 32%,
+    color-mix(in srgb, var(--portal-accent) 24%, transparent) 50%,
+    transparent 68%
+  );
+  --porcelain-motion-shadow-card:
+    0 12px 30px -16px rgb(0 0 0 / .62),
+    0 2px 6px -2px rgb(0 0 0 / .4);
+  --porcelain-motion-shadow-float:
+    0 20px 46px -22px rgb(0 0 0 / .7),
+    0 3px 10px -4px rgb(0 0 0 / .42);
+}
+
+/* --------------------------------------------------------------------------
+   1. 顶栏细线呼吸：全站唯一常驻循环，替换水墨薄雾 / 科技扫描线的位置
+   -------------------------------------------------------------------------- */
+html[data-portal-theme='porcelain'] :is(.site-header__bar, .admin-editorial .navbar) {
+  position: relative;
+}
+
+html[data-portal-theme='porcelain'] :is(.site-header__bar, .hr-layout__topbar, .admin-editorial .navbar)::after {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 12%, var(--portal-accent) 42% 58%, transparent 88%);
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+  transform: scaleX(.72);
+  transform-origin: center;
+}
+
+@keyframes porcelain-hairline-breath {
+  0% { opacity: .06; transform: scaleX(.68); }
+  100% { opacity: .3; transform: scaleX(1); }
+}
+
+/* --------------------------------------------------------------------------
+   2. 通用过渡：低优先级补充，不覆盖组件已有的 Vue 过渡
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-portal-theme='porcelain']) :where(
+    .screen-scope, .floating-ai-root, .im-toast-stack
+  ) :where(button, a, input, select, textarea, summary, [role='button'], [role='tab'], [role='menuitem']) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate, transform;
+    transition-duration: var(--porcelain-motion-base);
+    transition-timing-function: var(--porcelain-motion-ease);
+  }
+
+  :where(html.admin-editorial-shell[data-portal-theme='porcelain']) :where(
+    .el-button, .detail-btn, .el-menu-item, .el-sub-menu__title,
+    .navbar__button, .tags-view-item, .el-pager li, .el-tree-node__content,
+    .el-tabs__item, .el-collapse-item__header, .el-dropdown-menu__item,
+    .el-select-dropdown__item, .admin-command-option
+  ) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate, transform;
+    transition-duration: var(--porcelain-motion-fast);
+    transition-timing-function: var(--porcelain-motion-ease);
+  }
+
+  :where(html.admin-editorial-shell[data-portal-theme='porcelain']) .app-main > * {
+    animation: porcelain-page-enter var(--porcelain-motion-slow) var(--porcelain-motion-ease) backwards;
+  }
+
+  @keyframes porcelain-page-enter {
+    from { opacity: .62; translate: 0 4px; }
+  }
+
+  /* 顶栏细线常驻呼吸：页面隐藏或用户暂停背景动效时停止。 */
+  html[data-portal-theme='porcelain']:not([data-ambient-paused], [data-ambient-inactive])
+    :is(.site-header__bar, .hr-layout__topbar, .admin-editorial .navbar)::after {
+    animation: porcelain-hairline-breath var(--motion-duration-8400ms) var(--motion-ease-standard-in-out) infinite alternate;
+    will-change: opacity, transform;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. 按钮微光与按压：所有主按钮与常用操作按钮共享一次斜向浅紫光泽
+   -------------------------------------------------------------------------- */
+@keyframes porcelain-sheen {
+  0% { opacity: 0; transform: translateX(-115%); }
+  28% { opacity: .9; }
+  100% { opacity: 0; transform: translateX(115%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] :is(
+    .screen-scope, .floating-ai-root, .im-toast-stack
+  ) :is(
+    .app-button,
+    button.el-button,
+    .auth-form .email-code-button,
+    .forum-page__publish,
+    .job-detail__head-cta,
+    .music-page__search button,
+    .music-page__primary,
+    .workbench__detail-btn,
+    .floating-ai-send,
+    .floating-ai-icon-btn,
+    .site-header__sign-in
+  ),
+  html.admin-editorial-shell[data-portal-theme='porcelain'] :is(.el-button:not(.is-text, .is-link), .detail-btn) {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  html[data-portal-theme='porcelain'] :is(
+    .screen-scope, .floating-ai-root, .im-toast-stack
+  ) :is(
+    .app-button,
+    button.el-button,
+    .auth-form .email-code-button,
+    .forum-page__publish,
+    .job-detail__head-cta,
+    .music-page__search button,
+    .music-page__primary,
+    .workbench__detail-btn,
+    .floating-ai-send,
+    .floating-ai-icon-btn,
+    .site-header__sign-in
+  )::after,
+  html.admin-editorial-shell[data-portal-theme='porcelain'] :is(.el-button:not(.is-text, .is-link), .detail-btn)::after {
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    border-radius: inherit;
+    background: var(--porcelain-motion-sheen);
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+    transform: translateX(-115%);
+  }
+
+  html[data-portal-theme='porcelain'] :is(
+    .screen-scope, .floating-ai-root, .im-toast-stack
+  ) :is(
+    .app-button,
+    button.el-button,
+    .auth-form .email-code-button,
+    .forum-page__publish,
+    .job-detail__head-cta,
+    .music-page__search button,
+    .music-page__primary,
+    .workbench__detail-btn,
+    .floating-ai-send,
+    .floating-ai-icon-btn,
+    .site-header__sign-in
+  ):is(:hover, :focus-visible, :active):not(:disabled, [aria-disabled='true'])::after,
+  html.admin-editorial-shell[data-portal-theme='porcelain']
+    :is(.el-button:not(.is-text, .is-link), .detail-btn):is(:hover, :focus-visible, :active):not(:disabled, [aria-disabled='true'])::after {
+    animation: porcelain-sheen var(--motion-duration-540ms) var(--porcelain-motion-ease) both;
+  }
+
+  html[data-portal-theme='porcelain'] :is(.screen-scope, .floating-ai-root) :is(
+    .app-button,
+    .forum-page__publish,
+    .music-page__search button,
+    .music-page__primary,
+    .floating-ai-send,
+    .floating-ai-icon-btn,
+    .workbench__detail-btn,
+    .site-header__sign-in
+  ):active:not(:disabled, [aria-disabled='true']) {
+    scale: .97;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. 卡片与面板：轻抬 1px + 柔影 + 发丝边提亮
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-portal-theme='porcelain']) :where(.screen-scope) :where(
+    .app-card, .hr-card, .music-card, .game-center__card,
+    .game-hall__room, .ddz-hall__room, .nms-hall__room, .game-hall__live,
+    .subscribe__item, .subscribe__form-card, .subscribe__list-card,
+    .candidates__card, .progress-query__card, .screening-flow__timeline,
+    .apply-success__card, .room-status, .chart-card, .job-detail__section,
+    .wechat-bind-card, .flow-result__contact-card, .message-row__game-card,
+    .game-history__panel, .chat-music-card, .floating-ai-action-card
+  ) {
+    transition:
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain']:not(:where([data-app-input='touch'])) .screen-scope :is(
+    .app-card, .hr-card, .music-card, .game-center__card,
+    .game-hall__room, .ddz-hall__room, .nms-hall__room, .game-hall__live,
+    .subscribe__item, .subscribe__form-card, .subscribe__list-card,
+    .candidates__card, .progress-query__card, .screening-flow__timeline,
+    .apply-success__card, .room-status, .chart-card, .job-detail__section,
+    .wechat-bind-card, .flow-result__contact-card, .message-row__game-card,
+    .game-history__panel, .chat-music-card, .floating-ai-action-card
+  ):focus-within {
+    border-color: color-mix(in srgb, var(--portal-accent) 38%, var(--portal-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+  }
+
+  /* 已有自带位移的卡片（门户列表卡、入口卡、极简表单卡）只补柔影与发丝边。 */
+  :where(html[data-portal-theme='porcelain']) :where(.screen-scope) :where(
+    .entry-card, .job-card, .resume-card, .moment-card,
+    .job-detail__head, .post-detail__body, .job-detail__apply, .auth-frame__body,
+    .share-sheet, .share-gate, .profile-card, .group-profile-card, .music-now,
+    .nms-room__seat, .ddz-room__seat, .game-room__player, .game-room__watch,
+    .assistant-page__examples button, .floating-ai-chips button, .site-settings__swatch
+  ) {
+    transition:
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      transform var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain']:not(:where([data-app-input='touch'])) .screen-scope :is(
+    .entry-card, .job-card, .resume-card, .moment-card,
+    .job-detail__head, .post-detail__body, .job-detail__apply, .auth-frame__body,
+    .share-sheet, .share-gate, .profile-card, .group-profile-card, .music-now,
+    .nms-room__seat, .ddz-room__seat, .game-room__player, .game-room__watch,
+    .assistant-page__examples button, .floating-ai-chips button, .site-settings__swatch
+  ):focus-within {
+    border-color: color-mix(in srgb, var(--portal-accent) 38%, var(--portal-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+  }
+
+  /* 门户列表卡原本各有独立过渡，这里补齐发丝边颜色变化。 */
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .job-card, .resume-card, .moment-card, .portal-list-card
+  ) {
+    transition:
+      border-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-fast) var(--porcelain-motion-ease);
+  }
+
+  /* 后台卡片：与门户使用同一柔影，但保持角色更轻。 */
+  :where(html.admin-editorial-shell[data-portal-theme='porcelain']) :where(
+    .el-card, .overview-card, .agent-card, .chart-card, .card-box, .detail-card,
+    .kb-workbench__item, .admin-table-state__skeleton
+  ) {
+    transition:
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] :is(
+    .el-card, .overview-card, .agent-card, .chart-card, .card-box, .detail-card, .kb-workbench__item
+  ):focus-within {
+    border-color: color-mix(in srgb, var(--admin-accent) 38%, var(--admin-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .app-card, .hr-card, .music-card, .game-center__card,
+    .game-hall__room, .ddz-hall__room, .nms-hall__room, .game-hall__live,
+    .subscribe__item, .subscribe__form-card, .subscribe__list-card,
+    .candidates__card, .progress-query__card, .screening-flow__timeline,
+    .apply-success__card, .room-status, .chart-card, .job-detail__section,
+    .wechat-bind-card, .flow-result__contact-card, .message-row__game-card,
+    .game-history__panel, .chat-music-card, .floating-ai-action-card
+  ):hover {
+    border-color: color-mix(in srgb, var(--portal-accent) 38%, var(--portal-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+    translate: 0 calc(-1 * var(--motion-hover-lift));
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .entry-card, .job-card, .resume-card, .moment-card,
+    .job-detail__head, .post-detail__body, .job-detail__apply, .auth-frame__body,
+    .share-sheet, .share-gate, .profile-card, .group-profile-card, .music-now,
+    .nms-room__seat, .ddz-room__seat, .game-room__player, .game-room__watch,
+    .assistant-page__examples button, .floating-ai-chips button, .site-settings__swatch
+  ):hover {
+    border-color: color-mix(in srgb, var(--portal-accent) 38%, var(--portal-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope .entry-card:hover {
+    transform: translateY(-2px);
+  }
+
+  /* 音乐封面跟随卡片轻抬做极小幅呼吸。 */
+  html[data-portal-theme='porcelain'] .screen-scope .music-card:hover .music-card__cover img {
+    scale: 1.035;
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] :is(
+    .el-card, .overview-card, .agent-card, .chart-card, .card-box, .detail-card
+  ):hover {
+    border-color: color-mix(in srgb, var(--admin-accent) 38%, var(--admin-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+    translate: 0 calc(-1 * var(--motion-hover-lift));
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] .kb-workbench__item:hover {
+    border-color: color-mix(in srgb, var(--admin-accent) 38%, var(--admin-border));
+    box-shadow: var(--porcelain-motion-shadow-card);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. 输入与搜索：聚焦时浅紫光晕 + 平滑过渡
+   -------------------------------------------------------------------------- */
+html[data-portal-theme='porcelain'] .screen-scope :is(
+  .hr-form__field, [data-search-field], .apply-form__input, .share-gate__input-wrap, .subscribe__input
+):focus-within {
+  border-color: var(--portal-accent);
+  box-shadow: 0 0 0 3px var(--portal-halo);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner) {
+    transition:
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] :is(
+    .el-input__wrapper.is-focus,
+    .el-select__wrapper.is-focused,
+    .el-select__wrapper.is-focus,
+    .el-textarea__inner:focus
+  ) {
+    box-shadow:
+      0 0 0 1px var(--el-color-primary) inset,
+      0 0 0 3px var(--portal-halo);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. 列表行与数据面：悬停出现 2px 浅紫引导线（不改变背景与文字色）
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html[data-portal-theme='porcelain']) :where(.screen-scope) :where(
+    .workbench__row, .candidates__row, .hr-feed__item,
+    .music-tracks__row, .game-history__row, .ddz-history__row, .nms-history__row
+  ) {
+    transition:
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .workbench__row, .candidates__row, .hr-feed__item,
+    .music-tracks__row, .game-history__row, .ddz-history__row, .nms-history__row
+  ):hover {
+    box-shadow: inset 2px 0 var(--porcelain-motion-line);
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] .el-table .el-table__body tr td.el-table__cell {
+    transition:
+      background-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-fast) var(--porcelain-motion-ease);
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain']
+    .el-table__body tr:hover > td.el-table__cell:first-child {
+    box-shadow: inset 2px 0 var(--admin-accent);
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] .page-shell__header {
+    transition: box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html.admin-editorial-shell[data-portal-theme='porcelain'] .page-shell__header[data-scrolled='true'] {
+    box-shadow: 0 8px 20px -18px color-mix(in srgb, var(--admin-scrim, #000) 44%, transparent);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. 导航、标签、分段与侧栏：统一轻快反馈
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] :is(
+    .site-header__theme-control :is(svg, img),
+    .site-header__mark,
+    .hr-layout__brand,
+    .workspace-rail__item,
+    .workspace-directory__link,
+    .workspace-directory__quick
+  ) {
+    transition:
+      color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      rotate var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      scale var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .site-header__theme-control:hover :is(svg, img) {
+    rotate: 18deg;
+  }
+
+  html[data-portal-theme='porcelain'] :is(.site-header__brand:hover .site-header__mark, .hr-layout__brand:hover) {
+    scale: 1.06;
+  }
+
+  html[data-portal-theme='porcelain'] .site-header__dock-item:active,
+  html[data-portal-theme='porcelain'] .hr-layout__nav-item:active,
+  html[data-portal-theme='porcelain'] .position-list__categories button:active,
+  html[data-portal-theme='porcelain'] .music-page__tabs button:active {
+    scale: .96;
+  }
+
+  html[data-portal-theme='porcelain'] .navbar__button:active {
+    scale: .92;
+  }
+
+  html[data-portal-theme='porcelain'] .site-footer__group a,
+  html[data-portal-theme='porcelain'] .home-editorial__rail a,
+  html[data-portal-theme='porcelain'] .home-editorial__section-head a,
+  html[data-portal-theme='porcelain'] .home-editorial__rows > a {
+    transition:
+      color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .site-settings__swatch:is(:focus-visible, .is-active) {
+    box-shadow:
+      0 0 0 1px var(--portal-accent),
+      0 8px 20px -16px color-mix(in srgb, var(--portal-accent) 50%, transparent);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. 浮层与 AI 助手：入口不抢戏，只补状态反馈
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] .floating-ai-orb {
+    transition:
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .floating-ai-orb:not(.is-dragging):is(:hover, :focus-visible) {
+    box-shadow: var(--porcelain-motion-shadow-float);
+  }
+
+  html[data-portal-theme='porcelain'] .floating-ai-orb:not(.is-dragging):active {
+    filter: brightness(.96);
+  }
+
+  html[data-portal-theme='porcelain'] .floating-ai-msg {
+    animation: porcelain-message-in var(--porcelain-motion-base) var(--porcelain-motion-ease) backwards;
+  }
+
+  @keyframes porcelain-message-in {
+    from { opacity: .68; translate: 0 4px; }
+  }
+
+  html[data-portal-theme='porcelain'] .floating-ai-root :is(
+    .floating-ai-chips button, .floating-ai-action-card, .floating-ai-history__item
+  ):hover {
+    border-color: color-mix(in srgb, var(--portal-accent) 34%, var(--portal-border));
+  }
+
+  html[data-portal-theme='porcelain'] .im-toast__surface {
+    transition: box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. 聊天、音乐、游戏与 HR 的局部反馈
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .chat-window__send,
+    .chat-window__latest,
+    .chat-window__group-manage,
+    .conversation-item,
+    .contact-item,
+    .chat-search__item,
+    .music-tracks__play,
+    .music-tracks__like,
+    .music-page__more,
+    .music-page__back,
+    .forum-page__more,
+    .post-detail__more,
+    .candidates__copy-link,
+    .candidates__detail-link,
+    .position-manage__action,
+    .flow-result__toolbar button,
+    .submit-button
+  ) {
+    transition:
+      color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      scale var(--porcelain-motion-fast) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .chat-window__send,
+    .chat-window__latest,
+    .chat-window__group-manage,
+    .music-tracks__play,
+    .music-tracks__like,
+    .music-page__more,
+    .music-page__back,
+    .forum-page__more,
+    .post-detail__more,
+    .candidates__copy-link,
+    .candidates__detail-link,
+    .position-manage__action
+  ):active:not(:disabled, [aria-disabled='true']) {
+    scale: .95;
+  }
+
+  html[data-portal-theme='porcelain'] .music-tracks__row:hover .music-tracks__play:not(:disabled) {
+    border-color: var(--portal-accent);
+    color: var(--portal-accent);
+  }
+
+  html[data-portal-theme='porcelain'] .site-music-dock {
+    transition:
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .site-music-dock:hover {
+    box-shadow: var(--porcelain-motion-shadow-float);
+    translate: 0 calc(-1 * var(--motion-hover-lift));
+  }
+
+  html[data-portal-theme='porcelain'] .site-music-dock:active {
+    scale: .97;
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .room-status__action,
+    .game-hall__refresh,
+    .ddz-hall__refresh,
+    .nms-hall__refresh,
+    .game-room__back,
+    .ddz-room__back,
+    .nms-room__back,
+    .gomoku-demo__replay
+  ) {
+    transition:
+      color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      background-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      border-color var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      box-shadow var(--porcelain-motion-fast) var(--porcelain-motion-ease),
+      scale var(--porcelain-motion-fast) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .room-status__action,
+    .game-hall__refresh,
+    .ddz-hall__refresh,
+    .nms-hall__refresh,
+    .game-room__back,
+    .ddz-room__back,
+    .nms-room__back,
+    .gomoku-demo__replay
+  ):active:not(:disabled) {
+    scale: .95;
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope :is(
+    .nms-room__seat, .ddz-room__seat, .game-room__player, .game-room__watch
+  ):hover {
+    border-color: color-mix(in srgb, var(--portal-accent) 34%, var(--portal-border));
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope .workbench__overview a {
+    transition:
+      background-color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      color var(--porcelain-motion-base) var(--porcelain-motion-ease),
+      translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope .workbench__overview a:hover {
+    translate: 0 -1px;
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope .workbench__overview a svg {
+    transition: translate var(--porcelain-motion-base) var(--porcelain-motion-ease);
+  }
+
+  html[data-portal-theme='porcelain'] .screen-scope .workbench__overview a:hover svg {
+    translate: 2px 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. 登录页轻白云笺：输入聚焦、暂停背景动效或页面隐藏时冻结星轨
+   -------------------------------------------------------------------------- */
+html[data-portal-theme='porcelain']
+  .auth-frame:has(.auth-frame__body :is(input, select, textarea):focus) .auth-porcelain__ambient,
+html[data-portal-theme='porcelain'] .auth-frame--ambient-paused .auth-porcelain__ambient,
+html[data-portal-theme='porcelain'] .auth-frame--hidden .auth-porcelain__ambient,
+html[data-portal-theme='porcelain'][data-ambient-paused] .auth-porcelain__ambient,
+html[data-portal-theme='porcelain'][data-ambient-inactive] .auth-porcelain__ambient {
+  animation-play-state: paused;
+}
+
+/* 窄屏轻白隐藏左栏场景时，同步收起重播入口，避免触发不可见动效。 */
+@media (max-width: 767px) {
+  html[data-portal-theme='porcelain'] .auth-frame__replay {
+    display: none;
+  }
+}

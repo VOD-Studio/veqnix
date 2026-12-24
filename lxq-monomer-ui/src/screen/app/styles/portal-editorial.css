@@ -1,0 +1,243 @@
+/* Portal, HR and the admin layout share colors and typography, with separate surface scopes. */
+:root {
+  --portal-color-scheme: light;
+  --portal-bg: #f7f3e8;
+  --portal-surface: #fffaf0;
+  --portal-soft: #efe6d7;
+  --portal-border: #d4c4ad;
+  --portal-control-border: #8b7760;
+  --portal-hairline: #e3d8c6;
+  --portal-text: #2c2b24;
+  --portal-muted: #625a4c;
+  --portal-placeholder: #706452;
+  --portal-accent: #913d30;
+  --portal-accent-soft: #f1ddd3;
+  --portal-primary: #35372e;
+  --portal-primary-hover: #4a4d3f;
+  --portal-on-primary: #fffaf1;
+  --portal-success: var(--status-success);
+  --portal-danger: var(--status-danger);
+  --portal-warning: var(--status-warning);
+  --portal-info: var(--status-info);
+  --portal-ember: #a13e31;
+  --portal-halo: #e8d2a1;
+  --portal-signature: #4f4235;
+  --portal-paper-texture: url('/images/lxq-paper-grain.webp');
+  --portal-ink-wash: radial-gradient(ellipse at 100% 0%, rgb(93 96 75 / 11%), transparent 70%);
+  --portal-shadow: 0 12px 36px rgb(55 43 23 / 9%);
+  --portal-serif: 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', STSong, SimSun, Georgia, serif;
+  --portal-brush: 'Ma Shan Zheng', 'Zhi Mang Xing', 'STKaiti', KaiTi, var(--portal-serif);
+  --portal-sans: Inter, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --portal-mono: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  --portal-instrument: Orbitron, var(--portal-mono);
+  --portal-motion-fast: var(--motion-duration-150ms);
+  --portal-motion-normal: var(--motion-duration-260ms);
+  --portal-motion-ease: var(--motion-ease-paper);
+  --screen-route-progress: var(--portal-accent);
+}
+
+:root:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])):not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) {
+  --portal-color-scheme: dark;
+  --portal-bg: #1b1814;
+  --portal-surface: #242019;
+  --portal-soft: #302820;
+  --portal-border: #594735;
+  --portal-control-border: #8d7961;
+  --portal-hairline: #44372a;
+  --portal-text: #f4ecdf;
+  --portal-muted: #cec0a9;
+  --portal-placeholder: #b8a88e;
+  --portal-accent: #f3a092;
+  --portal-accent-soft: #482b25;
+  --portal-primary: #e8d9c0;
+  --portal-primary-hover: #f5e5ca;
+  --portal-on-primary: #211b15;
+  --portal-ember: #f3a092;
+  --portal-halo: #76543b;
+  --portal-signature: #e2cdb1;
+  --portal-paper-texture: none;
+  --portal-ink-wash: radial-gradient(ellipse at 100% 0%, rgb(156 116 82 / 16%), transparent 70%);
+  --portal-shadow: 0 12px 36px rgb(0 0 0 / 36%);
+}
+
+:root[data-portal-theme='tech'] {
+  --portal-color-scheme: dark;
+  --portal-bg: #08131e;
+  --portal-surface: #0e1e2d;
+  --portal-soft: #132838;
+  --portal-border: #2a4d61;
+  --portal-control-border: #658b9e;
+  --portal-hairline: #1d3749;
+  --portal-text: #e2f3fa;
+  --portal-muted: #a4bccb;
+  --portal-placeholder: #89a7ba;
+  --portal-accent: #64e8da;
+  --portal-accent-soft: #153939;
+  --portal-primary: #79eadc;
+  --portal-primary-hover: #b1f7ed;
+  --portal-on-primary: #061e25;
+  --portal-ember: #8accf2;
+  --portal-halo: #285873;
+  --portal-signature: #8af2e6;
+  --portal-paper-texture: none;
+  --portal-ink-wash: none;
+  --portal-shadow: 0 12px 36px rgb(0 0 0 / 35%);
+}
+
+:is(html.portal-shell, html.hr-editorial, html.admin-editorial-shell) {
+  color-scheme: var(--portal-color-scheme);
+  background: var(--portal-bg);
+}
+
+html[data-portal-theme='tech'] :is(.site-layout, .hr-layout).screen-scope {
+  --screen-radius-sm: 5px;
+  --screen-radius-md: 8px;
+  --screen-radius-lg: 11px;
+  --screen-shadow-ink-halo: 0 0 0 1px var(--portal-border), 0 0 24px rgb(100 232 218 / 13%);
+}
+
+:is(html.portal-shell, html.hr-editorial) body {
+  background: var(--portal-bg);
+}
+
+:is(html.portal-shell, html.hr-editorial, html[data-portal-theme='porcelain']) :is(.screen-scope, .portal-overlay, .im-overlay),
+html[data-portal-theme='porcelain'] :is(.floating-ai-root, .im-toast-stack, .nms-room__skill-pop) {
+  color-scheme: var(--portal-color-scheme);
+  --screen-font-sans: var(--portal-sans);
+  --screen-font-serif: var(--portal-serif);
+  --screen-font-calligraphy: var(--portal-serif);
+  --screen-font-numeric: var(--portal-mono);
+  --screen-text-primary: var(--portal-text);
+  --screen-text-regular: var(--portal-text);
+  --screen-text-secondary: var(--portal-muted);
+  --screen-text-tertiary: var(--portal-muted);
+  --screen-text-muted: var(--portal-muted);
+  --screen-text-placeholder: var(--portal-placeholder);
+  --screen-text-on-primary: var(--portal-on-primary);
+  --screen-bg-page: var(--portal-bg);
+  --screen-bg-card: var(--portal-surface);
+  --screen-bg-solid: var(--portal-surface);
+  --screen-bg-soft: var(--portal-soft);
+  --screen-bg-subtle: var(--portal-soft);
+  --screen-bg-wash: var(--portal-soft);
+  --screen-bg-header: var(--portal-bg);
+  --screen-bg-mask: rgb(15 14 15 / 48%);
+  --screen-bg-hover: var(--portal-soft);
+  --screen-bg-active: var(--portal-accent-soft);
+  --screen-focus-ring: var(--portal-accent-soft);
+  --screen-selection-strong: var(--portal-accent-soft);
+  --screen-border-base: var(--portal-border);
+  --screen-border-color: var(--portal-border);
+  --screen-border-light: var(--portal-hairline);
+  --screen-border-color-light: var(--portal-hairline);
+  --screen-border-hairline: var(--portal-hairline);
+  --screen-border-hover: var(--portal-muted);
+  --screen-border-focus: var(--portal-accent);
+  --screen-control-border: var(--portal-control-border);
+  --screen-color-primary: var(--portal-primary);
+  --screen-color-primary-hover: var(--portal-primary-hover);
+  --screen-color-primary-active: var(--portal-primary-hover);
+  --screen-color-primary-soft: var(--portal-soft);
+  --screen-color-accent: var(--portal-accent);
+  --screen-color-accent-hover: var(--portal-text);
+  --screen-color-accent-soft: var(--portal-accent-soft);
+  --screen-color-cinnabar: var(--portal-ember);
+  --screen-color-cinnabar-hover: var(--portal-primary);
+  --screen-color-cinnabar-active: var(--portal-primary-hover);
+  --screen-color-cinnabar-soft: var(--portal-accent-soft);
+  --screen-color-cinnabar-tint: var(--portal-accent-soft);
+  --screen-color-cinnabar-glow: transparent;
+  --screen-color-cinnabar-shadow: transparent;
+  --screen-color-cinnabar-border: var(--portal-border);
+  --screen-color-indigo: var(--portal-info);
+  --screen-color-indigo-hover: var(--portal-primary);
+  --screen-color-indigo-soft: var(--portal-soft);
+  --screen-color-violet: var(--portal-info);
+  --screen-color-violet-soft: var(--portal-soft);
+  --screen-color-gold: var(--portal-accent);
+  --screen-color-salary: var(--portal-accent);
+  --screen-color-success: var(--portal-success);
+  --screen-color-success-soft: color-mix(in srgb, var(--portal-success) 12%, var(--portal-surface));
+  --screen-color-warning: var(--portal-warning);
+  --screen-color-warning-soft: color-mix(in srgb, var(--portal-warning) 12%, var(--portal-surface));
+  --screen-color-danger: var(--portal-danger);
+  --screen-color-danger-border: color-mix(in srgb, var(--portal-danger) 42%, var(--portal-border));
+  --screen-color-danger-soft: color-mix(in srgb, var(--portal-danger) 12%, var(--portal-surface));
+  --screen-color-info: var(--portal-info);
+  --screen-ink-charcoal: var(--portal-primary);
+  --screen-ink-deep: var(--portal-primary-hover);
+  --screen-ink-heavy: var(--portal-muted);
+  --screen-ink-light: var(--portal-border);
+  --screen-ink-clear: var(--portal-hairline);
+  --screen-paper-noise: var(--portal-paper-texture);
+  --screen-shadow-subtle: 0 1px 2px rgb(30 24 18 / 6%);
+  --screen-shadow-card: none;
+  --screen-shadow-hover: none;
+  --screen-shadow-ink-halo: none;
+  --screen-shadow-elevated: var(--portal-shadow);
+  --screen-radius-sm: 7px;
+  --screen-radius-md: 10px;
+  --screen-radius-lg: 14px;
+  --screen-nav-height: 60px;
+  --screen-line-height: 1.65;
+}
+
+@media (min-width: 980px) {
+  :is(html.portal-shell, html.hr-editorial) .screen-scope { --screen-nav-height: 66px; }
+}
+
+:is(html.portal-shell, html.hr-editorial):not(:where([data-app-input='touch'])) .screen-scope :focus-visible:not(:where(input[data-search-field], [data-search-field] > input)) {
+  outline: 2px solid var(--portal-accent);
+  outline-offset: 3px;
+}
+
+:is(html.portal-shell, html.hr-editorial):not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .screen-scope {
+  --screen-font-calligraphy: var(--portal-brush);
+}
+
+:where(html.portal-shell, html.hr-editorial) .screen-scope :where(aside) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border-radius: 0;
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope ::selection {
+  color: var(--portal-text);
+  background: var(--portal-accent-soft);
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button:hover:not(:disabled),
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button--primary:active:not(:disabled) {
+  background: var(--portal-primary-hover);
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button--plain {
+  --screen-border-color: var(--screen-control-border);
+}
+
+:is(html.portal-shell, html.hr-editorial):not(:where([data-app-input])) .screen-scope :where([data-search-field]):not(:focus-within) {
+  outline: 1px solid var(--screen-control-border);
+  outline-offset: -1px;
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button--danger {
+  color: var(--screen-text-on-primary);
+  background-color: var(--screen-color-danger);
+}
+
+:is(html.portal-shell, html.hr-editorial) .screen-scope .app-button--danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--screen-color-danger) 90%, #000);
+}

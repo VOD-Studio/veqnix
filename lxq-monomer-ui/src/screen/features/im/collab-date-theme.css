@@ -1,0 +1,74 @@
+/* 日历浮层挂在原生 dialog 内，使其可交互并避开弹窗正文的滚动裁剪。
+   输入框和浮层均通过门户主题变量设置 Element Plus 的颜色。 */
+
+.collab-date-popper,
+.collab-date-editor {
+  /* 主色：选中日/确认按钮/hover */
+  --el-color-primary: var(--portal-accent);
+  --el-color-primary-light-2: color-mix(in srgb, var(--portal-accent) 80%, var(--portal-surface));
+  --el-color-primary-light-3: color-mix(in srgb, var(--portal-accent) 70%, var(--portal-surface));
+  --el-color-primary-light-5: color-mix(in srgb, var(--portal-accent) 50%, var(--portal-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--portal-accent) 30%, var(--portal-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--portal-accent) 20%, var(--portal-surface));
+  --el-color-primary-light-9: var(--portal-accent-soft);
+  --el-color-primary-dark-2: var(--portal-primary-hover);
+
+  /* 浮层与输入底色。输入框（fill-blank）与弹窗内自研输入（--screen-bg-soft）同底色，
+     避免同屏出现"日期框白、标题框米"的割裂——主题切换时两套控件同步变化 */
+  --el-bg-color: var(--portal-surface);
+  --el-bg-color-overlay: var(--portal-surface);
+  --el-fill-color-blank: var(--portal-soft);
+  --el-fill-color-light: var(--portal-soft);
+  --el-fill-color-lighter: var(--portal-soft);
+  --el-fill-color: var(--portal-soft);
+
+  /* 文字 */
+  --el-text-color-primary: var(--portal-text);
+  --el-text-color-regular: var(--portal-text);
+  --el-text-color-secondary: var(--portal-muted);
+  --el-text-color-placeholder: var(--portal-placeholder);
+  --el-text-color-disabled: var(--portal-placeholder);
+
+  /* 边框（含 hover——EP 输入框 hover 默认灰蓝，未映射时暗色主题下发灰） */
+  --el-border-color: var(--portal-border);
+  --el-border-color-hover: var(--portal-control-border);
+  --el-border-color-light: var(--portal-hairline);
+  --el-border-color-lighter: var(--portal-hairline);
+  --el-border-color-extra-light: var(--portal-hairline);
+  --el-border-radius-base: 8px;
+
+  /* 字号/组件高度对齐弹窗自研输入（EP 默认 14px/32px，自研 13px/36px） */
+  --el-font-size-base: 13px;
+  --el-component-size: 36px;
+
+  /* 浮层阴影随门户 */
+  --el-box-shadow-light: var(--portal-shadow);
+
+  /* 原生日历下拉（时间选择）的深浅跟随门户主题 */
+  color-scheme: var(--portal-color-scheme);
+}
+
+.collab-date-editor {
+  --el-disabled-bg-color: var(--portal-soft);
+  --el-disabled-border-color: var(--portal-hairline);
+  --el-disabled-text-color: var(--portal-placeholder);
+}
+
+/* 确认按钮的实底色与文字（EP 用主色做按钮底、白字；门户主操作色偏浅时
+   需配 on-primary 深字才可读——照弹窗主按钮同款处理） */
+.collab-date-popper .el-button--primary {
+  --el-button-text-color: var(--portal-on-primary);
+  --el-button-hover-text-color: var(--portal-on-primary);
+  background-color: var(--portal-primary);
+  border-color: var(--portal-primary);
+}
+.collab-date-popper .el-button--primary:hover,
+.collab-date-popper .el-button--primary:focus {
+  background-color: var(--portal-primary-hover);
+  border-color: var(--portal-primary-hover);
+}
+
+/* 选中日的实底文字同样用 on-primary，避免浅主色底配白字不可读 */
+.collab-date-popper .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
+  color: var(--portal-on-primary);
+}

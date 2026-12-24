@@ -1,0 +1,10 @@
+# CI/CD 与部署文件必须在 Linux 服务器上执行/解析，强制 LF
+# （本机 git core.autocrlf=true，不锁定的话重新 checkout 会变 CRLF）
+*.sh       text eol=lf
+lxq-android/gradlew text eol=lf
+*.service  text eol=lf
+.workflow/** text eol=lf
+deploy/**  text eol=lf
+deploy/lxq-dt/vendor/kizuna/*.tar.gz binary !eol
+sql/monomer/baseline/*.sql text eol=lf
+sql/monomer/migrations/*.sql text eol=lf

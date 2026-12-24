@@ -1,0 +1,21 @@
+# Copy to push.properties. Use debug.* for com.lxq.yunmenhu.debug,
+# release.* for com.lxq.yunmenhu. Leave unapproved plugins empty.
+# Never add JPush Master Secret or vendor server keys here.
+debug.JPUSH_APPKEY=
+debug.XIAOMI_APPID=
+debug.XIAOMI_APPKEY=
+debug.OPPO_APPID=
+debug.OPPO_APPKEY=
+debug.OPPO_APPSECRET=
+debug.VIVO_APPID=
+debug.VIVO_APPKEY=
+debug.HONOR_APPID=
+release.JPUSH_APPKEY=
+release.XIAOMI_APPID=
+release.XIAOMI_APPKEY=
+release.OPPO_APPID=
+release.OPPO_APPKEY=
+release.OPPO_APPSECRET=
+release.VIVO_APPID=
+release.VIVO_APPKEY=
+release.HONOR_APPID=

@@ -1,0 +1,52 @@
+server:
+  domain: "@LXQ_DOMAIN@"
+  public_url: "@LXQ_PUBLIC_ORIGIN@"
+  listen: 0.0.0.0:8448
+  local_listen: 0.0.0.0:8449
+site:
+  adapter_url: http://app:9299/internal/kizuna/adapter/v1
+  secret_file: /etc/kizuna/adapter-secret
+storage:
+  path: /var/lib/kizuna/kizuna.db
+  snapshot:
+    dir: /var/lib/kizuna/snapshots
+    interval: 6h
+    keep: 8
+keys:
+  file: /var/lib/kizuna/keys.json
+peers: []
+media:
+  max_file_bytes: 524288000
+  max_cache_bytes: 1073741824
+  fetch_timeout: 5m
+  allowed_mime:
+    - application/octet-stream
+    - image/jpeg
+    - image/png
+    - image/gif
+    - image/webp
+    - image/avif
+    - video/mp4
+    - video/webm
+    - video/quicktime
+    # 跨站语音：边车按来源站的 Content-Type 放行，缺少这些类型时语音只会以回退文字到达
+    - audio/mpeg
+    - audio/mp4
+    - audio/ogg
+    - audio/webm
+    - audio/wav
+    - application/msword
+    - application/vnd.ms-excel
+    - application/vnd.ms-powerpoint
+    - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    - application/vnd.openxmlformats-officedocument.presentationml.presentation
+    - application/pdf
+    - image/bmp
+    - image/tiff
+    - image/heic
+    - image/heif
+    - text/plain
+    - text/markdown
+    - text/csv
+    - text/tab-separated-values

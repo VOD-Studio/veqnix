@@ -1,0 +1,94 @@
+{
+  "info": {
+    "_postman_id": "814fba27-c515-4b8e-a798-20260905lxq",
+    "name": "LXQ Cloud Portal Agent API",
+    "description": "云门户增强版：认证、个人中心、邮件、简历、AI SSE 与两阶段确认。先执行登录请求，集合会自动保存 token。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:9299" },
+    { "key": "token", "value": "" },
+    { "key": "email", "value": "user@example.com" },
+    { "key": "newEmail", "value": "new-user@example.com" },
+    { "key": "sessionId", "value": "" },
+    { "key": "actionToken", "value": "" },
+    { "key": "candidateId", "value": "" }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "01 Authentication",
+      "item": [
+        {
+          "name": "Send registration code",
+          "auth": { "type": "noauth" },
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"scene\": \"REGISTER\"\n}" }, "url": "{{baseUrl}}/auth/email/code" }
+        },
+        {
+          "name": "Register",
+          "auth": { "type": "noauth" },
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"portal_user\",\n  \"realName\": \"Portal User\",\n  \"email\": \"{{email}}\",\n  \"phone\": \"13800138000\",\n  \"password\": \"Portal123\",\n  \"confirmPassword\": \"Portal123\",\n  \"code\": \"000000\"\n}" }, "url": "{{baseUrl}}/auth/register" }
+        },
+        {
+          "name": "Login",
+          "auth": { "type": "noauth" },
+          "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.code === 200 && body.data && body.data.access_token) {", "  pm.collectionVariables.set('token', body.data.access_token);", "}"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"portal_user\",\n  \"password\": \"Portal123\"\n}" }, "url": "{{baseUrl}}/auth/login" }
+        },
+        {
+          "name": "Send reset code",
+          "auth": { "type": "noauth" },
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"scene\":\"RESET_PASSWORD\"}" }, "url": "{{baseUrl}}/auth/email/code" }
+        },
+        {
+          "name": "Reset password",
+          "auth": { "type": "noauth" },
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"code\":\"000000\",\"password\":\"NewPortal123\",\"confirmPassword\":\"NewPortal123\"}" }, "url": "{{baseUrl}}/auth/password/reset" }
+        }
+      ]
+    },
+    {
+      "name": "02 Profile",
+      "item": [
+        { "name": "Get profile", "request": { "method": "GET", "url": "{{baseUrl}}/system/user/profile" } },
+        { "name": "List departments", "request": { "method": "GET", "url": "{{baseUrl}}/system/user/profile/departments" } },
+        { "name": "Update profile", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"nickName\":\"Portal User\",\"phonenumber\":\"13800138000\",\"deptId\":100,\"sex\":\"2\"}" }, "url": "{{baseUrl}}/system/user/profile" } },
+        { "name": "Send change-email code", "auth": { "type": "noauth" }, "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{newEmail}}\",\"scene\":\"CHANGE_EMAIL\"}" }, "url": "{{baseUrl}}/auth/email/code" } },
+        { "name": "Change verified email", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{newEmail}}\",\"emailCode\":\"000000\"}" }, "url": "{{baseUrl}}/system/user/profile/email" } },
+        { "name": "Upload avatar", "request": { "method": "POST", "body": { "mode": "formdata", "formdata": [{ "key": "avatarfile", "type": "file", "src": [] }] }, "url": "{{baseUrl}}/system/user/profile/avatar" } },
+        { "name": "Change password", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"oldPassword\":\"Portal123\",\"newPassword\":\"NewPortal123\",\"confirmPassword\":\"NewPortal123\",\"emailCode\":\"000000\"}" }, "url": "{{baseUrl}}/system/user/profile/updatePwd" } }
+      ]
+    },
+    {
+      "name": "03 Mail and resume",
+      "item": [
+        { "name": "Get personal mail config", "request": { "method": "GET", "url": "{{baseUrl}}/email/api/mail-config" } },
+        { "name": "Update personal mail config", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"smtpHost\":\"smtp.example.com\",\"smtpPort\":465,\"smtpUsername\":\"{{email}}\",\"smtpPassword\":\"replace-with-app-password\",\"smtpSsl\":true,\"receiveRules\":\"weekdays\",\"templatePreference\":\"compact\"}" }, "url": "{{baseUrl}}/email/api/mail-config" } },
+        { "name": "List my subscriptions", "request": { "method": "GET", "url": "{{baseUrl}}/email/api/recipient/list" } },
+        { "name": "List my resumes", "request": { "method": "GET", "url": "{{baseUrl}}/resume/api/candidates/mine" } },
+        { "name": "Update my resume", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"phone\":\"13800138000\",\"techStack\":\"Java, Spring Cloud, Vue\",\"workExperience\":\"Example\",\"projectExperience\":\"Example\"}" }, "url": "{{baseUrl}}/resume/api/candidates/{{candidateId}}" } }
+      ]
+    },
+    {
+      "name": "04 AI Assistant",
+      "item": [
+        {
+          "name": "Create session",
+          "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.code === 200 && body.data) pm.collectionVariables.set('sessionId', body.data.id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"接口测试会话\"}" }, "url": "{{baseUrl}}/ai/assistant/v1/sessions" }
+        },
+        { "name": "List sessions", "request": { "method": "GET", "url": "{{baseUrl}}/ai/assistant/v1/sessions" } },
+        { "name": "Rename session", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"新名称\"}" }, "url": "{{baseUrl}}/ai/assistant/v1/sessions/{{sessionId}}" } },
+        { "name": "Get messages", "request": { "method": "GET", "url": "{{baseUrl}}/ai/assistant/v1/sessions/{{sessionId}}/messages" } },
+        {
+          "name": "Stream query or modification preview",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "text/event-stream" }], "body": { "mode": "raw", "raw": "{\"sessionId\":{{sessionId}},\"question\":\"修改我的手机号为 13800138000\",\"datasource\":\"profile\"}" }, "url": "{{baseUrl}}/ai/assistant/v1/stream", "description": "从 action 事件复制 actionToken 到集合变量；本请求不会直接执行修改。" }
+        },
+        { "name": "Get action preview", "request": { "method": "GET", "url": "{{baseUrl}}/ai/assistant/v1/actions/{{actionToken}}" } },
+        { "name": "Confirm action", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"confirmation\":\"CONFIRM\",\"adminPassword\":\"\"}" }, "url": "{{baseUrl}}/ai/assistant/v1/actions/{{actionToken}}/confirm" } },
+        { "name": "Cancel action", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/ai/assistant/v1/actions/{{actionToken}}/cancel" } },
+        { "name": "Delete session", "request": { "method": "DELETE", "url": "{{baseUrl}}/ai/assistant/v1/sessions/{{sessionId}}" } }
+      ]
+    }
+  ]
+}

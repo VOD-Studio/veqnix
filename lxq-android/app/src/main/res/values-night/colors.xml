@@ -1,0 +1,6 @@
+<resources>
+    <color name="window_surface">#111317</color>
+    <color name="brand">#73ADFF</color>
+    <style name="PortalTranslucentBase" parent="android:style/Theme.Material.NoActionBar" />
+    <color name="launch_surface">#28223C</color>
+</resources>

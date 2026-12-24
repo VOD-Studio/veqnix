@@ -1,0 +1,1083 @@
+/* ============================================================
+   云门户科技风主题 —— 深空蓝 · 青色发光 · 玻璃拟态
+
+   本文件有意在 tokens/base/hr-theme 之后导入，且选择器包含 html 属性：
+   当 html.dark 与 data-portal-theme='tech' 同时存在时，门户科技主题优先；
+   /admin 不含 .screen-scope，因此 Element Plus 管理端暗黑模式完全不受影响。
+
+   四期底色分层（全门户唯一映射）：
+   L0 页面底：--screen-bg-page，页面级容器必须透明，让 TechAtmosphere 透出。
+   L1 阅读级：--screen-bg-solid，正文/列表/聊天/表单统一使用 .88 实底。
+   L2 展示级：--screen-bg-card，入口/榜单/仪表使用 .60 玻璃底。
+   L3 次级面：--screen-bg-soft，输入、标签与内嵌控制面使用。
+   L4 装饰层：--screen-bg-wash 及光条/角标，有效透明度不得超过 .20。
+   禁止页面重新声明大面积底色；语义状态色不属于表面底色。
+   ============================================================ */
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) {
+  --screen-route-progress: #00e4ff;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope {
+  /* 背景体系 */
+  --screen-bg-page: #040e1e;
+  --screen-bg-solid: rgba(9, 30, 58, 0.88);
+  --screen-bg-card: rgba(10, 35, 70, 0.6);
+  --screen-bg-soft: rgba(16, 48, 92, 0.85);
+  --screen-bg-subtle: rgba(12, 40, 76, 0.9);
+  --screen-bg-wash: rgba(0, 228, 255, 0.06);
+  --screen-bg-mask: rgba(1, 6, 16, 0.7);
+  --screen-bg-header: rgba(4, 14, 30, 0.78);
+  --screen-paper-noise: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg opacity='.1'%3E%3Cpath d='M60 0H0V60' fill='none' stroke='%2300e4ff' stroke-opacity='.5' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  --screen-bg-hover: rgba(0, 228, 255, 0.08);
+  --screen-bg-active: rgba(0, 228, 255, 0.12);
+  --screen-focus-ring: rgba(0, 228, 255, 0.16);
+  --screen-selection-strong: rgba(0, 228, 255, 0.82);
+
+  /* 文字体系 */
+  --screen-text-primary: #eaf6ff;
+  --screen-text-regular: #b9d4ec;
+  --screen-text-secondary: #8ba6c7;
+  --screen-text-tertiary: #7a9ec2;
+  --screen-text-muted: #7a9ec2;
+  --screen-text-placeholder: #89a7ba;
+  --screen-text-on-primary: #02101f;
+  --screen-avatar-foreground: #eaf6ff;
+  --screen-avatar-tone-1: #0a72a8;
+  --screen-avatar-tone-2: #165f8e;
+  --screen-avatar-tone-3: #147b89;
+  --screen-avatar-tone-4: #2e6f9b;
+  --screen-avatar-tone-5: #355fa0;
+  --screen-avatar-tone-6: #176c82;
+  --screen-avatar-ring: rgba(0, 228, 255, 0.32);
+
+  /* 强调与语义色 */
+  --screen-color-cinnabar: #00e4ff;
+  --screen-color-cinnabar-hover: #4aefff;
+  --screen-color-cinnabar-active: #00c4e0;
+  --screen-color-cinnabar-soft: rgba(0, 228, 255, 0.12);
+  --screen-color-cinnabar-glow: rgba(0, 228, 255, 0.35);
+  --screen-color-cinnabar-shadow: rgba(0, 228, 255, 0.24);
+  --screen-color-cinnabar-border: rgba(0, 228, 255, 0.45);
+  --screen-color-cinnabar-tint: rgba(0, 228, 255, 0.12);
+  --screen-color-primary: #33e0ff;
+  --screen-color-primary-hover: #66e9ff;
+  --screen-color-primary-active: #00c4e0;
+  --screen-color-primary-soft: rgba(0, 228, 255, 0.12);
+  --screen-color-accent: #00e4ff;
+  --screen-color-accent-hover: #4aefff;
+  --screen-color-accent-soft: rgba(0, 228, 255, 0.12);
+  --screen-color-indigo: #007aff;
+  --screen-color-indigo-hover: #3395ff;
+  --screen-color-indigo-soft: rgba(0, 122, 255, 0.14);
+  --screen-color-violet: #007aff;
+  --screen-color-violet-soft: rgba(0, 122, 255, 0.14);
+  --screen-color-gold: #ffcc00;
+  --screen-color-salary: #ffcc00;
+  --screen-color-success: var(--status-success-dark);
+  --screen-color-success-soft: color-mix(in srgb, var(--screen-color-success) 14%, var(--screen-bg-solid));
+  --screen-color-warning: var(--status-warning-dark);
+  --screen-color-warning-soft: color-mix(in srgb, var(--screen-color-warning) 14%, var(--screen-bg-solid));
+  --screen-color-danger: var(--status-danger-dark);
+  --screen-color-danger-soft: color-mix(in srgb, var(--screen-color-danger) 14%, var(--screen-bg-solid));
+  --screen-color-danger-border: color-mix(in srgb, var(--screen-color-danger) 45%, transparent);
+  --screen-color-info: var(--status-info-dark);
+  --screen-file-pdf: var(--screen-color-danger);
+  --screen-file-excel: var(--screen-color-success);
+  --screen-file-word: var(--screen-color-info);
+  --screen-file-generic: #6f8fb3;
+
+  /* 墨阶在科技主题中映射为仪表盘蓝阶 */
+  --screen-ink-charcoal: #00b8e6;
+  --screen-ink-deep: #9db9d8;
+  --screen-ink-heavy: #6f8fb3;
+  --screen-ink-light: #3c5c80;
+  --screen-ink-clear: #24405f;
+
+  /* 边框、阴影、几何与字体 */
+  --screen-border-base: rgba(0, 228, 255, 0.25);
+  --screen-border-color: rgba(0, 228, 255, 0.25);
+  --screen-border-light: rgba(0, 228, 255, 0.12);
+  --screen-border-color-light: rgba(0, 228, 255, 0.12);
+  --screen-border-hairline: rgba(0, 228, 255, 0.1);
+  --screen-border-hover: rgba(0, 228, 255, 0.55);
+  --screen-border-focus: #00e4ff;
+  --screen-control-border: #658b9e;
+  --screen-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --screen-shadow-card: 0 2px 12px rgba(0, 0, 0, 0.4), inset 0 0 28px rgba(0, 228, 255, 0.05);
+  --screen-shadow-hover: 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 22px rgba(0, 228, 255, 0.16);
+  --screen-shadow-elevated: 0 20px 44px rgba(0, 0, 0, 0.55), 0 0 30px rgba(0, 228, 255, 0.2);
+  --screen-shadow-ink-halo: 0 0 0 1px rgba(0, 228, 255, 0.24), 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 32px rgba(0, 228, 255, 0.18);
+  --screen-radius-xs: 2px;
+  --screen-radius-sm: 4px;
+  --screen-radius-md: 6px;
+  --screen-radius-lg: 8px;
+  --screen-line-height: 1.75;
+  --screen-font-calligraphy: 'Orbitron', 'Bahnschrift', 'DIN Alternate', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --screen-font-serif: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --screen-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --screen-font-numeric: 'Orbitron', 'Bahnschrift', 'DIN Alternate', 'Segoe UI', 'PingFang SC', sans-serif;
+  --screen-gradient-brand: #00e4ff;
+  --screen-gradient-hero: #040e1e;
+  --screen-gradient-footer: #020a16;
+
+  background-color: var(--screen-bg-page);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(190, 244, 255, 0.14) 0 1px, transparent 1.2px),
+    linear-gradient(rgba(0, 228, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 228, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(rgba(0, 122, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 122, 255, 0.065) 1px, transparent 1px),
+    repeating-linear-gradient(135deg, transparent 0 82px, rgba(0, 228, 255, 0.018) 83px 84px, transparent 85px 166px),
+    radial-gradient(1100px 700px at 78% -10%, rgba(0, 122, 255, 0.17), transparent 62%),
+    radial-gradient(860px 620px at 4% 104%, rgba(0, 228, 255, 0.13), transparent 58%),
+    radial-gradient(720px 520px at 52% 54%, rgba(0, 122, 255, 0.055), transparent 70%),
+    linear-gradient(180deg, rgba(5, 18, 40, 0.12), rgba(1, 6, 16, 0.58) 100%),
+    linear-gradient(145deg, #06152d 0%, #040e1e 42%, #020a16 100%);
+  background-repeat: repeat, repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 24px 24px, 20px 20px, 20px 20px, 100px 100px, 100px 100px, 166px 166px, auto, auto, auto, cover, cover;
+  background-attachment: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+/* HR 自有别名中原本固定的水墨色，在科技主题下同步映射。 */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.hr-theme {
+  --hr-bg: var(--screen-bg-page);
+  --hr-card: var(--screen-bg-card);
+  --hr-ink: var(--screen-text-primary);
+  --hr-ink-soft: var(--screen-text-regular);
+  --hr-muted: var(--screen-text-secondary);
+  --hr-line: var(--screen-border-hairline);
+  --hr-line-strong: var(--screen-border-base);
+  --hr-border: var(--screen-border-base);
+  --hr-text-secondary: var(--screen-text-secondary);
+  --hr-accent: var(--screen-color-primary);
+  --hr-accent-soft: var(--screen-color-primary-soft);
+  --hr-violet: var(--screen-color-cinnabar);
+  --hr-violet-soft: var(--screen-color-cinnabar-soft);
+  --hr-sage: var(--screen-color-success);
+  --hr-slate: var(--screen-color-indigo);
+  --hr-sand: var(--screen-color-warning);
+  --hr-clay: var(--screen-color-danger);
+  line-height: var(--screen-line-height);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope ::selection {
+  color: var(--screen-text-primary);
+  background: rgba(0, 228, 255, 0.25);
+}
+
+/* 半透明玻璃面板与双角 L 形导光折角。 */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card {
+  position: relative;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__switcher-menu,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__search-panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__profile-menu {
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel::after {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  content: '';
+  pointer-events: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid #00e4ff;
+  border-left: 2px solid #00e4ff;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel::after {
+  right: -1px;
+  bottom: -1px;
+  border-right: 2px solid #00e4ff;
+  border-bottom: 2px solid #00e4ff;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::before {
+  top: 7px;
+  left: 7px;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card::after {
+  right: 7px;
+  bottom: 7px;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header {
+  border-bottom-color: transparent;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(0, 228, 255, 0.5), transparent);
+  pointer-events: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__nav-brush path {
+  filter: drop-shadow(0 0 4px rgba(0, 228, 255, 0.7));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__nav-item.is-active {
+  color: #eaffff;
+  background: rgba(0, 228, 255, 0.06);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn {
+  color: #eaffff;
+  box-shadow: 0 0 10px rgba(0, 228, 255, 0.35);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .login-form__input {
+  color: var(--screen-text-primary);
+  background: var(--screen-bg-subtle);
+  caret-color: var(--screen-color-cinnabar);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .login-form__input:-webkit-autofill,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .login-form__input:-webkit-autofill:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .login-form__input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--screen-text-primary);
+  box-shadow: 0 0 0 1000px #0a203c inset;
+  caret-color: var(--screen-color-cinnabar);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header .app-icon,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card .app-icon {
+  filter: drop-shadow(0 0 3px rgba(0, 228, 255, 0.34));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ink-seal__svg text {
+  font-family: var(--screen-font-calligraphy);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary {
+  color: var(--screen-text-on-primary);
+  background: linear-gradient(135deg, #0a86d8, #00e4ff);
+  box-shadow: 0 0 16px rgba(0, 228, 255, 0.35);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1598e8, #4aefff);
+  box-shadow: 0 0 20px rgba(0, 228, 255, 0.46);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary:active:not(:disabled) {
+  background: linear-gradient(135deg, #0877c2, #00c4e0);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--danger {
+  color: var(--screen-text-on-primary);
+  background: var(--screen-color-danger);
+  box-shadow: 0 0 14px rgba(255, 93, 110, 0.3);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--danger:hover:not(:disabled) {
+  background: #ff7b89;
+  box-shadow: 0 0 18px rgba(255, 93, 110, 0.4);
+}
+
+/* 首页原有卷轴骨架在科技态转译为 HUD 边框，不改动内容布局。 */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-rod {
+  background: linear-gradient(to bottom, #064d78, #00e4ff, #053352);
+  box-shadow: 0 0 10px rgba(0, 228, 255, 0.34);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-cap {
+  background: linear-gradient(to bottom, #4aefff, #0a86d8, #07527f);
+  box-shadow: 0 0 8px rgba(0, 228, 255, 0.38);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-canvas {
+  border-color: var(--screen-border-base);
+  box-shadow: var(--screen-shadow-card);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-art .shatter-image__tile {
+  filter: saturate(0.88) contrast(1.04) hue-rotate(8deg);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish {
+  color: var(--screen-text-on-primary);
+  background: linear-gradient(135deg, #0a86d8, #00e4ff);
+  border-color: rgba(0, 228, 255, 0.48);
+  box-shadow: 0 0 16px rgba(0, 228, 255, 0.3);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish:hover {
+  background: linear-gradient(135deg, #1598e8, #4aefff);
+  border-color: rgba(74, 227, 255, 0.72);
+  box-shadow: 0 0 20px rgba(0, 228, 255, 0.42);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer__pulse-dot,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__aside-path .is-done {
+  box-shadow: 0 0 9px rgba(0, 228, 255, 0.52);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__hero::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__hero::after {
+  background: radial-gradient(circle, rgba(0, 228, 255, 0.12), transparent 68%);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__room-mark {
+  box-shadow: 0 0 12px rgba(0, 122, 255, 0.32);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ink-seal.is-interactive:hover {
+  box-shadow: 0 0 12px rgba(0, 228, 255, 0.48);
+}
+
+/* 已有表格若声明边框，统一把分隔线映射为低亮度青色。 */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope table,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope th,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope td,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope tr {
+  border-color: var(--screen-border-light);
+}
+
+/* ================= 深空分层与通用 HUD 容器 ================= */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.site-layout {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.site-layout::before {
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  content: '';
+  background:
+    radial-gradient(42% 36% at 78% 8%, rgba(0, 122, 255, 0.15), transparent 70%),
+    radial-gradient(38% 34% at 9% 88%, rgba(0, 228, 255, 0.12), transparent 72%),
+    linear-gradient(118deg, transparent 0 44%, rgba(0, 228, 255, 0.025) 48%, transparent 52% 100%);
+  pointer-events: none;
+  transform: translate3d(2vw, 1vh, 0) scale(1.03);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.site-layout::after {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  content: '';
+  background:
+    linear-gradient(90deg, rgba(0, 228, 255, 0.025), transparent 12%, transparent 88%, rgba(0, 122, 255, 0.025)),
+    repeating-linear-gradient(90deg, transparent 0 159px, rgba(0, 228, 255, 0.018) 160px, transparent 161px 320px),
+    radial-gradient(ellipse at center, transparent 42%, rgba(1, 6, 16, 0.28) 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-layout__main,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-masthead,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-list,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-list__masthead,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .post-detail,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-window,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-sidebar {
+  background-color: transparent;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .user-login__card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .post-detail__body,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .progress-query__card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__hero,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__hero,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__hero,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__player,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__watch,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__chat,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-room__table,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-room__chat,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-room__table,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-room__logs,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-room__chat {
+  --tech-card-cut: 15px;
+  position: relative;
+  color: var(--screen-text-regular);
+  background:
+    radial-gradient(circle at 88% 4%, rgba(0, 122, 255, 0.12), transparent 30%) padding-box,
+    linear-gradient(135deg, rgba(0, 228, 255, 0.075), rgba(10, 35, 70, 0.66) 38%, rgba(4, 18, 38, 0.82)) padding-box,
+    linear-gradient(135deg, rgba(0, 228, 255, 0.48), rgba(0, 122, 255, 0.14) 44%, rgba(0, 228, 255, 0.28)) border-box;
+  border: 1px solid transparent;
+  border-radius: 0;
+  clip-path: polygon(var(--tech-card-cut) 0, 100% 0, 100% calc(100% - var(--tech-card-cut)), calc(100% - var(--tech-card-cut)) 100%, 0 100%, 0 var(--tech-card-cut));
+  box-shadow: inset 0 0 28px rgba(0, 228, 255, 0.05);
+  filter: drop-shadow(0 0 10px rgba(0, 228, 255, 0.2));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel:hover {
+  filter: drop-shadow(0 0 13px rgba(0, 228, 255, 0.34));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card:focus-visible,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card:focus-visible,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card:focus-within {
+  outline: 2px solid var(--screen-border-focus);
+  outline-offset: -3px;
+  border-color: var(--screen-border-focus);
+  box-shadow: inset 0 0 0 2px rgba(0, 228, 255, 0.3), inset 0 0 24px rgba(0, 228, 255, 0.08);
+  filter: drop-shadow(0 0 12px rgba(0, 228, 255, 0.38));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .user-login__card {
+  animation: tech-popup-in var(--motion-duration-180ms) var(--motion-ease-standard-out) both;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card__header,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card__header {
+  min-height: 40px;
+  background: linear-gradient(90deg, rgba(0, 228, 255, 0.28), rgba(0, 122, 255, 0.05) 58%, transparent);
+  border-bottom-color: rgba(0, 228, 255, 0.5);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card__title,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card__header span,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel-head h2,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel-head h2,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel-head h2 {
+  color: var(--screen-text-primary);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.18);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card__title::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card__header span::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel-head h2::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel-head h2::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel-head h2::before {
+  margin-right: 8px;
+  content: '>>>';
+  color: var(--screen-color-cinnabar);
+  font-family: var(--screen-font-numeric);
+  font-size: 10px;
+  letter-spacing: -2px;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.48);
+}
+
+/* ================= 顶栏、按钮与浮层 ================= */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2), inset 0 -1px 0 rgba(0, 228, 255, 0.08);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__search:focus-within,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-form input:focus,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .progress-query__input:focus,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chat-window__input:focus-within,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chat-sidebar__search:focus-within {
+  border-color: var(--screen-color-cinnabar);
+  box-shadow: 0 0 0 2px rgba(0, 228, 255, 0.14), 0 0 18px rgba(0, 228, 255, 0.18);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__nav-item::after {
+  position: absolute;
+  right: 14px;
+  bottom: 2px;
+  left: 14px;
+  height: 2px;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(0, 228, 255, 0.88), transparent);
+  filter: drop-shadow(0 0 5px rgba(0, 228, 255, 0.72));
+  opacity: 0;
+  transform: scaleX(0.25);
+  transition: transform var(--motion-duration-180ms) var(--motion-ease-standard), opacity var(--motion-duration-180ms) var(--motion-ease-standard);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__nav-item:hover::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__nav-item.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn {
+  isolation: isolate;
+  overflow: hidden;
+  border-color: rgba(0, 228, 255, 0.48);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn::after {
+  position: absolute;
+  top: -8px;
+  left: -18px;
+  width: 10px;
+  height: 50px;
+  content: '';
+  background: rgba(234, 246, 255, 0.72);
+  filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(28deg) translateX(-22px);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn:hover::after {
+  opacity: 0.82;
+  animation: tech-button-sheen var(--motion-duration-650ms) var(--motion-ease-standard-out) both;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(135deg, #007aff, #00e4ff);
+  border-color: rgba(0, 228, 255, 0.56);
+  box-shadow: 0 0 16px rgba(0, 228, 255, 0.35);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish::before {
+  position: absolute;
+  top: -80%;
+  bottom: -80%;
+  left: -34%;
+  z-index: 2;
+  width: 18%;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(234, 246, 255, 0.72), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(28deg) translateX(-220%);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary:hover::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary:hover::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish:hover::before {
+  opacity: 0.82;
+  animation: tech-primary-sheen var(--motion-duration-620ms) var(--motion-ease-standard-out) both;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-badge,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__unread-dot {
+  color: var(--screen-text-on-primary);
+  background: var(--screen-color-cinnabar);
+  box-shadow: 0 0 9px rgba(0, 228, 255, 0.58);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__switcher-menu,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__search-panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__profile-menu,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-modal,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .im-overlay.profile-card {
+  background: rgba(4, 20, 44, 0.92);
+  border-color: rgba(0, 228, 255, 0.34);
+  box-shadow: var(--screen-shadow-elevated);
+  animation: tech-popup-in var(--motion-duration-180ms) var(--motion-ease-standard-out) both;
+}
+
+/* ================= 首页全息舞台 ================= */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero {
+  position: relative;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-roller,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-seal,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-sign {
+  display: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-mounting {
+  z-index: 4;
+  padding: 0;
+  animation: tech-hologram-enter var(--motion-duration-800ms) var(--motion-ease-reveal) both;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-canvas {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-art .shatter-image__tile {
+  filter: saturate(0.92) contrast(1.08) hue-rotate(18deg) drop-shadow(0 0 5px rgba(0, 228, 255, 0.46));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title {
+  font-family: var(--screen-font-sans);
+  transform: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-row--main,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-row--sub {
+  color: var(--screen-text-primary);
+  font-family: var(--screen-font-sans);
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.46);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char {
+  animation: tech-title-char-in var(--motion-duration-720ms) var(--motion-ease-reveal) backwards;
+  animation-delay: calc(var(--motion-duration-80ms) + var(--char-idx, 0) * var(--motion-duration-140ms));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char--1,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char--2,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char--3,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char--4 {
+  transform: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-circle path {
+  filter: drop-shadow(0 0 6px rgba(0, 228, 255, 0.76));
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-ghost {
+  right: -0.7em;
+  bottom: -0.1em;
+  color: transparent;
+  font-size: 0;
+  opacity: 1;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-ghost::after {
+  content: 'CLOUD';
+  color: rgba(0, 228, 255, 0.07);
+  font-family: var(--screen-font-numeric);
+  font-size: clamp(72px, 13vw, 154px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.18);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-motto,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__brief-greet {
+  font-family: var(--screen-font-sans);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-motto.is-typing::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__brief-greet.is-typing::after {
+  margin-left: 3px;
+  content: '';
+  border-right: 1px solid var(--screen-color-cinnabar);
+  filter: drop-shadow(0 0 4px rgba(0, 228, 255, 0.8));
+  animation: tech-type-cursor var(--motion-duration-800ms) var(--motion-ease-steps-1) infinite;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__brief {
+  position: relative;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, rgba(0, 228, 255, 0.12), rgba(10, 35, 70, 0.5) 40%, rgba(0, 122, 255, 0.08));
+  border-color: rgba(0, 228, 255, 0.38);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: inset 0 0 24px rgba(0, 228, 255, 0.05);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__brief-no {
+  font-family: var(--screen-font-numeric);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.48);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card {
+  --tech-card-cut: 10px;
+  min-height: 100%;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card::after {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: var(--screen-color-cinnabar);
+  box-shadow: 0 0 8px rgba(0, 228, 255, 0.72);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card__icon {
+  color: var(--screen-color-cinnabar);
+  border: 1px solid rgba(0, 228, 255, 0.2);
+  border-radius: 4px;
+  box-shadow: inset 0 0 12px rgba(0, 228, 255, 0.08), 0 0 10px rgba(0, 228, 255, 0.08);
+}
+
+/* ================= 游戏仪表、榜单、列表与表格 ================= */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__stats,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__stats,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__stats {
+  background: linear-gradient(90deg, rgba(0, 122, 255, 0.1), rgba(0, 228, 255, 0.055), rgba(0, 122, 255, 0.08));
+  border-top-color: rgba(0, 228, 255, 0.42);
+  box-shadow: inset 0 8px 18px rgba(0, 228, 255, 0.025);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__stats div,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__stats div,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__stats div {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__stats div::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__stats div::after,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__stats div::after {
+  position: absolute;
+  right: 20px;
+  bottom: 0;
+  left: 20px;
+  height: 2px;
+  content: '';
+  background: linear-gradient(90deg, var(--screen-color-cinnabar) 0 64%, rgba(0, 228, 255, 0.12) 64%);
+  box-shadow: 0 0 6px rgba(0, 228, 255, 0.34);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__stats dd,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__stats dd,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__stats dd,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-row b,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-copy small,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-copy small {
+  color: var(--screen-text-primary);
+  font-family: var(--screen-font-numeric);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 6px rgba(0, 228, 255, 0.42);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-row,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-row,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-row,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .tech-table tbody tr {
+  transition: transform var(--motion-duration-160ms) var(--motion-ease-standard);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-row:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-row:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-row:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card:hover,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .tech-table tbody tr:hover {
+  background: rgba(0, 228, 255, 0.08);
+  box-shadow: inset 2px 0 0 var(--screen-color-cinnabar), 0 0 14px rgba(0, 228, 255, 0.07);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-user em.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-row:first-of-type .ddz-hall__rank-no.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-row:first-of-type .nms-hall__rank-no.is-top {
+  color: var(--screen-text-on-primary);
+  background: #ffcc00;
+  box-shadow: 0 0 10px rgba(255, 204, 0, 0.62);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-list .game-hall__rank-row:nth-child(2) .game-hall__rank-user em.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-row:nth-of-type(2) .ddz-hall__rank-no.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-row:nth-of-type(2) .nms-hall__rank-no.is-top {
+  color: var(--screen-text-on-primary);
+  background: #c9d6e8;
+  box-shadow: 0 0 9px rgba(201, 214, 232, 0.52);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-list .game-hall__rank-row:nth-child(3) .game-hall__rank-user em.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-row:nth-of-type(3) .ddz-hall__rank-no.is-top,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-row:nth-of-type(3) .nms-hall__rank-no.is-top {
+  color: var(--screen-text-on-primary);
+  background: #c88a4a;
+  box-shadow: 0 0 9px rgba(200, 138, 74, 0.52);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__watcher-count,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__watch-head em,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chat-window__connection.is-connected {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  color: var(--screen-color-success);
+  background: var(--screen-color-success-soft);
+  border: 1px solid rgba(0, 255, 170, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 0 6px rgba(0, 255, 170, 0.2);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .tech-table thead,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope table thead {
+  color: var(--screen-color-cinnabar);
+  background: rgba(0, 122, 255, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(0, 228, 255, 0.48), 0 5px 12px rgba(0, 228, 255, 0.035);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .tech-table tbody tr:nth-child(even) {
+  background: rgba(0, 150, 255, 0.04);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .tech-table .is-numeric {
+  color: var(--screen-text-primary);
+  font-family: var(--screen-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= 聊天、问数、认证与页脚 ================= */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-page {
+  background: rgba(6, 24, 50, 0.66);
+  border-color: rgba(0, 228, 255, 0.28);
+  border-radius: 6px;
+  box-shadow: var(--screen-shadow-elevated);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-page__sidebar,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-page__window,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-sidebar__content,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .chat-window__composer {
+  background: rgba(7, 27, 55, 0.58);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .conversation-item.is-active {
+  background: rgba(0, 228, 255, 0.1);
+  border-left-color: var(--screen-color-cinnabar);
+  box-shadow: inset 2px 0 0 var(--screen-color-cinnabar), 0 0 14px rgba(0, 228, 255, 0.08);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .message-row__bubble,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__chat-main p,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-room__chat-item p {
+  background: rgba(16, 48, 92, 0.78);
+  border-color: rgba(0, 228, 255, 0.14);
+  box-shadow: inset 0 0 12px rgba(0, 228, 255, 0.035);
+}
+
+/* 五子棋聊天仅保留文字气泡；资源占位不得扩散为整条消息的深色卡片。 */
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__chat-item {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.screen-scope .message-row.is-mine .message-row__bubble,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__chat-item.is-mine .game-room__chat-main p,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-room__chat-item.is-mine p,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .assistant-message__bubble {
+  color: var(--screen-text-on-primary);
+  background: linear-gradient(135deg, #007aff, #00e4ff);
+  border-color: rgba(0, 228, 255, 0.62);
+  box-shadow: 0 0 15px rgba(0, 228, 255, 0.2);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .think,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .think__reasoning,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .think__line,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .think__dur {
+  font-family: var(--screen-font-numeric);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .think__line::before {
+  margin-right: 7px;
+  content: '>';
+  color: var(--screen-color-success);
+  text-shadow: 0 0 6px rgba(0, 255, 170, 0.48);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page {
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page::before,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(78vw, 760px);
+  aspect-ratio: 1;
+  content: '';
+  border: 1px dashed rgba(0, 228, 255, 0.36);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 18deg, rgba(0, 228, 255, 0.08) 0 1deg, transparent 1deg 20deg);
+  box-shadow: inset 0 0 34px rgba(0, 228, 255, 0.04), 0 0 24px rgba(0, 228, 255, 0.06);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: tech-auth-radar var(--motion-duration-54000ms) var(--motion-ease-linear) infinite;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page::after {
+  width: min(58vw, 560px);
+  border-style: dotted;
+  border-color: rgba(0, 122, 255, 0.42);
+  animation-direction: reverse;
+  animation-duration: var(--motion-duration-38000ms);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .user-login__card {
+  z-index: 1;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer {
+  background: linear-gradient(180deg, rgba(4, 14, 30, 0.42), rgba(2, 10, 22, 0.82));
+  border-top-color: transparent;
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgba(0, 228, 255, 0.58), transparent);
+  box-shadow: 0 0 9px rgba(0, 228, 255, 0.3);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer__pulse-ping,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer__pulse-dot {
+  background: var(--screen-color-success);
+  box-shadow: 0 0 9px rgba(0, 255, 170, 0.58);
+}
+
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer__ping,
+html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-footer__version {
+  font-family: var(--screen-font-numeric);
+}
+
+@keyframes tech-button-sheen {
+  to { transform: rotate(28deg) translateX(76px); }
+}
+
+@keyframes tech-primary-sheen {
+  to { transform: rotate(28deg) translateX(760%); }
+}
+
+@keyframes tech-popup-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes tech-hologram-enter {
+  from { opacity: 0; filter: blur(7px); transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+
+@keyframes tech-title-char-in {
+  from { opacity: 0; filter: blur(6px); transform: translateY(12px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+
+@keyframes tech-type-cursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes tech-auth-radar {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (max-width: 767.98px) {
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .post-detail__body,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .progress-query__card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel {
+    --tech-card-cut: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope.site-layout::before,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chart-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .entry-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .position-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-card,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__hero,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__theme-btn::after,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-button--primary::before,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__btn--primary::before,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .forum-page__publish::before,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__scroll-mounting,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__title-char,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__hero-motto.is-typing::after,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .home__brief-greet.is-typing::after,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__rank-user em.is-top,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .ddz-hall__rank-no.is-top,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .nms-hall__rank-no.is-top,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-hall__watcher-count,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .game-room__watch-head em,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .chat-window__connection.is-connected,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page::before,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .auth-page::after,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__switcher-menu,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__search-panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__notify-panel,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .site-header__profile-menu,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .screen-scope .app-modal,
+  html[data-portal-theme='tech']:not(:where(.portal-shell, .hr-editorial, .admin-editorial-shell)) .im-overlay.profile-card {
+    animation: none !important;
+    will-change: auto;
+  }
+}

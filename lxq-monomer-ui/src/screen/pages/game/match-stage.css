@@ -1,0 +1,263 @@
+@import './match-chat.css';
+
+/* 房间与传送至 body 的结算卡共用同一套场景。 */
+:is(.match-stage, .match-result)[data-game=gomoku] { --stage-ink: #112f30; --stage-art: url('/images/games/gomoku-scene.webp'); }
+:is(.match-stage, .match-result)[data-game=mahjong] { --stage-ink: #0d322b; --stage-art: url('/images/games/mahjong-scene.webp'); }
+:is(.match-stage, .match-result)[data-game=ddz] { --stage-ink: #361c20; --stage-art: url('/images/games/ddz-scene.webp'); }
+:is(.match-stage, .match-result)[data-game=nms] { --stage-ink: #202339; --stage-art: url('/images/games/nms-scene.webp'); }
+:is(.match-stage, .match-result)[data-game=werewolf] { --stage-ink: #151a30; --stage-art: url('/images/games/werewolf-scene.webp'); }
+:is(.match-stage, .match-result)[data-game] {
+  --stage-serif: 'Source Han Serif SC', 'Songti SC', 'STSong', var(--portal-serif, serif);
+  --stage-gold: var(--game-accent);
+  --stage-line: var(--game-border);
+  --stage-white: #fffbf1;
+}
+.match-stage.screen-scope[data-game] {
+  background: var(--game-shell-bg);
+  width: min(100%, 2080px); margin-inline: auto;
+}
+.screen-scope.match-stage:is(.werewolf-room, .nms-room, .mahjong-room):not(.is-playing) { max-width: 1600px; }
+.screen-scope.match-stage:is(.werewolf-room, .mahjong-room, .nms-room) { min-height: calc(100dvh - var(--screen-nav-height, 68px)); }
+.screen-scope.match-stage:is(.werewolf-room, .nms-room) .match-bar { flex-wrap: wrap; }
+.screen-scope.match-stage[data-game] .match-bar h1 {
+  margin: 0; letter-spacing: .06em; font-family: var(--stage-serif); font-weight: 800;
+  color: var(--stage-white); line-height: 1.35; overflow-wrap: anywhere;
+}
+.screen-scope.match-stage .match-bar :is(.table-room__title, [class$='__head-info']) > span,
+.screen-scope.match-stage .match-bar .nms-room__head-meta > span { color: #ecdbc2; }
+.screen-scope.match-stage .match-bar > button, .screen-scope.match-stage .match-tools button:not(.is-primary) {
+  background: #ffffff09; border: 1px solid var(--stage-line); color: var(--stage-white);
+  font-size: 13px; white-space: nowrap; border-radius: 9px; font-weight: 600; cursor: pointer;
+}
+.screen-scope.match-stage .match-bar button:disabled { opacity: .58; cursor: default; }
+.screen-scope.match-stage .match-bar .match-tools button.is-danger { color: #ffb5aa; }
+.screen-scope.match-stage .match-bar .match-tools button[aria-pressed=true],
+.screen-scope.match-stage .match-bar > button:enabled:hover, .screen-scope.match-stage .match-tools button:not(.is-primary):enabled:hover {
+  color: var(--stage-gold); border-color: #f3d299a6; background: #efcf8c18;
+}
+.screen-scope.match-stage .match-bar :focus-visible, .screen-scope.match-stage .waiting-scene :focus-visible { outline-color: var(--stage-gold); }
+.screen-scope.match-stage .match-bar .game-room__confirm, .screen-scope.match-stage > [class$='__hint'] { color: var(--stage-white); }
+.match-stage.screen-scope .room-status {
+  --portal-accent: var(--stage-gold);
+  min-width: 0; background: #0409104d; border: 0; border-radius: 9px; color: #d0d6d7;
+}
+.match-stage.screen-scope .room-status__action:not(.is-mine),
+.match-stage.screen-scope .room-status__identity { color: var(--stage-white); }
+.screen-scope.match-stage .room-status .room-status__connection i:not(.is-pending i) { background: #75dba9; }
+.screen-scope.match-stage .room-status .room-status__time.is-urgent { color: #ffae97; }
+.screen-scope.match-stage .match-bar .room-status__music { font-size: 12px; }
+.match-stage.screen-scope :is(.game-room__chat, .ddz-room__chat, .nms-room__chat, .nms-room__logs, .werewolf-room__side, .mahjong-room__chat) {
+  border-color: var(--stage-line); border-radius: 14px;
+}
+.match-stage.screen-scope :is(.nms-room__table, .mahjong-room__waiting-table, .werewolf-room__table) {
+  border-color: var(--stage-line); border-radius: 17px;
+  background: linear-gradient(140deg, #0a0b18ca, #080b15eb), var(--stage-art) 66% 45% / cover;
+}
+.match-stage.screen-scope :is(.nms-room__table, .mahjong-room__waiting-table, .werewolf-room__table):has(.waiting-scene) {
+  background: linear-gradient(150deg, #ffffff08, #060b1655);
+}
+.screen-scope.match-stage .nms-room__waiting .nms-hint-line,
+.screen-scope.match-stage .werewolf-room__rule { color: #ebdfc9; font-size: 13px; }
+.screen-scope.match-stage .mahjong-room__seatcard-copy strong { flex-wrap: wrap; overflow-wrap: anywhere; }
+.screen-scope.match-stage .mahjong-room__rulecard { color: var(--screen-text-primary); }
+.match-stage.screen-scope :is(.mahjong-room__seatcard.is-empty, .nms-room__slot, .wf-seat.is-empty, .ddz-room__slot) {
+  background: #08121a55; border: 1px dashed var(--stage-line); color: #f7e1b8; font-size: 14px;
+  text-align: center; gap: 6px; border-radius: 12px;
+}
+.screen-scope.match-stage :is(.wf-seat.is-empty, .mahjong-room__seatcard.is-empty) :is(strong,.wf-seat__name,.wf-seat__no) { color: inherit; }
+.screen-scope.match-stage .is-empty :is(.wf-slot-plus,.mahjong-room__slot-plus) { color: var(--stage-gold); background: #ffffff14; }
+.match-stage.screen-scope :is(.mahjong-room__seatcard.is-empty, .nms-room__slot, .wf-seat.is-empty, .ddz-room__slot):enabled:hover {
+  background: #eec87b22; border-color: var(--stage-gold); cursor: pointer;
+}
+.match-stage.screen-scope .ddz-room__table { border-color: var(--stage-line); }
+.screen-scope.match-stage .ddz-room__felt svg { fill: #ffdfb316; }
+.screen-scope.match-stage .ddz-room__felt::before { border-color: #ead0a540; outline-color: #ead0a544; }
+.screen-scope.match-stage .ddz-room__acts button:not(.is-play, .is-forced) {
+  color: #432c20; border-color: #fff5d8; background: linear-gradient(#fff9ed,#e5d3ae); box-shadow: 0 3px #a3845e, 0 6px 10px #1a090a66;
+}
+.screen-scope.match-stage .ddz-room__waiting-tip { color: #fff5e3; margin: 0; font-size: 14px; }
+.screen-scope.match-stage .ddz-room__waiting .ddz-room__slot { background: #220c0b55; min-width: min(135px, 24cqw); }
+.screen-scope.match-stage .game-room__player.is-turn .app-avatar { box-shadow: 0 0 0 2px #ac712b, 0 0 18px 4px #ffda6a85; }
+.screen-scope.match-stage .game-room__player.is-turn .game-room__portrait::after {
+  content: ''; position: absolute; pointer-events: none; inset: -5px; border: 1px solid #ffe08a; border-radius: 50%;
+}
+.screen-scope.match-stage .nms-room__table .nms-room__topbar { background: #101723d6; border: 1px solid var(--stage-line); }
+.screen-scope.match-stage .nms-room__table .nms-room__topbar :is(i,small,.nms-room__piles) { color: #f6e9d5; }
+.screen-scope.match-stage .nms-room__table .nms-room__topbar b { color: var(--stage-gold); }
+.screen-scope.match-stage .nms-room__table .nms-room__plays {
+  background: #0b1325a8; border-color: var(--stage-line);
+}
+.screen-scope.match-stage .nms-room__plays-head strong { color: var(--stage-gold); }
+.screen-scope.match-stage .nms-room__plays-head small,
+.screen-scope.match-stage .nms-room__plays-list .nms-hint-line { color: #c8d4e7; }
+.screen-scope.match-stage .nms-room__plays-list:has(> .nms-hint-line) { min-height: 38px; align-items: center; }
+.screen-scope.match-stage .nms-room__plays-list .nms-hint-line { margin: 0 2px; }
+.screen-scope.match-stage :is(.nms-room__seat, .wf-seat:not(.is-empty), .wf-me) {
+  --screen-text-primary: #fff9ec;
+  --screen-text-secondary: #d9e3f6;
+  --screen-text-placeholder: #bfcbe0;
+  --screen-bg-soft: #10182b;
+  --screen-border-color: #9fb1cf55;
+  color: var(--screen-text-primary); border-color: #bacdf139;
+  background: linear-gradient(125deg,#344466eb,#141d35ed 85%);
+  box-shadow: inset 0 1px #ffffff0f, 0 3px 8px #070c1a42;
+}
+.screen-scope.match-stage .nms-room__seat {
+  --screen-color-danger: #ffad9e;
+  --screen-color-success: #80dfba;
+  --screen-color-warning: #ffe0a0;
+  --screen-color-indigo: #bbcdff;
+  --screen-color-cinnabar: #ffb4a9;
+  background: linear-gradient(135deg,#2a3f52f2,#142134ed);
+}
+.screen-scope.match-stage .nms-room__seat :is(.nms-room__crown, .nms-room__bot) { background: #0f1527; }
+.screen-scope.match-stage :is(.nms-room__seat.is-me, .wf-seat.is-me) {
+  border-color: #edcd93;
+  background: linear-gradient(115deg,#62492dd9,#212337 90%);
+}
+.screen-scope.match-stage :is(.nms-room__seat.is-targetable, .wf-seat.is-pickable) { border-color: #90baff; }
+.screen-scope.match-stage :is(.nms-room__seat.is-targetable:hover, .wf-seat.is-pickable:hover, .wf-seat.is-picked) {
+  background: linear-gradient(135deg,#425988,#243460);
+}
+.screen-scope.match-stage .wf-seat.is-speaking { border-color: #70e4b2; box-shadow: 0 0 12px #39dc9866; }
+.screen-scope.match-stage .wf-seat .wf-seat__avatar { box-shadow: 0 0 0 2px #efd39c99; border-radius: 50%; }
+.screen-scope.match-stage .wf-seat .wf-tag { color: #ebefff; background: #0c1029ab; font-size: 11px; }
+.screen-scope.match-stage .wf-seat .wf-tag.is-owner { color: var(--stage-gold); }
+.screen-scope.match-stage .wf-seat .wf-tag.is-speaking { color: #7bf0ca; }
+.screen-scope.match-stage .wf-seat .wf-tag.is-wolf,
+.screen-scope.match-stage .wf-role__badge.is-werewolf, .screen-scope.match-stage .wf-acts button.is-danger {
+  color: #fff7f2; background: #a43749;
+}
+.screen-scope.match-stage .wf-me .wf-acts__hint, .screen-scope.match-stage .wf-me .wf-wolfchat__item b { color: var(--stage-gold); }
+.screen-scope.match-stage .wf-me .wf-acts button.is-primary {
+  color: #352411; background: linear-gradient(#ffedc5,#e6ba73); font-weight: 700;
+}
+.screen-scope.match-stage .nms-room__table :is(.nms-room__seat.is-turn, .nms-room__mine.is-turn) { outline: 2px solid #e1bb79; outline-offset: 1px; }
+.screen-scope.match-stage .werewolf-room__table .wf-banner {
+  border-color: var(--stage-line); background: linear-gradient(90deg, #69381d, #502911cc), var(--stage-art) right 35% / cover;
+}
+.screen-scope.match-stage .werewolf-room__table .wf-banner.is-night { background: linear-gradient(90deg,#142645, #122443c9), var(--stage-art) right 30% / cover; }
+.screen-scope.match-stage .wf-banner > span:not(.wf-banner__clock) { color: var(--stage-white); font-size: 14px; }
+.screen-scope.match-stage .wf-banner .wf-banner__phase { font: 800 19px var(--stage-serif); }
+.screen-scope.match-stage .wf-banner .wf-banner__alive { margin-left: auto; }
+.screen-scope.match-stage .werewolf-room__table .wf-seat:disabled { opacity: 1; cursor: default; }
+.screen-scope.match-stage .werewolf-room__table .wf-seat.is-picked { outline: 3px solid var(--stage-gold); }
+.screen-scope.match-stage .wf-seat__name { font-size: 14px; font-weight: 600; }
+.screen-scope.match-stage .wf-me :is(.wf-acts__tip, .wf-role__desc, .wf-acts button),
+.screen-scope.match-stage .werewolf-room__side .werewolf-room__log { font-size: 13px; }
+.screen-scope.match-stage .werewolf-room__head-info { flex: 1; }
+.screen-scope.match-stage .werewolf-room__head-meta { font-size: 12px; }
+.screen-scope.match-stage .werewolf-room__status { min-height: 34px; padding: 4px 8px; }
+.screen-scope.match-stage .werewolf-room__side:not(.table-room__drawer) { max-height: calc(100dvh - 186px); }
+.screen-scope.match-stage .werewolf-room__chat { min-height: 0; }
+.screen-scope.match-stage .werewolf-room__side-close { font-size: 20px; }
+.screen-scope .match-result[data-game] {
+  --rim: 22px; border: 1px solid var(--stage-line); border-radius: 18px; overflow: auto;
+  min-width: 0; max-width: 100%; padding: var(--rim); max-height: calc(100dvh - 40px);
+}
+.screen-scope .match-result[data-game] .match-result-title {
+  align-self: stretch; flex: none; margin: calc(-1 * var(--rim)) calc(-1 * var(--rim)) 4px;
+  padding: 32px 46px 32px 22px; font: 800 25px/1.35 var(--stage-serif); text-align: left;
+  color: var(--stage-white); text-shadow: 0 2px 8px #04050b;
+  background: linear-gradient(90deg, var(--stage-ink) 15%, #09080878), var(--stage-art) 65% 48% / cover;
+}
+.screen-scope .match-result .match-result-acts { flex-wrap: wrap; gap: 8px; }
+.screen-scope .match-result .match-result-acts button { min-height: 44px; font-size: 14px; }
+.screen-scope .match-result .mahjong-room__over-close { color: white; background: #08121a99; border-radius: 50%; }
+.screen-scope .wf-over__card.match-result { width: min(640px, 100%); }
+.screen-scope .game-room__over.match-result { width: min(410px, 100%); }
+.screen-scope.wf-over { z-index: 9060; grid-template-columns: minmax(0,1fr); }
+body:has(.match-stage) .floating-ai-orb { display: none; }
+@media (min-width: 901px) {
+  .screen-scope.match-stage .nms-room__seats:has(.nms-room__slot) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (min-height: 551px) {
+  .screen-scope.match-stage .match-bar > button, .screen-scope.match-stage .match-tools button { min-height: 40px; }
+}
+@media (max-width: 900px) {
+  .screen-scope.match-stage .nms-room__table .nms-room__seats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .screen-scope.match-stage .nms-room__seat-user { gap: 5px; }
+  .screen-scope.match-stage .nms-room__seat .nms-room__seat-line { flex-wrap: wrap; white-space: normal; }
+  .screen-scope.match-stage .nms-room__seat-zones { flex-wrap: wrap; }
+  .screen-scope.match-stage .nms-room__mine-bar .nms-room__myskills { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .screen-scope.match-stage .match-tools { gap: 4px; max-width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .screen-scope.match-stage .match-bar > button, .screen-scope.match-stage .match-tools button:not(.is-primary) { padding-inline: 7px; font-size: 12px; }
+  .screen-scope.match-stage .match-bar .match-tools button.is-primary { padding-inline: 9px; }
+  .screen-scope.match-stage .match-bar .mahjong-room__head-info { flex: 1 1 55%; }
+  .screen-scope.match-stage .match-bar :is(.werewolf-room__head-info, .nms-room__head-info) { flex: 1 1 136px; }
+  .screen-scope.match-stage.werewolf-room { padding: 8px 6px; }
+  .screen-scope.match-stage .werewolf-room__table { padding: 9px; }
+  .screen-scope.match-stage .werewolf-room__table .wf-seats { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .screen-scope.match-stage .wf-seats .wf-seat { min-height: 90px; gap: 2px; padding: 6px 3px; }
+  .screen-scope.match-stage .wf-seat__name { font-size: 12px; }
+  .screen-scope.match-stage .wf-seat__dead { position: static; }
+  .screen-scope.match-stage .wf-me .wf-acts__row { flex-wrap: wrap; }
+  .screen-scope.match-stage .mahjong-room__waiting .mahjong-room__seats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .screen-scope.match-stage .mahjong-room__seatcard { flex-wrap: wrap; padding: 9px; gap: 6px; }
+  .screen-scope.match-stage .mahjong-room__seatcard-copy { min-width: 55px; }
+  .screen-scope.match-stage .mahjong-room__seatcard-act { flex: 1 1 100%; }
+  .screen-scope .match-result[data-game] { --rim: 14px; }
+  .screen-scope .match-result[data-game] .match-result-title { padding-block: 24px; font-size: 21px; }
+  .screen-scope.match-stage .ddz-room__waiting .ddz-room__slot { padding: 12px 6px; min-width: 22cqw; font-size: 12px; }
+}
+@media (max-width: 900px) and (min-height: 551px), (pointer: coarse) and (min-height: 551px) {
+  .screen-scope.match-stage .match-bar > button, .screen-scope.match-stage .match-tools button,
+  .screen-scope.match-stage :is(.wf-acts, .nms-room__prompt-acts) button,
+  .screen-scope.match-stage .mahjong-room__seatcard-act, .screen-scope .match-result .match-result-acts button { min-height: 48px; }
+  .screen-scope.match-stage .mahjong-room__table { height: max(400px, calc(100dvh - 176px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-scope.match-stage .match-bar button, .screen-scope.match-stage .wf-seat, .screen-scope.match-stage .nms-room__slot,
+  .screen-scope.match-stage .ddz-room__slot, .screen-scope.match-stage .mahjong-room__seatcard { transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
+  .screen-scope.match-stage .match-bar button:enabled:active, .screen-scope.match-stage .wf-seat:enabled:active { transform: scale(.97); }
+  .screen-scope.match-stage .game-room__player.is-turn .game-room__portrait::after { animation: active-turn 1.65s ease-out 3; }
+  .screen-scope.match-stage .wf-banner, .screen-scope.match-stage .mahjong-room__last, .screen-scope.match-stage .nms-room__prompt,
+  .screen-scope.match-stage .werewolf-room__side.is-open, .match-result[data-game] .match-result-title { animation: game-reveal .28s ease-out both; }
+  @keyframes active-turn { from { opacity: .95; } to { transform: scale(1.38); opacity: 0; } }
+  @keyframes game-reveal { from { opacity: .3; transform: translateY(-5px); } }
+}
+
+/* ArkClash · UED 移动端 App 对局容器统一：去衬线体、软玻璃大圆角、等宽计时、弹性按压 */
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] :is(.match-stage, .match-result)[data-game] {
+    --stage-serif: var(--ark-sans, system-ui, sans-serif);
+  }
+
+  html.portal-shell[data-app-input] .screen-scope.match-stage[data-game] .match-bar h1 {
+    font-weight: 700;
+    letter-spacing: .2px;
+  }
+
+  html.portal-shell[data-app-input] .screen-scope.match-stage .match-bar > button,
+  html.portal-shell[data-app-input] .screen-scope.match-stage .match-tools button:not(.is-primary) {
+    border-radius: 18px;
+    background: rgba(255, 255, 255, .10);
+    border-color: rgba(255, 255, 255, .18);
+  }
+
+  html.portal-shell[data-app-input] .match-stage.screen-scope .room-status {
+    border-radius: 18px;
+    background: rgba(8, 12, 20, .48);
+  }
+
+  html.portal-shell[data-app-input] .match-stage.screen-scope :is(.nms-room__table, .mahjong-room__waiting-table, .werewolf-room__table) {
+    border-radius: 26px;
+  }
+
+  html.portal-shell[data-app-input] .match-stage.screen-scope :is(.mahjong-room__seatcard, .nms-room__slot, .wf-seat, .ddz-room__slot) {
+    border-radius: 20px;
+  }
+
+  html.portal-shell[data-app-input] .screen-scope .match-result[data-game] {
+    border-radius: 28px;
+    box-shadow: var(--shadow-menu);
+  }
+
+  html.portal-shell[data-app-input] .screen-scope.match-stage .wf-banner__clock,
+  html.portal-shell[data-app-input] .screen-scope.match-stage .room-status__time {
+    font-family: var(--ark-mono, ui-monospace, monospace);
+    font-variant-numeric: tabular-nums;
+  }
+}

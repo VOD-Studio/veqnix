@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS im_message_favorite (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  source_type TINYINT UNSIGNED NOT NULL COMMENT '1单聊 2群聊',
+  conversation_id BIGINT DEFAULT NULL COMMENT '单聊会话ID',
+  group_id BIGINT DEFAULT NULL COMMENT '群ID',
+  peer_user_id BIGINT DEFAULT NULL COMMENT '单聊对方用户ID，用于会话被移除后重新打开',
+  message_id BIGINT NOT NULL,
+  msg_type TINYINT UNSIGNED NOT NULL,
+  content VARCHAR(2000) NOT NULL DEFAULT '' COMMENT '收藏时的消息内容快照',
+  sender_id BIGINT NOT NULL,
+  sender_name VARCHAR(64) NOT NULL DEFAULT '',
+  sender_avatar VARCHAR(190) NOT NULL DEFAULT '',
+  conversation_name VARCHAR(64) NOT NULL DEFAULT '',
+  send_time DATETIME(3) NOT NULL,
+  create_time DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_im_message_favorite (user_id, source_type, message_id),
+  KEY idx_im_message_favorite_user_time (user_id, create_time),
+  CONSTRAINT chk_im_message_favorite_source CHECK (source_type IN (1,2)),
+  CONSTRAINT chk_im_message_favorite_type CHECK (msg_type IN (1,2,3,5,6,7,9))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='IM 消息收藏';

@@ -1,0 +1,97 @@
+package com.lxq.cloud.module.im.group.bot;
+
+import com.lxq.cloud.module.im.attachment.ImAttachmentService;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 群聊虚拟 AI 机器人的模型调用 SPI（由单体装配层接入平台大模型与多模态视觉模型）。
+ *
+ * <p>数据权限在 IM 侧通过 {@link GroupScopeTools} 硬编码收敛到（groupId, triggerUserId），
+ * 模型侧只能访问当前群内触发用户可见的聊天信息，以及全站公共信息与通用知识，绝不触碰任何他人隐私。</p>
+ */
+public interface ImGroupBotAiGateway
+{
+    /**
+     * 调用接入的大模型生成群机器人回复。
+     *
+     * @return 回复文本；返回 null/空白或抛出异常时由 IM 侧执行本地兜底
+     */
+    String generateReply(BotRequest request, GroupScopeTools tools);
+
+    String passive(String instruction, String context);
+
+    record BotImage(String mimeType, byte[] bytes, String sourceHint)
+    {
+    }
+
+    record Clip(String mimeType, byte[] bytes, String name) {}
+
+    /** 仅当前轮使用，不写回群历史，也不把磁盘路径交给模型。 */
+    record BotAttachments(List<BotImage> images, ImAttachmentService.Download document, String notice)
+    {
+        public static final BotAttachments NONE = new BotAttachments(List.of(), null, "");
+
+        public static BotAttachments unavailable(String notice)
+        {
+            return new BotAttachments(List.of(), null, notice);
+        }
+    }
+
+    /**
+     * 群聊上下文中的一条历史消息轮次，用于构建真实的多轮上下文记忆。
+     */
+    record ConversationTurn(
+            boolean fromBot,
+            String speakerName,
+            String timeLabel,
+            String content
+    )
+    {
+    }
+
+    record BotRequest(
+            Long groupId,
+            String groupName,
+            String botName,
+            Long triggerUserId,
+            String triggerUserName,
+            String userPrompt,
+            String quotedSummary,
+            List<ConversationTurn> conversationHistory,
+            ImGroupBotCapability.BotActionContext actionContext,
+            List<ImGroupBotCapability> capabilities
+    )
+    {
+    }
+
+    /**
+     * 严格绑定单个群与单个触发用户可见边界的只读工具集。
+     */
+    interface GroupScopeTools
+    {
+        /** 只接收已验证的消息 ID。外部工具不能指定文件路径、群或操作人。 */
+        BotAttachments attachment(long messageId);
+        Clip clip(long messageId);
+        Set<Long> mentioned();
+        boolean active(long memberId);
+        boolean shared();
+        void checkCaller();
+        boolean originalRequestVisible(long messageId);
+        String members();
+        String messagesBefore(long before, int limit);
+        String preferences();
+        Long previous(String kind);
+        void remember(String kind,long id);
+
+        /** 在本群当前用户可见范围内按关键词/分类检索聊天记录 */
+        String searchGroupMessages(String keyword, String category, int limit);
+
+        /** 获取本群当前用户可见的最近若干条聊天记录 */
+        String getRecentGroupMessages(int limit);
+
+        /** 获取本群基础概览（群名、群公告、在群成员名单、置顶消息摘要） */
+        String getGroupOverview();
+    }
+}

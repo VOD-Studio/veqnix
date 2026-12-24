@@ -1,0 +1,370 @@
+/* 业务页共用的手机材质。长列表只绘制半透明底与高光，模糊留给分组和浮层。 */
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] .site-layout.screen-scope:has(
+    .post-detail, .music-page, .assistant-page, .position-list, .progress-query,
+    .job-detail, .resumes-page, .subscribe, .chat-page:not(.is-floating)
+  ) {
+    background: var(--ark-sky);
+    & .site-header__bar::after { display: none; }
+    & .site-header__bar.is-sky { background: transparent; backdrop-filter: none; box-shadow: none; }
+  }
+
+  html.portal-shell[data-app-input] #portal-main {
+    & :is(.forum-page, .post-detail, .chat-page, .position-list, .job-detail, .assistant-page, .music-page) {
+      background: transparent;
+    }
+    & :is(.forum-card, .post-detail__reading, .post-detail__comments:not(:empty),
+          .android-games .game-center__demo, .music-page__account,
+          .job-card, .job-detail__apply, .job-detail__head, .job-detail__section, .progress-query__card,
+          .subscribe__form-card, .subscribe__list-card, .resume-card, .resumes-page__header,
+          .assistant-page__input, .assistant-page__examples button,
+          .forum-page__search, .chat-sidebar__search, .music-page__search, .position-list__search) {
+      background: var(--glass-card-bg);
+      border: 1px solid var(--glass-card-border);
+      box-shadow: var(--glass-card-shadow);
+    }
+    & :is(.chat-sidebar__content, .music-page__account, .progress-query__card, .subscribe__form-card, .resumes-page__header) {
+      backdrop-filter: var(--glass-card-filter);
+    }
+    & :is(.forum-page__publish, .music-page__primary, .music-page__search button:enabled, .music-account__btn.is-primary,
+          .music-now__play, .resumes-page__action.is-primary, .resume-card footer button.is-primary, .assistant-page__input-actions button:enabled:not(.is-stop, .is-attach)) {
+      background: var(--glass-primary);
+      color: var(--onbrand);
+      box-shadow: var(--glass-primary-shadow);
+      border: none;
+      font-weight: 650;
+    }
+    & :is(.forum-page__search, .music-page__search, .chat-sidebar__search, .position-list__search) {
+      border-radius: 26px;
+      color: var(--ink3);
+      & input { min-height: 44px; font-size: 16px; color: var(--ink); }
+      & input::placeholder { font-size: 14px; color: var(--ink3); opacity: 1; }
+      & > svg { width: 19px; height: 19px; flex: none; }
+      & button { min-width: 44px; min-height: 44px; }
+    }
+    & :is(.forum-page__search, .music-page__search, .chat-sidebar__search, .position-list__search,
+          .assistant-page__input, .chat-window__input, .subscribe__input, .progress-query__input,
+          .apply-form input, .apply-form textarea):not(.is-error):focus-within {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-soft), var(--glass-card-shadow);
+      & > svg { color: var(--brand); }
+    }
+    & :is(.forum-card, .post-detail, .chat-page) .app-avatar {
+      --screen-avatar-tone-1: #365f9d;
+      --screen-avatar-tone-2: #5260a5;
+      --screen-avatar-tone-3: #226e69;
+      --screen-avatar-tone-4: #965428;
+      --screen-avatar-tone-5: #825182;
+      --screen-avatar-tone-6: #396884;
+      box-shadow: 0 0 0 2px var(--glass-card-border), 0 4px 10px var(--brand-soft);
+    }
+
+    /* 论坛与正文 */
+    & .forum-card { padding: 16px 16px 3px; border-radius: 23px; }
+    & .forum-card__author { gap: 3px; }
+    & .forum-card__entry { gap: 10px; }
+    & .forum-card__body p { color: var(--ink3); line-height: 1.6; }
+    & .forum-card__comments { gap: 7px; color: var(--ink3); font-size: 14px; }
+    & .forum-card__foot { background: var(--glass-divider) top / 100% 1px no-repeat; }
+    & .forum-card__delete { min-height: 44px; }
+    & .post-detail__reading, & .post-detail__comments:not(:empty) {
+      padding: 18px 16px;
+      border-radius: 24px;
+      min-width: 0;
+    }
+    & .post-detail__text { display: block; overflow-wrap: anywhere; white-space: normal; }
+    & .post-detail__text :is(h2, h3) { margin: 20px 0 8px; line-height: 1.45; }
+    & .post-detail__text > :first-child { margin-top: 0; }
+    & .post-detail__text p { margin-block: 10px; line-height: 1.75; white-space: pre-wrap; }
+    & .post-detail__head { padding-bottom: 14px; background: var(--glass-divider) bottom / 100% 1px no-repeat; }
+    & .post-detail :is(.floor__actions button, .post-detail__delete) { min-height: 44px; min-width: 44px; }
+
+    /* 聊天保留虚拟滚动容器、用户自选气泡与表情。 */
+    & .im-workspace[data-mode='full'], & .chat-window.has-conversation { background: transparent; }
+    & .chat-sidebar__header { background: transparent; }
+    & .chat-sidebar__content { background: var(--glass-card-bg); border: 0; border-radius: 24px; box-shadow: inset 0 0 0 1px var(--glass-card-border), var(--glass-card-shadow); }
+    & .chat-sidebar__content .conversation-entry.is-pinned:not(.is-active) {
+      background: linear-gradient(110deg, var(--brand-soft), color-mix(in srgb, var(--brand-soft) 42%, transparent));
+    }
+    & .chat-sidebar__content :is(.conversation-item__copy, .contact-item__copy) {
+      border-bottom: 0;
+      background: var(--glass-divider) bottom / 100% 1px no-repeat;
+    }
+    & .chat-sidebar__content :last-child > .conversation-item .conversation-item__copy { background: none; }
+    & .conversation-item__bottom, & .conversation-item__meta time { color: var(--ink3); }
+    & .chat-sidebar__count { display: inline-block; font-family: var(--ark-mono); }
+    & .chat-window__header { background: var(--glass-float-bg); border: 0; box-shadow: var(--glass-card-shadow); }
+    & .chat-window__composer { background: transparent; border: none; padding: 2px 8px calc(4px + env(safe-area-inset-bottom, 0px)); }
+    & .chat-window__input {
+      background: var(--glass-float-bg);
+      border: 1px solid var(--glass-card-border);
+      box-shadow: var(--glass-float-shadow);
+      border-radius: 26px;
+      padding: 0 2px;
+    }
+    & .chat-window__input-box { background: color-mix(in srgb, var(--tile) 60%, transparent); border: 0; border-radius: 20px; }
+    & .chat-window__input-box textarea { min-height: 44px; max-height: min(80px, 23dvh); padding: 11px 12px; margin: 0; font-size: 16px; background: transparent; box-shadow: none; }
+    & .chat-window .chat-window__input-box .chat-window__send span { color: var(--onbrand); background: var(--glass-primary); border-radius: 18px; }
+    & .message-row__avatar { min-height: 44px; min-width: 44px; }
+    & .message-row:not(.is-mine) .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+      background: var(--glass-card-bg);
+      box-shadow: var(--glass-card-shadow);
+    }
+    & .message-row.is-mine .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+      box-shadow: inset 0 1px 1px #ffffff69, 0 6px 16px -6px var(--brand-soft);
+      background: linear-gradient(160deg, #ffffff12, transparent 60%), var(--bubble-mine-bg);
+    }
+
+    /* 云音乐 */
+    & .music-page__search { padding: 3px 4px 3px 14px; gap: 6px; }
+    & .music-page__search select { min-height: 44px; background: transparent; padding-inline: 2px; color: var(--ink); }
+    & .music-page__search button:disabled { background: var(--brand-soft); color: var(--ink3); opacity: 1; }
+    & .music-page__account { padding: 3px 16px; }
+    & .music-page__account summary { min-height: 44px; color: var(--ink3); }
+    & .music-account .service-icon { flex: none; width: 56px; height: 56px; }
+    & .music-account__info small { font-size: 13px; color: var(--ink3); }
+    & :is(.music-account__btn, .music-page__chips button, .music-track__artist, .music-page__primary,
+          .music-now__details button, .music-now__timeline input) { min-width: 44px; min-height: 44px; }
+    & .music-page__chips button { padding-inline: 15px; background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
+    & .music-now {
+      background: radial-gradient(ellipse at 12% 0, var(--ark-bloom-cool), transparent 72%),
+                  radial-gradient(ellipse at 92% 80%, var(--ark-bloom-warm), transparent 70%), var(--glass-card-bg);
+      border: 1px solid var(--glass-card-border);
+      box-shadow: var(--glass-card-shadow);
+    }
+    & .music-now__play { position: relative; flex: none; height: 48px; overflow: visible; }
+    & .music-now__play::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 16px 4px var(--brand); z-index: -1; opacity: 0; }
+    & .music-now__details { border: none; background: var(--glass-divider) top / 100% 1px no-repeat; }
+    & .music-card__cover { box-shadow: 0 8px 18px -7px #1c397255, 0 0 0 1px var(--glass-card-border); }
+    & .music-card__play { background: #10213dbf; color: white; border: 1px solid #ffffff78; box-shadow: 0 4px 14px #091d4826; }
+    & .music-card strong { padding-top: 4px; font-size: 15px; }
+    & .music-tracks__row { background: var(--glass-divider) bottom / 100% 1px no-repeat; border: 0; }
+
+    /* 游戏封面使用各自场景图，暗部只压在文字后方。 */
+    & .android-games .game-entry {
+      padding: 14px;
+      border-radius: 22px;
+      box-shadow: var(--glass-card-shadow);
+      color: white;
+      gap: 4px;
+    }
+    & .android-games .game-entry::before {
+      background: linear-gradient(0deg, #06122aef, #091734a8 24%, #0c193e24 60%, transparent);
+      box-shadow: inset 0 0 0 1px #ffffff44, inset 0 2px 1px #ffffff52;
+      border-radius: inherit;
+    }
+    & .android-games .game-entry[aria-disabled] { opacity: 1; filter: none; }
+    & .android-games .game-entry[aria-disabled] img { filter: saturate(.72); }
+    & .android-games [data-game="mahjong"] img { object-position: 72% center; }
+    & .android-games [data-game="werewolf"] img { object-position: 77% center; }
+    & .android-games .game-entry :is(strong, small) { color: white; text-shadow: 0 1px 5px #041024b3; }
+    & .android-games .game-entry small { font-size: 12px; line-height: 1.75; }
+    & .android-games .game-entry strong { font-size: clamp(17px, 5.2vw, 22px); }
+    & .android-games .game-entry:first-child { padding: 18px; }
+    & .android-games .game-entry:first-child strong { font-size: 28px; }
+    & .android-games .game-entry > svg { flex: none; padding: 7px; border: 1px solid #ffffff75; background: #ffffff26; }
+  }
+}
+
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] #portal-main {
+    /* 助手保留会话、文件和确认操作入口，欢迎态用小云回应点按。 */
+    & .assistant-page { --assistant-muted: var(--ink3); --assistant-text: var(--ink); }
+    & .assistant-page__topbar { background: transparent; padding: 6px 12px; gap: 6px; border: 0; }
+    & .assistant-page__topbar .icon-button {
+      background: var(--glass-card-bg);
+      color: var(--ink);
+      border: 1px solid var(--glass-card-border);
+      box-shadow: var(--glass-card-shadow);
+      border-radius: 50%;
+    }
+    & .assistant-page__topbar .app-icon { width: 21px; height: 21px; }
+    & .assistant-page__title strong { padding-inline-start: 6px; font-size: 18px; }
+    & .assistant-page__workspace.is-start .assistant-page__welcome {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 10px;
+      margin-block: auto 24px;
+      padding-top: 12px;
+    }
+    & .assistant-page__welcome > p { flex: none; line-height: 1.65; font-size: clamp(12px, 3.5vw, 14px); }
+    & .assistant-page__welcome h1 { font: 720 clamp(22px, 6.2vw, 26px)/1.35 var(--ark-sans); }
+    & .assistant-mascot :is(button, .service-icon) {
+      display: block;
+      width: clamp(84px, 16dvh, 136px);
+      height: clamp(84px, 16dvh, 136px);
+      background: none;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+    }
+    & .assistant-page__examples button {
+      min-height: 58px;
+      border-radius: 22px;
+      gap: 10px;
+      padding: 8px 14px;
+      color: var(--ink);
+      font: 550 clamp(13px, 3.7vw, 15px)/1.5 var(--ark-sans);
+      text-align: start;
+    }
+    & .assistant-page__examples .app-icon { flex: none; margin-inline-start: auto; color: var(--ink3); }
+    & .assistant-page__composer { background: transparent; padding-inline: 12px; }
+    & .assistant-page__input { padding: 5px; border-radius: 26px; }
+    & .assistant-page__input-actions button { border-radius: 50%; }
+    & .assistant-page__input-actions button:disabled { color: var(--ink3); background: var(--brand-soft); }
+    & .assistant-page__input textarea::placeholder { color: var(--ink3); font-size: 14px; }
+    & .assistant-page__composer > p { font-size: 12px; color: var(--ink3); }
+    & .assistant-page__sidebar { background: transparent; }
+    & .assistant-page__sidebar-head .service-icon { width: 40px; height: 40px; }
+    & .assistant-page__session { margin-block: 6px; border-radius: 18px; background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
+    & .assistant-page__session-main { padding-inline: 14px; font-size: 15px; }
+    & .assistant-page__session-search { border-radius: 22px; background: var(--glass-card-bg); }
+    & .assistant-page__drawer { background: var(--ark-sky); }
+    & .assistant-page__session-search input, & .assistant-page__session-rename input { min-height: 44px; }
+    & .assistant-page__new { min-height: 46px; color: var(--brand); background: var(--brand-soft); border-radius: 22px; }
+    & .assistant-page :is(.session-op, .assistant-page__session-main, .think__head, .chat-attach-tray__btn) {
+      min-height: 44px; min-width: 44px;
+    }
+
+    /* 职位与表单 */
+    & .android-ranking { padding-block: 4px; }
+    & .android-ranking summary {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      min-height: 56px;
+      font: 680 16px/1.4 var(--ark-sans);
+      list-style: none;
+      color: var(--ink);
+    }
+    & .android-ranking .featured-carousel__heading h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & .android-ranking .featured-carousel__heading p { margin-top: 0; color: var(--ink3); }
+    & .android-ranking .featured-carousel :is(.featured-carousel__caption, .featured-carousel__rank) {
+      color: white;
+      background: #081831c4;
+      border-radius: 12px;
+      padding: 3px 8px;
+      font: 600 12px/1.45 var(--ark-sans);
+    }
+    & .android-ranking .app-icon { margin-left: auto; color: var(--ink3); }
+    & .android-ranking[open] summary .app-icon { transform: rotate(180deg); }
+    & .position-list__tools { padding-bottom: 0; border: 0; }
+    & .position-list__tools::after, & .job-detail__head::after { display: none; }
+    & .position-list__results-summary { color: var(--ink3); margin-block: 12px; }
+    & .position-list__categories button { min-height: 44px; border-radius: 22px; }
+    & .job-card { min-height: 92px; align-items: center; border-radius: 22px; }
+    & .job-card__title { font-size: 17px; }
+    & .job-card__salary { font: 650 15px/1.4 var(--ark-mono); }
+    & .job-mark {
+      border-radius: 15px;
+      color: var(--brand);
+      background: linear-gradient(135deg, var(--brand-soft), var(--glass-card-bg));
+      box-shadow: inset 0 1px 1px var(--glass-card-border), 0 4px 12px -6px var(--brand);
+    }
+    & .job-card:nth-child(3n + 2) .job-mark { background: linear-gradient(145deg, #bca1ff55, var(--glass-card-bg)); }
+    & .job-card:nth-child(3n) .job-mark { background: linear-gradient(145deg, #65d9c744, var(--glass-card-bg)); }
+    & .progress-query__card > .service-icon { display: block; width: 84px; height: 84px; margin: 0 auto 10px; }
+    & .progress-query__title { font: 700 22px/1.4 var(--ark-sans); text-align: center; justify-content: center; }
+    & .progress-query__desc { margin: 10px 0 22px; font-size: 14px; color: var(--ink3); }
+    & .progress-query__help { margin-top: 24px; border: 0; background: var(--glass-divider) top / 100% 1px no-repeat; }
+    & .progress-query__help-text { color: var(--ink3); }
+    & .subscribe__header {
+      display: flex;
+      align-items: center;
+      padding: 4px 0 16px;
+      margin: 0;
+      gap: 12px;
+      border: 0;
+    }
+    & .subscribe__header .service-icon { flex: none; width: 60px; height: 60px; }
+    & .subscribe__subtitle { margin: 0; color: var(--ink); font-size: 14px; }
+    & .subscribe__columns { gap: 16px; padding-top: 0; }
+    & .subscribe__list-card { padding: 18px; border-radius: 24px; }
+    & .subscribe__columns h2 { font: 700 19px/1.4 var(--ark-sans); }
+    & .subscribe__label, & .progress-query__label { font-size: 14px; font-weight: 600; }
+    & :is(.subscribe__input, .progress-query__input, .apply-form input:not([type=file]), .apply-form textarea) {
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--tile) 52%, transparent);
+      min-height: 48px;
+      font-size: 16px;
+      color: var(--ink);
+      &:not(.is-error, :focus) { border: 1px solid color-mix(in srgb, var(--ink3) 32%, transparent); }
+      &::placeholder { font-size: 14px; color: var(--ink3); opacity: 1; }
+    }
+    & .resumes-page__header { border-radius: 24px; padding: 16px; gap: 12px; }
+    & .resumes-page__header > div > span { margin: 0; color: var(--ink3); }
+    & .resumes-page__tips { align-items: flex-start; gap: 8px; color: var(--ink3); }
+    & .resumes-page__tips .app-icon { flex: none; color: var(--brand); }
+    & .resumes-page__header:has(> .service-icon) { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; }
+    & .resumes-page__actions { grid-column: 1 / -1; }
+    & .resume-card footer { border: 0; background: var(--glass-divider) top / 100% 1px no-repeat; }
+    & .resume-card footer button { border-radius: 22px; }
+    & .resumes-page__ai { color: var(--brand); }
+    & .resumes-page__empty-actions { gap: 8px; justify-content: center; }
+    & .resumes-page .empty-state__icon, & .resumes-page .empty-state__icon .service-icon {
+      width: 88px; height: 88px; background: none;
+    }
+    & .resumes-page .empty-state__action { display: grid; gap: 10px; justify-items: center; }
+    & .resume-card { border-radius: 22px; }
+    & .resume-card :is(.resume-card__meta, footer time, .resume-card__heading p) { color: var(--ink3); }
+    & .resume-card footer .is-danger { color: var(--err-ink); }
+    & .subscribe__required { color: var(--err-ink); }
+    & .resume-card__btns button, & .subscribe__action { min-height: 44px; min-width: 44px; }
+  }
+}
+
+@media (max-width: 359px) {
+  html.portal-shell[data-app-input] #portal-main {
+    & .android-games .game-entry:not(:first-child) { padding: 10px; }
+    & .android-games .game-entry:not(:first-child) > svg { position: absolute; top: 10px; right: 10px; background: #0c193e80; }
+    & .music-page__search { gap: 3px; padding-left: 10px; }
+    & .music-page__search button { padding-inline: 9px; }
+    & .music-page__search input::placeholder { font-size: 13px; }
+    & .assistant-page__examples button { gap: 6px; padding-inline: 10px; }
+    & .subscribe__subtitle { font-size: 13px; }
+    & .resumes-page__actions :is(.resumes-page__ai, .resumes-page__action) { padding-inline: 5px; font-size: 13px; gap: 3px; }
+    & .resumes-page .empty-state { padding-inline: 0; }
+    & .resumes-page__empty-actions .app-button { padding-inline: 12px; font-size: 14px; }
+    & .subscribe__code .email-code-button { padding-inline: 9px; min-width: 0; }
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html.portal-shell[data-app-input] #portal-main {
+    & :is(.forum-page__search, .music-page__search, .position-list__search, .chat-sidebar__search,
+          .assistant-page__input, .chat-window__input, .subscribe__input, .progress-query__input,
+          .apply-form input, .apply-form textarea) {
+      transition: border-color var(--motion-duration-180ms) var(--motion-ark-ease-press),
+                  box-shadow var(--motion-duration-270ms) var(--motion-ark-ease-fluid);
+    }
+    & :is(.forum-card, .forum-page__publish, .job-card, .android-games a, .music-card, .assistant-page__examples button,
+          .assistant-page__topbar button, .music-now__play, .music-page__chips button, .resumes-page__action, .resumes-page__ai) {
+      transition: transform var(--motion-duration-360ms) var(--motion-ark-ease-jelly);
+      &:active { transform: scale(.966); transition-duration: var(--motion-duration-90ms); }
+    }
+    & :is(.conversation-item, .contact-item) {
+      transition: transform var(--motion-duration-320ms) var(--motion-ark-ease-jelly),
+                  background-color var(--motion-duration-180ms) var(--motion-ark-ease-press);
+      &:active { transform: scale(.986); background-color: var(--brand-soft); }
+    }
+    & .message-row[data-animate-in] {
+      transform-origin: bottom left;
+      animation: cloud-message var(--motion-duration-270ms) var(--motion-ark-ease-fluid) backwards;
+    }
+    & .message-row.is-mine { transform-origin: bottom right; }
+    & .chat-sidebar__count, & .position-list__results-summary p { animation: cloud-arrival var(--motion-duration-180ms) var(--motion-ark-ease-fluid); }
+    & .android-games .game-entry { animation: none; }
+    & .android-games a.game-entry, & .android-games .game-entry[aria-disabled], & .assistant-page__examples button {
+      animation: cloud-arrival var(--motion-duration-320ms) var(--motion-ark-ease-fluid)
+                 calc(var(--index, 0) * var(--motion-duration-35ms)) backwards;
+    }
+    & .assistant-page__examples button:nth-child(2) { --index: 1; }
+    & .assistant-page__examples button:nth-child(3) { --index: 2; }
+  }
+  @keyframes cloud-arrival {
+    from { opacity: .55; translate: 0 9px; }
+  }
+  @keyframes cloud-message {
+    from { opacity: .4; transform: translateY(8px) scale(.97); }
+  }
+}

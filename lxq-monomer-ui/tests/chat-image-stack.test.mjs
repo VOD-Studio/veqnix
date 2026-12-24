@@ -1,0 +1,599 @@
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { after, before, test } from 'node:test'
+import { startBrowserTestServer } from './browser-test-server.mjs'
+
+// 微信式合并图片：接收端（叠图轮播/手势/展开/灯箱）与发送端（合并/逐张、9 张上限、批次标记）端到端验证。
+// 运行：LXQ_BROWSER_CHANNEL=msedge node --test tests/chat-image-stack.test.mjs
+// 截图落 SHOT_DIR（默认系统临时目录）供肉眼复核。
+
+let browser
+let server
+let baseUrl
+const SHOT_DIR = process.env.SHOT_DIR || `${process.env.TMPDIR || process.env.TEMP || '/tmp'}/lxq-stack-shots`
+mkdirSync(SHOT_DIR, { recursive: true })
+
+const ONE_PX_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+const COLORS = ['#c0392b', '#2e86c1', '#27ae60', '#8e44ad', '#d68910']
+const svgOf = (name) => {
+  const color = COLORS[Math.abs([...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)) % COLORS.length]
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${color}"/>`
+    + `<text x="150" y="215" font-size="72" fill="#fff" text-anchor="middle" font-family="sans-serif">${name}</text></svg>`
+}
+
+const iso = (minute) => new Date(Date.UTC(2026, 10, 23, 9, minute)).toISOString()
+const imageMsg = (msgId, senderId, name, batch) => ({
+  msgId,
+  conversationId: 101,
+  senderId,
+  receiverId: senderId === 501 ? 701 : 501,
+  msgType: 2,
+  status: 1,
+  content: JSON.stringify(batch ? { url: `/file/statics/t/${name}.png`, ...batch } : { url: `/file/statics/t/${name}.png` }),
+  sendTime: iso(msgId)
+})
+
+// 对方三张合并图（故意乱序：msgId 11/12/13 对应 i=2/0/1，封面应是 i=0 即 c0）+ 一张单图 + 己方两张合并图
+const HISTORY = [
+  imageMsg(11, 701, 'c2', { batch: 'peerbatch01', i: 2, n: 3 }),
+  imageMsg(12, 701, 'c0', { batch: 'peerbatch01', i: 0, n: 3 }),
+  imageMsg(13, 701, 'c1', { batch: 'peerbatch01', i: 1, n: 3 }),
+  imageMsg(14, 701, 'solo'),
+  imageMsg(15, 501, 'm0', { batch: 'ownbatch001', i: 0, n: 2 }),
+  imageMsg(16, 501, 'm1', { batch: 'ownbatch001', i: 1, n: 2 })
+]
+
+before(async () => {
+  ({ browser, server, baseUrl } = await startBrowserTestServer('chat-image-stack'))
+})
+
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+async function openChat(page, { theme = 'ink', history = HISTORY } = {}) {
+  const frames = []
+  let uploadSeq = 0
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
+  await page.context().addCookies([{ url: baseUrl, name: 'Admin-Token', value: 'stack-fixture' }])
+  await page.addInitScript((currentTheme) => {
+    localStorage.setItem('lxq-portal-theme', currentTheme)
+    localStorage.setItem('im-desktop-notify-dismissed', '1')
+  }, theme)
+  await page.route(/\/(?:screen-api|dev-api|statics)\//, (route) => {
+    const url = new URL(route.request().url())
+    const reply = (data) => route.fulfill({ json: { code: 200, data } })
+    if (/^\/screen-api\/file\/(thumb|statics)\//.test(url.pathname)) {
+      const name = url.pathname.split('/').pop().replace(/\.\w+$/, '')
+      return route.fulfill({ contentType: 'image/svg+xml', body: svgOf(name) })
+    }
+    switch (url.pathname) {
+      case '/screen-api/system/user/getInfo':
+        return reply({ user: { userId: 501, nickName: '测试账号', emailVerified: '1' }, roles: ['common'], permissions: [] })
+      case '/screen-api/api/im/conversations':
+        return reply([{ conversationId: 101, peerUserId: 701, peerNickName: '林清', peerUserName: 'lin' }])
+      case '/screen-api/api/im/messages':
+        return reply({ records: history, pageNum: 1, hasMore: false })
+      case '/screen-api/file/upload':
+        uploadSeq += 1
+        return reply({ url: `/statics/up/u${uploadSeq}.png` })
+      default:
+        return reply([])
+    }
+  })
+  await page.routeWebSocket('**/ws/chat', (socket) => {
+    socket.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
+    let msgId = 100
+    socket.onMessage((raw) => {
+      const frame = JSON.parse(String(raw))
+      frames.push(frame)
+      if (frame.type !== 'message') return
+      msgId += 1
+      socket.send(JSON.stringify({
+        type: 'message_ack',
+        data: { ...frame.data, msgId, conversationId: 101, senderId: 501, status: 0, sendTime: new Date().toISOString() }
+      }))
+    })
+  })
+  await page.routeWebSocket('**/ws/game', () => {})
+  await page.goto(`${baseUrl}/chat?conversationId=101`)
+  if (history.length) await page.locator('.message-row').first().waitFor()
+  else await page.locator('.chat-window__composer').waitFor()
+  // 聊天页进入后有一段"初次触底"（定时器 + 图片加载补滚）会把滚动位置拽回底部，
+  // 等它收尾后再滚动/取坐标，否则叠图可能被拽出视口、测的是屏幕外的点
+  await page.waitForTimeout(1500)
+  return frames
+}
+
+/** 轮询等待条件成立（WS 帧、上传都是异步到达） */
+async function until(check, what, timeout = 10_000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  assert.fail(`等待超时：${what}`)
+}
+
+/** 把元素滚到聊天区中部并确认在视口内（返回最新的 boundingBox，坐标可直接喂给鼠标/触摸） */
+async function inView(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await locator.page().waitForTimeout(250)
+  const box = await locator.boundingBox()
+  assert.ok(box && box.y >= 0, `元素应在视口内：${JSON.stringify(box)}`)
+  return box
+}
+
+const stacks = (page) => page.locator('.imgstack')
+const peerStack = (page) => stacks(page).nth(0)
+const ownStack = (page) => stacks(page).nth(1)
+const countText = (stack) => stack.locator('.imgstack__count').innerText()
+
+async function newPage(opts = {}) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...opts })
+  page.setDefaultTimeout(12_000)
+  return page
+}
+
+test('同批次相邻图片折叠成叠图：按序号取封面、单图不受影响、非批次不误叠', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page)
+    await stacks(page).first().waitFor()
+    assert.equal(await stacks(page).count(), 2, '对方 3 张一组、己方 2 张一组，共两个叠图')
+    assert.equal(await page.locator('.message-row__image').count(), 1, '单张图仍走原图片气泡')
+
+    for (const image of [page.locator('.message-row__image img'), peerStack(page).locator('.is-front img')]) {
+      await image.scrollIntoViewIfNeeded()
+      await until(() => image.evaluate(el => el.naturalHeight === 400), '图片载入')
+      const box = await image.boundingBox()
+      assert.ok(Math.abs(box.width / box.height - .75) < .01, JSON.stringify(box))
+      assert.equal(await image.evaluate(el => getComputedStyle(el).objectFit), 'contain')
+    }
+    const stack = peerStack(page)
+    assert.equal((await stack.locator('.imgstack__toggle').innerText()).replace(/\s+/g, ''), '展开3')
+    assert.equal(await stack.locator('.imgstack__card').count(), 3)
+    const frontSrc = await stack.locator('.imgstack__card.is-front img').getAttribute('src')
+    assert.match(frontSrc, /\/c0\.png/, '封面应是 i=0 的那张（msgId 乱序也按序号排）')
+    assert.equal(await countText(stack), '1/3')
+    assert.equal((await ownStack(page).locator('.imgstack__toggle').innerText()).replace(/\s+/g, ''), '展开2')
+    await page.screenshot({ path: `${SHOT_DIR}/01-collapsed.png` })
+  } finally {
+    await page.close()
+  }
+})
+
+test('展开胶囊与头像反向：对方发的在叠图右侧，自己发的在左侧', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page)
+    await stacks(page).first().waitFor()
+    const box = async (loc) => loc.boundingBox()
+    const peerDeck = await box(peerStack(page).locator('.imgstack__deck'))
+    const peerToggle = await box(peerStack(page).locator('.imgstack__toggle'))
+    const ownDeck = await box(ownStack(page).locator('.imgstack__deck'))
+    const ownToggle = await box(ownStack(page).locator('.imgstack__toggle'))
+    assert.ok(peerToggle.x > peerDeck.x + peerDeck.width - 1, '对方：胶囊在叠图右侧')
+    assert.ok(ownToggle.x + ownToggle.width < ownDeck.x + 1, '自己：胶囊在叠图左侧（贴聊天区中间）')
+    // 叠图与同列单图左缘对齐（叠图自身不加内边距，邻卡露边落在头像↔气泡间距里）
+    const solo = await box(page.locator('.message-row__image').first())
+    assert.ok(Math.abs(peerDeck.x - solo.x) < 1, `叠图左缘 ${peerDeck.x} 应与单图左缘 ${solo.x} 对齐`)
+    const peerMid = peerToggle.y + peerToggle.height / 2
+    assert.ok(Math.abs(peerMid - (peerDeck.y + peerDeck.height / 2)) < 3, '收起态胶囊垂直居中于叠图')
+  } finally {
+    await page.close()
+  }
+})
+
+test('轮播：箭头 / 方向键 / 鼠标拖动切换，首尾有边界，点按进灯箱可翻整组', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page)
+    const stack = peerStack(page)
+    const deck = stack.locator('.imgstack__deck')
+    await deck.waitFor()
+    await deck.hover()
+
+    await stack.locator('.imgstack__nav.is-next').click()
+    assert.equal(await countText(stack), '2/3')
+    assert.match(await stack.locator('.imgstack__card.is-front img').getAttribute('src'), /\/c1\.png/)
+
+    await deck.focus()
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await countText(stack), '1/3')
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await countText(stack), '1/3', '首张再往左不越界')
+
+    // 鼠标拖动：向左拖过 22% 宽度翻到下一张
+    const rect = await deck.boundingBox()
+    const cx = rect.x + rect.width / 2
+    const cy = rect.y + rect.height / 2
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await page.mouse.move(cx - 40, cy, { steps: 4 })
+    await page.mouse.move(cx - 140, cy, { steps: 6 })
+    await page.screenshot({ path: `${SHOT_DIR}/02-dragging.png` })
+    await page.mouse.up()
+    assert.equal(await countText(stack), '2/3', '拖动超过阈值应翻页')
+    assert.equal(await page.locator('dialog.image-lightbox[open]').count(), 0, '拖动结束的补发 click 不能误开灯箱')
+
+    // 拖不够不翻
+    await page.mouse.move(cx, cy)
+    await page.mouse.down()
+    await page.mouse.move(cx - 20, cy, { steps: 3 })
+    await page.mouse.up()
+    assert.equal(await countText(stack), '2/3', '拖动不足阈值回弹')
+
+    // 点按进灯箱，序号与当前卡一致，可翻整组
+    await deck.click({ position: { x: rect.width / 2, y: rect.height / 3 } })
+    const box = page.locator('dialog.image-lightbox[open]')
+    await box.waitFor()
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '2/3')
+    await page.keyboard.press('ArrowRight')
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/3')
+    await page.keyboard.press('Escape')
+    await box.waitFor({ state: 'detached' }).catch(() => {})
+    assert.equal(await page.locator('dialog.image-lightbox[open]').count(), 0)
+    assert.equal(await countText(stack), '3/3', '灯箱里翻到哪张，关闭后叠图就停在哪张')
+  } finally {
+    await page.close()
+  }
+})
+
+test('聊天小窗内的图片菜单和预览受窗口边界约束', async () => {
+  const page = await newPage({ reducedMotion: 'reduce' })
+  try {
+    await openChat(page)
+    await page.getByRole('button', { name: '切换为小窗' }).click()
+    const inPip = (fn) => page.evaluate((src) => {
+      const doc = documentPictureInPicture.window?.document
+      if (!doc) return null
+      return new Function('doc', `return (${src})(doc)`)(doc)
+    }, fn.toString())
+    const pollPip = async (fn, label) => {
+      const deadline = Date.now() + 12_000
+      while (Date.now() + 200 < deadline) {
+        if (await inPip(fn)) return true
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      throw new Error(`pollPip 超时: ${label}`)
+    }
+    await pollPip((doc) => doc.querySelector('.im-workspace[data-mode="pip"]') != null, '置顶小窗应打开')
+    const overflow = await inPip((doc) => getComputedStyle(doc.documentElement).overflow)
+    assert.equal(await pollPip((doc) => doc.querySelector('.imgstack__deck') != null, '叠图应存在'), true)
+
+    // 右键叠图 → 受约束菜单出现在小窗内；Esc（经事件转发）关闭
+    await inPip((doc) => {
+      const deck = doc.querySelector('.imgstack__deck')
+      deck.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+      deck.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+    })
+    await pollPip((doc) => doc.querySelector('.message-menu[data-contained]') != null, '菜单应打开')
+    assert.equal(await pollPip((doc) => {
+      const menu = doc.querySelector('.message-menu[data-contained]')
+      if (!menu) return false
+      return [...menu.querySelectorAll('button')].some((item) => item.textContent.trim() === '引用')
+    }, '菜单应有引用项'), true)
+    assert.equal(await inPip((doc) => {
+      const menu = doc.querySelector('.message-menu[data-contained]')
+      const frame = doc.querySelector('.im-workspace')
+      if (!menu || !frame) return false
+      const a = menu.getBoundingClientRect()
+      const b = frame.getBoundingClientRect()
+      return a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1
+    }), true, '菜单不可超出小窗边缘')
+    await inPip((doc) => doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await pollPip((doc) => doc.querySelector('.message-menu[data-contained]') == null, 'Esc 后菜单应关闭')
+
+    // 点叠图 → 受约束灯箱；方向键翻页、Esc 关闭均经小窗文档事件转发生效
+    await inPip((doc) => { doc.querySelector('.imgstack__deck').click() })
+    await pollPip((doc) => doc.querySelector('dialog.image-lightbox[data-contained][open]') != null, '灯箱应打开')
+    assert.equal(await inPip((doc) => getComputedStyle(doc.documentElement).overflow), overflow, '灯箱不得锁整页滚动')
+    assert.equal(await inPip((doc) => {
+      const box = doc.querySelector('dialog.image-lightbox[data-contained][open]')
+      const frame = doc.querySelector('.im-workspace')
+      if (!box || !frame) return false
+      const a = box.getBoundingClientRect()
+      const b = frame.getBoundingClientRect()
+      return a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1
+    }), true, '灯箱不可超出小窗边缘')
+    await inPip((doc) => doc.querySelector('dialog.image-lightbox[data-contained][open]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+    await pollPip((doc) => {
+      const count = doc.querySelector('dialog.image-lightbox[data-contained][open] .image-lightbox__count')
+      return count && count.textContent.replace(/\s+/g, '') === '2/3'
+    }, '方向键应翻到第 2 张')
+    await inPip((doc) => doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await pollPip((doc) => doc.querySelector('dialog.image-lightbox[data-contained][open]') == null, 'Esc 后灯箱应关闭')
+  } finally {
+    await page.close()
+  }
+})
+
+async function assertInside(workspace, overlay) {
+  const [frame, popup] = await Promise.all([workspace.boundingBox(), overlay.boundingBox()])
+  assert.ok(popup.x >= frame.x && popup.y >= frame.y, '弹层不可超出小窗左上边缘')
+  assert.ok(popup.x + popup.width <= frame.x + frame.width && popup.y + popup.height <= frame.y + frame.height,
+    '弹层不可超出小窗右下边缘')
+}
+
+test('展开成九宫格：列数、胶囊切换、点格子进灯箱定位到对应张、可再收起', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page)
+    const stack = peerStack(page)
+    await stack.locator('.imgstack__toggle').click()
+    const grid = stack.locator('.imgstack__grid')
+    await grid.waitFor()
+    assert.equal(await stack.locator('.imgstack__cell').count(), 3)
+    assert.equal((await stack.locator('.imgstack__toggle').innerText()).replace(/\s+/g, ''), '收起')
+    assert.equal(await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length), 3, '3 张走三列')
+    assert.equal(await ownStack(page).locator('.imgstack__deck').count(), 1, '展开只影响本组，另一组保持收起')
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `${SHOT_DIR}/03-expanded.png` })
+
+    await stack.locator('.imgstack__cell').nth(2).click()
+    const box = page.locator('dialog.image-lightbox[open]')
+    await box.waitFor()
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/3')
+    await page.keyboard.press('Escape')
+
+    await stack.locator('.imgstack__toggle').click()
+    await stack.locator('.imgstack__deck').waitFor()
+    assert.equal((await stack.locator('.imgstack__toggle').innerText()).replace(/\s+/g, ''), '展开3')
+  } finally {
+    await page.close()
+  }
+})
+
+test('展开叠图后右键第三格，发送引用和跳转都指向该格的消息 ID', async t => {
+  const page = await newPage({ reducedMotion: 'reduce' })
+  t.after(() => page.close())
+  const frames = await openChat(page)
+  const stack = peerStack(page)
+  await stack.locator('.imgstack__toggle').click()
+  await stack.locator('.imgstack__cell-image').nth(2).click({ button: 'right' })
+  await page.getByRole('button', { name: '引用', exact: true }).click()
+  assert.match(await page.locator('.chat-window__quote-thumb').getAttribute('src'), /c2\.png/)
+  await page.getByRole('textbox', { name: '消息内容' }).fill('最后这张')
+  await page.getByRole('button', { name: '发送消息', exact: true }).click()
+  await until(() => frames.some(f => f.data?.msgType === 5), '引用帧')
+  assert.equal(JSON.parse(frames.find(f => f.data?.msgType === 5).data.content).quoteId, 11)
+  await page.locator('.message-row__quoted').click()
+  await stack.locator('.imgstack__deck').waitFor()
+  assert.match(await countText(stack), /3\/3/)
+})
+
+test('右键菜单作用于当前这张：撤回这张 / 引用的是当前卡', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page)
+    const stack = ownStack(page)
+    // 己方消息是 2025 年 11 月的固定时间，已超 2 分钟撤回窗口：菜单不应出现撤回项，但引用仍在
+    await stack.locator('.imgstack__deck').click({ button: 'right' })
+    const menu = page.locator('.message-menu')
+    await menu.waitFor()
+    const labels = await menu.locator('button').allInnerTexts()
+    assert.ok(labels.includes('引用'))
+    assert.ok(!labels.some((label) => label.startsWith('撤回')), `超窗口不应有撤回：${labels}`)
+  } finally {
+    await page.close()
+  }
+})
+
+for (const { width, theme } of [{ width: 390, theme: 'ink' }, { width: 390, theme: 'tech' }, { width: 768, theme: 'ink' }]) {
+  test(`窄屏 ${width}px / ${theme}：叠图 + 胶囊不溢出视口、手指滑动翻页`, async () => {
+    const page = await newPage({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true })
+    try {
+      await openChat(page, { theme })
+      const stack = peerStack(page)
+      await stack.locator('.imgstack__deck').waitFor()
+      const fits = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        stacks: [...document.querySelectorAll('.imgstack')].map((el) => el.getBoundingClientRect().right)
+      }))
+      assert.ok(fits.scrollWidth <= fits.innerWidth, `页面不应横向滚动：${JSON.stringify(fits)}`)
+      fits.stacks.forEach((right) => assert.ok(right <= fits.innerWidth + 0.5, `叠图右缘 ${right} 超出视口 ${fits.innerWidth}`))
+      await page.screenshot({ path: `${SHOT_DIR}/04-mobile-${width}-${theme}.png` })
+
+      // 触屏横向滑动翻页（CDP 触摸事件）
+      const rect = await inView(stack.locator('.imgstack__deck'))
+      assert.equal(await stack.locator('.imgstack__nav').count() === 0
+        || await stack.locator('.imgstack__nav').first().isVisible(), false, '触屏不应出现悬停箭头（会截走从边缘起手的滑动）')
+      const client = await page.context().newCDPSession(page)
+      const y = rect.y + rect.height / 2
+      const x0 = rect.x + rect.width * 0.85 // 靠右缘起手：旧版本这里是看不见的"下一张"按钮，会截走手势
+      const touch = (type, x) => client.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }]
+      })
+      await touch('touchStart', x0)
+      for (const dx of [20, 60, 110, 150]) await touch('touchMove', x0 - dx)
+      await touch('touchEnd', x0 - 150)
+      await page.waitForTimeout(450)
+      assert.equal(await countText(stack), '2/3', '触屏左滑翻到下一张')
+    } finally {
+      await page.close()
+    }
+  })
+}
+
+test('手机聊天大图跟随双指中心缩放、拖动，切图和取消手势后可继续操作', async t => {
+  const page = await newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    userAgent: 'Android YunmenhuApp/1.4.1', reducedMotion: 'reduce' })
+  t.after(() => page.close())
+  await openChat(page, { theme: 'porcelain' })
+  const stack = peerStack(page)
+  await inView(stack)
+  await stack.locator('.imgstack__toggle').tap()
+  await stack.locator('.imgstack__cell').first().tap()
+  const box = page.locator('dialog.image-lightbox[open]')
+  const image = box.locator('img')
+  await image.waitFor()
+  await image.evaluate(img => img.decode())
+  const before = await image.boundingBox()
+  const client = await page.context().newCDPSession(page)
+  const touch = (type, ...xs) => client.send('Input.dispatchTouchEvent', {
+    type, touchPoints: xs.map((x, id) => ({ x, y: 400, id }))
+  })
+  const zoom = box.locator('.image-lightbox__zoom-value')
+  await touch('touchStart', 110, 190)
+  await touch('touchMove', 70, 230)
+  await touch('touchEnd')
+  await until(async () => await zoom.innerText() === '200%', '双指张开放大到 200%')
+  const enlarged = await image.boundingBox()
+  assert.ok(Math.abs(enlarged.x - (150 + (before.x - 150) * 2)) < 2, '缩放锚点应保持在两指中心')
+  assert.equal(await page.evaluate(() => visualViewport.scale), 1)
+  await touch('touchStart', 180)
+  await touch('touchMove', 220)
+  await touch('touchEnd')
+  assert.ok(Math.abs((await image.boundingBox()).x - enlarged.x - 40) < 2)
+  await touch('touchStart', 80, 320)
+  await touch('touchMove', 185, 215)
+  await touch('touchCancel')
+  assert.equal(await zoom.innerText(), '100%')
+  await touch('touchStart', 180, 210)
+  await touch('touchMove', 35, 355)
+  await touch('touchEnd')
+  assert.equal(await zoom.innerText(), '500%')
+  await box.getByRole('button', { name: '下一张' }).tap()
+  assert.equal(await zoom.innerText(), '100%')
+  await box.getByRole('button', { name: '放大图片' }).tap()
+  assert.equal(await zoom.innerText(), '120%')
+  await zoom.tap()
+  assert.equal(await zoom.innerText(), '100%')
+})
+
+test('发送大图时上传文件保留原始字节', async t => {
+  const page = await newPage()
+  t.after(() => page.close())
+  await openChat(page, { history: [] })
+  // 保持图片可解码，在末尾添加足以触发旧版客户端重编码的测试数据。
+  const buffer = Buffer.concat([ONE_PX_PNG, Buffer.alloc(1100 * 1024, 7)])
+  const upload = page.waitForRequest('**/file/upload')
+  await page.locator('input[type="file"][accept="image/*"][multiple]').setInputFiles({
+    name: 'original.png', mimeType: 'image/png', buffer
+  })
+  await page.getByRole('button', { name: '发送消息' }).click()
+  assert.ok((await upload).postDataBuffer().includes(buffer))
+})
+
+test('发送端：≥2 张出现合并/逐张开关；合并发送共用批次标记，逐张不带；偏好持久化', async () => {
+  const page = await newPage()
+  try {
+    const frames = await openChat(page, { history: [] })
+    const imageInput = page.locator('input[type="file"][accept="image/*"][multiple]')
+    const files = (n) => Array.from({ length: n }, (_, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: ONE_PX_PNG }))
+    const imageFrames = () => frames.filter((f) => f.type === 'message' && f.data?.msgType === 2)
+
+    // 1 张：没有方式开关
+    await imageInput.setInputFiles(files(1))
+    await page.locator('.chat-window__staging-item').first().waitFor()
+    assert.equal(await page.locator('.chat-window__stage-mode').count(), 0, '单张无需选择发送方式')
+    await page.locator('.chat-window__staging-remove').click()
+
+    // 一次选 10 张：封顶 9 张
+    await imageInput.setInputFiles(files(10))
+    await page.locator('.chat-window__staging-item').nth(8).waitFor()
+    await page.waitForTimeout(300)
+    assert.equal(await page.locator('.chat-window__staging-item').count(), 9, '一次最多 9 张')
+    assert.equal((await page.locator('.chat-window__staging-count').innerText()).replace(/\s+/g, ''), '9/9')
+    await page.screenshot({ path: `${SHOT_DIR}/05-staging.png` })
+    // 清空
+    while (await page.locator('.chat-window__staging-remove').count() > 3) await page.locator('.chat-window__staging-remove').first().click()
+
+    // 默认逐张，主动选择合并展示也保留逐条消息
+    assert.equal(await page.locator('.chat-window__stage-mode button.is-active').innerText(), '逐张发送')
+    await page.getByRole('radio', { name: '合并展示' }).click()
+    assert.equal(await page.locator('.chat-window__stage-mode button.is-active').innerText(), '合并展示')
+    await page.getByRole('button', { name: '发送消息' }).click()
+    await until(() => imageFrames().length === 3, '三张合并图的 WS 帧')
+    const merged = imageFrames().map((f) => JSON.parse(f.data.content))
+    assert.equal(merged.length, 3)
+    assert.equal(new Set(merged.map((c) => c.batch)).size, 1, '三张共用同一个批次 ID')
+    assert.deepEqual(merged.map((c) => c.i).sort(), [0, 1, 2])
+    merged.forEach((c) => { assert.equal(c.n, 3); assert.match(c.batch, /^[A-Za-z0-9_-]{6,40}$/) })
+    assert.equal(await page.locator('.imgstack__card').count(), 3, '己方发出的三张也叠成一组')
+    await page.screenshot({ path: `${SHOT_DIR}/06-sent-merged.png` })
+
+    // 切到逐张发送，偏好持久化
+    await imageInput.setInputFiles(files(3))
+    await page.locator('.chat-window__stage-mode').waitFor()
+    await page.getByRole('radio', { name: '逐张发送' }).click()
+    assert.equal(await page.evaluate(() => localStorage.getItem('lxq:im-stack-media')), '0')
+    const before = imageFrames().length
+    await page.getByRole('button', { name: '发送消息' }).click()
+    await until(() => imageFrames().length === before + 3, '三张逐张图的 WS 帧')
+    const solo = imageFrames().slice(before).map((f) => JSON.parse(f.data.content))
+    assert.equal(solo.length, 3)
+    solo.forEach((c) => { assert.equal(c.batch, undefined); assert.deepEqual(Object.keys(c), ['url']) })
+    assert.equal(await page.locator('.imgstack').count(), 1, '逐张发的不叠，原合并组不受影响')
+
+    // 刷新后偏好仍是逐张
+    await page.reload()
+    await page.locator('.message-row').first().waitFor().catch(() => {})
+    await imageInput.setInputFiles(files(2))
+    await page.locator('.chat-window__stage-mode').waitFor()
+    assert.equal(await page.locator('.chat-window__stage-mode button.is-active').innerText(), '逐张发送')
+  } finally {
+    await page.close()
+  }
+})
+
+test('accept=image/* 放宽后：不适合内联的图片按原文件暂存', async () => {
+  const page = await newPage()
+  try {
+    await openChat(page, { history: [] })
+    const imageInput = page.locator('input[type="file"][accept="image/*"][multiple]')
+    assert.equal(await imageInput.getAttribute('accept'), 'image/*', '用 image/* 才能让安卓浏览器进相册多选')
+    await imageInput.setInputFiles([
+      { name: 'a.png', mimeType: 'image/png', buffer: ONE_PX_PNG },
+      { name: 'b.bmp', mimeType: 'image/bmp', buffer: ONE_PX_PNG },
+      { name: 'c.heic', mimeType: 'image/heic', buffer: ONE_PX_PNG },
+      { name: 'd.png', mimeType: 'image/png', buffer: ONE_PX_PNG }
+    ])
+    await page.locator('.chat-window__staging-item').nth(1).waitFor()
+    await page.waitForTimeout(300)
+    assert.equal(await page.locator('.chat-window__staging-item').count(), 2, '只有 2 张 png 进暂存区')
+    const staged = page.getByRole('list', { name: '待发送文件' })
+    await staged.getByText('b.bmp').waitFor()
+    await staged.getByText('c.heic').waitFor()
+  } finally {
+    await page.close()
+  }
+})
+
+test('隐私模式在通知、标签、站内悬浮卡片中都不泄露消息', async t => {
+  const page = await newPage()
+  t.after(() => page.close())
+  await openChat(page)
+  const result = await page.evaluate(async () => {
+    const { notifyIncomingMessage, notifyState } = await import('/src/screen/features/im/notify.js')
+    const { useSitePreferencesStore } = await import('/src/screen/app/store/sitePreferences.js')
+    const prefs = useSitePreferencesStore()
+    const desktop = []
+    window.Notification = class {
+      static permission = 'granted'
+      constructor(title, opts) { desktop.push({ title, ...opts }) }
+    }
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    const send = () => notifyIncomingMessage({ conversations: [{ conversationId: 90, peerRemark: '私密姓名', peerAvatar: '/private.jpg' }] },
+      { conversationId: 90, msgType: 1, content: '私密正文' }, { mentioned: true })
+    prefs.setDesktopNotifyDetailMode('full')
+    send()
+    prefs.setDesktopNotifyDetailMode('hidden')
+    send()
+    await new Promise(resolve => setTimeout(resolve, 1350))
+    return { desktop, title: document.title, toast: document.querySelector('.im-toast-stack').textContent,
+      avatar: notifyState.toasts[0].avatar }
+  })
+  const full = result.desktop.shift()
+  assert.match(full.body, /私密正文/)
+  assert.doesNotMatch(JSON.stringify(result), /私密|private.jpg/)
+  assert.match(result.title, /你有新消息/)
+  assert.equal(result.desktop[0].title, '云门户 · 新消息')
+  assert.match(result.toast, /点击查看/)
+})

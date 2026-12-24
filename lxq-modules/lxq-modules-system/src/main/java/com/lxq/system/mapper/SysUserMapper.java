@@ -1,0 +1,181 @@
+package com.lxq.system.mapper;
+
+import java.util.List;
+import org.apache.ibatis.annotations.Param;
+import com.lxq.system.api.domain.SysUser;
+
+/**
+ * 用户表 数据层
+ * 
+ * @author lxq
+ */
+public interface SysUserMapper
+{
+    /**
+     * 根据条件分页查询用户列表
+     * 
+     * @param sysUser 用户信息
+     * @return 用户信息集合信息
+     */
+    public List<SysUser> selectUserList(SysUser sysUser);
+
+    /**
+     * 根据条件分页查询已配用户角色列表
+     * 
+     * @param user 用户信息
+     * @return 用户信息集合信息
+     */
+    public List<SysUser> selectAllocatedList(SysUser user);
+
+    /**
+     * 根据条件分页查询未分配用户角色列表
+     * 
+     * @param user 用户信息
+     * @return 用户信息集合信息
+     */
+    public List<SysUser> selectUnallocatedList(SysUser user);
+
+    /**
+     * 通过用户名查询用户
+     * 
+     * @param userName 用户名
+     * @return 用户对象信息
+     */
+    public SysUser selectUserByUserName(String userName);
+
+    /** 通过邮箱查询用户。 */
+    public SysUser selectUserByEmail(String email);
+
+    SysUser selectUserByUsernameOrPhone(@Param("identifier") String identifier);
+
+    /** 加载活动账号的数据范围、角色及权限。 */
+    SysUser selectUserAuthorization(Long userId);
+
+    /**
+     * 通过用户ID查询用户
+     * 
+     * @param userId 用户ID
+     * @return 用户对象信息
+     */
+    public SysUser selectUserById(Long userId);
+
+    /**
+     * 新增用户信息
+     * 
+     * @param user 用户信息
+     * @return 结果
+     */
+    public int insertUser(SysUser user);
+
+    /**
+     * 修改用户信息
+     * 
+     * @param user 用户信息
+     * @return 结果
+     */
+    public int updateUser(SysUser user);
+
+    /**
+     * 修改用户头像
+     * 
+     * @param userId 用户ID
+     * @param avatar 头像地址
+     * @return 结果
+     */
+    public int updateUserAvatar(@Param("userId") Long userId, @Param("avatar") String avatar);
+
+    /** 更新本人提交的基础资料字段，避免写回登录会话中缓存的其他列。 */
+    public int updateUserProfile(SysUser user);
+
+    /**
+     * 修改用户状态
+     * 
+     * @param userId 用户ID
+     * @param status 状态
+     * @return 结果
+     */
+    public int updateUserStatus(@Param("userId") Long userId, @Param("status") String status);
+
+    /**
+     * 更新用户登录信息（IP和登录时间）
+     * 
+     * @param user 用户信息
+     * @return 结果
+     */
+    public int updateLoginInfo(SysUser user);
+
+    /**
+     * 重置用户密码
+     * 
+     * @param userId 用户ID
+     * @param password 密码
+     * @return 结果
+     */
+    public int resetUserPwd(@Param("userId") Long userId, @Param("password") String password);
+
+    int resetPasswordByVerifiedEmail(@Param("userId") Long userId, @Param("email") String email,
+                                     @Param("password") String password);
+
+    int setPasswordIfAbsent(@Param("userId") Long userId, @Param("password") String password);
+
+    public int changeUserPwd(@Param("userId") Long userId, @Param("currentPassword") String currentPassword,
+                             @Param("newPassword") String newPassword);
+
+    /**
+     * 通过用户ID删除用户
+     * 
+     * @param userId 用户ID
+     * @return 结果
+     */
+    public int deleteUserById(Long userId);
+
+    /**
+     * 批量删除用户信息
+     * 
+     * @param userIds 需要删除的用户ID
+     * @return 结果
+     */
+    public int deleteUserByIds(Long[] userIds);
+
+    /**
+     * 校验用户名称是否唯一
+     * 
+     * @param userName 用户名称
+     * @return 结果
+     */
+    public SysUser checkUserNameUnique(String userName);
+
+    /**
+     * 校验手机号码是否唯一
+     *
+     * @param phonenumber 手机号码
+     * @return 结果
+     */
+    public SysUser checkPhoneUnique(String phonenumber);
+
+    /**
+     * 校验email是否唯一
+     *
+     * @param email 用户邮箱
+     * @return 结果
+     */
+    public SysUser checkEmailUnique(String email);
+
+    /**
+     * 更新邮箱验证状态（登录链路专用：绑定邮箱/微信建号后置已验证）
+     *
+     * @param userId 用户ID
+     * @param verified 验证状态（0未验证 1已验证）
+     * @return 结果
+     */
+    public int updateEmailVerified(@Param("userId") Long userId, @Param("verified") String verified);
+
+    /**
+     * 绑定/换绑邮箱并置已验证（登录链路专用列级更新）
+     *
+     * @param userId 用户ID
+     * @param email 邮箱
+     * @return 结果
+     */
+    public int updateUserEmailBind(@Param("userId") Long userId, @Param("email") String email);
+}

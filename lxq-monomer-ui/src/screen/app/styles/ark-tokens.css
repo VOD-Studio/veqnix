@@ -1,0 +1,349 @@
+/* Android 手机端的主题与共享组件配色 */
+
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input] {
+    color-scheme: light;
+    scrollbar-gutter: auto;
+    -webkit-tap-highlight-color: transparent;
+
+    /* 1.1 字体栈：无衬线大字号紧排版 + 等宽数字 */
+    --ark-sans: "HarmonyOS Sans SC", "Noto Sans SC", "PingFang SC", system-ui, -apple-system, sans-serif;
+    --ark-mono: "JetBrains Mono", "HarmonyOS Sans Mono", "SF Mono", "Cascadia Mono", Consolas, Menlo, ui-monospace, monospace;
+
+    /* 1.2 亮色核心 Token（严格对齐 .t-light） */
+    --page: #EBEEF3;
+    --hero: #EEF1F7;
+    --card: #F8F9FC;
+    --card-elevated: #FFFFFF;
+    --tile: #E3E7EC;
+    --sheet: #F1F3F7;
+    --menu: #FBFCFE;
+    --glass: rgba(248, 249, 252, .78);
+    --dock-glass: rgba(255, 255, 255, .74);
+    --dock-fallback: rgba(248, 249, 252, .96);
+
+    --brand: #015EC8;
+    --dock-light: #247cdf;
+    --glass-primary: linear-gradient(155deg, #1573d2, #015ec8 58%, #3759bc);
+    --glass-primary-shadow: inset 0 1px 1px #ffffff85, 0 6px 16px -5px #196dda66;
+    --glass-sheet-bg: rgba(241, 247, 255, .86);
+    --onbrand: #FFFFFF;
+    --brand-soft: rgba(1, 94, 200, .10);
+    --brand-hover: color-mix(in srgb, var(--brand) 88%, #000000);
+
+    --ink: rgba(0, 0, 0, .9);
+    --ink2: rgba(0, 0, 0, .6);
+    --ink3: #505E72;
+    --divider: rgba(0, 0, 0, .08);
+    --line: rgba(20, 30, 60, .08);
+    --track: rgba(0, 0, 0, .06);
+    --seg-track: rgba(20, 30, 60, .055);
+    --press: rgba(0, 0, 0, .05);
+    --err-ink: #C93439;
+    --scrim: rgba(0, 0, 0, .22);
+
+    --ok: #1E9E63;
+    --ok-soft: rgba(30, 158, 99, .18);
+    --warn: #D97706;
+    --warn-soft: rgba(217, 119, 6, .18);
+
+    --toast-bg: rgba(32, 34, 38, .92);
+    --toast-ink: #FFFFFF;
+
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, .09);
+    --app-card-shadow:
+      0 0 0 .5px rgba(20, 30, 60, .04),
+      0 1px 2px rgba(20, 30, 60, .04),
+      0 8px 24px -6px rgba(20, 30, 60, .10);
+    --shadow-menu: 0 12px 40px rgba(0, 0, 0, .14), 0 2px 8px rgba(0, 0, 0, .05);
+    --shadow-dock:
+      inset 0 0 0 .5px rgba(255, 255, 255, .9),
+      inset 0 1px 0 rgba(255, 255, 255, .95),
+      0 0 0 .5px rgba(0, 0, 0, .06),
+      0 8px 30px rgba(20, 30, 60, .12);
+    --shadow-seg-thumb:
+      inset 0 0 0 .5px rgba(20, 30, 60, .06),
+      0 1px 3px rgba(20, 30, 60, .08);
+
+    /* L0 天空画布。--page 保留为需要纯色的控件和降级背景。 */
+    --ark-sky:
+      radial-gradient(82% 310px at 4% 0, rgba(106, 191, 255, .17), transparent),
+      radial-gradient(66% 250px at 96% 2%, rgba(185, 152, 255, .16), transparent),
+      radial-gradient(56% 200px at 100% 156px, rgba(255, 184, 148, .12), transparent),
+      radial-gradient(82% 320px at 38% 388px, rgba(126, 206, 247, .12), transparent),
+      linear-gradient(180deg, #F2F6FC, #E8EFF9);
+
+    /* L1 透明图标区。色相由各插画提供。 */
+    --glass-open-bg: transparent;
+    --glass-segment: #fff;
+    --glass-switch: var(--brand);
+    --glass-glow-opacity: .29;
+    --glass-art-filter: drop-shadow(0 .5px .35px rgba(33, 61, 110, .42));
+
+    /* L2 分组卡片。模糊只用于容器，子项共享背景。 */
+    --glass-card-bg: rgba(255, 255, 255, .74);
+    --glass-card-border: rgba(255, 255, 255, .86);
+    --glass-card-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .96),
+      0 10px 30px -10px rgba(32, 62, 118, .10),
+      0 1px 3px rgba(32, 62, 118, .05);
+    --glass-card-filter: blur(14px) saturate(1.4);
+    --glass-divider: linear-gradient(90deg, transparent, var(--divider) 12% 88%, transparent);
+
+    /* L3 悬浮栏、Dock 与抽屉 */
+    --glass-float-bg: var(--dock-glass);
+    --glass-float-shadow: var(--shadow-dock);
+    --glass-float-filter: blur(22px) saturate(1.55);
+    --glass-grabber: rgba(40, 57, 85, .24);
+    --glass-grabber-width: 36px;
+    --glass-grabber-height: 4px;
+    --ark-bloom-cool: rgba(1, 94, 200, .13);
+    --ark-bloom-warm: rgba(255, 163, 102, .15);
+    --ark-glass-btn-bg: rgba(255, 255, 255, .72);
+    --ark-glass-btn-shadow:
+      inset 0 0 0 .5px rgba(255, 255, 255, .92),
+      0 2px 10px rgba(20, 30, 60, .08);
+
+    /* 映射到现有 --portal-* 与 --app-* 变量，确保全站组件无缝对齐 */
+    --portal-color-scheme: light;
+    --portal-bg: #EBEEF3;
+    --portal-surface: #FFFFFF;
+    --portal-soft: var(--tile);
+    --portal-border: var(--divider);
+    --portal-control-border: rgba(20, 30, 60, .16);
+    --portal-hairline: var(--divider);
+    --portal-text: var(--ink);
+    --portal-muted: var(--ink2);
+    --portal-placeholder: var(--ink3);
+    --portal-accent: var(--brand);
+    --portal-accent-soft: var(--brand-soft);
+    --portal-accent-on: var(--onbrand);
+    --portal-primary: var(--brand);
+    --portal-primary-hover: var(--brand-hover);
+    --portal-on-primary: var(--onbrand);
+    --portal-ember: var(--brand);
+    --portal-halo: rgba(1, 94, 200, .18);
+    --portal-signature: var(--brand);
+    --portal-paper-texture: none;
+    --portal-ink-wash: none;
+    --portal-shadow: var(--shadow-menu);
+    --portal-sans: var(--ark-sans);
+    --portal-serif: var(--ark-sans);
+    --portal-brush: var(--ark-sans);
+    --portal-mono: var(--ark-mono);
+    --portal-instrument: var(--ark-mono);
+    --portal-danger: var(--err-ink);
+    --portal-success: var(--ok);
+    --portal-warning: var(--warn);
+
+    --porcelain-overlay: var(--menu);
+    --porcelain-hover: var(--press);
+    --porcelain-segment-track: var(--seg-track);
+    --porcelain-accent-hover: var(--brand-hover);
+    --porcelain-scrim: var(--scrim);
+    --porcelain-card-shadow: var(--app-card-shadow);
+    --porcelain-card-radius: 26px;
+    --porcelain-panel-radius: 28px;
+    --porcelain-control-radius: 16px;
+
+    --app-divider: var(--divider);
+    --app-gutter: 16px;
+    --app-tint: var(--brand);
+  }
+
+  /* 1.2 暗色核心 Token（严格对齐 .t-dark） */
+  html.portal-shell[data-app-input]:is([data-resolved-appearance='dark'], [data-portal-theme='tech'], .dark:not([data-resolved-appearance])) {
+    color-scheme: dark;
+
+    --page: #111317;
+    --hero: #15181F;
+    --card: #24262A;
+    --card-elevated: #24262A;
+    --tile: #34363A;
+    --sheet: #1B1D21;
+    --menu: #2C2E33;
+    --glass: rgba(36, 38, 42, .78);
+    --dock-glass: rgba(32, 35, 42, .74);
+    --dock-fallback: rgba(32, 35, 42, .96);
+
+    --brand: #73ADFF;
+    --dock-light: #a6dcff;
+    --glass-primary: linear-gradient(155deg, #9ddfff, #80baff 58%, #96a9ff);
+    --glass-primary-shadow: inset 0 1px 1px #ffffff8c, 0 6px 18px -6px #408aff77;
+    --glass-sheet-bg: rgba(22, 31, 49, .88);
+    --onbrand: #000000;
+    --brand-soft: rgba(115, 173, 255, .16);
+    --brand-hover: color-mix(in srgb, var(--brand) 88%, #FFFFFF);
+
+    --ink: rgba(255, 255, 255, .9);
+    --ink2: rgba(255, 255, 255, .6);
+    --ink3: #ADBBD2;
+    --divider: rgba(255, 255, 255, .09);
+    --line: rgba(255, 255, 255, .10);
+    --track: rgba(255, 255, 255, .08);
+    --seg-track: rgba(255, 255, 255, .06);
+    --press: rgba(255, 255, 255, .06);
+    --err-ink: #FF6B6B;
+    --scrim: rgba(0, 0, 0, .5);
+
+    --ok: #3DD68C;
+    --ok-soft: rgba(61, 214, 140, .20);
+    --warn: #FBBF24;
+    --warn-soft: rgba(251, 191, 36, .20);
+
+    --toast-bg: rgba(232, 234, 238, .95);
+    --toast-ink: #111317;
+
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, .4);
+    --app-card-shadow:
+      inset 0 0 0 .5px rgba(255, 255, 255, .05),
+      0 10px 28px rgba(0, 0, 0, .4);
+    --shadow-menu: 0 12px 40px rgba(0, 0, 0, .5);
+    --shadow-dock:
+      inset 0 0 0 .5px rgba(255, 255, 255, .10),
+      inset 0 1px 0 rgba(255, 255, 255, .12),
+      0 0 0 .5px rgba(0, 0, 0, .4),
+      0 8px 30px rgba(0, 0, 0, .4);
+    --shadow-seg-thumb:
+      inset 0 0 0 .5px rgba(255, 255, 255, .08),
+      0 2px 6px rgba(0, 0, 0, .32);
+
+    --ark-sky:
+      radial-gradient(86% 340px at 4% 0, rgba(74, 155, 255, .14), transparent),
+      radial-gradient(72% 300px at 100% 84px, rgba(160, 116, 255, .13), transparent),
+      radial-gradient(84% 360px at 36% 388px, rgba(61, 191, 213, .08), transparent),
+      linear-gradient(180deg, #0F131B, #141925);
+    --glass-glow-opacity: .36;
+    --glass-segment: #263853;
+    --glass-switch: #377ee2;
+    --glass-art-filter: brightness(.94) saturate(1.09);
+    --glass-card-bg: rgba(34, 39, 50, .68);
+    --glass-card-border: rgba(255, 255, 255, .10);
+    --glass-card-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .12),
+      0 12px 32px -8px rgba(0, 0, 0, .48);
+    --glass-float-bg: rgba(24, 32, 48, .78);
+    --glass-float-shadow:
+      inset 0 1px 0 rgba(215, 233, 255, .18),
+      0 0 0 .5px rgba(180, 209, 255, .12),
+      0 10px 30px rgba(0, 0, 0, .38);
+    --glass-grabber: rgba(219, 232, 255, .32);
+    --ark-bloom-cool: rgba(115, 173, 255, .14);
+    --ark-bloom-warm: rgba(255, 163, 102, .07);
+    --ark-glass-btn-bg: rgba(44, 46, 51, .72);
+    --ark-glass-btn-shadow:
+      inset 0 0 0 .5px rgba(255, 255, 255, .10),
+      0 4px 16px rgba(0, 0, 0, .36);
+
+    --portal-color-scheme: dark;
+    --portal-bg: #111317;
+    --portal-surface: #24262A;
+    --portal-soft: var(--tile);
+    --portal-border: var(--divider);
+    --portal-control-border: rgba(255, 255, 255, .16);
+    --portal-hairline: var(--divider);
+    --portal-text: var(--ink);
+    --portal-muted: var(--ink2);
+    --portal-placeholder: var(--ink3);
+    --portal-accent: var(--brand);
+    --portal-accent-soft: var(--brand-soft);
+    --portal-accent-on: var(--onbrand);
+    --portal-primary: var(--brand);
+    --portal-primary-hover: var(--brand-hover);
+    --portal-on-primary: var(--onbrand);
+    --portal-ember: var(--brand);
+    --portal-halo: rgba(115, 173, 255, .24);
+    --portal-signature: var(--brand);
+    --portal-shadow: var(--shadow-menu);
+
+    --porcelain-overlay: var(--menu);
+    --porcelain-hover: var(--press);
+    --porcelain-segment-track: var(--seg-track);
+    --porcelain-accent-hover: var(--brand-hover);
+    --porcelain-scrim: var(--scrim);
+    --porcelain-card-shadow: var(--app-card-shadow);
+
+    --app-divider: var(--divider);
+    --app-tint: var(--brand);
+  }
+
+  /* 强制清除 App 内衬线体/书法体与水墨底纹，并统一数字等宽 */
+  html.portal-shell[data-app-input] :where(.screen-scope, .portal-overlay, .im-overlay) {
+    --screen-font-sans: var(--ark-sans);
+    --screen-font-serif: var(--ark-sans);
+    --screen-font-calligraphy: var(--ark-sans);
+    --screen-font-numeric: var(--ark-mono);
+    --screen-bg-page: var(--page);
+    --screen-bg-card: var(--card-elevated);
+    --screen-bg-solid: var(--card-elevated);
+    --screen-bg-soft: var(--tile);
+    --screen-bg-subtle: var(--tile);
+    --screen-bg-wash: var(--sheet);
+    --screen-bg-header: var(--glass);
+    --screen-bg-hover: var(--press);
+    --screen-bg-active: var(--brand-soft);
+    --screen-text-primary: var(--ink);
+    --screen-text-regular: var(--ink);
+    --screen-text-secondary: var(--ink2);
+    --screen-text-tertiary: var(--ink3);
+    --screen-text-muted: var(--ink2);
+    --screen-text-placeholder: var(--ink3);
+    --screen-text-on-primary: var(--onbrand);
+    --screen-border-base: var(--divider);
+    --screen-border-color: var(--divider);
+    --screen-border-light: var(--divider);
+    --screen-border-color-light: var(--divider);
+    --screen-border-hairline: var(--divider);
+    --screen-border-focus: var(--brand);
+    --screen-color-primary: var(--brand);
+    --screen-color-primary-hover: var(--brand-hover);
+    --screen-color-accent: var(--brand);
+    --screen-color-accent-soft: var(--brand-soft);
+    --screen-color-cinnabar: var(--brand);
+    --screen-color-cinnabar-soft: var(--brand-soft);
+    --screen-color-danger: var(--err-ink);
+    --screen-color-success: var(--ok);
+    --screen-color-success-soft: var(--ok-soft);
+    --screen-color-warning: var(--warn);
+    --screen-color-warning-soft: var(--warn-soft);
+    --screen-paper-noise: none;
+    --screen-shadow-card: var(--app-card-shadow);
+    --screen-shadow-elevated: var(--shadow-menu);
+    --screen-radius-md: 16px;
+    --screen-radius-lg: 24px;
+    font-family: var(--ark-sans);
+  }
+
+  html.portal-shell[data-app-input] .site-layout {
+    color: var(--ink);
+    transition:
+      background-color var(--motion-duration-900ms) var(--motion-ark-ease),
+      color var(--motion-duration-350ms) var(--motion-ark-ease);
+  }
+
+  /* 隐藏水墨与科技装饰背景，让冷调天空与极光层主导视觉 */
+  html.portal-shell[data-app-input] :is(.site-motion-scene, .ink-seal, .season-decorate) {
+    display: none;
+  }
+
+  /* 全局等宽数字对齐 */
+  html.portal-shell[data-app-input] :is(time, .music-now__time, .site-header__unread-dot, .conversation-item__bottom b) {
+    font-family: var(--ark-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Toast 统一到 ArkClash 规范 */
+  html.portal-shell[data-app-input] .feedback-card {
+    background: var(--toast-bg);
+    color: var(--toast-ink);
+    border: 0;
+    border-radius: 18px;
+    box-shadow: var(--shadow-menu);
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  html.portal-shell[data-app-input] .site-layout {
+    transition: none;
+  }
+}

@@ -1,0 +1,242 @@
+@use './mixin.scss';
+@use './transition.scss';
+@use './sidebar.scss';
+@use './lxq.scss';
+@use './mobile.scss';
+
+body {
+  height: 100%;
+  margin: 0;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-family: Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif;
+}
+
+label {
+  font-weight: 700;
+}
+
+html {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+#app {
+  height: 100%;
+}
+
+*,
+*:before,
+*:after {
+  box-sizing: inherit;
+}
+
+.no-padding {
+  padding: 0px !important;
+}
+
+.padding-content {
+  padding: 4px 0;
+}
+
+a:focus:not(:focus-visible),
+a:active:not(:focus-visible) {
+  outline: none;
+}
+
+a,
+a:focus,
+a:hover {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+}
+
+div:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.fr {
+  float: right;
+}
+
+.fl {
+  float: left;
+}
+
+.pr-5 {
+  padding-right: 5px;
+}
+
+.pl-5 {
+  padding-left: 5px;
+}
+
+.block {
+  display: block;
+}
+
+.pointer {
+  cursor: pointer;
+}
+
+.inlineBlock {
+  display: block;
+}
+
+.clearfix {
+  &:after {
+    visibility: hidden;
+    display: block;
+    font-size: 0;
+    content: " ";
+    clear: both;
+    height: 0;
+  }
+}
+
+aside {
+  background: var(--el-fill-color-light, #eef1f6);
+  padding: 8px 24px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  display: block;
+  line-height: 32px;
+  font-size: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  color: var(--el-text-color-primary, #2c3e50);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  a {
+    color: var(--el-color-primary, #337ab7);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--el-color-primary-light-3, rgb(32, 160, 255));
+    }
+  }
+}
+
+//main-container全局样式
+.app-container {
+  padding: 20px;
+}
+
+.components-container {
+  margin: 30px 50px;
+  position: relative;
+}
+
+.text-center {
+  text-align: center
+}
+
+.sub-navbar {
+  height: 50px;
+  line-height: 50px;
+  position: relative;
+  width: 100%;
+  text-align: right;
+  padding-right: 20px;
+  background: linear-gradient(90deg, rgba(32, 182, 249, 1) 0%, rgba(32, 182, 249, 1) 0%, rgba(33, 120, 241, 1) 100%, rgba(33, 120, 241, 1) 100%);
+
+  .subtitle {
+    font-size: 20px;
+    color: #fff;
+  }
+
+  &.draft {
+    background: #d0d0d0;
+  }
+
+  &.deleted {
+    background: #d0d0d0;
+  }
+}
+
+.link-type,
+.link-type:focus {
+  color: var(--el-color-primary, #337ab7);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--el-color-primary-light-3, rgb(32, 160, 255));
+  }
+}
+
+.filter-container {
+  padding-bottom: 10px;
+
+  .filter-item {
+    display: inline-block;
+    vertical-align: middle;
+    margin-bottom: 10px;
+  }
+}
+
+/*
+ * Element Plus 图片查看器（后台管理场景）本身已经接管滚轮缩放并锁定页面滚动；
+ * 关闭动画与门户统一为 CRT 息屏：画面压成亮线后熄灭。
+ */
+html.admin-editorial-shell:not(:where([data-portal-theme='porcelain'])) .viewer-fade-leave-active {
+  overflow: hidden;
+  animation: lxq-image-viewer-backdrop-off var(--motion-duration-420ms) var(--motion-ease-standard-in) both !important;
+}
+
+html.admin-editorial-shell:not(:where([data-portal-theme='porcelain'])) .viewer-fade-leave-active .el-image-viewer__canvas {
+  transform-origin: center;
+  animation: lxq-image-viewer-screen-off var(--motion-duration-420ms) var(--motion-ease-image-shutdown) both;
+}
+
+html.admin-editorial-shell:not(:where([data-portal-theme='porcelain'])) .viewer-fade-leave-active :is(.el-image-viewer__btn, .el-image-viewer__actions, .el-image-viewer__progress) {
+  animation: lxq-image-viewer-controls-off var(--motion-duration-100ms) var(--motion-ease-standard) both;
+}
+
+html.admin-editorial-shell:not(:where([data-portal-theme='porcelain'])) .viewer-fade-leave-active::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 10;
+  width: 70vw;
+  height: 2px;
+  content: '';
+  opacity: 0;
+  background: radial-gradient(ellipse at center, #fff 0, rgba(194, 225, 255, .92) 18%, rgba(255, 255, 255, .25) 54%, transparent 76%);
+  box-shadow: 0 0 14px rgba(210, 235, 255, .9), 0 0 34px rgba(255, 255, 255, .45);
+  transform: translate(-50%, -50%) scaleX(.2);
+  pointer-events: none;
+  animation: lxq-image-viewer-line-off var(--motion-duration-420ms) var(--motion-ease-standard) both;
+}
+
+@keyframes lxq-image-viewer-backdrop-off {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes lxq-image-viewer-screen-off {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  48% { opacity: 1; transform: scaleX(.98) scaleY(.035); filter: brightness(3.2) saturate(.2); }
+  76% { opacity: 1; transform: scaleX(.22) scaleY(.012); filter: brightness(5); }
+  100% { opacity: 0; transform: scale(0); filter: brightness(6); }
+}
+
+@keyframes lxq-image-viewer-line-off {
+  0%, 34% { opacity: 0; transform: translate(-50%, -50%) scaleX(.08); }
+  54% { opacity: 1; transform: translate(-50%, -50%) scaleX(1); }
+  78% { opacity: .9; transform: translate(-50%, -50%) scaleX(.16); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scaleX(0); }
+}
+
+@keyframes lxq-image-viewer-controls-off {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.admin-editorial-shell .viewer-fade-leave-active,
+  html.admin-editorial-shell .viewer-fade-leave-active :is(.el-image-viewer__canvas, .el-image-viewer__btn, .el-image-viewer__actions, .el-image-viewer__progress),
+  html.admin-editorial-shell .viewer-fade-leave-active::after {
+    animation-duration: var(--motion-reduced-duration) !important;
+  }
+}

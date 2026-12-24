@@ -1,0 +1,20 @@
+.chat-picker-enter-active {
+  transition: opacity var(--motion-float-in) var(--motion-ease);
+}
+
+.chat-picker-leave-active {
+  pointer-events: none;
+  transition: opacity var(--motion-float-out) var(--motion-ease-out);
+}
+
+.chat-picker-enter-from,
+.chat-picker-leave-to { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-picker-enter-active,
+  .chat-picker-leave-active { transition-property: opacity, translate; }
+  .chat-picker-enter-from[data-side='top'] { translate: 0 6px; }
+  .chat-picker-leave-to[data-side='top'] { translate: 0 4px; }
+  html[data-portal-theme='tech'] .chat-picker-enter-from[data-side='top'] { translate: 0 4px; }
+  html[data-portal-theme='tech'] .chat-picker-leave-to[data-side='top'] { translate: 0 2px; }
+}

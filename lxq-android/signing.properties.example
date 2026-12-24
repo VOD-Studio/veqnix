@@ -1,0 +1,5 @@
+# Copy locally only when authorized to use the existing production signing identity.
+storeFile=D:/secure/path/to/existing-release.jks
+storePassword=
+keyAlias=
+keyPassword=

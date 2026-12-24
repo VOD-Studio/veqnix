@@ -1,0 +1,64 @@
+package com.lxq.yunmenhu
+
+import android.app.Activity
+import android.app.Dialog
+import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.TextViewCompat
+import kotlin.math.roundToInt
+
+/** 只在用户操作后展示。系统窗口动画跟随设备动效开关，短屏时内容可滚动。 */
+internal fun Activity.portalSheet(
+    dark: Boolean, icon: Int, title: String, message: String, confirm: String, later: String,
+    answer: (Boolean) -> Unit
+): Dialog {
+    val panel = Dialog(this, if (dark) R.style.PortalSheetDark else R.style.PortalSheetLight)
+    panel.setContentView(R.layout.notification_guide)
+    val mask = panel.findViewById<View>(R.id.guide_mask)
+    val sheet = panel.findViewById<View>(R.id.guide_sheet)
+    panel.window?.let { window ->
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        // 非浮窗 Dialog 不能只依赖主题的 backgroundDimAmount，部分系统会采用全黑遮罩。
+        window.setDimAmount(if (dark) 0.52f else 0.28f)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        WindowCompat.getInsetsController(window, mask).isAppearanceLightNavigationBars = !dark
+    }
+    ViewCompat.setOnApplyWindowInsetsListener(mask) { _, insets ->
+        val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        mask.setPadding(0, safe.top, 0, 0)
+        sheet.setPadding(safe.left, 0, safe.right, safe.bottom)
+        WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.setAccessibilityPaneTitle(sheet, title)
+    panel.findViewById<ImageView>(R.id.guide_icon).setImageResource(icon)
+    panel.findViewById<TextView>(R.id.guide_title).text = title
+    panel.findViewById<TextView>(R.id.guide_message).apply {
+        text = message
+        TextViewCompat.setLineHeight(this, (textSize * 1.55f).roundToInt())
+    }
+    mask.setOnClickListener { panel.cancel() }
+    panel.setOnCancelListener { answer(false) }
+    panel.findViewById<Button>(R.id.guide_later).apply {
+        text = later
+        setOnClickListener { panel.cancel() }
+    }
+    panel.findViewById<Button>(R.id.guide_confirm).apply {
+        text = confirm
+        setOnClickListener {
+            isEnabled = false
+            panel.dismiss()
+            answer(!isFinishing && !isDestroyed)
+        }
+    }
+    panel.show()
+    return panel
+}

@@ -1,0 +1,783 @@
+/* Navigation, public content, and collaboration surfaces. */
+html[data-portal-theme='porcelain'] :is(.site-header__bar, .hr-layout__topbar) {
+  background: color-mix(in srgb, var(--portal-surface) 82%, transparent);
+  border-block-end: 1px solid var(--portal-hairline);
+  backdrop-filter: blur(12px);
+}
+
+html[data-portal-theme='porcelain'] :is(.site-header__center, .hr-layout__segmented, .chat-sidebar__tabs) {
+  --sliding-selected-background: var(--portal-accent-soft);
+  background: var(--porcelain-segment-track);
+}
+
+html[data-portal-theme='porcelain'] :is(.site-header__nav-item, .site-header__menu-button, .site-header__dock-item, .hr-layout__nav-item).is-active,
+html[data-portal-theme='porcelain'] :is(.site-header__mobile-nav, .chat-sidebar__tabs) .is-active,
+html[data-portal-theme='porcelain'] .site-header__theme-control {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] .site-header__indicator::after {
+  background: var(--portal-accent);
+  border-radius: 2px;
+}
+
+html[data-portal-theme='porcelain'] .site-header__workspace-name {
+  font-family: var(--portal-sans);
+  letter-spacing: 0;
+}
+
+html[data-portal-theme='porcelain'] .site-header__unread-dot,
+html[data-portal-theme='porcelain'] :is(.chat-sidebar__total, .conversation-item__bottom b) {
+  color: var(--portal-accent-on);
+  background: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .site-header__notify-panel, .site-header__profile-menu, .site-header__mobile,
+  .site-header__switcher-menu, .site-header__search-panel,
+  .hr-layout__switcher-menu, .hr-layout__user-menu, .profile-card, .group-profile-card,
+  .site-settings, .yun-note
+) {
+  color: var(--portal-text);
+  background: var(--porcelain-overlay);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .ink-seal, .site-header__nav-brush, .site-footer__trace, .site-motion-scene,
+  .forum-masthead__art, .forum-masthead__air, .forum-masthead__point, .game-center__point,
+  .home-editorial__grid, .home-editorial__landscape, .home-editorial__orbit
+),
+html[data-portal-theme='porcelain'] .gomoku-demo__board::after {
+  display: none;
+}
+
+html[data-portal-theme='porcelain'] .site-footer {
+  background: var(--portal-surface);
+  border-block-start: 1px solid var(--portal-hairline);
+}
+
+html[data-portal-theme='porcelain'] .site-footer a:hover {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .app-card, .hr-card, .job-card, .job-detail__head, .job-detail__section, .job-detail__apply,
+  .profile-panel, .post-detail__body, .resume-card, .share-gate, .share-sheet, .room-status
+) {
+  background: var(--portal-surface);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.screen-scope, .share-page) .app-button--plain {
+  color: var(--portal-text);
+  background: var(--portal-surface);
+  border-color: var(--portal-control-border);
+}
+
+html[data-portal-theme='porcelain'] :is(.screen-scope, .share-page) .app-button--plain:hover:not(:disabled) {
+  color: var(--portal-ember);
+  background: var(--porcelain-hover);
+  border-color: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] .site-settings {
+  border-radius: var(--porcelain-panel-radius) 0 0 var(--porcelain-panel-radius);
+}
+
+html[data-portal-theme='porcelain'] .yun-note__heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+html[data-portal-theme='porcelain'] .yun-note__field {
+  background: var(--portal-surface);
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .app-modal__dialog {
+  --modal-enter: var(--motion-duration-180ms);
+  --modal-rise: 4px;
+  --modal-close-rise: 3px;
+}
+
+html[data-portal-theme='porcelain'] .app-modal__dialog[data-placement='drawer'] {
+  --modal-enter: var(--motion-duration-320ms);
+}
+
+html[data-portal-theme='porcelain'] .app-modal__dialog::backdrop {
+  background: var(--porcelain-scrim);
+}
+
+html[data-portal-theme='porcelain'] .app-modal__sheet {
+  background: var(--porcelain-overlay);
+  border-color: var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.app-modal__header, .app-modal__footer) {
+  border-color: var(--portal-hairline);
+}
+
+html[data-portal-theme='porcelain'] .image-lightbox.portal-overlay {
+  --lightbox-text: var(--portal-text);
+  background: color-mix(in srgb, var(--portal-bg) 96%, transparent);
+}
+
+html[data-portal-theme='porcelain'] .image-lightbox::backdrop {
+  background: var(--porcelain-scrim);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .image-lightbox__close, .image-lightbox__nav, .image-lightbox__zoom,
+  .image-lightbox__count, .image-lightbox__hint
+) {
+  color: var(--portal-text);
+  background: var(--porcelain-overlay);
+  border-color: var(--portal-hairline);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .image-lightbox__close, .image-lightbox__nav, .image-lightbox__zoom button
+):hover:not(:disabled) {
+  background: var(--porcelain-hover);
+}
+
+html[data-portal-theme='porcelain'] .portal-overlay .image-lightbox__chrome button {
+  color: var(--portal-text);
+}
+
+/* The public forms share one action and control palette, including HR sign-in. */
+html[data-portal-theme='porcelain'] .auth-frame {
+  background: var(--portal-bg);
+}
+
+html[data-portal-theme='porcelain'] .auth-frame__edition {
+  justify-content: center;
+  background: radial-gradient(ellipse at 24% 24%, var(--portal-accent-soft), transparent 75%);
+}
+
+html[data-portal-theme='porcelain'] .auth-frame__caption {
+  margin: 0;
+  padding: clamp(24px, 6vw, 88px);
+}
+
+html[data-portal-theme='porcelain'] .auth-frame .auth-frame__signature > span,
+html[data-portal-theme='porcelain'] .auth-frame .auth-frame__heading h1 {
+  color: var(--portal-text);
+  font: 600 clamp(28px, 3vw, 36px)/1.18 var(--portal-sans);
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .auth-frame .auth-frame__body {
+  width: min(var(--auth-form-width), 100% - 32px);
+  margin: clamp(16px, 6svh, 56px) auto;
+  padding: clamp(16px, 3vw, 42px);
+  background: var(--portal-surface);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-panel-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.auth-form, .login-form--editorial) :is(
+  input, .login-form__input
+):not([type='checkbox'], [type='radio']) {
+  color: var(--portal-text);
+  background: var(--portal-surface);
+  border-color: var(--portal-control-border);
+  border-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.auth-form, .login-form--editorial)
+  :is(input, .login-form__input).is-error {
+  border-color: var(--portal-danger);
+}
+
+html[data-portal-theme='porcelain'] :is(.auth-form, .login-form--editorial)
+  :is(input, .login-form__input):focus {
+  border-color: var(--portal-accent);
+  box-shadow: 0 0 0 3px var(--portal-halo);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .auth-frame .auth-frame__switch a,
+  .login-form--editorial .login-form__switch a
+) {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] .auth-form .email-code-button,
+html[data-portal-theme='porcelain'] .login-form--editorial .login-form__wechat-btn {
+  color: var(--portal-text);
+  background: var(--portal-soft);
+  border-color: var(--portal-control-border);
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .auth-frame .app-button[type='submit'],
+  .login-form--editorial .login-form__submit,
+  .apply-form .app-button[type='submit'],
+  .forum-page .forum-page__publish,
+  .job-detail .job-detail__head .job-detail__head-cta,
+  .share-page .app-button--primary,
+  .resumes-page__action.is-primary, .resume-card footer button.is-primary
+) {
+  color: var(--portal-accent-on);
+  background: var(--portal-accent);
+  border-color: var(--portal-accent);
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .auth-frame .app-button[type='submit'],
+  .login-form--editorial .login-form__submit,
+  .apply-form .app-button[type='submit'],
+  .forum-page .forum-page__publish,
+  .job-detail .job-detail__head .job-detail__head-cta,
+  .share-page .app-button--primary,
+  .resumes-page__action.is-primary, .resume-card footer button.is-primary
+):is(:hover, :active):not(:disabled) {
+  color: var(--portal-accent-on);
+  background: var(--porcelain-accent-hover);
+  border-color: var(--porcelain-accent-hover);
+  filter: none;
+}
+
+/* The homepage keeps a simple photo and typographic introduction. */
+html[data-portal-theme='porcelain'] .home-editorial__hero {
+  min-height: clamp(420px, 58svh, 620px);
+  padding-block: clamp(32px, 8vh, 88px);
+  background: var(--porcelain-wash), var(--portal-bg);
+  border-block-end: 1px solid var(--portal-hairline);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__hero-inner {
+  width: min(100%, 1060px);
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 29%);
+  gap: clamp(32px, 7vw, 100px);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__intro {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__visual {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__portrait {
+  border-radius: var(--porcelain-panel-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__intro h1 {
+  font: 600 clamp(38px, 4.6vw, 64px)/1.15 var(--portal-sans);
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__intro .home-editorial__name {
+  color: var(--portal-ember);
+  text-decoration: none;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__intro .home-editorial__greeting {
+  display: block;
+  margin-block-end: 10px;
+  color: var(--portal-muted);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__lead {
+  max-width: 38ch;
+  margin-block-start: 18px;
+  padding-inline-start: 0;
+  border: 0;
+  font: 400 clamp(15px, 1.5vw, 18px)/1.7 var(--portal-sans);
+  text-wrap: balance;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__links {
+  --sliding-highlight-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__links a {
+  background: var(--portal-surface);
+  border-color: var(--portal-control-border);
+  font-weight: 600;
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__links a:first-of-type {
+  color: var(--portal-accent-on);
+  background: var(--portal-accent);
+  border-color: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__links a:first-of-type:is(:hover, :focus-visible) {
+  background: var(--porcelain-accent-hover);
+  border-color: var(--porcelain-accent-hover);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__rows {
+  --sliding-highlight-radius: var(--porcelain-card-radius);
+  gap: var(--porcelain-card-gap);
+}
+
+html[data-portal-theme='porcelain'] .home-editorial__rows > a {
+  padding: 14px 16px;
+  background: var(--portal-surface);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain']:not(:where([data-app-input='touch'])) .home-editorial__rows > a:is(:hover, :focus-visible) {
+  background: var(--portal-soft);
+  border-color: var(--portal-border);
+}
+
+@media (min-width: 1120px) {
+  html[data-portal-theme='porcelain'] #services .home-editorial__rows {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  html[data-portal-theme='porcelain'] #services .home-editorial__rows > a {
+    grid-template-columns: 1fr auto;
+    align-content: start;
+    padding-block: 18px;
+  }
+
+  html[data-portal-theme='porcelain'] #services .home-editorial__rows > a > span {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1119px) {
+  html[data-portal-theme='porcelain'] #services .home-editorial__rows > a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  /* One surface for a list, with the same insets and dividers as the job rows. */
+  html[data-portal-theme='porcelain'] .home-editorial__rows {
+    gap: 0;
+    background: var(--portal-surface);
+    border-radius: 14px;
+    overflow: clip;
+  }
+
+  html[data-portal-theme='porcelain'] .home-editorial__rows > a {
+    padding: 12px 15px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    outline-offset: -3px;
+  }
+
+  html[data-portal-theme='porcelain'] .home-editorial__rows > a + a {
+    border-top: 1px solid var(--portal-border);
+  }
+
+  html[data-portal-theme='porcelain'] .home-editorial__rows > a:active { background: var(--portal-soft); }
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .forum-masthead__title, .game-center__head h1, .music-page__head h1,
+  .hall-overview h1, .ink-page-title__words
+) {
+  font-family: var(--portal-sans);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .forum-masthead__inner {
+  padding-inline: clamp(16px, 3vw, 40px);
+  background: var(--porcelain-wash), var(--portal-surface);
+  border: 1px solid var(--portal-hairline);
+  border-radius: var(--porcelain-panel-radius);
+}
+
+html[data-portal-theme='porcelain'] .featured-carousel__cover[data-palette],
+html[data-portal-theme='porcelain'] .featured-carousel__cover {
+  --cover-tint: var(--portal-accent-soft);
+  color: var(--portal-text);
+  background: var(--portal-surface);
+  border-color: var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .featured-carousel__graphic, .featured-carousel__rank, .featured-carousel__caption
+) {
+  color: var(--portal-ember);
+  background: var(--portal-accent-soft);
+  border-color: var(--portal-hairline);
+}
+
+html[data-portal-theme='porcelain'] :is(.featured-carousel__veil, .featured-carousel__image--original + .featured-carousel__veil) {
+  background: none;
+}
+
+html[data-portal-theme='porcelain'] :is(.featured-carousel__action, .profile-tabs button.is-active) {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] article.post-detail__body {
+  padding: clamp(16px, 4vw, 38px);
+}
+
+html[data-portal-theme='porcelain'] :is(.job-detail__head, .job-detail__section, .resume-card) {
+  padding: var(--porcelain-card-inset);
+}
+
+html[data-portal-theme='porcelain'] .resumes-page__grid {
+  --sliding-highlight-radius: var(--porcelain-card-radius);
+  gap: var(--porcelain-card-gap);
+}
+
+html[data-portal-theme='porcelain']:not(:where([data-app-input='touch'])) .job-card:is(:hover, :focus-visible) {
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .job-card__salary, .job-detail__salary, .position-list__categories button.is-active,
+  .share-sheet__role, .share-sheet__tags span.is-accent, .share-sheet__raw summary,
+  .music-now__queue button[aria-current='true'], .music-tracks__row.is-current strong
+) {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] :is(.job-mark, .position-list__categories button.is-active) {
+  background: var(--portal-accent-soft);
+  border-color: transparent;
+}
+
+html[data-portal-theme='porcelain'] :is(.apply-form__input, .share-gate__input-wrap, .subscribe__input) {
+  background: var(--portal-surface);
+  border-color: var(--portal-control-border);
+  border-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.apply-form__input, .share-gate__input-wrap, .subscribe__input):focus-within {
+  border-color: var(--portal-accent);
+  box-shadow: 0 0 0 3px var(--portal-halo);
+}
+
+html[data-portal-theme='porcelain'] :is(.apply-form__input, .subscribe__input).is-error {
+  border-color: var(--portal-danger);
+}
+
+html[data-portal-theme='porcelain'] .profile-hero {
+  background: var(--portal-surface);
+  border-block-end: 1px solid var(--portal-hairline);
+}
+
+html[data-portal-theme='porcelain'] .profile-hero__avatar .app-avatar {
+  outline: 3px solid var(--portal-accent-soft);
+}
+
+html[data-portal-theme='porcelain'] .share-sheet {
+  --portal-text: #16151d;
+  --portal-muted: #696777;
+  --portal-ember: #5a3fd9;
+  --portal-accent: #7357f6;
+  --portal-soft: #f1f1f5;
+  --portal-border: rgb(22 21 29 / .10);
+  --portal-accent-soft: #eeeaff;
+  color: var(--portal-text);
+  background: #fff;
+}
+
+/* Tool workspaces use a denser white surface with neutral main actions. */
+html[data-portal-theme='porcelain'] :is(
+  .hr-layout__search, .chat-sidebar__search, .music-page__search, .position-list__search
+) {
+  background: var(--portal-surface);
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .hr-layout__search, .chat-sidebar__search, .music-page__search, .position-list__search
+):focus-within {
+  border-color: var(--portal-accent);
+  box-shadow: 0 0 0 3px var(--portal-halo);
+}
+
+html[data-portal-theme='porcelain'] .chat-page {
+  background: var(--porcelain-canvas);
+}
+
+html[data-portal-theme='porcelain'] :is(.chat-sidebar, .chat-window, .chat-window__header) {
+  background: var(--portal-surface);
+}
+
+html[data-portal-theme='porcelain'] .chat-page .chat-window.has-conversation {
+  background: var(--porcelain-canvas);
+}
+
+html[data-portal-theme='porcelain'] .chat-sidebar__header h1::after {
+  background: var(--portal-accent);
+  border-radius: 2px;
+}
+
+html[data-portal-theme='porcelain'] .conversation-entry.is-active .conversation-item {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] .conversation-entry.is-active {
+  box-shadow: inset 2px 0 var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] :is(.screen-scope, .portal-overlay) .chat-bubble[data-chat-side='self']:not([data-bubble-theme], .is-big-emoji) {
+  --bubble-ink: var(--portal-accent-on);
+  --bubble-bg: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] .chat-bubble[data-chat-side='self']:not([data-bubble-theme]) :is(
+  .message-row__link, .message-row__file-copy small
+) {
+  color: var(--bubble-ink);
+}
+
+html[data-portal-theme='porcelain'] .message-row__voice[data-chat-side='self']:not([data-bubble-theme]) .app-icon {
+  color: var(--bubble-ink);
+}
+
+html[data-portal-theme='porcelain'] .message-row__voice[data-chat-side='self']:not([data-bubble-theme]) .message-row__voice-bar {
+  background: var(--bubble-ink);
+  opacity: .9;
+}
+
+html[data-portal-theme='porcelain'] .chat-bubble:not([data-chat-side='self'], [data-bubble-theme]) .message-row__link {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] .chat-bubble:not([data-bubble-theme]) ::selection,
+html[data-portal-theme='porcelain'] .chat-bubble:not([data-bubble-theme])::selection {
+  color: var(--portal-text);
+  background: var(--portal-accent-soft);
+}
+
+html[data-portal-theme='porcelain'] .collab-date-popper .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
+  color: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] :is(.assistant-page, .assistant-page__drawer) {
+  --assistant-sidebar: var(--portal-surface);
+  --assistant-sheet: var(--porcelain-canvas);
+  --assistant-accent: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] :is(.assistant-page__input, .chat-window__input) {
+  background: var(--portal-surface);
+  border-color: var(--portal-control-border);
+  border-radius: var(--porcelain-panel-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.assistant-page__input, .chat-window__input):focus-within {
+  border-color: var(--portal-accent);
+  box-shadow: 0 0 0 3px var(--portal-halo);
+}
+
+html[data-portal-theme='porcelain'] .chat-window__input.is-disabled {
+  background: var(--portal-soft);
+}
+
+/* Media controls and game components can also render outside the portal shell. */
+html[data-portal-theme='porcelain'] .gomoku-board {
+  --gomoku-grid-line: var(--portal-control-border);
+  --gomoku-star: var(--portal-muted);
+  --gomoku-hover: var(--portal-accent-soft);
+  background: var(--portal-soft);
+  border-color: var(--portal-control-border);
+  border-radius: var(--porcelain-control-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .gomoku-board__stone.is-black {
+  background: #16151d;
+  box-shadow: inset 0 0 0 1px #8b889c, 0 1px 2px rgb(0 0 0 / .28);
+}
+
+html[data-portal-theme='porcelain'] .gomoku-board__stone.is-white {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #8b889c, 0 1px 2px rgb(0 0 0 / .28);
+}
+
+html[data-portal-theme='porcelain'] .gomoku-demo {
+  --demo-ink: #16151d;
+  --demo-grid: var(--portal-control-border);
+  --demo-surface: var(--portal-soft);
+}
+
+html[data-portal-theme='porcelain'] .gomoku-demo__board {
+  border-radius: var(--porcelain-control-radius);
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] .gomoku-demo__stone.is-white {
+  background: #fff;
+  border-color: #8b889c;
+}
+
+html[data-portal-theme='porcelain'] .gomoku-demo__replay {
+  color: var(--portal-ember);
+}
+
+html[data-portal-theme='porcelain'] :is(.ddz-room__table, .nms-room__table) {
+  background: var(--portal-soft);
+  border-color: var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.ddz-room__seat, .nms-room__seat, .game-room__player, .game-room__watch) {
+  background: var(--portal-surface);
+  border-color: var(--portal-hairline);
+  border-radius: var(--porcelain-card-radius);
+}
+
+html[data-portal-theme='porcelain'] :is(.ddz-room__seat, .nms-room__seat, .game-room__player).is-turn {
+  border-color: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] .nms-card-pop {
+  color: var(--portal-text);
+  background: var(--porcelain-overlay);
+  border-color: var(--portal-hairline);
+  border-radius: var(--porcelain-control-radius);
+  box-shadow: var(--portal-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.nms-card-pop, .nms-card-pop.is-below)::after {
+  background: var(--porcelain-overlay);
+  border-color: var(--portal-border);
+}
+
+html[data-portal-theme='porcelain'] :is(
+  .nms-card-pop__head strong, .nms-card-pop__desc, .nms-card-pop__suit:not(.is-red)
+) {
+  color: var(--portal-text);
+}
+
+html[data-portal-theme='porcelain'] :is(.nms-card-pop__meta, .nms-cards__empty, .ddz-cards__empty) {
+  color: var(--portal-muted);
+}
+
+html[data-portal-theme='porcelain'] .nms-card-pop__suit.is-red {
+  color: var(--portal-danger);
+}
+
+html[data-portal-theme='porcelain'] .nms-card-pop .nms-card-pop__badge {
+  color: var(--portal-ember);
+  background: var(--portal-accent-soft);
+}
+
+html[data-portal-theme='porcelain'] .nms-card-pop.is-equipment .nms-card-pop__badge {
+  color: var(--portal-success);
+  background: color-mix(in srgb, var(--portal-success) 12%, var(--portal-surface));
+}
+
+html[data-portal-theme='porcelain'] :is(.nms-cards__card, .nms-cards__card.is-equipment, .ddz-cards__card) {
+  color: #16151d;
+  background: #fff;
+  border-color: #8b889c;
+  box-shadow: var(--porcelain-card-shadow);
+}
+
+html[data-portal-theme='porcelain'] :is(.nms-cards__card, .ddz-cards__card).is-red {
+  color: #a23e34;
+}
+
+html[data-portal-theme='porcelain'] .ddz-cards__card.is-joker:not(.is-red) {
+  color: #5a3fd9;
+}
+
+html[data-portal-theme='porcelain'] :is(.nms-cards__card, .ddz-cards__card).is-selected {
+  border-color: #7357f6;
+  box-shadow: 0 0 0 2px rgb(115 87 246 / .38);
+}
+
+html[data-portal-theme='porcelain'] .nms-cards__type {
+  color: #696777;
+}
+
+html[data-portal-theme='porcelain'] .nms-cards__card:is(.is-instant, .is-delay):not(.is-red) .nms-cards__name {
+  color: #5a3fd9;
+}
+
+html[data-portal-theme='porcelain'] .nms-cards__card:is(.is-instant, .is-delay).is-red .nms-cards__name {
+  color: #a23e34;
+}
+
+html[data-portal-theme='porcelain'] :is(.music-card__cover, .music-now__cover, .music-tracks__cover) {
+  border-radius: var(--porcelain-control-radius);
+}
+
+html[data-portal-theme='porcelain'] .music-tracks ol {
+  --sliding-highlight-background: var(--porcelain-hover);
+}
+
+html[data-portal-theme='porcelain'] .site-music-player {
+  --kite-accent: var(--portal-ember);
+  --kite-blob: var(--portal-primary);
+  --kite-blob-icon: var(--portal-on-primary);
+  --kite-chip: var(--portal-accent-soft);
+  --kite-sheet-glass: var(--porcelain-overlay);
+  --kite-glass-rim: var(--portal-hairline);
+}
+
+@media (min-width: 768px) {
+  html[data-portal-theme='porcelain'] .app-modal__dialog[data-placement='drawer'] .app-modal__sheet {
+    border-radius: var(--porcelain-panel-radius) 0 0 var(--porcelain-panel-radius);
+  }
+}
+
+@media (max-width: 767px) {
+  html[data-portal-theme='porcelain'] .auth-frame .auth-frame__edition {
+    display: none;
+  }
+
+  html[data-portal-theme='porcelain'] .auth-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  html[data-portal-theme='porcelain'] .home-editorial__hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  html[data-portal-theme='porcelain'] .home-editorial__visual {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(36vw, 140px);
+    margin-inline: 0;
+  }
+
+  html[data-portal-theme='porcelain'] .app-modal__dialog:is([data-placement='center'], [data-placement='drawer'], [data-placement='sheet']) .app-modal__sheet {
+    border-radius: var(--porcelain-panel-radius) var(--porcelain-panel-radius) 0 0;
+  }
+
+  html[data-portal-theme='porcelain'] .site-settings {
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-portal-theme='porcelain'] :is(.auth-frame__caption, .auth-frame__heading) {
+    animation-duration: var(--motion-duration-180ms);
+    animation-delay: var(--motion-duration-0ms);
+  }
+}

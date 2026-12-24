@@ -1,0 +1,189 @@
+/* Porcelain uses the existing portal palette on every shell and on body-level overlays. */
+html[data-portal-theme='porcelain'] {
+  color-scheme: light;
+  --portal-color-scheme: light;
+  --portal-bg: #f7f7fa;
+  --portal-surface: #ffffff;
+  --portal-soft: #f1f1f5;
+  --portal-border: rgb(22 21 29 / .1);
+  --portal-control-border: #8b889c;
+  --portal-hairline: rgb(22 21 29 / .07);
+  --portal-text: #16151d;
+  --portal-muted: #696777;
+  --portal-placeholder: #6b6978;
+  --portal-accent: #7357f6;
+  --portal-accent-soft: #eeeaff;
+  --portal-accent-on: #ffffff;
+  --portal-primary: #16151d;
+  --portal-primary-hover: #2c2a37;
+  --portal-on-primary: #ffffff;
+  --portal-ember: #5a3fd9;
+  --portal-halo: rgb(115 87 246 / .16);
+  --portal-signature: var(--portal-ember);
+  --portal-paper-texture: none;
+  --portal-ink-wash: none;
+  --portal-shadow: 0 4px 24px rgb(0 0 0 / .05);
+  --portal-serif: Inter, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --portal-brush: var(--portal-serif);
+  --portal-sans: var(--portal-serif);
+  --portal-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --portal-instrument: var(--portal-mono);
+  --portal-motion-fast: var(--motion-duration-120ms);
+  --portal-motion-normal: var(--motion-duration-180ms);
+  --portal-motion-ease: var(--motion-ease-ink-reveal);
+  --motion-rise: 4px;
+  --motion-page-in: var(--motion-duration-180ms);
+  --motion-page-out: var(--motion-duration-120ms);
+  --motion-page-in-delay: var(--motion-duration-0ms);
+  --motion-float-in: var(--motion-duration-180ms);
+  --screen-route-progress: var(--portal-accent);
+
+  --porcelain-text-secondary: #3d3b48;
+  --porcelain-canvas: #f4f4f7;
+  --porcelain-overlay: #ffffff;
+  --porcelain-hover: #ebebf0;
+  --porcelain-segment-track: #ecebf2;
+  --porcelain-accent-hover: #6245e8;
+  --porcelain-accent-strong: #e3defb;
+  --porcelain-scrim: rgb(22 21 29 / .28);
+  --porcelain-card-shadow: 0 1px 2px rgb(22 21 29 / .04);
+  --porcelain-control-radius: 12px;
+  --porcelain-card-radius: 16px;
+  --porcelain-card-gap: 12px;
+  --porcelain-card-inset: clamp(16px, 2vw, 24px);
+  --porcelain-panel-radius: 22px;
+  --porcelain-wash: radial-gradient(ellipse at 100% 0%, rgb(115 87 246 / .10), transparent 62%);
+
+  background: var(--portal-bg);
+}
+
+html[data-portal-theme='porcelain']:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])) {
+  color-scheme: dark;
+  --portal-color-scheme: dark;
+  --portal-bg: #0d0d11;
+  --portal-surface: #17161d;
+  --portal-soft: #22212a;
+  --portal-border: rgb(255 255 255 / .10);
+  --portal-control-border: #777487;
+  --portal-hairline: rgb(255 255 255 / .07);
+  --portal-text: #f3f2f8;
+  --portal-muted: #9b99a8;
+  --portal-placeholder: #9b99a8;
+  --portal-accent: #8b74ff;
+  --portal-accent-soft: #2b2445;
+  --portal-accent-on: #121118;
+  --portal-primary: #f3f2f8;
+  --portal-primary-hover: #ffffff;
+  --portal-on-primary: #121118;
+  --portal-ember: #c4b8ff;
+  --portal-halo: rgb(139 116 255 / .28);
+  --portal-shadow: 0 12px 36px rgb(0 0 0 / .36);
+
+  --porcelain-text-secondary: #c9c7d4;
+  --porcelain-canvas: #0d0d11;
+  --porcelain-overlay: #1d1c24;
+  --porcelain-hover: #23222b;
+  --porcelain-segment-track: #24232c;
+  --porcelain-accent-hover: #a08dff;
+  --porcelain-accent-strong: #3b305d;
+  --porcelain-scrim: rgb(0 0 0 / .60);
+  --porcelain-card-shadow: 0 1px 2px rgb(0 0 0 / .32);
+  --porcelain-wash: radial-gradient(ellipse at 100% 0%, rgb(139 116 255 / .14), transparent 70%);
+}
+
+html[data-portal-theme='porcelain'] body {
+  background: var(--portal-bg);
+  color: var(--portal-text);
+  font-family: var(--portal-sans);
+}
+
+html[data-portal-theme='porcelain'] :is(.screen-scope, .floating-ai-root, .im-toast-stack, .nms-room__skill-pop) {
+  --screen-text-regular: var(--porcelain-text-secondary);
+  --screen-bg-header: var(--portal-surface);
+  --screen-bg-mask: var(--porcelain-scrim);
+  --screen-bg-hover: var(--porcelain-hover);
+  --screen-selection-strong: var(--porcelain-accent-strong);
+  --screen-color-cinnabar-hover: var(--portal-ember);
+  --screen-color-cinnabar-active: var(--portal-ember);
+  --screen-color-violet: var(--portal-ember);
+  --screen-color-violet-soft: var(--portal-accent-soft);
+  --screen-color-salary: var(--portal-ember);
+  --screen-ink-light: var(--portal-control-border);
+  --screen-shadow-subtle: var(--porcelain-card-shadow);
+  --screen-shadow-card: var(--porcelain-card-shadow);
+  --screen-radius-sm: 8px;
+  --screen-radius-md: var(--porcelain-control-radius);
+  --screen-radius-lg: var(--porcelain-card-radius);
+  --screen-transition-fast: var(--portal-motion-fast) var(--motion-ease-standard-out);
+  --screen-transition-normal: var(--portal-motion-normal) var(--motion-ease-standard-out);
+  --screen-gradient-brand: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] :is(.site-layout, .auth-frame, .share-page) {
+  --porcelain-action: var(--portal-accent);
+  --porcelain-action-hover: var(--porcelain-accent-hover);
+  --porcelain-action-on: var(--portal-accent-on);
+}
+
+html[data-portal-theme='porcelain'] :is(.assistant-page, .chat-page, .hr-theme) {
+  --porcelain-action: var(--portal-primary);
+  --porcelain-action-hover: var(--portal-primary-hover);
+  --porcelain-action-on: var(--portal-on-primary);
+}
+
+html[data-portal-theme='porcelain'] .screen-scope :is(h1, h2, h3) {
+  font-family: var(--portal-sans);
+  letter-spacing: -.02em;
+}
+
+html[data-portal-theme='porcelain'] .screen-scope .app-button {
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .screen-scope .app-button--primary {
+  color: var(--porcelain-action-on, var(--portal-on-primary));
+  background: var(--porcelain-action, var(--portal-primary));
+  border-color: transparent;
+}
+
+html[data-portal-theme='porcelain'] .screen-scope .app-button--primary:is(:hover, :active):not(:disabled) {
+  color: var(--porcelain-action-on, var(--portal-on-primary));
+  background: var(--porcelain-action-hover, var(--portal-primary-hover));
+  border-color: transparent;
+}
+
+html[data-portal-theme='porcelain'][data-resolved-appearance='dark'] .screen-scope .app-button--danger {
+  color: var(--portal-on-primary);
+}
+
+html[data-portal-theme='porcelain'] .screen-scope ::selection {
+  color: var(--portal-text);
+  background: var(--portal-accent-soft);
+}
+
+html[data-portal-theme='porcelain'] .screen-scope :focus-visible:not(:where(input[data-search-field], [data-search-field] > input)) {
+  outline-color: var(--portal-accent);
+}
+
+html[data-portal-theme='porcelain'] .app-segmented__track {
+  --sliding-highlight-background: var(--porcelain-hover);
+  --sliding-highlight-radius: 999px;
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .app-segmented__track:not([data-variant='line']) {
+  background: var(--porcelain-segment-track);
+}
+
+html[data-portal-theme='porcelain'] .app-segmented__track:not([data-variant='line']) .app-segmented__indicator::after {
+  background: var(--portal-accent-soft);
+  box-shadow: none;
+}
+
+html[data-portal-theme='porcelain'] :is(.app-segmented__item, .app-segmented__indicator::after) {
+  border-radius: 999px;
+}
+
+html[data-portal-theme='porcelain'] .app-segmented__item[data-selected='true'] {
+  color: var(--portal-ember);
+}
