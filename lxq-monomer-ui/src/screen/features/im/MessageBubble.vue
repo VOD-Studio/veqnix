@@ -9,6 +9,7 @@
     :data-msg-ids="stackItems ? stackItems.map((item) => item.message.msgId).filter(Boolean).join(' ') : null"
     @click.capture="guardPressClick"
     @reveal-stack-item="revealStackItem($event.detail)"
+    @reveal-gallery-item="revealGalleryItem($event.detail)"
     @contextmenu="onContextmenu"
     @pointerdown="onPointerdown"
     @pointermove="onPointermove"
@@ -210,12 +211,11 @@
           </template>
         </div>
         <figure v-else-if="media?.kind === 'image' && displayGalleryImages.length > 1" class="message-row__gallery">
-          <div class="message-row__gallery-grid">
-            <button v-for="(item, index) in displayGalleryImages" :data-media-index="index" :key="index" type="button"
-                    :aria-label="`查看第 ${index + 1} 张图片`" @click="openImageLightbox(lightboxIndexOf(item.url))">
-              <img v-resource-image :src="imageVariant(item.url)" :alt="item.alt" loading="lazy"
-                   @load="onGalleryImageLoad(index, $event)" />
-            </button>
+          <!-- 层叠时容器代表当前这张，展开后由每格各自标出序号，右键引用才能对应到具体图片 -->
+          <div class="message-row__imagestack" :data-media-index="galleryExpanded ? undefined : galleryStack[galleryActive]?.mediaIndex">
+            <ImageStack v-model:active="galleryActive" v-model:expanded="galleryExpanded" :items="galleryStack" :mine="mine"
+                        @open="openImageLightbox(lightboxIndexOf(galleryStack[$event].src))"
+                        @load="onGalleryImageLoad" />
           </div>
           <figcaption v-if="captionRuns.runs.length" class="message-row__image-caption"><template
               v-for="(run, index) in captionRuns.runs" :key="index"><button
@@ -674,6 +674,10 @@ function onLightboxStep(delta) {
   lightboxIdx.value = next
   // 关闭灯箱后叠图停在最后看的那张；"收藏表情/复制"也随之作用于它
   if (stackItems.value) stackActive.value = lightboxItems.value[next]?.index ?? stackActive.value
+  else {
+    const shown = galleryStack.value.findIndex((item) => item.src === lightboxUrls.value[next])
+    if (shown >= 0) galleryActive.value = shown
+  }
 }
 
 // ---- 已撤回（msgType=4，服务端写入） ----
@@ -1203,6 +1207,20 @@ const hasMixedPhotoAndEmoji = computed(() => allMediaItems.value.length > 1
 const displayGalleryImages = computed(() => hasMixedPhotoAndEmoji.value
   ? allMediaItems.value.filter((item) => item?.emoji !== true)
   : galleryImages.value)
+// 单条消息里的图集与同批次多条消息共用叠图展示
+const galleryActive = ref(0)
+const galleryExpanded = ref(false)
+const galleryStack = computed(() => displayGalleryImages.value.map((item, index) => {
+  const position = menuItems.value.indexOf(item)
+  return {
+    key: `${index}:${item.url}`, src: item.url, thumb: imageVariant(item.url), alt: item.alt,
+    width: item.width, height: item.height, status: 'ok', mediaIndex: position < 0 ? index : position
+  }
+}))
+function revealGalleryItem(mediaIndex) {
+  const index = galleryStack.value.findIndex((item) => item.mediaIndex === mediaIndex)
+  if (index >= 0) galleryActive.value = index
+}
 const inlineEmojiItems = computed(() => {
   const flagged = allMediaItems.value.filter((item) => item?.emoji === true)
   if (flagged.length || media.value?.items) return flagged
@@ -1263,7 +1281,7 @@ function onGalleryImageLoad(index, event) {
 // 上传阶段用本地 objectURL 预览，上传完成后切换到经网关的远端地址
 const imageSrc = computed(() => subject.value.localPreview || primaryImageItem.value?.url || '')
 watch(imageSrc, () => { photoSize.value = null })
-watch(() => subject.value.msgId, () => { imageFailed.value = false; loadedGalleryDims.value = {} })
+watch(() => subject.value.msgId, () => { imageFailed.value = false; loadedGalleryDims.value = {}; galleryActive.value = 0; galleryExpanded.value = false })
 
 // 预览失败只显示占位，保留点击查看原图的入口。
 const imageThumbSrc = computed(() => isSticker.value ? emojiPreview(imageSrc.value) : imageVariant(imageSrc.value))
@@ -2115,10 +2133,6 @@ html[data-portal-theme='tech'] .message-row__link-card:hover {
 .message-row__body { --chat-media-width:min(52vw,232px); --chat-media-ratio:4 / 3; }
 .message-row__imagewrap { position:relative;max-width:100%; }
 .message-row__gallery { width:min(300px,65vw);max-width:100%;margin:0; }
-.message-row__gallery-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px; }
-.message-row__gallery-grid button { display:block;min-width:0;aspect-ratio:1;padding:0;overflow:hidden;background:var(--screen-bg-card);border:0;border-radius:8px;cursor:zoom-in; }
-.message-row__gallery-grid button:focus-visible { outline:2px solid var(--screen-color-primary);outline-offset:2px; }
-.message-row__gallery-grid img { display:block;width:100%;height:100%;color:var(--screen-text-secondary);object-fit:cover; }
 .message-row__gallery--video, .message-row__videowrap {
   width:var(--chat-media-width); max-width:100%;
 }

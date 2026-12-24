@@ -15,8 +15,8 @@
             <span class="imgstack__play" aria-hidden="true"><AppIcon name="play" :size="17" /></span>
           </template>
           <img v-else-if="item.src && !failedKeys.has(item.key)" v-resource-image loading="lazy"
-               :src="item.thumb" alt="图片消息" draggable="false"
-               @load="sizes.set(item.key, naturalSize($event.target))" @error="onImgError(item)" />
+               :src="item.thumb" :alt="item.alt || '图片消息'" draggable="false"
+               @load="onImageLoad(item, idx, $event)" @error="onImgError(item)" />
           <span v-else class="imgstack__broken">{{ item.status === 'uploading' ? '上传中…' : '加载失败' }}</span>
           <div v-if="item.status === 'uploading'" class="imgstack__overlay"><span class="imgstack__spinner"></span></div>
           <div v-else-if="item.status === 'failed'" class="imgstack__overlay is-failed">
@@ -44,7 +44,7 @@
 
       <div v-else key="grid" class="imgstack__grid" :class="`is-cols-${gridCols}`" role="group"
            :aria-label="`合并媒体，共 ${items.length} 项`">
-        <div v-for="(item, idx) in items" :key="item.key" class="imgstack__cell" :data-stack-index="idx" :style="{ '--i': idx }">
+        <div v-for="(item, idx) in items" :key="item.key" class="imgstack__cell" :data-stack-index="idx" :data-media-index="item.mediaIndex" :style="{ '--i': idx }">
           <button type="button" class="imgstack__cell-image" :aria-label="`查看第 ${idx + 1} 项${item.video ? '视频' : '图片'}`"
                   :disabled="item.status !== 'ok'" @click="emit('open', idx)">
             <template v-if="item.video && item.src && !failedKeys.has(item.key)">
@@ -52,7 +52,7 @@
               <span class="imgstack__play" aria-hidden="true"><AppIcon name="play" :size="17" /></span>
             </template>
             <img v-else-if="item.src && !failedKeys.has(item.key)" v-resource-image loading="lazy"
-                 :src="item.thumb" alt="图片消息" draggable="false" @error="onImgError(item)" />
+                 :src="item.thumb" :alt="item.alt || '图片消息'" draggable="false" @error="onImgError(item)" />
             <span v-else class="imgstack__broken">{{ item.status === 'uploading' ? '上传中…' : '加载失败' }}</span>
           </button>
           <div v-if="item.status === 'uploading'" class="imgstack__overlay"><span class="imgstack__spinner"></span></div>
@@ -79,7 +79,7 @@ import FailedMessageActions from '@/screen/features/im/FailedMessageActions.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 
 const props = defineProps({
-  /** 叠图成员：[{ key, src（原图）, thumb（缩略图）, status: 'ok'|'uploading'|'failed', error, clientMsgId }]，已按序号排好 */
+  /** 叠图成员：[{ key, src（原图）, thumb（缩略图）, alt, status: 'ok'|'uploading'|'failed', error, clientMsgId, mediaIndex（单条图集内的序号） }]，已按序号排好 */
   items: { type: Array, required: true },
   mine: { type: Boolean, default: false },
   expanded: { type: Boolean, default: false },
@@ -88,7 +88,7 @@ const props = defineProps({
   retryEnabled: { type: Boolean, default: true }
 })
 
-const emit = defineEmits(['update:expanded', 'update:active', 'open', 'retry', 'discard'])
+const emit = defineEmits(['update:expanded', 'update:active', 'open', 'load', 'retry', 'discard'])
 
 const sizes = reactive(new Map())
 const layout = computed(() => {
@@ -108,6 +108,11 @@ useResizeObserver(deckEl, ([entry]) => {
 function showCover({ currentTarget: player }) {
   // WebView 会给未定位的视频叠加系统默认播放图。先解出首帧，再使用统一的播放按钮。
   player.currentTime = Number.isFinite(player.duration) ? Math.min(0.2, player.duration / 4) : 0.01
+}
+
+function onImageLoad(item, index, event) {
+  sizes.set(item.key, naturalSize(event.target))
+  emit('load', index, event)
 }
 
 function onImgError(item) {

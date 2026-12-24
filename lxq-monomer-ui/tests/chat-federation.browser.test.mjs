@@ -420,7 +420,8 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
     url: first, caption: '远端图片说明', images: [{ url: first }, { url: second, alt: '第二张照片' }]
   }), '2026-12-11 12:01:00'), msgType: 2 })
   await page.getByText('远端图片说明', { exact: true }).waitFor()
-  await page.getByRole('button', { name: '查看第 2 张图片' }).click()
+  await page.getByRole('button', { name: '展开 2' }).click()
+  await page.getByRole('button', { name: '查看第 2 项图片' }).click()
   const lightbox = page.getByRole('dialog', { name: '图片预览' })
   await lightbox.waitFor()
   assert.match(await lightbox.locator('img').getAttribute('src'), /image-2\.png$/)

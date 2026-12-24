@@ -320,6 +320,44 @@ async function assertInside(workspace, overlay) {
     '弹层不可超出小窗右下边缘')
 }
 
+test('单条消息里的图集同样折叠成叠图：可滑动、展开，引用指向当前这张', async () => {
+  const page = await newPage({ reducedMotion: 'reduce' })
+  try {
+    const images = ['c0', 'c1', 'c2'].map((name) => ({ url: `/file/statics/t/${name}.png` }))
+    const gallery = { ...imageMsg(21, 701, 'c0'), content: JSON.stringify({ url: images[0].url, images }) }
+    await openChat(page, { history: [gallery] })
+    const stack = stacks(page).first()
+    assert.equal(await stacks(page).count(), 1)
+    assert.equal(await countText(stack), '1/3')
+    await inView(stack)
+    await stack.locator('.imgstack__deck').hover()
+    await stack.locator('.imgstack__nav.is-next').click()
+    assert.equal(await countText(stack), '2/3')
+    await page.screenshot({ path: `${SHOT_DIR}/09-gallery-collapsed.png` })
+
+    const quote = async (target, label) => {
+      await target.click({ button: 'right' })
+      await page.getByRole('group', { name: '消息操作' }).getByRole('button', { name: '引用', exact: true }).click()
+      await page.locator('.chat-window__composer').getByText(label).first().waitFor()
+      await page.getByRole('button', { name: '取消引用' }).click()
+    }
+    await quote(stack.locator('.imgstack__deck'), '图片 第 2 张')
+
+    await stack.locator('.imgstack__toggle').click()
+    const cells = stack.locator('.imgstack__cell')
+    await cells.nth(2).waitFor()
+    assert.equal(await cells.count(), 3)
+    await page.screenshot({ path: `${SHOT_DIR}/10-gallery-expanded.png` })
+    await quote(cells.nth(2), '图片 第 3 张')
+    await cells.nth(2).locator('button').click()
+    const box = page.locator('dialog.image-lightbox[open]')
+    await box.waitFor()
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/3')
+  } finally {
+    await page.close()
+  }
+})
+
 test('展开成九宫格：列数、胶囊切换、点格子进灯箱定位到对应张、可再收起', async () => {
   const page = await newPage()
   try {
