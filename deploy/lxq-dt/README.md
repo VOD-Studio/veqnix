@@ -101,3 +101,10 @@ curl -fsS https://example.com/.well-known/kizuna
 ~~~
 
 对端联邦节点可用自己的 `https://peer.example/.well-known/kizuna` 公开发现接口核对站点身份。验收消息、引用、撤回或媒体同步应使用有联邦权限的测试群，并核对收发两端。
+
+## GitHub Actions 自动部署（Pull / 代理拉取）
+
+`.github/workflows/ci-cd.yml` 的 `Deploy to Production` 作业默认采用 **Pull 拉取模式**：构建完成后通过 SSH 通知生产机并行拉取当前运行产生的 `backend-release`、`frontend-release`、`scripts-release` 制品并逐项做 SHA-256 校验，再调用 `deploy.sh`。
+
+- 若生产机直连 GitHub 较慢，可在生产机建立仅监听本机回环的受限代理（白名单仅放行 `github.com`、`api.github.com`、`*.githubusercontent.com`、`*.blob.core.windows.net` 的 443 端口），并将代理地址写入宿主机 `/etc/lxq-dt/deploy-proxy.env`（例如 `DEPLOY_PROXY_URL=http://127.0.0.1:17890`，权限 `0600`），或在 GitHub 仓库变量中设置 `DEPLOY_PROXY_URL`。
+- 若部署机无法访问 GitHub 且不使用代理，可在 GitHub 仓库变量中设置 `DEPLOY_TRANSFER_MODE=scp` 切回由 Runner 直接 `scp` 推送。
