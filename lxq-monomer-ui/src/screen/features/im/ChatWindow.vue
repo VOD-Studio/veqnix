@@ -623,9 +623,11 @@ function jumpToMessageRow(messageId, collapsePins, mediaIndex) {
   if (!row) return false
   if (collapsePins) pinsExpanded.value = false
   if (row.dataset.msgIds) row.dispatchEvent(new CustomEvent('reveal-stack-item', { detail: messageId }))
-  const item = Number.isInteger(mediaIndex) && mediaIndex >= 0
-    ? row.querySelector(`[data-media-index="${mediaIndex}"]`) : null
-  jumpToRow(item || row)
+  if (Number.isInteger(mediaIndex) && mediaIndex >= 0) {
+    // 层叠的图集要先切到这一张，更新后才能按序号找到它。
+    row.dispatchEvent(new CustomEvent('reveal-gallery-item', { detail: mediaIndex }))
+    nextTick(() => jumpToRow(row.querySelector(`[data-media-index="${mediaIndex}"]`) || row))
+  } else jumpToRow(row)
   return true
 }
 

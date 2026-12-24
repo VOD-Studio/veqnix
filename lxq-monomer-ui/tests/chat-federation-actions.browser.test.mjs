@@ -235,13 +235,15 @@ test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 60_000
   const collect = data => mixed.push(data)
   outgoing.on('message', collect)
   await album.getByRole('button', { name: '发送 (3)' }).click()
-  for (let i = 0; i < 80 && mixed.length < 3; i++) await new Promise(resolve => setTimeout(resolve, 100))
+  for (let i = 0; i < 80 && mixed.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 100))
   outgoing.off('message', collect)
-  assert.deepEqual(mixed.map(frame => frame.msgType), [2, 2, 6])
-  const photos = mixed.slice(0, 2).map(frame => JSON.parse(frame.content))
-  assert.ok(photos[0].batch)
-  assert.equal(photos[0].batch, photos[1].batch)
-  assert.deepEqual(photos.map(photo => photo.url), ['/file/statics/kizuna/gallery-4.png', '/file/statics/kizuna/gallery-5.png'])
+  // 对端看不到本站的批次标记，跨站合并的图片必须在同一条消息里。
+  assert.deepEqual(mixed.map(frame => frame.msgType), [2, 6])
+  assert.deepEqual(JSON.parse(mixed[0].content), {
+    url: '/file/statics/kizuna/gallery-4.png',
+    images: [{ url: '/file/statics/kizuna/gallery-4.png' }, { url: '/file/statics/kizuna/gallery-5.png' }]
+  })
+  assert.equal(JSON.parse(mixed[1].content).batch, undefined)
   await page.setViewportSize({ width: 1280, height: 850 })
   await page.getByRole('button', { name: '切换为小窗', exact: true }).click()
   const remoteAvatar = '[data-mode="pip"] button[aria-label="远端用户的操作"]'

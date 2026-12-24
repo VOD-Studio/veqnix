@@ -443,7 +443,7 @@ function clearPending(clientMsgId) {
   pendingMessages.delete(clientMsgId)
 }
 
-// 兼容升级前存入 IndexedDB 的未发送图集，重试沿用原 clientMsgId。
+// 跨站图集整条发送。失败后只补传缺失的图片，重试沿用原 clientMsgId。
 function imageGalleryContent(record) {
   if (!record.gallery.every((image) => image.url)) return ''
   const images = record.gallery.map((image) => ({ url: image.url }))
@@ -1838,12 +1838,49 @@ export const useImStore = defineStore('im', {
         throw error
       }
     },
+    /** 跨站合并图片：对端只认单条消息里的图集，看不到本站的批次标记，所以整组作为一条消息发出。 */
+    async sendImageGallery(files, conversation) {
+      const revision = sessionRevision
+      const ownerId = signedInUserId(this)
+      const messageId = newClientMsgId()
+      const sendTime = new Date().toISOString()
+      const target = this.buildTarget(conversation)
+      const record = {
+        ownerId, clientMsgId: messageId, conversationId: conversation.conversationId, ...target,
+        gallery: files.map(blob => ({ blob, url: '' })), msgType: 2, sendTime, error: ''
+      }
+      mediaDrafts.set(messageId, record)
+      await savePendingImage(record)
+      if (revision !== sessionRevision) return
+      const optimistic = reactive({
+        clientMsgId: messageId, conversationId: conversation.conversationId, ...target,
+        chatType: conversation.chatType || 'single', senderId: ownerId, content: '', msgType: 2, status: 0,
+        sendTime, pending: true, failed: false, uploading: true, retryError: '',
+        gallerySize: files.length, localPreview: URL.createObjectURL(files[0])
+      })
+      this.registerOutgoing(optimistic)
+      try {
+        const content = await uploadImageGallery(record, () => revision === sessionRevision)
+        if (!content) return
+        optimistic.content = content
+        optimistic.uploading = false
+        await this.transmitMessage({ clientMsgId: messageId, ...target, content, msgType: 2 }, optimistic)
+      } catch (error) {
+        optimistic.pending = false
+        optimistic.failed = true
+        optimistic.uploading = false
+        optimistic.retryError = error?.message || '发送失败'
+        record.error = optimistic.retryError
+        await savePendingImage(record)
+        throw error
+      }
+    },
     // 串行处理，避免多个大视频同时占用内存。选中目标和会话版本在第一次异步操作前固定。
     async sendAlbum(files, merge, byType = false) {
       const conversation = this.currentConversation
       const revision = sessionRevision
       if (!conversation || !files.length || files.length > IMAGE_BATCH_MAX) throw new Error('请选择 1 至 9 项')
-      // 每项独立发送、重试和引用。合并只影响展示，跨站也不再创建单条图集。
+      // 站内每项独立发送、重试和引用，合并只影响展示。跨站合并时图片组成一条图集，视频仍逐条发送。
       const federated = isGroupKey(conversation.conversationId) && usesFederatedGroupRules(conversation.federation)
       const privateFiles = new Set(files.filter(file => file.type.startsWith('image/')
         ? !canStagePicture(file) : !canSendVideoInline(file, federated)))
@@ -1854,22 +1891,28 @@ export const useImStore = defineStore('im', {
         groups.get(key).push(file)
       }
       const queue = Array.from(groups.values()).flatMap(group => {
+        const images = group.filter(file => file.type.startsWith('image/'))
+        if (merge && federated && images.length > 1) {
+          return [{ gallery: images }, ...group.filter(file => !images.includes(file)).map(file => ({ file, marker: null }))]
+        }
         const grouped = merge && group.length > 1
         const id = grouped ? newImageBatchId() : null
         return group.map((file, i) => ({ file, marker: id ? { id, i, n: group.length } : null }))
       })
       let failures = 0
-      for (const { file, marker } of queue) {
+      for (const { file, marker, gallery } of queue) {
         if (revision !== sessionRevision) return
         try {
-          if (privateFiles.has(file)) {
+          if (gallery) {
+            await this.sendImageGallery(gallery, conversation)
+          } else if (privateFiles.has(file)) {
             await this.sendAttachmentMessage(file, conversation.conversationId)
           } else if (!file.type.startsWith('image/')) {
             await this.sendVideoMessage(file, null, conversation, marker)
           } else {
             await this.sendImageMessage(file, null, marker, conversation)
           }
-        } catch { failures++ }
+        } catch { failures += gallery?.length ?? 1 }
       }
       if (revision !== sessionRevision) return
       if (failures) throw new Error(`${failures} 项未能发送，请检查会话中的失败消息`)

@@ -254,7 +254,8 @@ test('聊天相册、头像和加载失败的单图只请求缩略图，灯箱�
   await page.route(/\/(first|second)\.png/, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"/>' }))
   await page.route('**/file/thumb/broken.png*', route => route.fulfill({ status: 404 }))
   await begin()
-  const second = page.getByRole('button', { name: '查看第 2 张图片' })
+  await page.getByRole('button', { name: '展开 2' }).click()
+  const second = page.getByRole('button', { name: '查看第 2 项图片' })
   await second.waitFor()
   await page.getByText('图片加载失败', { exact: true }).waitFor()
   for (const url of ['thumb/first.png?size=m&v=2', 'thumb/second.png?size=m&v=2', 'thumb/peer.png?size=s&v=2']) {
@@ -1528,7 +1529,9 @@ test('右键引用第二张历史图片时能明确看出选中哪张', async t 
   const images = [{ url: '/file/statics/first.png', width: 640, height: 480 }, { url: '/file/statics/second.png', width: 640, height: 480 }]
   state.groupMessages[12] = { msgType: 2, content: JSON.stringify({ url: images[0].url, images, caption: '高下立判' }) }
   await begin()
-  await page.getByRole('button', { name: '查看第 2 张图片' }).click({ button: 'right', timeout: 20000 })
+  const toggle = page.getByRole('button', { name: '展开 2' })
+  await toggle.click({ timeout: 20000 })
+  await page.getByRole('button', { name: '查看第 2 项图片' }).click({ button: 'right' })
   const quote = page.getByRole('button', { name: '引用', exact: true })
   await quote.waitFor()
   await quote.click()
@@ -1543,6 +1546,9 @@ test('右键引用第二张历史图片时能明确看出选中哪张', async t 
     quoteId: 12, quoteText: '[图片 第 2 张]', quoteSender: peer.nickName, text: '第二张更清楚'
   })
   assert.match(await preview.locator('img').getAttribute('src'), /thumb\/second\.png/)
+  // 收起后停在第一张，点回复缩略图要切回被引用的那张
+  await page.getByRole('button', { name: '收起', exact: true }).click()
+  await toggle.waitFor()
   await preview.click()
   await page.locator('[data-msg-id="12"] [data-media-index="1"].is-jump-flash').waitFor()
   await page.getByText('高下立判', { exact: true }).click({ button: 'right' })
