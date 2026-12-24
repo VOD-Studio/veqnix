@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
+import { startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 
 const documents = [
@@ -41,7 +41,7 @@ test('visitors can find the policies and read both documents without JavaScript 
       assert.equal(await page.locator(href).count(), 1)
     }
     for (const width of [320, 390, 1440]) {
-      await resizeViewport(page, { width, height: 844 })
+      await page.setViewportSize({ width, height: 844 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     }
     if (path === '/privacy') {
