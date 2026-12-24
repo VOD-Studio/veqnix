@@ -65,6 +65,14 @@ public class ImPushEvent
         return new ImPushEvent(targetUserId, "message", message, null, null, null, null, null, null, null, null, null, null, null);
     }
 
+    /** 已有单聊消息的附加内容变化；不能用 message 类型，否则会被当成新消息标记送达。 */
+    public static ImPushEvent messageUpdated(Long targetUserId, ImMessageVO message)
+    {
+        ImPushEvent event = message(targetUserId, message);
+        event.setType("message_updated");
+        return event;
+    }
+
     public static ImPushEvent receipt(Long targetUserId, ImReceiptVO receipt)
     {
         return new ImPushEvent(targetUserId, "receipt", null, receipt, null, null, null, null, null, null, null, null, null, null);

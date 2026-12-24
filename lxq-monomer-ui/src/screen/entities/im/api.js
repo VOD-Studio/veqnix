@@ -183,6 +183,11 @@ export const reactToImFederatedMessage = (groupId, messageId, emoji, active, med
   authApi.put(`/api/im/federation/rooms/${groupId}/messages/${messageId}/reactions`,
     { emoji, active, ...(active && media ? { media } : {}) })
 
+/** 本站单聊和普通群消息的表情回应，返回更新后的消息。 */
+export const reactToImMessage = (message, emoji, active) => authApi.put(message.groupId
+  ? `/api/im/groups/${message.groupId}/messages/${message.msgId}/reactions`
+  : `/api/im/messages/${message.msgId}/reactions`, { emoji, active })
+
 /** 群公告的确认针对已打开的版本。 */
 export const fetchImGroupAnnouncement = (groupId) => authApi.get(`/api/im/groups/${groupId}/announcement`)
 export const updateImGroupAnnouncement = (groupId, content) =>

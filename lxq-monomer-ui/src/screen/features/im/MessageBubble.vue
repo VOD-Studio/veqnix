@@ -419,10 +419,10 @@
         <!-- 已读人数异步返回，先预留一行，避免跨页定位后原文被挤出视口。 -->
         <span v-else-if="mine && groupReadSummaries && subject.msgId && ![4, 8].includes(Number(subject.msgType))"
               aria-hidden="true" class="message-row__read-placeholder"></span>
-        <FederatedMessageActions v-if="canReactToFederated || subject.edited || subject.reactions?.length"
+        <FederatedMessageActions v-if="canReact || subject.edited || subject.reactions?.length"
                                  ref="federatedActions" :message="subject" :current-user-id="currentUserId"
-                                 :can-react="canReactToFederated" :can-edit="canEditFederated" :container="overlayTarget"
-                                 @update="im.applyFederationMessageUpdate($event)" @notice="emit('notice', $event)" />
+                                 :can-react="canReact" :can-edit="canEditFederated" :container="overlayTarget"
+                                 @update="im.applyMessageUpdate($event)" @notice="emit('notice', $event)" />
       </div>
     </div>
   </article>
@@ -617,6 +617,10 @@ const subject = computed(() => {
 const federatedActions = ref(null)
 const canReactToFederated = computed(() => !props.archived && Boolean(subject.value.msgId && subject.value.federationId)
   && Number(subject.value.msgType) !== 4 && (subject.value.federationStatus === 'confirmed' || Number(subject.value.federationSeq) > 0))
+// 未进入联邦的单聊和群消息走本站回应接口；待联邦确认的消息先不开放。类型与后端可回应的消息一致。
+const canReactLocally = computed(() => !props.archived && Boolean(subject.value.msgId) && !subject.value.federationId
+  && subject.value.federationStatus !== 'pending' && [1, 2, 3, 5, 6, 7, FILE_MESSAGE_TYPE].includes(Number(subject.value.msgType)))
+const canReact = computed(() => canReactToFederated.value || canReactLocally.value)
 const canEditFederated = computed(() => canReactToFederated.value && props.mine && [1, 5].includes(Number(subject.value.msgType)))
 
 const groupReadSummary = computed(() => props.groupReadSummaries?.get(String(subject.value.msgId)))
@@ -1367,7 +1371,7 @@ const messageMenuActions = computed(() => {
       && [1, 2, 3, 5, 6, 7, FILE_MESSAGE_TYPE, 10, 11].includes(type)) actions.push({ key: 'quote', label: '引用' })
   // 任务、投票的管理操作仍由卡片详情处理。
   if (type === 10 || type === 11) return actions
-  if (canReactToFederated.value) actions.push({ key: 'react', label: '添加回应' })
+  if (canReact.value) actions.push({ key: 'react', label: '添加回应' })
   if (canEditFederated.value) actions.push({ key: 'edit', label: '编辑消息' })
   if (type === 1 || type === 5) {
     actions.push({ key: 'copy', label: '复制' })

@@ -4,6 +4,7 @@ import com.lxq.cloud.module.im.collab.event.ImCollabEvent;
 import com.lxq.cloud.module.im.event.ImAppearanceChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
 import com.lxq.cloud.module.im.event.ImMessageCreatedEvent;
+import com.lxq.cloud.module.im.event.ImMessageUpdatedEvent;
 import com.lxq.cloud.module.im.event.ImReceiptCreatedEvent;
 import com.lxq.cloud.module.im.event.ImVisibilityChangedEvent;
 import com.lxq.cloud.module.im.group.event.ImGroupActionEvent;
@@ -36,6 +37,13 @@ public class ImMessageEventListener
         {
             realtimePublisher.publishMessage(event.message().getReceiverId(), event.message());
         }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onMessageUpdated(ImMessageUpdatedEvent event)
+    {
+        event.targetUserIds().forEach(userId ->
+                realtimePublisher.publishMessageUpdated(userId, event.message()));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

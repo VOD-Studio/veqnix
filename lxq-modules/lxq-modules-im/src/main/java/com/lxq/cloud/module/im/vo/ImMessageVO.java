@@ -1,10 +1,13 @@
 package com.lxq.cloud.module.im.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lxq.cloud.module.im.entity.ImMessage;
+import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 文字消息展示对象。
@@ -29,6 +32,10 @@ public class ImMessageVO
     private Integer msgType;
 
     private Integer status;
+
+    /** 表情回应，与群消息同结构；仅历史、搜索和回应更新携带，缺省表示未查询而不是没有回应。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<ImGroupMessageVO.Reaction> reactions;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime sendTime;

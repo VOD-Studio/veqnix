@@ -2581,6 +2581,18 @@ export const useImStore = defineStore('im', {
         conversation.lastMessageStatus = Math.max(Number(conversation.lastMessageStatus || 0), Number(receipt.status || 0))
       }
     },
+    /** 单聊或群消息的附加内容变化（回应、跨站编辑）；只更新已加载的消息，不影响未读和会话顺序。 */
+    applyMessageUpdate(raw) {
+      if (raw?.groupId) {
+        this.applyFederationMessageUpdate(raw)
+        return
+      }
+      if (!raw?.conversationId || !raw.msgId) return
+      const cached = this.messagesByConversation[raw.conversationId]
+      if (cached?.some((item) => sameId(item.msgId, raw.msgId) && Number(item.msgType) !== 4)) {
+        this.mergeConversationMessages(raw.conversationId, [raw])
+      }
+    },
     applyFederationMessageUpdate(raw) {
       if (!raw?.groupId || !raw?.msgId || departedGroups.has(String(raw.groupId))) return
       const message = normalizeGroupMessage(raw)
@@ -2796,6 +2808,10 @@ export const useImStore = defineStore('im', {
       }
       if (type === 'message' || type === 'message_ack') {
         this.handleSocketMessage(data)
+        return
+      }
+      if (type === 'message_updated') {
+        this.applyMessageUpdate(data)
         return
       }
       if (type === 'group_message' || type === 'group_message_ack') {

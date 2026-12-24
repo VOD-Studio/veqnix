@@ -54,6 +54,12 @@ public class ImRealtimePublisher
         publish(ImPushEvent.message(targetUserId, message));
     }
 
+    /** 单聊消息的回应变化：仅投递在线设备，离线由历史接口兜底。 */
+    public void publishMessageUpdated(Long targetUserId, ImMessageVO message)
+    {
+        publish(ImPushEvent.messageUpdated(targetUserId, message));
+    }
+
     public void publishReceipt(Long targetUserId, ImReceiptVO receipt)
     {
         publish(ImPushEvent.receipt(targetUserId, receipt));

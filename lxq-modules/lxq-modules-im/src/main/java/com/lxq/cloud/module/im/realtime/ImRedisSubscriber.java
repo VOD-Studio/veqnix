@@ -49,6 +49,9 @@ public class ImRedisSubscriber implements MessageListener
             {
                 case "unread_changed" -> { /* 仅唤醒未读订阅，不向网页发送额外帧。 */ }
                 case "message" -> dispatchMessage(event);
+                // 单聊消息的回应变化：纯投递，不走 dispatchMessage，避免误标送达
+                case "message_updated" -> sessionRegistry.sendToUser(
+                        event.getTargetUserId(), "message_updated", event.getMessage());
                 case "receipt" -> sessionRegistry.sendToUser(
                         event.getTargetUserId(), "receipt", event.getReceipt());
                 case "presence" -> sessionRegistry.broadcast("presence", event.getPresence());
