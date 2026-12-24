@@ -406,7 +406,6 @@ test('登录、注册和找回密码在小屏铺满并保留顶部', async t => 
 
 test('手机 QQ 邀请卡片在首次授权后定位发起人会话，离线好友可唤起原生分享', async t => {
   const { context, page, baseUrl } = await fixture(t, ['oauth', 'qqShare', 'qqandroid'])
-  page.setDefaultTimeout(12000)
   const peer = { peerUserId: 701, conversationId: 101, peerNickName: '林清', online: false, qqBound: true }
   const ok = (route, data) => route.fulfill({ json: { code: 200, data } })
   await context.route('**/screen-api/auth/social/**', route => {

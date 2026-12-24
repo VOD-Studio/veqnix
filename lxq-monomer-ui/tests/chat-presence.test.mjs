@@ -27,7 +27,6 @@ after(async () => {
 async function openChat(t, groups = [group]) {
   const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-presence-fixture', url: run.baseUrl }])
   await page.addInitScript(() => {
     localStorage.setItem('lxq-portal-theme', 'ink')

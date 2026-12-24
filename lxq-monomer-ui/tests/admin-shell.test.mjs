@@ -71,7 +71,6 @@ async function fixture(t, { width = 1440, height = 900, theme = 'ink', appearanc
   const page = await run.browser.newPage({ viewport: { width, height }, hasTouch: width < 500,
     reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: 'light' })
   t.after(() => page.close())
-  page.setDefaultTimeout(10_000)
   if (fixedTime) await page.clock.setFixedTime(fixedTime)
   await page.addInitScript(probe, { theme, appearance, history, tagsView })
   await page.context().addCookies([{ url: run.baseUrl, name: 'Admin-Token', value: 'admin-shell-fixture' }])

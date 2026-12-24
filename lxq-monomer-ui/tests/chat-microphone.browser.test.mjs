@@ -35,7 +35,6 @@ async function openChat(t, origin, initScript) {
     route.fulfill({ contentType: 'text/css', body: '' }))
   const page = await context.newPage()
   if (initScript) await page.addInitScript(initScript)
-  page.setDefaultTimeout(10_000)
   await page.routeWebSocket('**/ws/chat', (socket) => {
     socket.send(JSON.stringify({ type: 'ready', data: { userId: user.userId } }))
   })

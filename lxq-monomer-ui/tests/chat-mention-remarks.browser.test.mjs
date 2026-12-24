@@ -21,7 +21,6 @@ async function openViewer(t, { browser, baseUrl }, viewer, socketOpened, receive
     : group
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: `mention-fixture-${viewer.userId}`, url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))

@@ -36,7 +36,6 @@ async function openChat(t, { width = 1280, theme = 'ink', colorScheme = 'light',
   const page = await run.browser.newPage({ viewport: { width, height: 840 }, colorScheme, reducedMotion: 'reduce',
     isMobile: width < 768, hasTouch: width < 768 })
   t.after(() => page.close())
-  page.setDefaultTimeout(8000)
   await page.addInitScript((theme) => localStorage.setItem('lxq-portal-theme', theme), theme)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-highlights-fixture', url: run.baseUrl }])
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))

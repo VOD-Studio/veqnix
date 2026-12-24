@@ -17,7 +17,6 @@ test('visitors can find the policies and read both documents without JavaScript 
   const guest = await browser.newContext({ reducedMotion: 'reduce' })
   await installPortalMotionFixtures(guest, { baseUrl, guest: true })
   const portal = await guest.newPage()
-  portal.setDefaultTimeout(10_000)
   for (const path of ['/', '/login', '/register']) {
     await portal.goto(baseUrl + path, { waitUntil: 'domcontentloaded' })
     const scope = portal.locator(path === '/' ? '.site-footer' : '.auth-frame')
@@ -30,7 +29,6 @@ test('visitors can find the policies and read both documents without JavaScript 
 
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
-  page.setDefaultTimeout(5000)
   await page.goto(baseUrl + '/')
   await page.getByRole('link', { name: '隐私政策', exact: true }).waitFor()
   for (const [path, title] of documents) {

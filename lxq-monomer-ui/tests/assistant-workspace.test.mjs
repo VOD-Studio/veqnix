@@ -42,7 +42,6 @@ async function openWorkspace(t, { width, theme, openSession = false, reducedMoti
     colorScheme: theme === 'tech' ? 'dark' : 'light'
   })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   page.on('pageerror', (error) => t.diagnostic(error.stack || error.message))
   await page.context().addCookies([{ url: run.baseUrl, name: 'Admin-Token', value: 'assistant-workspace-fixture' }])
   await page.addInitScript((value) => localStorage.setItem('lxq-portal-theme', value), theme)

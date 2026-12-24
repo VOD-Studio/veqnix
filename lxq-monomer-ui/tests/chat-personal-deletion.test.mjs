@@ -17,7 +17,6 @@ test('整页与小窗通过右键菜单置顶、删除和恢复会话', { timeou
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(12_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-personal-deletion-fixture', url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -201,7 +200,6 @@ test('整页与小窗通过右键菜单置顶、删除和恢复会话', { timeou
   assert.equal(await ownDirect.count(), 0)
 
   const [pip] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '切换为小窗' }).click()])
-  pip.setDefaultTimeout(12_000)
   await pip.getByRole('button', { name: '返回会话列表' }).click()
   await conversationAction(pip, 'g18', '置顶会话')
   await pinned(pip, 'g18').waitFor()

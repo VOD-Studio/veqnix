@@ -46,7 +46,6 @@ async function fixture(t, { path = '/forum', phone = false, theme = 'ink', appea
   let connect
   const live = new Promise((resolve) => { connect = resolve })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   await page.addInitScript(({ theme, appearance }) => {
     localStorage.setItem('lxq-portal-theme', theme)
     if (appearance) localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance }))

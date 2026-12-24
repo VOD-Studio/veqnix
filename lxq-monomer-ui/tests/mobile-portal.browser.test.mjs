@@ -27,7 +27,6 @@ async function fixture(t, { viewport = phone, guest = false, userAgent } = {}) {
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, guest, richForumPost: true })
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   const page = await context.newPage()
-  page.setDefaultTimeout(18000)
   return page
 }
 

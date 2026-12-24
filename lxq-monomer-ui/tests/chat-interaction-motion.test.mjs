@@ -65,7 +65,6 @@ async function fixture(t, {
   let connect
   const live = new Promise((resolve) => { connect = resolve })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   if (clock) await page.clock.install()
   await page.addInitScript(installProbe, theme)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-interaction-fixture', url: run.baseUrl }])

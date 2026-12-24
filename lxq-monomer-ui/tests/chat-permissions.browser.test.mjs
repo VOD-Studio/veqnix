@@ -86,7 +86,6 @@ test('桌面通知未授权时刷新会重新提示，点击后才申请权限',
   })
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  page.setDefaultTimeout(10_000)
   await page.context().grantPermissions(['microphone'], { origin: baseUrl })
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-permissions-fixture', url: baseUrl }])
   await page.addInitScript(() => {

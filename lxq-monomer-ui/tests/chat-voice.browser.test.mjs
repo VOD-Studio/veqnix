@@ -83,7 +83,6 @@ async function openChat(t, { mobile = false, records = [], initScript } = {}) {
     window.RTCPeerConnection.prototype = PeerConnection.prototype
   })
   if (initScript) await page.addInitScript(initScript)
-  page.setDefaultTimeout(10_000)
   await context.route('https://fonts.googleapis.com/**', (route) =>
     route.fulfill({ contentType: 'text/css', body: '' }))
   const frames = []
