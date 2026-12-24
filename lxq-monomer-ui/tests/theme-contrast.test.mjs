@@ -370,6 +370,7 @@ for (const appearance of ['light', 'dark']) {
     const panel = page.getByRole('dialog', { name: '小云悬浮助手' })
     await panel.getByRole('button', { name: '历史对话' }).click()
     await panel.locator('.hljs-keyword').waitFor()
+    await panel.locator('.floating-ai-history__item.is-active').waitFor()
     t.diagnostic(await measure(page, [
       { label: '当前会话', selector: '.floating-ai-history__item.is-active', minimum: 4.5 },
       { label: '代码关键字', selector: '.floating-ai-panel .hljs-keyword', minimum: 4.5 },
