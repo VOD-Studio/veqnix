@@ -5,6 +5,7 @@ import com.lxq.cloud.module.forum.dto.ForumPostCreateRequest;
 import com.lxq.cloud.module.forum.entity.ForumPost;
 import com.lxq.cloud.module.forum.mapper.ForumPostMapper;
 import com.lxq.cloud.module.forum.vo.ForumAttachment;
+import com.lxq.cloud.module.forum.vo.ForumLikeVO;
 import com.lxq.cloud.module.forum.vo.ForumPageResult;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
 import com.lxq.common.core.event.UserModifiedEvent;
@@ -274,6 +275,39 @@ public class ForumPostService
             throw new ServiceException("只能删除自己发布的帖子");
         }
         postMapper.markDeleted(postId);
+    }
+
+    /** 点赞或取消，重复操作保持原状。返回操作后的点赞数。 */
+    @Transactional(value = "forumTransactionManager", rollbackFor = Exception.class)
+    public ForumLikeVO setLiked(Long userId, Long postId, boolean liked)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("登录状态无效");
+        }
+        requireValidId(postId, "帖子ID不合法");
+        int changed = liked ? postMapper.insertLike(postId, userId) : postMapper.deleteLike(postId, userId);
+        if (changed == 1 && postMapper.changeLikeCount(postId, liked ? 1 : -1) != 1)
+        {
+            throw new ServiceException("帖子不存在或已删除");
+        }
+        Integer likeCount = postMapper.selectLikeCount(postId);
+        if (likeCount == null)
+        {
+            throw new ServiceException("帖子不存在或已删除");
+        }
+        return new ForumLikeVO(postId, liked, likeCount);
+    }
+
+    /** 所给帖子中本人点过赞的 ID */
+    public List<Long> likedPostIds(Long userId, List<Long> postIds)
+    {
+        List<Long> ids = postIds.stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (ids.size() > MAX_PAGE_SIZE)
+        {
+            throw new ServiceException("一次最多查询" + MAX_PAGE_SIZE + "个帖子");
+        }
+        return ids.isEmpty() ? List.of() : postMapper.selectLikedPostIds(userId, ids);
     }
 
     private void fillAttachments(ForumPostVO view)

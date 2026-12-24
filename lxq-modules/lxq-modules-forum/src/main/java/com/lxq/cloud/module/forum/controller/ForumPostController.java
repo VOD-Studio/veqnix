@@ -2,6 +2,7 @@ package com.lxq.cloud.module.forum.controller;
 
 import com.lxq.cloud.module.forum.dto.ForumPostCreateRequest;
 import com.lxq.cloud.module.forum.service.ForumPostService;
+import com.lxq.cloud.module.forum.vo.ForumLikeVO;
 import com.lxq.cloud.module.forum.vo.ForumPageResult;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
 import com.lxq.common.core.domain.R;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 论坛帖子接口（登录）：发帖/删帖/我的帖子。
@@ -56,6 +59,27 @@ public class ForumPostController
     {
         postService.delete(SecurityUtils.getUserId(), postId);
         return R.ok();
+    }
+
+    @PutMapping("/{postId}/like")
+    @Operation(summary = "点赞（重复点赞不报错）")
+    public R<ForumLikeVO> like(@PathVariable Long postId)
+    {
+        return R.ok(postService.setLiked(SecurityUtils.getUserId(), postId, true));
+    }
+
+    @DeleteMapping("/{postId}/like")
+    @Operation(summary = "取消点赞")
+    public R<ForumLikeVO> unlike(@PathVariable Long postId)
+    {
+        return R.ok(postService.setLiked(SecurityUtils.getUserId(), postId, false));
+    }
+
+    @GetMapping("/likes")
+    @Operation(summary = "所给帖子中我点过赞的 ID（一次最多 100 个）")
+    public R<List<Long>> likes(@RequestParam List<Long> ids)
+    {
+        return R.ok(postService.likedPostIds(SecurityUtils.getUserId(), ids));
     }
 
     @GetMapping("/mine")
