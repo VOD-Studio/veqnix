@@ -284,11 +284,11 @@ jobs:
               "${DEPLOY_USER}@${DEPLOY_HOST}:${remote_dir}/"
 
             ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              bash -s -- "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}" <<'REMOTE_SCP_EOF'
+              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_SCP_EOF'
           set -euo pipefail
           work_dir=$1
           commit_sha=$2
-          expected_host=$3
+          expected_host=${3:-}
 
           if [[ -n "$expected_host" && "$(hostname -s)" != "$expected_host" ]]; then
             echo "!! 主机名不匹配：当前 $(hostname -s)，期望 $expected_host" >&2
@@ -348,17 +348,16 @@ jobs:
                   "umask 077 && cat > '${remote_dir}/.gh-auth.cfg'"
 
             ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              bash -s -- "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}" \
-                "$GITHUB_REPOSITORY" "$backend_id" "$frontend_id" "$scripts_id" "${DEPLOY_PROXY_URL:-}" <<'REMOTE_PULL_EOF'
+              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}" "$GITHUB_REPOSITORY" "$backend_id" "$frontend_id" "$scripts_id" "${DEPLOY_PROXY_URL:-}")" <<'REMOTE_PULL_EOF'
           set -euo pipefail
           work_dir=$1
           commit_sha=$2
-          expected_host=$3
+          expected_host=${3:-}
           repo=$4
           backend_id=$5
           frontend_id=$6
           scripts_id=$7
-          proxy_url=$8
+          proxy_url=${8:-}
 
           trap 'rm -f -- "$work_dir/.gh-auth.cfg"' EXIT
 
