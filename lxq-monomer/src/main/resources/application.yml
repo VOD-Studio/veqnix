@@ -360,6 +360,12 @@ springdoc:
     - group: music
       packages-to-scan: com.lxq.cloud.module.music
 
+# ============ 公开站点信息（后台「系统管理 → 站点与集成配置」优先，以下为环境变量兜底） ============
+site:
+  name: ${SITE_NAME:}
+  contact-email: ${SITE_CONTACT_EMAIL:}
+  signature-label: ${SITE_SIGNATURE_LABEL:}
+
 # ============ 监控端点（默认仅暴露健康检查与基础信息，按需通过环境变量放开） ============
 management:
   endpoints:

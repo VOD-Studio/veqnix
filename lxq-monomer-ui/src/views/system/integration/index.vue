@@ -44,6 +44,7 @@
                   </span>
                 </template>
                 <el-input v-model="forms.site['site.name']" placeholder="例如：LXQ 云门户" clearable />
+                <p class="hint">用于门户页脚、隐私政策与用户服务协议的页面标题和品牌展示。</p>
               </el-form-item>
 
               <el-form-item>
@@ -60,11 +61,17 @@
               <el-form-item>
                 <template #label>
                   <span class="label-row">
-                    <span>公开联系邮箱</span>
+                    <span>公开联系邮箱（隐私政策 / 服务协议）</span>
                     <el-tag size="small" :type="sourceTagType('site', 'site.contact_email')">{{ sourceLabel('site', 'site.contact_email') }}</el-tag>
                   </span>
                 </template>
                 <el-input v-model="forms.site['site.contact_email']" placeholder="contact@example.com" clearable />
+                <p class="hint">
+                  自动同步展示在
+                  <a class="hint-link" href="/privacy#rights" target="_blank" rel="noopener">隐私政策</a> 与
+                  <a class="hint-link" href="/terms#contact" target="_blank" rel="noopener">用户服务协议</a>
+                  页面，保存后刷新即生效；留空则回退环境变量 <code>SITE_CONTACT_EMAIL</code>。
+                </p>
               </el-form-item>
 
               <el-form-item>
@@ -685,6 +692,11 @@ onMounted(loadConfig)
   font-size: 12px;
   color: var(--admin-muted);
   line-height: 1.5;
+}
+.hint-link {
+  color: var(--admin-accent, var(--el-color-primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .form-footer {
   margin-top: 12px;
