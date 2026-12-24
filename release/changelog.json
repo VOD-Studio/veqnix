@@ -1,6 +1,21 @@
 {
-  "currentVersion": "1.19.1",
+  "currentVersion": "1.19.2",
   "releases": [
+    {
+      "version": "1.19.2",
+      "releasedAt": "2026-12-24",
+      "title": "修复跨站语音消息无法收听",
+      "summary": "对端站点发来的语音消息恢复为可播放的语音气泡，不再只显示一行文字。",
+      "sections": [
+        {
+          "type": "fix",
+          "title": "跨站语音",
+          "items": [
+            "修复跨站语音消息只显示为「[语音]」文字、无法播放的问题；双方站点都完成更新后生效。"
+          ]
+        }
+      ]
+    },
     {
       "version": "1.19.1",
       "releasedAt": "2026-12-24",
