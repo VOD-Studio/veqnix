@@ -1,6 +1,22 @@
 {
-  "currentVersion": "1.19.3",
+  "currentVersion": "1.19.4",
   "releases": [
+    {
+      "version": "1.19.4",
+      "releasedAt": "2026-12-24",
+      "title": "修复部分图片无法显示",
+      "summary": "聊天中收到的 AVIF 和动态 WebP 图片恢复正常显示，不再提示加载失败。",
+      "sections": [
+        {
+          "type": "fix",
+          "title": "聊天图片",
+          "items": [
+            "修复 AVIF 和动态 WebP 图片显示「图片加载失败」的问题，动态 WebP 在聊天中显示首帧。",
+            "此前收到的这两类图片同样恢复显示，无需对方重新发送。"
+          ]
+        }
+      ]
+    },
     {
       "version": "1.19.3",
       "releasedAt": "2026-12-24",
