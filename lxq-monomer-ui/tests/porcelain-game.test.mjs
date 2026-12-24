@@ -61,16 +61,27 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   assert.deepEqual(await colors(), { color: '#1b0f14', meta: '#1b0f14', dark: true, body: 'rgb(27, 15, 20)', appearance: 'light' })
   await page.locator('.archive-cover a[href="/game"]').click()
   await page.locator('.game-center').waitFor()
-  assert.equal(await backgroundOf(page.locator('.game-center')), 'rgb(9, 24, 29)')
+  // 手机 App 的游戏中心跟随门户外观，进入具体游戏后才使用深色外壳
+  assert.equal(await backgroundOf(page.locator('.game-center')), 'rgba(0, 0, 0, 0)')
   t.diagnostic(await measure(page, [
     { label: 'App 顶栏', selector: '.site-header__phone-title', minimum: 4.5 },
     { label: 'App 导航', selector: '.site-header__dock-item.is-active', minimum: 4.5 },
   ]))
-  assert.deepEqual(await colors(), { color: '#09181d', meta: '#09181d', dark: true, body: 'rgb(9, 24, 29)', appearance: 'light' })
+  const portal = { color: '#EBEEF3', meta: '#EBEEF3', dark: false, body: 'rgb(235, 238, 243)', appearance: 'light' }
+  assert.deepEqual(await colors(), portal)
   await page.locator('.site-header__dock a[href="/"]').click()
   await page.waitForURL(server.baseUrl + '/')
-  await page.waitForFunction(() => window.systemBars?.dark === false, null, { timeout: 3000 })
-  assert.deepEqual(await colors(), { color: '#EBEEF3', meta: '#EBEEF3', dark: false, body: 'rgb(235, 238, 243)', appearance: 'light' })
+  assert.deepEqual(await colors(), portal)
+})
+
+test('手机网页的游戏中心使用深色外壳', async t => {
+  const context = await openFixture(t, 'light', { viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await page.goto(server.baseUrl + '/game')
+  const hub = page.locator('.game-center')
+  await hub.waitFor()
+  assert.equal(await backgroundOf(hub), 'rgb(9, 24, 29)')
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'), '#09181d')
 })
 
 for (const [game, theme, appearance] of [

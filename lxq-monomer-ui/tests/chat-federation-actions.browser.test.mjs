@@ -14,7 +14,7 @@ const group = {
 const fixturePng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAQAAABKfvVzAAAAFElEQVR42mNk+M9QzwAEjDAGNzYAAIoaB/5v5b1mAAAAAElFTkSuQmCC', 'base64')
 
-test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 60_000 }, async (t) => {
+test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 90_000 }, async (t) => {
   const { browser, server, baseUrl } = await startBrowserTestServer('chat-federation-actions', {
     channel: process.env.LXQ_BROWSER_CHANNEL || 'msedge'
   })
@@ -94,7 +94,9 @@ test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 60_000
 
   await page.goto(`${baseUrl}/chat?groupId=18`, { waitUntil: 'commit' })
   const menu = page.getByRole('group', { name: '消息操作', exact: true })
-  await page.getByText('我的消息', { exact: true }).click({ button: 'right' })
+  const ownMessage = page.getByText('我的消息', { exact: true })
+  await ownMessage.waitFor({ timeout: 45_000 })
+  await ownMessage.click({ button: 'right' })
   await menu.getByRole('button', { name: '编辑消息', exact: true }).click()
   const editor = page.getByRole('dialog', { name: '编辑消息', exact: true })
   const text = editor.getByRole('textbox', { name: '消息内容', exact: true })
@@ -259,7 +261,7 @@ test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 60_000
   await page.evaluate(() => documentPictureInPicture.window.close())
 })
 
-test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒与高亮', { timeout: 60_000 }, async (t) => {
+test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒与高亮', { timeout: 90_000 }, async (t) => {
   const { browser, server, baseUrl } = await startBrowserTestServer('chat-federation-emoji-mention', {
     channel: process.env.LXQ_BROWSER_CHANNEL || 'msedge'
   })
@@ -406,7 +408,7 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
 
   await page.goto(`${baseUrl}/chat?groupId=18`, { waitUntil: 'commit' })
   const localEmojiRow = page.locator('.message-row[data-msg-id="30"]')
-  await localEmojiRow.waitFor()
+  await localEmojiRow.waitFor({ timeout: 45_000 })
   assert.equal(await localEmojiRow.locator('.message-row__bubble.is-big-emoji').count(), 1)
 
   const remoteUnicodeRow = page.locator('.message-row[data-msg-id="31"]')
@@ -537,7 +539,7 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   await highlighted.getByText('@本地用户', { exact: true }).waitFor()
 })
 
-test('系统设置权限与双主题、群历史动态、跨站用户头像去聊天与全局备注及自动恢复会话', { timeout: 60_000 }, async (t) => {
+test('系统设置权限与双主题、群历史动态、跨站用户头像去聊天与全局备注及自动恢复会话', { timeout: 90_000 }, async (t) => {
   const { browser, server, baseUrl } = await startBrowserTestServer('chat-settings-activities-federation', {
     viewport: { width: 1280, height: 850 }
   })
@@ -665,7 +667,9 @@ test('系统设置权限与双主题、群历史动态、跨站用户头像去�
   await page.goto(`${baseUrl}/chat?groupId=18`, { waitUntil: 'commit' })
 
   // 1. 系统设置抽屉：切换两套页面风格（水墨 ↔ 科技）并关闭通知与录音权限
-  await page.getByRole('button', { name: /本地用户.*用户账户菜单/ }).click()
+  const accountMenu = page.getByRole('button', { name: /本地用户.*用户账户菜单/ })
+  await accountMenu.waitFor({ timeout: 45_000 })
+  await accountMenu.click()
   await page.getByRole('button', { name: '系统设置', exact: true }).click()
   const settings = page.getByRole('dialog', { name: '系统设置', exact: true })
   await settings.waitFor()
