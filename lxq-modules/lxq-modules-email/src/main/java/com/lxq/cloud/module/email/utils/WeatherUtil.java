@@ -34,6 +34,8 @@ public class WeatherUtil {
     private String selectCityCodeUrl;
     @Value("${weather.hf.realWeatherUrl:/v7/weather/now}")
     private String realWeatherUrl;
+    @Value("${weather.hf.dailyForecastUrl:/v7/weather/3d}")
+    private String dailyForecastUrl;
 
     private String resolveHost() {
         String effective = integrationConfig == null
@@ -53,6 +55,18 @@ public class WeatherUtil {
      * @throws RuntimeException 如果API请求失败
      */
     public JSONObject getRealWeather(String cityCode) throws RuntimeException {
+        return requestWeather(realWeatherUrl, cityCode);
+    }
+
+    /**
+     * 获取今天起三天的每日预报，daily 数组每项一天
+     * @param cityCode 城市代码（不能为空）
+     */
+    public JSONObject getDailyForecast(String cityCode) {
+        return requestWeather(dailyForecastUrl, cityCode);
+    }
+
+    private JSONObject requestWeather(String path, String cityCode) {
         // 1. 参数校验
         if (StrUtil.isBlank(cityCode)) {
             throw new IllegalArgumentException("城市代码不能为空");
@@ -62,7 +76,7 @@ public class WeatherUtil {
         try {
             // 2. 安全构建URL（Hutool自动处理URL编码）
             String url = StrUtil.format("{}?location={}",
-                    effectiveHost + realWeatherUrl,
+                    effectiveHost + path,
                     cityCode
             );
 
@@ -83,7 +97,7 @@ public class WeatherUtil {
             }
             return jsonResponse;
         } catch (Exception e) {
-            throw new RuntimeException("请求实时天气失败: " + e.getMessage(), e);
+            throw new RuntimeException("请求天气失败: " + e.getMessage(), e);
         }
     }
 

@@ -108,6 +108,7 @@ weather:
     kid: ${WEATHER_HF_KID:}
     sub: ${WEATHER_HF_SUB:}
     realWeatherUrl: /v7/weather/now
+    dailyForecastUrl: /v7/weather/3d
     selectCityCodeUrl: /geo/v2/city/lookup
 
 # ============ AI 模块 ============
