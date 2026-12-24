@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, before, after } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installAdminMotionFixtures } from './motion-regression-admin.mjs'
 
 let runtime
@@ -66,7 +66,7 @@ test('后台图片管理展示分档占用和失败明细，扫描可暂停和�
   await confirm.getByText('确认重建').click()
   await main.getByRole('button', { name: '扫描补齐', disabled: false }).waitFor()
   assert.deepEqual(actions, ['scan', 'pause', 'resume', 'retry', 'rebuild'].map(action => ['POST', action]))
-  await page.setViewportSize({ width: 390, height: 760 })
+  await resizeViewport(page, { width: 390, height: 760 })
   assert.ok(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
 })
 

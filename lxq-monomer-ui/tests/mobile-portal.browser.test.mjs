@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures, portalRoutes } from './motion-regression-portal.mjs'
 import { adminRoutes, installAdminMotionFixtures } from './motion-regression-admin.mjs'
 
@@ -554,7 +554,7 @@ test('安卓消息预览需单独开启，恢复前台不重复授权，关闭�
   const entry = page.getByRole('button', { name: '聊天设置' })
   const drawer = page.getByRole('dialog', { name: '聊天设置' })
   for (const width of [320, 360, 390]) {
-    await page.setViewportSize({ width, height: 640 })
+    await resizeViewport(page, { width, height: 640 })
     const header = page.locator('.chat-sidebar__header')
     assert.ok(await header.evaluate(el => {
       const buttons = [...el.querySelectorAll('button')].map(b => b.getBoundingClientRect())
@@ -754,7 +754,7 @@ test('安卓横屏和折叠屏展开后仍可混选照片与视频，网页提�
   await page.locator('[data-conversation-id="101"]').tap()
   await page.getByLabel('消息内容', { exact: true }).waitFor()
   for (const viewport of [{ width: 844, height: 390 }, { width: 1024, height: 820 }]) {
-    await page.setViewportSize(viewport)
+    await resizeViewport(page, viewport)
     if (viewport.height === 390) await page.getByRole('button', { name: '更多聊天功能' }).tap()
     await page.getByRole('button', { name: '相册，选择图片和视频' }).click({ trial: true })
     assert.equal(await page.locator('.im-toast-stack').count(), 0)
@@ -894,7 +894,7 @@ test('手机和桌面论坛正文留白、无悬停外框，热帖独立切换',
   await page.getByRole('button', { name: '最新', exact: true }).tap()
   await page.waitForURL('**/forum')
   for (const width of [360, 1440]) {
-    await page.setViewportSize({ width, height: 820 })
+    await resizeViewport(page, { width, height: 820 })
     const row = page.locator('[data-forum-post]').nth(1)
     await row.hover()
     await row.evaluate(el => el.scrollIntoView({ block: 'center' }))
@@ -1010,13 +1010,8 @@ async function examples(page) {
 }
 
 async function dimensions(page, width, height) {
-  await page.setViewportSize({ width, height })
-  return page.evaluate(async () => {
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    // 跨断点时间距、圆角等会从旧值过渡，等过渡结束再测量
-    await Promise.allSettled(document.getAnimations()
-      .filter(animation => animation instanceof CSSTransition && animation.playState === 'running')
-      .map(animation => animation.finished))
+  await resizeViewport(page, { width, height })
+  return page.evaluate(() => {
     const root = document.documentElement
     const header = document.querySelector('.site-header__inner')
     const sections = [...header.children].map(el => el.getBoundingClientRect())
@@ -1229,7 +1224,7 @@ test('打开菜单和历史抽屉后原生返回只关闭最上层，AI 键盘�
   await page.locator('#assistant-session-drawer[open]').waitFor({ state: 'hidden' })
   const field = page.locator('.assistant-page__workspace textarea')
   await field.fill('汇总本周事项')
-  await page.setViewportSize({ width: 360, height: 320 })
+  await resizeViewport(page, { width: 360, height: 320 })
   const send = page.getByRole('button', { name: '发送消息' })
   await send.click({ trial: true })
   const box = await send.boundingBox()
@@ -1401,7 +1396,7 @@ test('手机长消息与展开的九宫格不撑开聊天记录，操作按钮�
   await page.locator('.imgstack__toggle').tap()
   await page.locator('.imgstack__grid').waitFor()
   for (const width of [320, 360, 393, 420]) {
-    await page.setViewportSize({ width, height: 780 })
+    await resizeViewport(page, { width, height: 780 })
     const metrics = await page.locator('.chat-window__messages').evaluate(list => ({
       overflow: list.scrollWidth - list.clientWidth,
       right: list.querySelector('.imgstack__toggle').getBoundingClientRect().right

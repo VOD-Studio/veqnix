@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import jsQR from 'jsqr'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 import { parseRelease } from '../src/screen/shared/config/appDownload.js'
 
@@ -61,7 +61,7 @@ for (const target of ['page', 'apk']) {
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url)
       }
       for (const width of [1440, 1024, 768, 430, 412, 390, 360, 320]) {
-        await page.setViewportSize({ width, height: 800 })
+        await resizeViewport(page, { width, height: 800 })
         assert.equal(await page.evaluate(() => {
           window.scrollTo({ left: 1000, behavior: 'instant' })
           return window.scrollX

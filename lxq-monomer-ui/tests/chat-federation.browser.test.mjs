@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { measure } from './rendered-contrast.mjs'
 import { test } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 
 const account = { userId: 501, userName: 'fixture', nickName: '本地用户', emailVerified: '1' }
 const member = { userId: 502, userName: 'local-member', nickName: '本站成员', status: '0', role: 3 }
@@ -180,7 +180,7 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   await page.goto(`${baseUrl}/chat?groupId=18`, { waitUntil: 'commit' })
   await manage.waitFor()
   for (const width of [768, 960, 1280]) {
-    await page.setViewportSize({ width, height: 850 })
+    await resizeViewport(page, { width, height: 850 })
     assert.deepEqual(await tools.locator('button').evaluateAll(buttons => buttons.map(b => b.title)),
       ['聊天外观', '消息收藏', '发起群聊', '聊天设置'])
     assert.ok(await tools.evaluate(el => {

@@ -1,7 +1,7 @@
 import { measure } from './rendered-contrast.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 
 function cardsRoom(mode = 3) {
@@ -124,7 +124,7 @@ test('全屏牌桌、竖屏和横屏聊天抽屉尺寸、气泡与发送按钮�
     [390, 844, { x: 10, y: 314, width: 370, height: 520 }],
     [844, 390, { x: 476, y: 8, width: 360, height: 374 }],
   ]) {
-    await page.setViewportSize({ width, height })
+    await resizeViewport(page, { width, height })
     await page.getByRole('button', { name: '聊天', exact: true }).click()
     await chat.locator('.chat-bubble').first().waitFor()
     assert.deepEqual(await chat.boundingBox(), expected)

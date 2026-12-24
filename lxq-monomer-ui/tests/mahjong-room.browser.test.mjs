@@ -1,7 +1,7 @@
 import { measure } from './rendered-contrast.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 
 const hand = ['1m', '3m', '5m', '8m', '9m', '9m', '9m', '6p', '7p', '1s', '4s', '4s', '5s', 'zhong']
@@ -116,7 +116,7 @@ test('麻将按本人视角围坐，选牌、响应与房间聊天互不干扰',
   assert.equal(await page.getByRole('button', { name: '过', exact: true }).isDisabled(), true)
   assert.equal(actions.filter(a => a.action === 'PENG').length, 1)
   for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) {
-    await page.setViewportSize({ width, height })
+    await resizeViewport(page, { width, height })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const bounds = await rack.boundingBox()
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width)
@@ -125,7 +125,7 @@ test('麻将按本人视角围坐，选牌、响应与房间聊天互不干扰',
   await page.getByRole('button', { name: '聊天', exact: true }).click()
   await page.getByRole('button', { name: '房间聊天' }).click()
   await input.waitFor()
-  await page.setViewportSize({ width: 1200, height: 500 })
+  await resizeViewport(page, { width: 1200, height: 500 })
   assert.deepEqual(await page.locator('.mahjong-room__chat').boundingBox(), { x: 832, y: 8, width: 360, height: 484 })
   await page.getByRole('button', { name: '关闭侧栏' }).click()
   const refresh = () => game.send(JSON.stringify({ type: 'mahjong.state', data: room }))
@@ -134,7 +134,7 @@ test('麻将按本人视角围坐，选牌、响应与房间聊天互不干扰',
   refresh()
   await rack.getByLabel('白板').waitFor()
   for (const [width, height] of [[844, 390], [375, 667], [1366, 768]]) {
-    await page.setViewportSize({ width, height })
+    await resizeViewport(page, { width, height })
     // 横竖屏切换时，侧栏和牌桌需要等媒体查询更新后再同时测量。
     await page.waitForFunction(() => {
       const top = document.querySelector('.north .player__rack').getBoundingClientRect()
@@ -161,7 +161,7 @@ test('麻将按本人视角围坐，选牌、响应与房间聊天互不干扰',
   const result = page.getByRole('dialog', { name: '对局结果' })
   await result.waitFor()
   assert.equal(await result.locator('.mjt__tile').count(), 56)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await resizeViewport(page, { width: 390, height: 844 })
   assert.ok(await result.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth))
   await result.getByRole('button', { name: '关闭结算' }).click()
   await page.getByRole('button', { name: /查看结算/ }).click()

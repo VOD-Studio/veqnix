@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 
 const menu = [{
   name: 'System', path: '/system', component: 'Layout', meta: { title: '系统管理', icon: 'system' }, children: [
@@ -794,7 +794,7 @@ test('overview keeps its toolbar visible and list headers reveal the divider aft
       assert.equal(await route.getByRole('heading', { name: title, exact: true }).count(), 0)
       await noHorizontalOverflow(page, `1440, ${title}`)
       for (const width of [768, 800]) {
-        await page.setViewportSize({ width, height: 690 })
+        await resizeViewport(page, { width, height: 690 })
         const dimensions = await overview.evaluate((heading) => {
           const navbar = heading.closest('.navbar')
           return {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 
 let run
@@ -73,7 +73,7 @@ test('music page opens the account, refreshes membership and seeks the shared pl
   await panel.locator('summary').click()
   assert.equal(await badge.isVisible(), false)
   await panel.locator('summary').click()
-  await page.setViewportSize({ width: 360, height: 800 })
+  await resizeViewport(page, { width: 360, height: 800 })
   assert.ok(await page.locator('.music-page__playing').evaluate(el => el.scrollWidth <= el.clientWidth))
   const refresh = panel.getByRole('button', { name: '刷新登录' })
   for (const [value, text] of [

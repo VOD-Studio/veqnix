@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 
 const mobile = { width: 390, height: 844 }
 const headings = ['沿岸概况', '现场观察', '整理方法']
@@ -141,7 +141,7 @@ test('the active heading follows scroll, a jump focuses the heading, and resize 
   await sheet.waitFor()
   const rail = page.getByRole('complementary', { name: '文章阅读轨' })
   for (const width of [1100, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
+    await resizeViewport(page, { width, height: 900 })
     await rail.waitFor()
     assert.equal(await toggle.count(), 0)
     assert.equal(await sheet.count(), 0)

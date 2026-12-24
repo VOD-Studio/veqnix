@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
 import { installAdminMotionFixtures } from './motion-regression-admin.mjs'
 import { portalLogo } from '../src/screen/shared/brand.js'
@@ -45,7 +45,7 @@ test('门户、静态文档和授权回调共用标签图标，手机与桌面�
       await brandImage(page, '.site-header__mark')
       await brandImage(page, '.home-editorial__portrait', 640)
       await brandImage(page, '.site-footer__brand-row img')
-      await page.setViewportSize({ width: 320, height: 640 })
+      await resizeViewport(page, { width: 320, height: 640 })
       await brandImage(page, '.site-header__phone-title img')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     } else if (path !== '/app/oauth/callback') {

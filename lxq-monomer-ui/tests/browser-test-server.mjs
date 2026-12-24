@@ -42,3 +42,17 @@ export async function startBrowserTestServer(cacheName, browserOptions = {}) {
     throw error
   }
 }
+
+// setViewportSize 返回时页面可能尚未重新排版。需要立即测量布局时，等新尺寸生效且过渡结束。
+export async function resizeViewport(page, { width, height }) {
+  await page.setViewportSize({ width, height })
+  await page.waitForFunction(query => matchMedia(query).matches, `(width: ${width}px) and (height: ${height}px)`)
+  await page.evaluate(async () => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    await frame()
+    await frame()
+    await Promise.allSettled(document.getAnimations()
+      .filter(animation => animation instanceof CSSTransition && animation.playState === 'running')
+      .map(animation => animation.finished))
+  })
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { IM_BUBBLE_THEMES } from '../src/screen/entities/im/appearance.js'
-import { startBrowserTestServer } from './browser-test-server.mjs'
+import { resizeViewport, startBrowserTestServer } from './browser-test-server.mjs'
 
 const user = { userId: 501, userName: 'fixture', nickName: '我', avatar: '/statics/pinner.svg', emailVerified: '1' }
 const peer = { userId: 702, userName: 'lin', nickName: '林清', avatar: '/statics/sender.svg' }
@@ -474,7 +474,7 @@ test('手机群任务卡片可完整显示四个操作和长标题，聊天记�
   const card = page.getByRole('group', { name: '群任务卡片' })
   await card.getByRole('button', { name: '我确认' }).waitFor()
   for (const width of [320, 360, 420]) {
-    await page.setViewportSize({ width, height: 780 })
+    await resizeViewport(page, { width, height: 780 })
     const sizes = await card.evaluate(el => {
       const list = el.closest('.chat-window__messages')
       const { left, right } = el.getBoundingClientRect()
@@ -1064,7 +1064,7 @@ test('群主可置顶和取消已撤回的消息，找不到的原文只定位�
   await page.getByText('已置顶', { exact: true }).waitFor()
   assert.deepEqual(state.pinWrites, [12])
   send('group_message', groupMessage(12, { msgType: 4, content: '' }))
-  await page.setViewportSize({ width: 375, height: 420 })
+  await resizeViewport(page, { width: 375, height: 420 })
   const scroller = page.getByRole('region', { name: '聊天消息' })
   const history = await scroller.boundingBox()
   await pinToggle(page).click()
@@ -1281,7 +1281,7 @@ test('群聊短昵称和短消息不会把第三枚头衔挤到隐藏行', async
   const strip = page.locator(`[data-msg-id="${state.groupCount}"] .message-row__sender .im-title-strip`)
   await strip.getByText('夜猫子').waitFor()
   for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 840 })
+    await resizeViewport(page, { width, height: 840 })
     await strip.waitFor()
     const visible = await strip.evaluate(el => {
       const bounds = el.getBoundingClientRect()
