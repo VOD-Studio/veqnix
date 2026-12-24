@@ -157,8 +157,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
+      # 动效矩阵用自带的精简模式；完整矩阵需半小时以上，改动动效时在本地运行。
       - name: Run browser tests
         working-directory: lxq-monomer-ui
+        env:
+          LXQ_MOTION_R6: "1"
         run: |
           grep -lE "startBrowserTestServer|playwright" tests/*.test.mjs \
             | xargs node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/4

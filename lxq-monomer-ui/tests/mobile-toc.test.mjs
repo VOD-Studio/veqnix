@@ -94,6 +94,8 @@ for (const [theme, appearance, duration, lift] of [['ink', 'light', 380, 16], ['
 
     async function toggledBy(action) {
       if (!await sheet.isVisible()) {
+        // 触屏只在 Tab 导航后显示焦点框
+        if (action === 'Escape') await page.keyboard.press('Tab')
         await toggle.press('Enter')
         await sheet.waitFor()
       }
