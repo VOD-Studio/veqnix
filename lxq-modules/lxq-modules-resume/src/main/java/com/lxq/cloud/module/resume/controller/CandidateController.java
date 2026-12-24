@@ -9,6 +9,7 @@ import com.lxq.cloud.module.resume.repository.CandidateRepository;
 import com.lxq.cloud.module.resume.repository.FlowInstanceRepository;
 import com.lxq.cloud.module.resume.repository.FlowNodeRecordRepository;
 import com.lxq.cloud.module.resume.repository.JobPositionRepository;
+import com.lxq.cloud.module.resume.repository.MyFlowSummary;
 import com.lxq.cloud.module.resume.repository.OfferInfoRepository;
 import com.lxq.cloud.module.resume.repository.QuestionRepository;
 import com.lxq.cloud.module.resume.repository.ResumeFileRepository;
@@ -349,6 +350,16 @@ public class CandidateController {
     public List<Map<String, Object>> mine() {
         List<Candidate> candidates = ownedCandidates();
         return enrichCandidates(candidates);
+    }
+
+    /** 当前账号投递过的职位与进度，管理员也只看到自己的。没有投递过的简历不在其中。 */
+    @RequiresLogin
+    @GetMapping("/mine/flows")
+    @Operation(summary = "查询当前账号的投递记录，最新在前，最多 100 条")
+    public List<MyFlowSummary> myFlows() {
+        String email = currentEmail();
+        return candidateRepository.findMyFlows(SecurityUtils.getUserId(),
+                email == null || email.isBlank() ? null : email, 100);
     }
 
     /** 直接上传 PDF/DOC/DOCX 附件生成个人简历（不触发职位投递流程，高保真解析原文）。 */
