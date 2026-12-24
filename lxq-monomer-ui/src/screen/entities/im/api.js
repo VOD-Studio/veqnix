@@ -41,6 +41,9 @@ export const deleteImConversation = (conversationId) => authApi.delete(`/api/im/
 /** 更新当前账号的私聊置顶状态。 */
 export const pinImConversation = (conversationId, pinned) => authApi.put(`/api/im/conversations/${conversationId}/pin`, { pinned })
 
+/** 更新当前账号的私聊免打扰状态。 */
+export const muteImConversation = (conversationId, muted) => authApi.put(`/api/im/conversations/${conversationId}/notify`, { muted })
+
 /** REST 发送入口（WebSocket 不可用时供诊断和接口调用使用）。 */
 export const sendImMessage = (payload) => authApi.post('/api/im/message', payload)
 
@@ -160,6 +163,9 @@ export const deleteImGroupConversation = (groupId) => authApi.delete(`/api/im/gr
 
 /** 更新当前账号的群聊置顶状态。 */
 export const pinImGroupConversation = (groupId, pinned) => authApi.put(`/api/im/groups/${groupId}/conversation/pin`, { pinned })
+
+/** 更新当前账号的群聊免打扰状态，与管理员禁言无关。 */
+export const muteImGroupConversation = (groupId, muted) => authApi.put(`/api/im/groups/${groupId}/conversation/notify`, { muted })
 
 export const updateImGroupHeader = (groupId, changes) => authApi.put(`/api/im/groups/${groupId}/conversation/header`, changes)
 

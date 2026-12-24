@@ -101,5 +101,8 @@ public class ImGroupConversationVO
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime pinnedAt;
 
+    /** 本人是否开启免打扰；未读照常累计，只是不主动提醒（被 @ 时除外）。与禁言 muted 无关。 */
+    private boolean notifyMuted;
+
     private Integer unreadCount;
 }

@@ -126,6 +126,30 @@ public interface ImGroupMessageMapper extends BaseMapper<ImGroupMessage>
     boolean hasVisibleUnreadMention(@Param("groupId") Long groupId, @Param("userId") Long userId,
                                     @Param("readThrough") long readThrough);
 
+    String UNREAD_MENTIONS = """
+              FROM im_group_message msg
+              JOIN im_group_member m ON m.group_id = msg.group_id AND m.user_id = #{userId} AND m.status = '0'
+             WHERE msg.group_id = #{groupId}
+               AND msg.id > GREATEST(m.join_message_id, m.last_read_message_id)
+               AND msg.sender_id <> #{userId}
+               AND msg.del_flag = '0'
+               AND msg.msg_type <> 4
+               AND NOT EXISTS (SELECT 1 FROM im_group_message_hidden h
+                                WHERE h.message_id = msg.id AND h.user_id = #{userId})
+               AND (JSON_CONTAINS(IF(JSON_VALID(msg.mention_json), msg.mention_json, '[]'),
+                                  JSON_OBJECT('userId', CAST(#{userId} AS SIGNED)))
+                    OR JSON_CONTAINS(IF(JSON_VALID(msg.mention_json), msg.mention_json, '[]'),
+                                     JSON_OBJECT('userId', -1)))
+            """;
+
+    /** 开启免打扰的群只提醒 @我 的消息，用该数代替群未读，其他消息不再触发通知。 */
+    @Select("SELECT COUNT(*) " + UNREAD_MENTIONS)
+    int countUnreadMentions(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
+    /** 未开启免打扰或没有未读 @我 时返回 null。 */
+    @Select("SELECT MAX(msg.id) " + UNREAD_MENTIONS + " AND m.notify_muted = 1")
+    Long selectMutedGroupMention(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
     /** 撤回：只改撤回涉及的列且仅对未撤回消息生效（整实体 updateById 会把并发改过的列写回旧值） */
     @Update("""
             UPDATE im_group_message

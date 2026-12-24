@@ -2,6 +2,7 @@ package com.lxq.cloud.module.im.realtime;
 
 import com.lxq.cloud.module.im.collab.event.ImCollabEvent;
 import com.lxq.cloud.module.im.event.ImAppearanceChangedEvent;
+import com.lxq.cloud.module.im.event.ImConversationNotifyChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
 import com.lxq.cloud.module.im.event.ImMessageCreatedEvent;
 import com.lxq.cloud.module.im.event.ImMessageUpdatedEvent;
@@ -68,6 +69,12 @@ public class ImMessageEventListener
     public void onConversationPinChanged(ImConversationPinChangedEvent event)
     {
         realtimePublisher.publishConversationPin(event.userId(), event.pin());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onConversationNotifyChanged(ImConversationNotifyChangedEvent event)
+    {
+        realtimePublisher.publishConversationNotify(event.userId(), event.state());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

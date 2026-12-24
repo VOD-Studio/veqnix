@@ -9,6 +9,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.lxq.cloud.module.im.group.vo.ImGroupEventVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.notify.vo.ImNotifyVO;
+import com.lxq.cloud.module.im.vo.ImConversationNotifyVO;
 import com.lxq.cloud.module.im.vo.ImConversationPinVO;
 import com.lxq.cloud.module.im.vo.ImMessageVO;
 import com.lxq.cloud.module.im.vo.ImPatVO;
@@ -111,6 +112,11 @@ public class ImRealtimePublisher
     public void publishConversationPin(Long targetUserId, ImConversationPinVO pin)
     {
         publish(ImPushEvent.conversationPin(targetUserId, pin));
+    }
+
+    public void publishConversationNotify(Long targetUserId, ImConversationNotifyVO state)
+    {
+        publish(ImPushEvent.conversationNotify(targetUserId, state));
     }
 
     public void publishAppearanceChanged(ImAppearanceChangedEvent event)

@@ -154,6 +154,7 @@ public class DevicePush
         if (devices == null || devices.isEmpty()) return;
         var values = strings.opsForValue();
         ImUnreadVO unread = null;
+        Long mention = null;
         for (String grant : devices) {
             String target = values.get(TARGET + grant);
             if (target == null) continue;
@@ -164,11 +165,16 @@ public class DevicePush
             LoginUser login = redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY + session);
             if (login == null || !Objects.equals(login.getUserid(), chat.user()) ||
                     !session.equals(login.getToken()) || !permissions.loadLoginPermissions(login)) continue;
-            if (unread == null) unread = conversations.unreadSummary(chat.user());
+            if (unread == null) {
+                unread = conversations.deviceUnread(chat.user());
+                // 免打扰的群按 @我 的那条消息去重，之后的普通消息不会再次推送。
+                if (chat.group()) mention = conversations.mutedGroupMention(chat.user(), chat.id());
+            }
             if ((chat.group() ? unread.getGroups() : unread.getConversations()).getOrDefault(chat.id(), 0) <= 0) return;
             if (ImDeviceController.revision(ImDeviceController.counts(unread)).equals(values.get(ACK + grant))) continue;
-            String once = "im:push:once:" + grant + ":" + chat.key() + ":" + message;
-            if (!Boolean.TRUE.equals(values.setIfAbsent(once, "1", Duration.ofMinutes(5)))) continue;
+            String once = "im:push:once:" + grant + ":" + chat.key() + ":" + (mention == null ? message : mention);
+            Duration remembered = mention == null ? Duration.ofMinutes(5) : Duration.ofDays(1);
+            if (!Boolean.TRUE.equals(values.setIfAbsent(once, "1", remembered))) continue;
             if (!target.equals(values.get(TARGET + grant)) || !grant.equals(values.get(OWNER + pair[0]))) continue;
             if (!client.send(pair[0], pair[1], chat.key())) log.warn("备用推送未被受理，请检查通道配置与配额");
         }

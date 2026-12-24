@@ -42,6 +42,7 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
                 unread_count = 0,
                 conversation_hidden = 0,
                 pinned_at = NULL,
+                notify_muted = 0,
                 announcement_read_at = NULL,
                 muted = 0,
                 federation_muted_until = NULL,
@@ -92,6 +93,17 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
             """)
     int setConversationPinned(@Param("groupId") Long groupId, @Param("userId") Long userId,
                               @Param("pinned") boolean pinned);
+
+    /** 本人的免打扰偏好，与管理员设置的禁言 muted 无关。 */
+    @Update("""
+            UPDATE im_group_member
+               SET notify_muted = #{muted}
+             WHERE group_id = #{groupId}
+               AND user_id = #{userId}
+               AND status = '0'
+               AND notify_muted <> #{muted}
+            """)
+    int setNotifyMuted(@Param("groupId") Long groupId, @Param("userId") Long userId, @Param("muted") boolean muted);
 
     @Update("""
             UPDATE im_group_member

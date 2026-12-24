@@ -181,7 +181,7 @@ public class ImDeviceController
         result.onCompletion(remove);
         try
         {
-            Map<String, Integer> counts = counts(conversations.unreadSummary(user));
+            Map<String, Integer> counts = counts(conversations.deviceUnread(user));
             String countsRevision = revision(counts);
             boolean preview = token.matches("[0-9a-f]{64}") && token.equals(values.get(DETAILS + grant));
             Map<String, ImNotificationPreview> details = Map.of();

@@ -55,6 +55,8 @@ public interface ImConversationMapper extends BaseMapper<ImConversation>
                    CASE WHEN c.user_a_id = #{userId}
                         THEN c.user_a_pinned_at ELSE c.user_b_pinned_at END AS pinned_at,
                    CASE WHEN c.user_a_id = #{userId}
+                        THEN c.user_a_notify_muted ELSE c.user_b_notify_muted END AS notify_muted,
+                   CASE WHEN c.user_a_id = #{userId}
                         THEN c.user_a_unread_count ELSE c.user_b_unread_count END AS unread_count
               FROM im_conversation c
               JOIN `sys_user` u
@@ -105,6 +107,8 @@ public interface ImConversationMapper extends BaseMapper<ImConversation>
             SELECT c.id,
                    CASE WHEN c.user_a_id = #{userId} THEN c.user_a_unread_count
                         ELSE c.user_b_unread_count END AS unread_count,
+                   CASE WHEN c.user_a_id = #{userId} THEN c.user_a_notify_muted
+                        ELSE c.user_b_notify_muted END AS notify_muted,
                    u.user_id IS NOT NULL AS visible
               FROM im_conversation c
               LEFT JOIN `sys_user` u
@@ -145,6 +149,19 @@ public interface ImConversationMapper extends BaseMapper<ImConversation>
             """)
     int setPinnedForUser(@Param("conversationId") Long conversationId, @Param("userId") Long userId,
                          @Param("pinned") boolean pinned);
+
+    @Update("""
+            UPDATE im_conversation
+               SET user_a_notify_muted = CASE WHEN user_a_id = #{userId} THEN #{muted} ELSE user_a_notify_muted END,
+                   user_b_notify_muted = CASE WHEN user_b_id = #{userId} THEN #{muted} ELSE user_b_notify_muted END
+             WHERE id = #{conversationId}
+               AND status = '0'
+               AND del_flag = '0'
+               AND ((user_a_id = #{userId} AND user_a_notify_muted <> #{muted})
+                    OR (user_b_id = #{userId} AND user_b_notify_muted <> #{muted}))
+            """)
+    int setNotifyMutedForUser(@Param("conversationId") Long conversationId, @Param("userId") Long userId,
+                              @Param("muted") boolean muted);
 
     @Update("""
             UPDATE im_conversation

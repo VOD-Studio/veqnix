@@ -9,4 +9,8 @@ public class ImUnreadCount
     private Long id;
     private int unreadCount;
     private boolean visible;
+    /** 本人是否开启免打扰 */
+    private boolean notifyMuted;
+    /** 群聊是否有未读的 @我，单聊恒为 false */
+    private boolean mentionUnread;
 }

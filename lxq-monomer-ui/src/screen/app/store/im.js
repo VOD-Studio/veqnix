@@ -30,6 +30,8 @@ import {
   finishImGroupTask,
   openImGroupConversation,
   patImUser,
+  muteImConversation,
+  muteImGroupConversation,
   pinImConversation,
   pinImGroupConversation,
   pinImGroupMessage,
@@ -289,6 +291,13 @@ function applyConversationPin(store, conversationId, pinnedAt) {
   for (const list of [store.conversations, store.groupContacts]) {
     const item = list.find((entry) => sameId(entry.conversationId, conversationId))
     if (item) item.pinnedAt = pinnedAt ?? null
+  }
+}
+
+function applyConversationMuted(store, conversationId, muted) {
+  for (const list of [store.conversations, store.groupContacts]) {
+    const item = list.find((entry) => sameId(entry.conversationId, conversationId))
+    if (item) item.notifyMuted = Boolean(muted)
   }
 }
 
@@ -2093,6 +2102,19 @@ export const useImStore = defineStore('im', {
         if (pendingConversationPins.get(key) === request) pendingConversationPins.delete(key)
       }
     },
+    /** 免打扰只关闭主动提醒，未读照常累计；被 @ 时仍会提醒。 */
+    async setConversationMuted(conversationId, muted) {
+      if (!this.conversations.some((item) => sameId(item.conversationId, conversationId))) return
+      const revision = sessionRevision
+      const groupId = groupIdOf(conversationId)
+      const updated = groupId
+        ? await muteImGroupConversation(groupId, muted)
+        : await muteImConversation(conversationId, muted)
+      if (revision !== sessionRevision) return
+      conversationVersion += 1
+      applyConversationMuted(this, conversationId, updated?.notifyMuted ?? muted)
+      scheduleListRefresh(this)
+    },
     applyMessageHidden(conversationId, messageId) {
       const key = String(conversationId)
       const identity = messageIdentity({ msgId: messageId, chatType: isGroupKey(key) ? 'group' : 'single' })
@@ -2863,6 +2885,14 @@ export const useImStore = defineStore('im', {
           if (pending) pending.notified = true
           applyConversationPin(this, id, data.pinnedAt)
         }
+        scheduleListRefresh(this)
+        return
+      }
+      if (type === 'conversation_notify') {
+        const id = data?.groupId ? `g${data.groupId}` : data?.conversationId
+        if (!id) return
+        conversationVersion += 1
+        applyConversationMuted(this, id, data.muted)
         scheduleListRefresh(this)
         return
       }

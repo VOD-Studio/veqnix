@@ -62,7 +62,8 @@ class DevicePushTest
         login.setToken("s1");
         when(redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY + "s1")).thenReturn(login);
         when(permissions.loadLoginPermissions(login)).thenReturn(true);
-        when(messages.unreadSummary(70L)).thenReturn(unread);
+        when(messages.deviceUnread(70L)).thenReturn(unread);
+        when(messages.mutedGroupMention(70L, 8L)).thenReturn(null);
     }
 
     @AfterEach void close() { push.close(); }
@@ -85,7 +86,7 @@ class DevicePushTest
         String cursor = ImDeviceController.revision(ImDeviceController.counts(unread));
         when(strings.opsForValue().get("im:push:ack:" + grant)).thenReturn(cursor);
         push.deliver(direct, 44L);
-        when(messages.unreadSummary(70L)).thenReturn(new ImUnreadVO(0, Map.of(), Map.of()));
+        when(messages.deviceUnread(70L)).thenReturn(new ImUnreadVO(0, Map.of(), Map.of()));
         push.deliver(direct, 45L);
         verify(client, never()).send(anyString(), anyString(), anyString());
     }
@@ -108,6 +109,18 @@ class DevicePushTest
         push.deliver(direct, 44L);
         push.deliver(direct, 44L);
         verify(client).send(rid, instance, "8");
+    }
+
+    @Test void mutedGroupPushesEachMentionOnlyOnce() throws Exception
+    {
+        when(messages.mutedGroupMention(70L, 8L)).thenReturn(40L);
+        when(strings.opsForValue().setIfAbsent(anyString(), eq("1"), eq(Duration.ofDays(1)))).thenReturn(true, false);
+        var group = new DevicePush.Chat(70L, 8L, true);
+        push.deliver(group, 40L);
+        // 之后的普通消息仍对应同一条 @我
+        push.deliver(group, 41L);
+        verify(strings.opsForValue(), times(2)).setIfAbsent("im:push:once:" + grant + ":g8:40", "1", Duration.ofDays(1));
+        verify(client).send(rid, instance, "g8");
     }
 
     @Test void committedGroupMessageSkipsSenderAndRevokedEvents() throws Exception
