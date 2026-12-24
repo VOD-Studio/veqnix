@@ -7,12 +7,17 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 
 /** 解码首帧，采样后再按最长边等比缩放。 */
 final class ImageScaler
@@ -22,7 +27,7 @@ final class ImageScaler
     static Dimensions write(Path source, int edge, Path output) throws IOException
     {
         if (Files.size(source) > 50L * 1024 * 1024) throw new IOException("图片文件过大");
-        try (ImageInputStream input = ImageIO.createImageInputStream(source.toFile()))
+        try (ImageInputStream input = open(source))
         {
             if (input == null) throw new IOException("无法读取图片");
             var readers = ImageIO.getImageReaders(input);
@@ -84,6 +89,74 @@ final class ImageScaler
         {
             throw new IOException("图片解码或编码失败", e);
         }
+    }
+
+    /** WebP 解码器不支持动画，动态图先取出首帧，重新封装成静态 WebP 再解码。 */
+    private static ImageInputStream open(Path source) throws IOException
+    {
+        ImageInputStream input = ImageIO.createImageInputStream(source.toFile());
+        if (input == null) return null;
+        try
+        {
+            byte[] frame = firstWebpFrame(input);
+            if (frame == null)
+            {
+                // 其他解码器按默认的大端读取，字节序要和位置一起复原。
+                input.setByteOrder(ByteOrder.BIG_ENDIAN);
+                input.seek(0);
+                return input;
+            }
+            input.close();
+            return new MemoryCacheImageInputStream(new ByteArrayInputStream(frame));
+        }
+        catch (IOException | RuntimeException e)
+        {
+            input.close();
+            throw e;
+        }
+    }
+
+    /** 不是动态 WebP 时返回空。 */
+    private static byte[] firstWebpFrame(ImageInputStream input) throws IOException
+    {
+        long length = input.length();
+        input.setByteOrder(ByteOrder.LITTLE_ENDIAN);
+        if (length < 30 || !"RIFF".equals(fourCc(input))) return null;
+        input.readInt();
+        if (!"WEBP".equals(fourCc(input))) return null;
+        while (input.getStreamPosition() + 8 <= length)
+        {
+            String type = fourCc(input);
+            long size = input.readUnsignedInt();
+            long start = input.getStreamPosition();
+            if (size > length - start) return null;
+            if ("ANMF".equals(type)) return size <= 16 ? null : staticWebp(input, (int) size);
+            input.seek(start + size + (size & 1));
+        }
+        return null;
+    }
+
+    private static byte[] staticWebp(ImageInputStream input, int size) throws IOException
+    {
+        // 帧头 16 字节：位置和宽高各 3 字节，随后是时长与标志。宽高与 VP8X 同样存减一后的值。
+        byte[] header = new byte[16];
+        input.readFully(header);
+        byte[] data = new byte[size - header.length];
+        input.readFully(data);
+        // 独立的透明通道必须配合 VP8X 才能被解码器识别。
+        boolean alpha = data.length >= 4 && "ALPH".equals(new String(data, 0, 4, StandardCharsets.US_ASCII));
+        ByteBuffer out = ByteBuffer.allocate(12 + (alpha ? 18 : 0) + data.length).order(ByteOrder.LITTLE_ENDIAN);
+        out.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(out.capacity() - 8);
+        out.put("WEBP".getBytes(StandardCharsets.US_ASCII));
+        if (alpha) out.put("VP8X".getBytes(StandardCharsets.US_ASCII)).putInt(10).putInt(0x10).put(header, 6, 6);
+        return out.put(data).array();
+    }
+
+    private static String fourCc(ImageInputStream input) throws IOException
+    {
+        byte[] value = new byte[4];
+        input.readFully(value);
+        return new String(value, StandardCharsets.US_ASCII);
     }
 
     private static int orientation(Path path)

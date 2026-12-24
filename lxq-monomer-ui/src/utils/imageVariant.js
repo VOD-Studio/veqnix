@@ -41,7 +41,8 @@ function mapUpload(rawUrl, base, size) {
   if (!match) return rawUrl
   if (match[1].startsWith('stickers/')) size = null
   if (/\.svg$/i.test(match[1]) && !url.pathname.startsWith('/file/')) return rawUrl
-  if (/\.svg$/i.test(match[1])) size = null
+  // 缩略图服务解不了 AVIF，直接用原图，由浏览器解码。
+  if (/\.(?:svg|avif)$/i.test(match[1])) size = null
   if (!size) return base.replace(/\/$/, '') + '/file/statics/' + match[1] + url.search + url.hash
   const params = new URLSearchParams({ size, v: '2' })
   for (const [key, value] of url.searchParams) {
