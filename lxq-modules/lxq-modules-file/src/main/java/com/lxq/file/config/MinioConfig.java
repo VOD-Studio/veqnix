@@ -1,5 +1,6 @@
 package com.lxq.file.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -75,6 +76,7 @@ public class MinioConfig
     }
 
     @Bean
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText('${minio.url:}') && T(org.springframework.util.StringUtils).hasText('${minio.accessKey:}') && T(org.springframework.util.StringUtils).hasText('${minio.secretKey:}')")
     public MinioClient getMinioClient()
     {
         return MinioClient.builder().endpoint(url).credentials(accessKey, secretKey).build();

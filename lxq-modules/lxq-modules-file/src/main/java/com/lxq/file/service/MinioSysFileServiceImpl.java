@@ -23,7 +23,7 @@ public class MinioSysFileServiceImpl implements ISysFileService
     @Autowired
     private MinioConfig minioConfig;
 
-    @Autowired
+    @Autowired(required = false)
     private MinioClient client;
 
     /**
@@ -36,6 +36,10 @@ public class MinioSysFileServiceImpl implements ISysFileService
     @Override
     public String uploadFile(MultipartFile file) throws Exception
     {
+        if (client == null)
+        {
+            throw new IllegalStateException("MinIO 未配置，请设置 MINIO_URL、MINIO_ACCESS_KEY 和 MINIO_SECRET_KEY");
+        }
         InputStream inputStream = null;
         try
         {
@@ -69,6 +73,10 @@ public class MinioSysFileServiceImpl implements ISysFileService
     @Override
     public void deleteFile(String fileUrl) throws Exception
     {
+        if (client == null)
+        {
+            throw new IllegalStateException("MinIO 未配置，请设置 MINIO_URL、MINIO_ACCESS_KEY 和 MINIO_SECRET_KEY");
+        }
         try
         {
             String minioFile = StringUtils.substringAfter(fileUrl, minioConfig.getBucketName());
