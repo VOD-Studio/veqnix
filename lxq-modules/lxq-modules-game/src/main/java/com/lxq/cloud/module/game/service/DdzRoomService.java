@@ -112,6 +112,8 @@ public class DdzRoomService
 
     private final GameUserStatService statService;
 
+    private final GameRoomAccessService accessService;
+
     private final ObjectMapper objectMapper;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -343,7 +345,7 @@ public class DdzRoomService
 
     /** 创建房间（WAITING；创建者即 0 号座位；大厅展示直至满员自动开局） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
-    public DdzActionOutcome createRoom(Long userId, Integer playerMode)
+    public DdzActionOutcome createRoom(Long userId, Integer playerMode, String accessMode)
     {
         requireLogin(userId);
         if (playerMode == null || (playerMode != 3 && playerMode != 4))
@@ -360,6 +362,7 @@ public class DdzRoomService
         room.setGameType(TYPE_CODE);
         room.setPlayerMode(playerMode);
         room.setOwnerId(userId);
+        room.setAccessMode(GameRoomAccessService.normalize(accessMode));
         room.setStatus(DdzRoomStatus.WAITING.name());
         room.setRoundNo(0);
         room.setMoveCount(0);
@@ -372,6 +375,31 @@ public class DdzRoomService
         return buildOutcome(room.getId(), "created", userId, null);
     }
 
+    /** 按房间号加入（WAITING 且未满员） */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public DdzActionOutcome joinByNo(Long userId, String roomNo)
+    {
+        requireLogin(userId);
+        if (roomNo == null || roomNo.isBlank())
+        {
+            throw new ServiceException("请输入房间号");
+        }
+        GameDdzRoom room = roomMapper.selectOne(new LambdaQueryWrapper<GameDdzRoom>()
+                .eq(GameDdzRoom::getRoomNo, roomNo.strip().toUpperCase()));
+        if (room == null)
+        {
+            throw new ServiceException("房间不存在，请核对房间号");
+        }
+        synchronized (lockFor(room.getId()))
+        {
+            room = requireRoom(room.getId());
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
+            seatIn(userId, room, "加入");
+            boolean started = !DdzRoomStatus.WAITING.name().equals(room.getStatus());
+            return buildOutcome(room.getId(), started ? "started" : "joined", userId, null);
+        }
+    }
+
     /** 大厅直接加入（WAITING 且未满员；入座即满自动发牌开局） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public DdzActionOutcome joinRoom(Long userId, Long roomId)
@@ -381,6 +409,7 @@ public class DdzRoomService
         synchronized (lockFor(roomId))
         {
             GameDdzRoom room = requireRoom(roomId);
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room, "加入");
             boolean started = !DdzRoomStatus.WAITING.name().equals(room.getStatus());
             return buildOutcome(roomId, started ? "started" : "joined", userId, null);
@@ -750,6 +779,7 @@ public class DdzRoomService
                 newRoom.setGameType(TYPE_CODE);
                 newRoom.setPlayerMode(room.getPlayerMode());
                 newRoom.setOwnerId(room.getOwnerId());
+                newRoom.setAccessMode(room.getAccessMode());
                 newRoom.setStatus(DdzRoomStatus.WAITING.name());
                 newRoom.setRoundNo(0);
                 newRoom.setMoveCount(0);
@@ -873,7 +903,7 @@ public class DdzRoomService
     {
         requireLogin(userId);
         expireStale();
-        List<DdzRoomItemVO> rooms = roomMapper.selectOpenRooms();
+        List<DdzRoomItemVO> rooms = roomMapper.selectOpenRooms(userId);
         fillSeats(rooms);
         rooms.forEach(room -> room.setMySeat(seatOf(room.getSeats(), userId)));
         return rooms;

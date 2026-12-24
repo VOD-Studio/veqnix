@@ -29,6 +29,9 @@ public class GameMahjongRoom
     /** 房主用户 ID（固定 0 号座位=庄家先摸牌） */
     private Long ownerId;
 
+    /** 谁能加入（PUBLIC/FRIEND/CODE） */
+    private String accessMode;
+
     /** 状态（WAITING/PLAYING/SETTLED/CANCELED/ABORTED/EXPIRED） */
     private String status;
 

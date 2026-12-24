@@ -20,4 +20,7 @@ public class NmsCreateRoomRequest
 
     /** 创建即机器人补满开局（1 人 + N 机器人单开一桌） */
     private Boolean withBots;
+
+    /** 谁能加入（PUBLIC 所有人 / FRIEND 房主的好友 / CODE 凭房间号，默认 PUBLIC） */
+    private String accessMode;
 }

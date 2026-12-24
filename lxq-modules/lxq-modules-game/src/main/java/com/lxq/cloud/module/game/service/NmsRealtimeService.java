@@ -88,6 +88,12 @@ public class NmsRealtimeService implements ApplicationRunner
         return dispatch(roomService.startGame(userId, roomId));
     }
 
+    /** 按房间号加入 */
+    public NmsRoomService.NmsOutcome joinByNo(Long userId, String roomNo)
+    {
+        return dispatch(roomService.joinByNo(userId, roomNo));
+    }
+
     public NmsRoomService.NmsOutcome joinRoom(Long userId, Long roomId)
     {
         return dispatch(roomService.joinRoom(userId, roomId));

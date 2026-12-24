@@ -106,6 +106,8 @@ public class NmsRoomService
 
     private final GameUserStatService statService;
 
+    private final GameRoomAccessService accessService;
+
     private final ObjectMapper objectMapper;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -214,6 +216,7 @@ public class NmsRoomService
         room.setPlayerMode(mode);
         room.setBotLevel(botLevel);
         room.setOwnerId(userId);
+        room.setAccessMode(GameRoomAccessService.normalize(request == null ? null : request.getAccessMode()));
         room.setStatus(GameNmsRoom.STATUS_WAITING);
         room.setRoundNo(0);
         room.setStateVersion(0);
@@ -380,6 +383,30 @@ public class NmsRoomService
         return buildOutcome(room.getId(), "started", userId, state);
     }
 
+    /** 按房间号加入（WAITING 且未满员） */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public NmsOutcome joinByNo(Long userId, String roomNo)
+    {
+        requireLogin(userId);
+        if (roomNo == null || roomNo.isBlank())
+        {
+            throw new ServiceException("请输入房间号");
+        }
+        GameNmsRoom room = roomMapper.selectOne(new LambdaQueryWrapper<GameNmsRoom>()
+                .eq(GameNmsRoom::getRoomNo, roomNo.strip().toUpperCase()));
+        if (room == null)
+        {
+            throw new ServiceException("房间不存在，请核对房间号");
+        }
+        synchronized (lockFor(room.getId()))
+        {
+            room = requireRoom(room.getId());
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
+            seatIn(userId, room);
+            return buildWaitingOutcome(room.getId(), "joined", userId);
+        }
+    }
+
     /** 大厅直接加入（WAITING 且未满员） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public NmsOutcome joinRoom(Long userId, Long roomId)
@@ -389,6 +416,7 @@ public class NmsRoomService
         synchronized (lockFor(roomId))
         {
             GameNmsRoom room = requireRoom(roomId);
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room);
             return buildWaitingOutcome(roomId, "joined", userId);
         }
@@ -1144,7 +1172,7 @@ public class NmsRoomService
     {
         requireLogin(userId);
         expireStale();
-        List<NmsRoomItemVO> rooms = roomMapper.selectOpenRooms();
+        List<NmsRoomItemVO> rooms = roomMapper.selectOpenRooms(userId);
         fillSeats(rooms);
         rooms.forEach(room -> room.setMySeat(seatOf(room.getSeats(), userId)));
         return rooms;
@@ -1268,6 +1296,7 @@ public class NmsRoomService
                 newRoom.setPlayerMode(room.getPlayerMode());
                 newRoom.setBotLevel(room.getBotLevel());
                 newRoom.setOwnerId(room.getOwnerId());
+                newRoom.setAccessMode(room.getAccessMode());
                 newRoom.setStatus(GameNmsRoom.STATUS_WAITING);
                 newRoom.setRoundNo(0);
                 newRoom.setStateVersion(0);

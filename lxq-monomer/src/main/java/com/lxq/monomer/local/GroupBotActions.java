@@ -233,7 +233,7 @@ public class GroupBotActions
                     String room = switch (game)
                     {
                         case "gomoku" -> gomoku.createRoom(user,"gomoku").getRoomNo();
-                        case "ddz" -> ddz.createRoom(user,size == 4 ? 4 : 3).getStates().get(user).getRoomNo();
+                        case "ddz" -> ddz.createRoom(user,size == 4 ? 4 : 3,null).getStates().get(user).getRoomNo();
                         case "mahjong" -> mahjong.createRoom(user,null).states.get(user).getRoomNo();
                         case "werewolf" -> werewolf.createRoom(user,null).states.get(user).getRoomNo();
                         case "nms" -> {

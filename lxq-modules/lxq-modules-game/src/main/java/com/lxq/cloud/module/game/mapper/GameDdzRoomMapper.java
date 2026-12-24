@@ -136,19 +136,20 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
 
     /** 大厅开放房间（WAITING 且未满员，最新 20 间；seats 由 service 批量装配） */
     @Select("""
-            SELECT r.id AS room_id, r.room_no, r.player_mode, r.status, r.round_no, r.create_time
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.round_no, r.create_time
               FROM game_ddz_room r
              WHERE r.status = 'WAITING'
                AND (SELECT COUNT(*) FROM game_ddz_seat s WHERE s.room_id = r.id) < r.player_mode
+            """ + GameRoomAccessMapper.VISIBLE + """
              ORDER BY r.create_time DESC
              LIMIT 20
             """)
-    List<DdzRoomItemVO> selectOpenRooms();
+    List<DdzRoomItemVO> selectOpenRooms(@Param("userId") Long userId);
 
     /** 我参与的未结束房间（大厅"进行中"）。
      *  ⚠️ DISTINCT 查询的 ORDER BY 列必须在 SELECT 列表内（生产 MySQL 8.4 严格模式 error 3065） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.player_mode, r.status, r.result,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.result,
                    r.multiplier, r.round_no, r.landlord_seat, r.start_time, r.end_time, r.create_time
               FROM game_ddz_room r
               JOIN game_ddz_seat s ON s.room_id = r.id
@@ -160,7 +161,7 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
 
     /** 我的历史对局（已结算，按结束时间倒序分页） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.player_mode, r.status, r.result,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.result,
                    r.multiplier, r.round_no, r.landlord_seat, r.start_time, r.end_time, r.create_time
               FROM game_ddz_room r
               JOIN game_ddz_seat s ON s.room_id = r.id
@@ -191,7 +192,7 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
     /** 后台对局记录分页（全部状态；筛选：状态/结果/玩家关键词/人数/时间范围） */
     @Select("""
             <script>
-            SELECT r.id AS room_id, r.room_no, r.player_mode, r.status, r.result,
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.result,
                    r.multiplier, r.spring_flag, r.round_no, r.move_count,
                    r.start_time, r.end_time, r.create_time
               FROM game_ddz_room r

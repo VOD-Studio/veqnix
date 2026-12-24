@@ -35,6 +35,9 @@ public class GameNmsRoom
     /** 房主用户 ID（固定 0 号座位） */
     private Long ownerId;
 
+    /** 谁能加入（PUBLIC/FRIEND/CODE） */
+    private String accessMode;
+
     /** 状态（WAITING/DEALING/PLAYING/SETTLED/CANCELED/ABORTED/EXPIRED） */
     private String status;
 

@@ -16,4 +16,7 @@ public class WerewolfCreateRoomRequest
 
     /** 创建即机器人补满开局（房主 1 人 + 机器人补满板子人数） */
     private Boolean withBots;
+
+    /** 谁能加入（PUBLIC 所有人 / FRIEND 房主的好友 / CODE 凭房间号，默认 PUBLIC） */
+    private String accessMode;
 }

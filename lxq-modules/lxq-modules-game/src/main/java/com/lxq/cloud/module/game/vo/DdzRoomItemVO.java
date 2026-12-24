@@ -20,6 +20,9 @@ public class DdzRoomItemVO implements Serializable
 
     private String roomNo;
 
+    /** 谁能加入（PUBLIC/FRIEND/CODE） */
+    private String accessMode;
+
     private Integer playerMode;
 
     private String status;

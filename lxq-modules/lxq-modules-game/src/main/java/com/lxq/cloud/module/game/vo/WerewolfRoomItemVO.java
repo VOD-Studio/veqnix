@@ -24,6 +24,9 @@ public class WerewolfRoomItemVO implements Serializable
 
     private String roomNo;
 
+    /** 谁能加入（PUBLIC/FRIEND/CODE） */
+    private String accessMode;
+
     private String gameType;
 
     private String status;

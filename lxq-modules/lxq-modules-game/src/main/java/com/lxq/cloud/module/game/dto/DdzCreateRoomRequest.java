@@ -18,4 +18,7 @@ public class DdzCreateRoomRequest
     @Min(value = 3, message = "人数模式只支持 3 人或 4 人")
     @Max(value = 4, message = "人数模式只支持 3 人或 4 人")
     private Integer playerMode;
+
+    /** 谁能加入（PUBLIC 所有人 / FRIEND 房主的好友 / CODE 凭房间号，默认 PUBLIC） */
+    private String accessMode;
 }

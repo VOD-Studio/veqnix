@@ -125,6 +125,8 @@ public class MahjongRoomService
 
     private final GameUserStatService statService;
 
+    private final GameRoomAccessService accessService;
+
     private final ObjectMapper objectMapper;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -213,6 +215,7 @@ public class MahjongRoomService
         room.setRoomNo(generateRoomNo());
         room.setGameType(TYPE_CODE);
         room.setOwnerId(userId);
+        room.setAccessMode(GameRoomAccessService.normalize(request == null ? null : request.getAccessMode()));
         room.setStatus(GameMahjongRoom.STATUS_WAITING);
         room.setRuleJson(writeRule(rule));
         room.setIncludeHonors(rule.isIncludeHonors() ? 1 : 0);
@@ -258,6 +261,7 @@ public class MahjongRoomService
         synchronized (lockFor(room.getId()))
         {
             room = requireRoom(room.getId());
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
             seatIn(userId, room);
             return buildWaitingOutcome(room.getId(), "joined", userId);
         }
@@ -272,6 +276,7 @@ public class MahjongRoomService
         synchronized (lockFor(roomId))
         {
             GameMahjongRoom room = requireRoom(roomId);
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room);
             return buildWaitingOutcome(roomId, "joined", userId);
         }
@@ -826,7 +831,7 @@ public class MahjongRoomService
     /** 大厅开放房间 */
     public List<MahjongRoomItemVO> openRooms(Long userId)
     {
-        List<MahjongRoomItemVO> rooms = roomMapper.selectOpenRooms();
+        List<MahjongRoomItemVO> rooms = roomMapper.selectOpenRooms(userId);
         fillRooms(rooms, userId);
         return rooms;
     }
@@ -970,6 +975,7 @@ public class MahjongRoomService
                 newRoom.setRoomNo(generateRoomNo());
                 newRoom.setGameType(TYPE_CODE);
                 newRoom.setOwnerId(room.getOwnerId());
+                newRoom.setAccessMode(room.getAccessMode());
                 newRoom.setStatus(GameMahjongRoom.STATUS_WAITING);
                 newRoom.setRuleJson(room.getRuleJson());
                 newRoom.setIncludeHonors(room.getIncludeHonors());

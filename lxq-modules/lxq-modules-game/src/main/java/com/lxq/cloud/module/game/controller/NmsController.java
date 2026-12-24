@@ -5,6 +5,7 @@ import com.lxq.cloud.module.game.dto.NmsCreateRoomRequest;
 import com.lxq.cloud.module.game.dto.NmsReplyRequest;
 import com.lxq.cloud.module.game.dto.InviteRequest;
 import com.lxq.cloud.module.game.dto.RoomMessageRequest;
+import com.lxq.cloud.module.game.dto.RoomNoRequest;
 import com.lxq.cloud.module.game.nms.card.NmsCardRegistry;
 import com.lxq.cloud.module.game.nms.engine.NmsSkillRegistry;
 import com.lxq.cloud.module.game.service.NmsRealtimeService;
@@ -80,6 +81,14 @@ public class NmsController
     public R<List<NmsRoomItemVO>> activeRooms()
     {
         return R.ok(roomService.myActiveRooms(SecurityUtils.getUserId()));
+    }
+
+    @PostMapping("/rooms/join-by-no")
+    @Operation(summary = "按房间号加入")
+    public R<NmsStateVO> joinByNo(@Valid @RequestBody RoomNoRequest request)
+    {
+        NmsRoomService.NmsOutcome outcome = realtimeService.joinByNo(SecurityUtils.getUserId(), request.getRoomNo());
+        return R.ok(outcome.states.get(SecurityUtils.getUserId()));
     }
 
     @PostMapping("/rooms/{roomId}/join")

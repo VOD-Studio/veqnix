@@ -4,6 +4,7 @@ import com.lxq.cloud.module.game.dto.DdzActionRequest;
 import com.lxq.cloud.module.game.dto.DdzCreateRoomRequest;
 import com.lxq.cloud.module.game.dto.InviteRequest;
 import com.lxq.cloud.module.game.dto.RoomMessageRequest;
+import com.lxq.cloud.module.game.dto.RoomNoRequest;
 import com.lxq.cloud.module.game.service.DdzRealtimeService;
 import com.lxq.cloud.module.game.service.DdzRoomService;
 import com.lxq.cloud.module.game.service.GameUserStatService;
@@ -59,7 +60,8 @@ public class DdzController
     @Operation(summary = "创建房间（3 人一副牌 / 4 人两副牌；创建者 0 号座位）")
     public R<DdzStateVO> createRoom(@Valid @RequestBody DdzCreateRoomRequest request)
     {
-        DdzActionOutcome outcome = realtimeService.createRoom(SecurityUtils.getUserId(), request.getPlayerMode());
+        DdzActionOutcome outcome = realtimeService.createRoom(SecurityUtils.getUserId(), request.getPlayerMode(),
+                request.getAccessMode());
         return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 
@@ -75,6 +77,14 @@ public class DdzController
     public R<List<DdzRoomItemVO>> activeRooms()
     {
         return R.ok(roomService.myActiveRooms(SecurityUtils.getUserId()));
+    }
+
+    @PostMapping("/rooms/join-by-no")
+    @Operation(summary = "按房间号加入")
+    public R<DdzStateVO> joinByNo(@Valid @RequestBody RoomNoRequest request)
+    {
+        DdzActionOutcome outcome = realtimeService.joinByNo(SecurityUtils.getUserId(), request.getRoomNo());
+        return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 
     @PostMapping("/rooms/{roomId}/join")
