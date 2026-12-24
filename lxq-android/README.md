@@ -44,6 +44,10 @@ adb.exe shell dumpsys webviewupdate
 
 设备测试会安装及清理测试包，应与保留数据的覆盖安装验证分开执行。设备需能从真实测试域加载 Vue 页面。结果在 `app/build/reports/tests/testDebugUnitTest/`、`app/build/reports/lint-results-debug.html` 和 `app/build/reports/androidTests/connected/`。
 
+### CI 构建
+
+改动本工程时，GitHub Actions 自动测试并构建测试版 APK。正式签名包需手动触发并获批，配置见[发布文档](../docs/云门户Android发布与验收.md#31-在-ci-中构建)。
+
 ### 独立测试域
 
 在 `lxq-android/local.properties` 中仅保存本地设置。路径使用正斜杠，盘符冒号转义，证书文件只能是测试 CA 公钥。测试域须为独立 HTTPS origin，不含路径与结尾斜杠。缺少配置时显示本地提示，禁止回退生产。客户端系统信任的站点可省略 `testCa`。测试 CA 只生成在 Debug 资源中，并限制到该主机。站点需要代理业务 API、静态附件、WebSocket 和 SSE。
