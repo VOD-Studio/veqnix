@@ -108,6 +108,7 @@ jobs:
         run: |
           npm run release:check
           node tests/imageVariant.test.mjs
+          node --test tests/github-release.test.mjs
 
       - name: Build production bundle
         working-directory: lxq-monomer-ui
@@ -465,3 +466,20 @@ jobs:
             --commit "$commit_sha"
           REMOTE_PULL_EOF
           fi
+
+  release:
+    name: Publish GitHub Release
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create missing tags and releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/github-release.mjs
