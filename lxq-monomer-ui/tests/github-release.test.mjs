@@ -10,18 +10,18 @@ function harness(overrides = {}) {
   const calls = []
   const warnings = []
   return { calls, warnings, ports: {
-    hasRelease: () => false, tagCommit: () => '', releaseCommit: (version) => `sha-${version}`,
+    hasRelease: () => false, hasTag: () => false, releaseCommit: (version) => `sha-${version}`,
     create: (item) => calls.push(item), warn: (message) => warnings.push(message), ...overrides
   } }
 }
 
-test('从旧到新补齐缺失的 Release，只有当前版本标为最新，优先沿用已有标签', () => {
+test('从旧到新补齐缺失的 Release，只有当前版本标为最新，已有标签时不传目标提交', () => {
   const { calls, ports } = harness({
-    hasRelease: (tag) => tag === 'v1.0.0', tagCommit: (tag) => (tag === 'v1.1.0' ? 'sha-tag' : '')
+    hasRelease: (tag) => tag === 'v1.0.0', hasTag: (tag) => tag === 'v1.1.0'
   })
   assert.deepEqual(publishReleases(changelog, ports), ['v1.1.0', 'v1.2.0'])
   assert.deepEqual(calls.map(({ tag, target, latest }) => [tag, target, latest]),
-    [['v1.1.0', 'sha-tag', false], ['v1.2.0', 'sha-1.2.0', true]])
+    [['v1.1.0', undefined, false], ['v1.2.0', 'sha-1.2.0', true]])
 })
 
 test('历史版本失败只告警，当前版本失败则报错', () => {
