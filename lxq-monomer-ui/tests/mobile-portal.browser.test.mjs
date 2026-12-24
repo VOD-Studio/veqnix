@@ -1014,6 +1014,10 @@ async function dimensions(page, width, height) {
   await page.setViewportSize({ width, height })
   return page.evaluate(async () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    // 跨断点时间距、圆角等会从旧值过渡，等过渡结束再测量
+    await Promise.allSettled(document.getAnimations()
+      .filter(animation => animation instanceof CSSTransition && animation.playState === 'running')
+      .map(animation => animation.finished))
     const root = document.documentElement
     const header = document.querySelector('.site-header__inner')
     const sections = [...header.children].map(el => el.getBoundingClientRect())
