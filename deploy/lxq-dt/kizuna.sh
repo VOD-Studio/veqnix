@@ -99,9 +99,64 @@ EOF
     fi
 }
 
+# 输出 media.allowed_mime 块列表中的类型，每行一个。
+list_mime() {
+    awk '
+        { sub(/\r$/, "") }
+        /^[^[:space:]#]/ { media = /^media:/; listing = 0; next }
+        !media { next }
+        /^[[:space:]]+allowed_mime:/ { listing = 1; next }
+        !listing || /^[[:space:]]*(#.*)?$/ { next }
+        /^[[:space:]]*-[[:space:]]/ {
+            sub(/^[[:space:]]*-[[:space:]]+/, ""); sub(/[[:space:]]+#.*$/, ""); sub(/[[:space:]]+$/, "")
+            gsub(/["\047]/, ""); print tolower($0); next
+        }
+        { listing = 0 }
+    ' "$1"
+}
+
+# 把模板新增的媒体类型补进存量配置；只增不删，保留 peers 等现场改动。
+sync_config() {
+    local config=$config_dir/config-streaming.yaml template=$script_dir/kizuna-config.yml.template missing staged
+    [[ -s $config ]] || fail "缺少边车配置 $config"
+    missing=$(LC_ALL=C comm -13 <(list_mime "$config" | LC_ALL=C sort -u) <(list_mime "$template" | LC_ALL=C sort -u))
+    [[ -n $missing ]] || return 0
+    grep -Eq '^media:[[:space:]]*(#.*)?$' "$config" &&
+        grep -Eq '^[[:space:]]+allowed_mime:[[:space:]]*(#.*)?$' "$config" ||
+        fail "$config 的 media.allowed_mime 不是块列表，请手工补充：${missing//$'\n'/ }"
+    staged=$(mktemp "$config_dir/.config-streaming.XXXXXXXX")
+    if ! MISSING=$missing awk '
+        function flush(   i, n, items) {
+            n = split(ENVIRON["MISSING"], items, "\n")
+            for (i = 1; i <= n; i++) print indent "- " items[i]
+            pending = 0
+        }
+        # 缓冲空行与注释：列表结束后才知道它们属于列表还是后续配置。
+        pending && /^[[:space:]]*(#.*)?$/ { held = held $0 "\n"; next }
+        pending && !/^[[:space:]]*-[[:space:]]/ { flush() }
+        { printf "%s", held; held = "" }
+        /^[^[:space:]#]/ { media = /^media:/ }
+        media && /^[[:space:]]+allowed_mime:/ {
+            match($0, /^[[:space:]]+/); indent = substr($0, 1, RLENGTH) "  "; pending = 1
+        }
+        pending && /^[[:space:]]*-[[:space:]]/ { match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH) }
+        { print }
+        END { if (pending) flush(); printf "%s", held }
+    ' "$config" > "$staged" ||
+        [[ -n $(LC_ALL=C comm -13 <(list_mime "$staged" | LC_ALL=C sort -u) <(list_mime "$template" | LC_ALL=C sort -u)) ]]; then
+        rm -f -- "$staged"
+        fail "无法合并 $config 的媒体类型，原文件未改动"
+    fi
+    chown --reference="$config" -- "$staged"
+    chmod --reference="$config" -- "$staged"
+    mv -fT -- "$staged" "$config"
+    printf 'Kizuna：已补充媒体类型 %s\n' "${missing//$'\n'/ }"
+}
+
 case ${1:-} in
     verify) verify_archive amd64; verify_archive arm64 ;;
     build) build_image ;;
     init) [[ $# == 3 ]] || fail '用法：kizuna.sh init <域名> <站点 URL>'; init_config "$2" "$3" ;;
-    *) fail '用法：kizuna.sh verify | build | init <域名> <站点 URL>' ;;
+    sync) sync_config ;;
+    *) fail '用法：kizuna.sh verify | build | init <域名> <站点 URL> | sync' ;;
 esac

@@ -151,6 +151,7 @@ jobs:
           bash deploy/lxq-dt/migrate-db.sh --check
           bash deploy/lxq-dt/kizuna.sh verify
           bash deploy/lxq-dt/tests/frontend-publish.sh
+          bash deploy/lxq-dt/tests/kizuna-config.sh
 
       - name: Pack deployment bundle
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
