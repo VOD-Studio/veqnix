@@ -73,6 +73,23 @@ $publish = '.\scripts\publish-android.ps1'
 
 Stage 仅写本机临时目录 yunmenhu-stage，保留历史并拒绝重复编号。关联工作文件指向上述已有 JSON 的本地副本，首次无旧文件时使用空目录下的 assetlinks.json。脚本保留其他应用声明，拒绝测试和正式混用；同包不同签名先核实轮换。仅供结构说明的 [模板](../deploy/lxq-dt/assetlinks.template.json) 含占位符，严禁直接挂载。Debug 另用 `-DebugPackage`、测试证书、Debug APK 和 assetlinks.debug.json，核对后仅在测试站以 assetlinks.json 提供。域名使用受信 HTTPS 标准端口，匿名 200 JSON，不重定向，缺文件真实 404。
 
+### 3.1 在 CI 中构建
+
+[android.yml](../.github/workflows/android.yml) 独立于网站流水线。改动 `lxq-android/` 或 `release/android.json` 时，自动核对发布记录、运行单元测试和 lint，并构建测试版 APK（`android-debug` 制品，保留 7 天）。测试站点由仓库变量 `ANDROID_TEST_ORIGIN` 指定，留空时安装后只显示未配置提示。测试版每次使用不同的调试签名，覆盖安装前需先卸载旧的测试版。
+
+正式签名包需手动触发：Actions → Android → Run workflow，选择 `main` 并勾选签名选项。首次使用前由密钥所有者在仓库 Settings → Environments 新建 `android-release`，设置 Required reviewers，只允许 `main` 分支，再填写：
+
+| 类型 | 名称 | 内容 |
+| --- | --- | --- |
+| Secret | `ANDROID_KEYSTORE_BASE64` | 原签名密钥库文件的 Base64 |
+| Secret | `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` | 与 signing.properties 对应 |
+| Variable | `ANDROID_CERT_SHA256` | 已核实的签名证书 SHA-256，不从待发布文件反推 |
+| Variable | `ANDROID_QQ_APP_ID` | 与后端 `SOCIAL_QQ_ANDROID_CLIENT_ID` 一致 |
+| Variable | `ANDROID_QQ_SDK_URL` | QQ 互联 Android 3.5.20 官方 lite.jar 的 HTTPS 下载地址，构建时核对 SHA-256 |
+| Variable | `VITE_SITE_ORIGIN` | 正式站点源，与网站构建共用 |
+
+缺少任何一项都会停止构建，避免产出缺少 QQ 登录或指向错误站点的正式包。通过包名、版本、证书和可调试标记检查后，安装包与 `SHA256SUMS` 存为 `android-release` 制品，保留 14 天。仓库公开时，登录 GitHub 的用户均可下载制品。CI 签名包不含备用推送，需要时在签名机构建。下载后按第 4 节用 `publish-android.ps1` 核验和发布。
+
 ## 4. 挂载、手工发布和验证
 
 首次在正式 Linux 部署主机使用与该版本匹配的 deploy.sh 或 one-click.sh 初始化，已有站点按 [Docker 部署手册](../deploy/lxq-dt/README.md) 部署兼容后端和网页并重建 Web 服务。原站点默认根目录 /opt/lxq-dt。服务端 `data/downloads` 和 `data/app-links` 分别只读挂载至 Web 容器 /srv/lxq/downloads 和 /srv/lxq/links。主机上授予发布者写权限和 Web 用户读取权限，限制其他写入。用同目录临时文件和原子重命名替换核准的 assetlinks.json。站点发布及网页回滚只操作 nginx/html。回滚到缺少新挂载的旧 Compose 会暂时失去下载和关联访问，先保留兼容 Web 配置。
@@ -97,7 +114,7 @@ adb shell am start -W -a android.intent.action.VIEW -d https://example.com/downl
 
 验收时不指定包名强制打开，观察系统解析结果。专用空回跳仅应唤起客户端并提示事务失效。下载页、网站首页、服务商回调保持浏览器打开。补测禁用关联、真实授权与取消，参照 [Android App Links 验证](https://developer.android.com/training/app-links/verify-applinks)。从第二台设备复核登录、两条 WS 的实时通信和重连、两条 SSE 的逐段输出、静态附件、私有附件权限、Kizuna 和扫码下载。核对服务器上的 `nginx -t`，确认下载 200/206、404、类型、长度、文件名、缓存、摘要和签名。缓存层不得改写 APK 或向登录页重定向。
 
-**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。可选 CI 使用独立的手工获批任务，限定签名机和发布机，凭据由密钥库注入，沿用上述检查并归档指纹、摘要、版本和验证结果，不能让网站流水线自动发布 APK。
+**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。可选 CI 使用独立的手工获批任务，限定签名机和发布机，凭据由密钥库注入，沿用上述检查并归档指纹、摘要、版本和验证结果，不能让网站流水线自动发布 APK。签名构建见 [3.1](#31-在-ci-中构建)，它只产出安装包，发布仍按本节执行。
 
 **恢复**　备份整个下载目录及隐藏的 .history，包含历史编号、证书和发布事务。中断后使用原文件恢复。若已分发的问题包需撤回，先暂停并清理边缘缓存，再恢复可用的历史版本。暂停移走当前版本、稳定文件和清单，已被浏览器缓存的副本无法远程删除。仅直接 Restore 不会撤下仍然公开的旧版本文件。回退后仍要求高于历史最高编号，已安装高版本的设备应发布更高 versionCode 的修复包。禁止指导用户卸载以绕过签名或降级保护。
 
