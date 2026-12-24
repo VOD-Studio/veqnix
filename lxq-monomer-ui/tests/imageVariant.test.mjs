@@ -23,3 +23,7 @@ test('leaves local previews, external URLs, private routes, stickers and already
     assert.equal(imageVariant(url), url)
   }
 })
+
+test('serves AVIF as the original because the thumbnail service cannot decode it', () => {
+  assert.equal(imageVariant('/file/statics/kizuna/a.avif', 'm', '/screen-api'), '/screen-api/file/statics/kizuna/a.avif')
+})

@@ -30,6 +30,25 @@ class ImageVariantsTest
         assertEquals(24, ImageIO.read(second.file().toFile()).getWidth());
     }
 
+    /** 依次为有损、有损带独立透明通道、无损三种编码，首帧均为红色，第二帧为蓝色。 */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "255, UklGRu4AAABXRUJQVlA4WAoAAAACAAAAJwAAEwAAQU5JTQYAAAAAAAAAAABBTk1GYgAAAAAAAAAAACcAABMAAGQAAAJWUDggSgAAANADAJ0BKigAFAA+bTaXSKQjIiElaACADYlnAND6gH4AArRcgxcMAAD+8JtD/+QXLC65Gv/8gP+QH/ID/+QH/5a0L0/y0YcUAAAAQU5NRlgAAAAAAAAAAAAnAAATAABkAAAAVlA4IEAAAAD0AgCdASooABQAPm0ukUiCVgAA2JZwB2AATE+hbBkiAAD++R3b//5Af/5Af/5Af/yA//4hd7Ic//IZaf8hgAAA",
+        "128, UklGRgABAABXRUJQVlA4WAoAAAASAAAAJwAAEwAAQU5JTQYAAAAAAAAAAABBTk1GdAAAAAAAAAAAACcAABMAAGQAAAJBTFBICgAAAAEHUMCICERE/wNWUDggSgAAANADAJ0BKigAFAA+bTaXSKQjIiElaACADYlnAND6gH4AArRcgxcMAAD+8JtD/+QXLC65Gv/8gP+QH/ID/+QH/5a0L0/y0YcUAAAAQU5NRlgAAAAAAAAAAAAnAAATAABkAAAAVlA4IEAAAAD0AgCdASooABQAPm0ukUiCVgAA2JZwB2AATE+hbBkiAAD++R3b//5Af/5Af/5Af/yA//4hd7Ic//IZaf8hgAAA",
+        "128, UklGRoQAAABXRUJQVlA4WAoAAAASAAAAJwAAEwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAACcAABMAAGQAAAJWUDhMDwAAAC8nwAQQBxD9jwIGIqL/AQBBTk1GKAAAAAAAAAAAACcAABMAAGQAAABWUDhMDwAAAC8nwAQABxDR//4HIqL/AQA="
+    })
+    void animatedWebpPreviewShowsFirstFrame(int alpha, String encoded) throws Exception
+    {
+        Path source = root.resolve("animated.webp");
+        Files.write(source, java.util.Base64.getDecoder().decode(encoded));
+        var result = new ImageVariants(root.toString()).render(source, "m", false);
+        assertEquals(40, result.width());
+        assertEquals(20, result.height());
+        int pixel = ImageIO.read(result.file().toFile()).getRGB(20, 10);
+        assertEquals(alpha, pixel >>> 24, 3);
+        assertTrue((pixel >> 16 & 255) > 200 && (pixel & 255) < 50, Integer.toHexString(pixel));
+    }
+
     @Test
     void concurrentMissesOnlyGenerateOnceAndCannotResizeOtherVariants() throws Exception
     {

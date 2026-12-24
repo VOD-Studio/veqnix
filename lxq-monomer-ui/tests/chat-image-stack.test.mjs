@@ -54,7 +54,7 @@ after(async () => {
   await server?.close()
 })
 
-async function openChat(page, { theme = 'ink', history = HISTORY } = {}) {
+async function openChat(page, { theme = 'ink', history = HISTORY, passthrough = null } = {}) {
   const frames = []
   let uploadSeq = 0
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -65,6 +65,7 @@ async function openChat(page, { theme = 'ink', history = HISTORY } = {}) {
   }, theme)
   await page.route(/\/(?:screen-api|dev-api|statics)\//, (route) => {
     const url = new URL(route.request().url())
+    if (passthrough?.test(url.pathname)) return route.fallback()
     const reply = (data) => route.fulfill({ json: { code: 200, data } })
     if (/^\/screen-api\/file\/(thumb|statics)\//.test(url.pathname)) {
       const name = url.pathname.split('/').pop().replace(/\.\w+$/, '')
@@ -602,6 +603,25 @@ test('accept=image/* 放宽后：不适合内联的图片按原文件暂存', as
   } finally {
     await page.close()
   }
+})
+
+test('收到 AVIF 原图时单图和图集都直接显示，不请求缩略图', async t => {
+  const avif = Buffer.from('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAASQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAABQAAAAUAAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAUW1kYXQSAAoKGCIn8/aICGg0IDI5ETHh4ZlAgggnlAAAAMIRaNaU+W/ZQ+WwXcTEFFbOycCgIC6WfIHmssOYyXs86YwPdLlDw6OF1XSC', 'base64')
+  const photo = { url: '/file/statics/kizuna/photo.avif', width: 1280, height: 960 }
+  const history = [photo, { ...photo, images: [photo, photo] }]
+    .map((content, index) => ({ ...imageMsg(index + 1, 701, ''), content: JSON.stringify(content) }))
+  const page = await newPage()
+  t.after(() => page.close())
+  const requested = []
+  page.on('request', request => { if (request.url().includes('photo.avif')) requested.push(new URL(request.url()).pathname) })
+  await page.context().route('**/file/statics/kizuna/photo.avif', route => route.fulfill({ contentType: 'image/avif', body: avif }))
+  await page.context().route('**/file/thumb/kizuna/photo.avif*', route => route.fulfill({ status: 404 }))
+  await openChat(page, { history, passthrough: /\/kizuna\// })
+  const images = page.locator('.message-row__image img, .imgstack__card img')
+  await until(() => images.evaluateAll(list => list.length === 3
+    && list.every(el => el.complete && el.naturalWidth === 320)), '三处 AVIF 都应显示')
+  assert.equal(await page.getByText('加载失败').count(), 0)
+  assert.deepEqual([...new Set(requested)], ['/screen-api/file/statics/kizuna/photo.avif'])
 })
 
 test('隐私模式在通知、标签、站内悬浮卡片中都不泄露消息', async t => {
