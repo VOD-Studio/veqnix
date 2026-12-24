@@ -86,9 +86,11 @@ fi
 trap '[[ -z $stage ]] || rm -rf -- "$stage"' EXIT
 
 compose() {
-    local release=$1
+    local release=$1 config=$LXQ_ROOT/kizuna/config/config-streaming.yaml config_sha=
     shift
-    LXQ_APP_IMAGE="lxq-monomer:$(cat "$release/commit")" LXQ_KIZUNA_IMAGE="$(cat "$release/kizuna-image")" \
+    if [[ -s $config ]]; then config_sha=$(sha256sum < "$config"); fi
+    LXQ_KIZUNA_CONFIG_SHA="${config_sha%% *}" \
+        LXQ_APP_IMAGE="lxq-monomer:$(cat "$release/commit")" LXQ_KIZUNA_IMAGE="$(cat "$release/kizuna-image")" \
         "${docker[@]}" compose --project-name "$project" --env-file "$runtime_env" \
         -f "$release/compose.yml" "$@" 8>&-
 }
@@ -128,7 +130,7 @@ prepare_release() {
         return
     fi
     stage=$(mktemp -d "$releases/.prepare.XXXXXXXX")
-    cp -- "$SCRIPT_DIR"/{compose.yml,nginx-default.conf,nginx-kizuna.locations,migrate-db.sh,publish-frontend.sh} "$stage/"
+    cp -- "$SCRIPT_DIR"/{compose.yml,nginx-default.conf,nginx-kizuna.locations,migrate-db.sh,publish-frontend.sh,kizuna.sh,kizuna-config.yml.template} "$stage/"
     cp -R -- "$sql_dir"/{baseline,migrations} "$stage/"
     cp -- "$frontend_pkg" "$stage/frontend.tar.gz"
     printf '%s\n' "$version" > "$stage/version"
@@ -215,6 +217,8 @@ activate() {
         [[ -f $release/activated ]] || fail '回滚目标没有成功运行过'
     fi
     if [[ $action != rollback ]]; then
+        # 早于此机制预备的发布没有这份脚本，沿用现有配置；合并失败须在迁移数据库前中止。
+        if [[ -f $release/kizuna.sh ]]; then bash "$release/kizuna.sh" sync | tee -a "$log_file"; fi
         compose "$release" up -d --no-recreate --wait --wait-timeout 180 mysql redis
         migrate_database "$release"
     fi

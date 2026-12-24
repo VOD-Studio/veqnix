@@ -93,6 +93,8 @@ bash deploy/lxq-dt/deploy.sh --rollback
 
 生产主机的固定运维入口为 `sudo /opt/lxq-dt/bin/deploy.sh --status`。同一路径的 `--rollback` 可启用上一套通过验收的应用制品。首次容器化只有一个成功发布版本时，数据库和原运行制品由迁移备份保护。已预备的制品遇到切换中断时，在主机用 `sudo /opt/lxq-dt/bin/deploy.sh --activate <提交号>` 重试已有快照，保留首次制品与数据库台账的关联。
 
+启用发布时，`kizuna.sh sync` 会把模板新增的媒体类型补进 `$LXQ_ROOT/kizuna/config/config-streaming.yaml`，只增不删，互信配置等现场改动保持原样。配置内容变化后，`deploy.sh` 会重建 Kizuna 容器。手工修改配置并需要立即生效时，重启 Compose 项目的 `kizuna` 服务容器。
+
 从站点入口检查当前后端版本和联邦身份。缺失的哈希静态资源应返回 `404`，页面深链接应加载 SPA。
 
 ~~~bash

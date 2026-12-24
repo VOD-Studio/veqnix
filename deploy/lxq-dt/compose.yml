@@ -66,6 +66,9 @@ services:
     image: ${LXQ_KIZUNA_IMAGE:?Set LXQ_KIZUNA_IMAGE to the Kizuna release image}
     pull_policy: never
     command: ["serve", "--config", "/etc/kizuna/config-streaming.yaml"]
+    # 边车只在启动时读配置；deploy.sh 传入文件摘要，内容变化时由 Compose 重建容器。
+    labels:
+      io.lxq.kizuna.config-sha256: "${LXQ_KIZUNA_CONFIG_SHA:-}"
     restart: unless-stopped
     stop_grace_period: 1m
     read_only: true
