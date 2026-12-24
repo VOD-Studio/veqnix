@@ -52,6 +52,12 @@ public class ImGroupTaskVO
     /** 当前查看者是否已确认（非名单成员为 null） */
     private Boolean myConfirmed;
 
+    /** 清单，没有清单的任务为空数组 */
+    private List<ImGroupTaskItemVO> items = new ArrayList<>();
+
+    /** 清单已完成条数 */
+    private int itemDoneCount;
+
     /** 确认名单（已确认排前由 SQL 决定） */
     private List<ImTaskConfirmVO> confirms = new ArrayList<>();
 }

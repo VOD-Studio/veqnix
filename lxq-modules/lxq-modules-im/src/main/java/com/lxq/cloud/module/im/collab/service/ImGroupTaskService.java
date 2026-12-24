@@ -3,12 +3,16 @@ package com.lxq.cloud.module.im.collab.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.collab.dto.CreateGroupTaskRequest;
+import com.lxq.cloud.module.im.collab.dto.GroupTaskItemRequest;
 import com.lxq.cloud.module.im.collab.entity.ImGroupTask;
 import com.lxq.cloud.module.im.collab.entity.ImGroupTaskConfirm;
+import com.lxq.cloud.module.im.collab.entity.ImGroupTaskItem;
 import com.lxq.cloud.module.im.collab.event.ImCollabEvent;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskConfirmMapper;
+import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskItemMapper;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskMapper;
 import com.lxq.cloud.module.im.collab.vo.ImCollabEventVO;
+import com.lxq.cloud.module.im.collab.vo.ImGroupTaskItemVO;
 import com.lxq.cloud.module.im.collab.vo.ImGroupTaskVO;
 import com.lxq.cloud.module.im.collab.vo.ImTaskConfirmVO;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
@@ -31,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,8 +60,12 @@ public class ImGroupTaskService
     /** 单群进行中任务上限（防卡片刷屏） */
     private static final int MAX_ACTIVE_TASKS_PER_GROUP = 50;
 
+    /** 单个任务的清单上限 */
+    private static final int MAX_ITEMS_PER_TASK = 20;
+
     private final ImGroupTaskMapper taskMapper;
     private final ImGroupTaskConfirmMapper confirmMapper;
+    private final ImGroupTaskItemMapper itemMapper;
     private final ImGroupMapper groupMapper;
     private final ImGroupMemberMapper memberMapper;
     private final ImUserMapper userMapper;
@@ -78,6 +87,9 @@ public class ImGroupTaskService
         boolean shared = request.isFederated();
         if (shared && (room == null || room.archived() || !room.isOwner() || Boolean.TRUE.equals(actor.getMuted())))
             throw new ServiceException("仅归属站未被禁言的群成员可发布跨站任务");
+        List<GroupTaskItemRequest> items = request.getItems() == null ? List.of() : request.getItems();
+        if (shared && !items.isEmpty())
+            throw new ServiceException("跨站任务暂不支持清单");
         ImGroup group = requireActiveGroup(groupId);
         if (taskMapper.countActiveTasks(groupId) >= MAX_ACTIVE_TASKS_PER_GROUP)
         {
@@ -93,6 +105,7 @@ public class ImGroupTaskService
 
         List<Long> memberIds = shared ? memberMapper.selectActiveMemberIds(groupId) : localMembers(groupId);
         ImGroupTask task = insertTask(userId, groupId, title, description, remindTime, memberIds);
+        insertItems(task.getId(), items, memberIds);
         String content = buildCardContent(task);
         if (shared)
             groupMessageService.sendFederatedTaskCard(task, content, memberIds);
@@ -142,6 +155,87 @@ public class ImGroupTaskService
         }
 
         return task;
+    }
+
+    private void insertItems(Long taskId, List<GroupTaskItemRequest> items, List<Long> memberIds)
+    {
+        if (items.size() > MAX_ITEMS_PER_TASK)
+        {
+            throw new ServiceException("清单不能超过" + MAX_ITEMS_PER_TASK + "条");
+        }
+        int sortNo = 0;
+        for (GroupTaskItemRequest request : items)
+        {
+            String content = request == null || request.getContent() == null ? "" : request.getContent().strip();
+            if (content.isEmpty() || content.length() > 60 || content.indexOf('\0') >= 0)
+            {
+                throw new ServiceException("清单内容须为1~60个字符");
+            }
+            if (request.getAssigneeId() != null && !memberIds.contains(request.getAssigneeId()))
+            {
+                throw new ServiceException("清单负责人须为本站在群成员");
+            }
+            ImGroupTaskItem item = new ImGroupTaskItem();
+            item.setTaskId(taskId);
+            item.setSortNo(++sortNo);
+            item.setContent(content);
+            item.setAssigneeId(request.getAssigneeId());
+            itemMapper.insert(item);
+        }
+    }
+
+    /** 本群进行中且本人在名单内的任务。撤回或对本人不可见的跨站任务不返回。 */
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class, readOnly = true)
+    public List<ImGroupTaskVO> activeTasks(Long userId, Long groupId)
+    {
+        groupService.requireActiveMember(groupId, userId);
+        return taskMapper.selectMyActiveTasks(groupId, userId).stream()
+                .filter(task -> !federation.isEnabled()
+                        || !taskMapper.invisibleSharedCard(groupId, task.getId(), userId))
+                .map(task -> buildDetail(task, userId, confirmMapper.selectTaskConfirms(task.getId())))
+                .toList();
+    }
+
+    /** 勾选或取消勾选清单项，重复操作保持原状。有负责人时仅负责人和创建者可操作，否则名单内成员都可以。 */
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public ImGroupTaskVO updateItem(Long userId, Long groupId, Long taskId, Long itemId, boolean done)
+    {
+        groupMapper.lockGroup(groupId);
+        groupService.requireActiveMember(groupId, userId);
+        ImGroup group = requireActiveGroup(groupId);
+        ImGroupTask task = requireActiveTask(groupId, taskId);
+        checkSharedVisibility(task, userId);
+        List<ImTaskConfirmVO> confirms = confirmMapper.selectTaskConfirms(taskId);
+        if (confirms.stream().noneMatch(member -> Objects.equals(member.getUserId(), userId)))
+        {
+            throw new ServiceException("你不在该任务的名单中");
+        }
+        ImGroupTaskItem item = itemMapper.selectById(itemId);
+        if (item == null || !Objects.equals(item.getTaskId(), taskId))
+        {
+            throw new ServiceException("清单项不存在");
+        }
+        if (item.getAssigneeId() != null && !Objects.equals(item.getAssigneeId(), userId)
+                && !Objects.equals(task.getCreatorId(), userId))
+        {
+            throw new ServiceException("这一项由其他人负责");
+        }
+        boolean changed = done != (item.getDoneBy() != null);
+        if (changed)
+        {
+            itemMapper.updateDone(itemId, done ? userId : null);
+        }
+        ImGroupTaskVO view = buildDetail(task, userId, confirms);
+        if (changed)
+        {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("item", view.getItems().stream()
+                    .filter(value -> Objects.equals(value.getItemId(), itemId)).findFirst().orElseThrow());
+            data.put("itemDoneCount", view.getItemDoneCount());
+            data.put("itemTotal", view.getItems().size());
+            publishTaskEvent(ImCollabEventVO.EVENT_TASK_ITEM_CHANGED, group, task, userId, data);
+        }
+        return view;
     }
 
     /** 确认任务：仅确认名单内成员；统计随事件实时同步全员。 */
@@ -420,6 +514,8 @@ public class ImGroupTaskService
         view.setRemindSent(Boolean.TRUE.equals(task.getRemindSent()));
         view.setStatus(task.getStatus());
         view.setCreateTime(task.getCreateTime());
+        view.setItems(itemViews(task.getId(), confirms));
+        view.setItemDoneCount((int) view.getItems().stream().filter(ImGroupTaskItemVO::isDone).count());
         view.setConfirms(new ArrayList<>(confirms));
         view.setTotal(confirms.size());
         int confirmedCount = (int) confirms.stream().filter(item -> Boolean.TRUE.equals(item.getConfirmed())).count();
@@ -432,6 +528,31 @@ public class ImGroupTaskService
                         mine -> view.setMyConfirmed(Boolean.TRUE.equals(mine.getConfirmed())),
                         () -> view.setMyConfirmed(null));
         return view;
+    }
+
+    /** 负责人和完成人都在确认名单内，名字直接取自名单。 */
+    private List<ImGroupTaskItemVO> itemViews(Long taskId, List<ImTaskConfirmVO> confirms)
+    {
+        List<ImGroupTaskItem> items = itemMapper.selectItems(taskId);
+        if (items.isEmpty())
+        {
+            return List.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        confirms.forEach(member -> names.put(member.getUserId(), member.getDisplayName()));
+        return items.stream().map(item ->
+        {
+            ImGroupTaskItemVO view = new ImGroupTaskItemVO();
+            view.setItemId(item.getId());
+            view.setContent(item.getContent());
+            view.setAssigneeId(item.getAssigneeId());
+            view.setAssigneeName(names.get(item.getAssigneeId()));
+            view.setDone(item.getDoneBy() != null);
+            view.setDoneBy(item.getDoneBy());
+            view.setDoneByName(names.get(item.getDoneBy()));
+            view.setDoneTime(item.getDoneTime());
+            return view;
+        }).toList();
     }
 
     /** 群内展示名：群昵称优先，回退平台昵称/账号。 */

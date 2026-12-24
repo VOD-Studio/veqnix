@@ -7,7 +7,7 @@ import lombok.Data;
  * 群协作事件 WS 帧载荷（collab_event）：任务确认/提醒、投票进度/截止的实时同步。
  *
  * <p>event 取值：task_created / task_confirmed / task_remind / task_finished /
- * vote_created / vote_updated / vote_closed。</p>
+ * task_item_changed / vote_created / vote_updated / vote_closed。</p>
  *
  * @author lxq
  */
@@ -26,6 +26,9 @@ public class ImCollabEventVO
 
     /** 任务完结/取消（data 带 status） */
     public static final String EVENT_TASK_FINISHED = "task_finished";
+
+    /** 清单项勾选或取消（data 带该项最新内容和 itemDoneCount/itemTotal） */
+    public static final String EVENT_TASK_ITEM_CHANGED = "task_item_changed";
 
     /** 创建投票卡片消息 */
     public static final String EVENT_VOTE_CREATED = "vote_created";

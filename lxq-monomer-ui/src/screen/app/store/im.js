@@ -44,6 +44,7 @@ import {
   updateImGroupAnnouncement,
   updateImGroupHeader,
   updateImGroupIdentity,
+  updateImGroupTaskItem,
   uploadImAttachment,
   uploadImFile
 } from '@/screen/entities/im/api'
@@ -1206,6 +1207,9 @@ export const useImStore = defineStore('im', {
       if (!groupId) throw new Error('任务状态已变化，请重新打开详情后确认')
       return updateGroupTaskDetail(this, taskId, groupId, () => confirmImGroupTask(groupId, taskId))
     },
+    async updateGroupTaskItem(taskId, itemId, done, groupId = this.collabTasks[taskId]?.groupId) {
+      return updateGroupTaskDetail(this, taskId, groupId, () => updateImGroupTaskItem(groupId, taskId, itemId, done))
+    },
     async finishGroupTask(taskId, cancel = false, groupId = this.collabTasks[taskId]?.groupId) {
       if (!groupId) throw new Error('任务状态已变化，请重新打开详情后操作')
       return updateGroupTaskDetail(this, taskId, groupId, () => finishImGroupTask(groupId, taskId, cancel))
@@ -1273,6 +1277,14 @@ export const useImStore = defineStore('im', {
           }
           if (sameId(payload.userId, signedInUserId(this))) task.myConfirmed = true
           this.collabTasks = { ...this.collabTasks, [data.taskId]: { ...task } }
+        }
+        return
+      }
+      if (data.event === 'task_item_changed' && data.taskId) {
+        const task = this.collabTasks[data.taskId]
+        if (task && payload.item) {
+          const items = (task.items || []).map((item) => sameId(item.itemId, payload.item.itemId) ? payload.item : item)
+          this.collabTasks = { ...this.collabTasks, [data.taskId]: { ...task, items, itemDoneCount: payload.itemDoneCount } }
         }
         return
       }

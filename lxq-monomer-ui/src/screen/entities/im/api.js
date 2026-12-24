@@ -300,6 +300,10 @@ export const fetchImGroupTask = (groupId, taskId) =>
 export const confirmImGroupTask = (groupId, taskId) =>
   authApi.post(`/api/im/groups/${groupId}/tasks/${taskId}/confirm`)
 
+/** 勾选或取消勾选清单项，返回最新任务详情。 */
+export const updateImGroupTaskItem = (groupId, taskId, itemId, done) =>
+  authApi.put(`/api/im/groups/${groupId}/tasks/${taskId}/items/${itemId}`, { done })
+
 /** 完结/取消群任务（仅创建者）。 */
 export const finishImGroupTask = (groupId, taskId, cancel = false) =>
   authApi.post(`/api/im/groups/${groupId}/tasks/${taskId}/finish`, null, { params: { cancel } })

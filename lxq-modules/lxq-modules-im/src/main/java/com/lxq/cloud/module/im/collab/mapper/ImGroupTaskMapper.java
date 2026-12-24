@@ -75,6 +75,19 @@ public interface ImGroupTaskMapper extends BaseMapper<ImGroupTask>
             """)
     int markRemindSent(@Param("taskId") Long taskId);
 
+    /** 本人在确认名单内的进行中任务，新任务在前。 */
+    @Select("""
+            SELECT t.*
+              FROM im_group_task t
+              JOIN im_group_task_confirm c ON c.task_id = t.id AND c.user_id = #{userId}
+             WHERE t.group_id = #{groupId}
+               AND t.status = 0
+               AND t.del_flag = '0'
+             ORDER BY t.id DESC
+             LIMIT 50
+            """)
+    List<ImGroupTask> selectMyActiveTasks(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
     /** 某群内有效任务数（创建上限用）。 */
     @Select("""
             SELECT COUNT(*)
