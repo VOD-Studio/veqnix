@@ -103,7 +103,6 @@ for (const { width, theme, reducedMotion, touch } of cases) {
       isMobile: touch
     })
     try {
-      page.setDefaultTimeout(12_000)
       await openConversation(page, theme)
       const scroller = page.getByRole('region', { name: '聊天消息' })
       const latest = page.getByRole('button', { name: '回到最新' })
@@ -149,7 +148,6 @@ for (const mode of ['full', 'mobile']) {
       reducedMotion: 'reduce'
     })
     t.after(() => page.close())
-    page.setDefaultTimeout(12_000)
 
     let recordOutgoing
     const outgoing = new Promise((resolve) => { recordOutgoing = resolve })

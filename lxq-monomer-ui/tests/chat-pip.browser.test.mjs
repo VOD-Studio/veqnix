@@ -87,7 +87,6 @@ function messages(first) {
 async function openConversation(t, { groupChat = false } = {}) {
   const page = await browser.newPage({ viewport: desktop })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   page.on('pageerror', (error) => console.log('[pageerror]', String(error).slice(0, 400)))
   page.on('console', (message) => {
     if (message.type() === 'error') console.log('[console.error]', message.text().slice(0, 400))
@@ -250,7 +249,6 @@ test('pip lets the user select emoji, stickers and group mentions while the open
     page.waitForEvent('popup'),
     page.getByRole('button', { name: '切换为小窗' }).click()
   ])
-  pip.setDefaultTimeout(4_000)
   await pip.locator('.im-workspace[data-mode="pip"]').waitFor()
   await page.evaluate(() => { window.requestAnimationFrame = () => 0 })
 

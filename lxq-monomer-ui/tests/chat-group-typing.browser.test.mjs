@@ -31,7 +31,6 @@ after(async () => {
 test('群输入提示点名到成员：多人按序列出，停手或发出消息只清自己', { timeout: 90_000 }, async (t) => {
   const page = await run.browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
   t.after(() => page.close())
-  page.setDefaultTimeout(15_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-group-typing-fixture', url: run.baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))

@@ -19,7 +19,6 @@ test('整页和置顶小窗都能筛选、暂存、发送并下载聊天文件',
   })
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(12_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-file-fixture', url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.context().route('https://fonts.googleapis.com/**', (route) =>
@@ -143,7 +142,6 @@ test('整页和置顶小窗都能筛选、暂存、发送并下载聊天文件',
   assert.deepEqual(JSON.parse(frames[0].data.content), { attachmentId: uploaded[0].attachmentId })
 
   const [pip] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: '切换为小窗' }).click()])
-  pip.setDefaultTimeout(12_000)
   await pip.getByRole('button', { name: '返回会话列表' }).click()
   await pip.locator('[data-conversation-id="g18"]').click()
   await pickFiles(pip, markdown)

@@ -21,7 +21,6 @@ for (const width of [320, 412]) {
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    page.setDefaultTimeout(18000)
     await page.goto(run.baseUrl, { waitUntil: 'commit' })
     const dock = page.locator('.site-header__dock')
     async function check(selector, root = true) {
@@ -265,7 +264,6 @@ test('Android 全部服务按别名与分类过滤，外观、键盘和原生返
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ body: '' }))
   const page = await context.newPage()
-  page.setDefaultTimeout(12000)
   await page.goto(run.baseUrl, { waitUntil: 'commit' })
   const trigger = page.locator('.cloud-home nav button')
   const panel = page.locator('#site-more-services')

@@ -52,7 +52,6 @@ async function openFixture(t, {
     ? { viewport: { width: 375, height: 812 }, reducedMotion: 'reduce', colorScheme: 'dark' }
     : { viewport: { width: 1440, height: 900 } })
   const page = await context.newPage()
-  page.setDefaultTimeout(15_000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {

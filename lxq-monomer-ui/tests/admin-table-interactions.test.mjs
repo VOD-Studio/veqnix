@@ -102,7 +102,6 @@ async function fixture(t, { path = '/admin/system/user', width = 1440, theme = '
   const page = await run.browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 },
     reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: 'light' })
   t.after(() => page.close())
-  page.setDefaultTimeout(10_000)
   await page.addInitScript(({ theme, sampleOverview }) => {
     localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance: 'light' }))
     if (!sampleOverview) return

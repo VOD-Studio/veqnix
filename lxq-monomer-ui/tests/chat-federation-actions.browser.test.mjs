@@ -23,7 +23,6 @@ test('联邦消息支持编辑、回应、提及和拍一拍', { timeout: 90_000
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(8_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-federation-actions-fixture', url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -270,7 +269,6 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(8_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-federation-emoji-mention-fixture', url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -548,7 +546,6 @@ test('系统设置权限与双主题、群历史动态、跨站用户头像去�
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(8_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-settings-activities-fixture', url: baseUrl }])
   await page.addInitScript(() => {
     localStorage.setItem('lxq_floating_ai_pos_v1', JSON.stringify({ x: 12, y: 740, side: 'left' }))

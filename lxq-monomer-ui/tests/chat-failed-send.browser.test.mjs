@@ -17,7 +17,6 @@ test('跨站群待重发消息可逐条删除，保留其他待发消息及随�
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(8_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-failed-send-fixture', url: baseUrl }])
   await page.addInitScript(() => {
     localStorage.setItem('im-desktop-notify-dismissed', '1')

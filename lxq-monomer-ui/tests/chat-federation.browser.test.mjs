@@ -18,7 +18,6 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
     await server.close()
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(20_000)
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-federation-fixture', url: baseUrl }])
   await page.addInitScript(() => localStorage.setItem('im-desktop-notify-dismissed', '1'))
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))

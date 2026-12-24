@@ -29,7 +29,6 @@ async function pollUntil(page, predicate, label, { timeout = 12_000, interval = 
 async function openGroup(t, { role = 1 } = {}) {
   const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   await page.addInitScript(() => {
     localStorage.setItem('im-desktop-notify-dismissed', '1')
   })

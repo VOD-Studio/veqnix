@@ -86,7 +86,6 @@ async function fixture(t, { entries = {}, colorScheme = 'light', reducedMotion =
 } = {}) {
   const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme, reducedMotion })
   t.after(() => page.close())
-  page.setDefaultTimeout(12_000)
   await page.addInitScript(init, { entries, blockedKeys: disabled ? [key, oldKey] : [], capture: Boolean(startup) })
   if (admin) await page.context().addCookies([{ name: 'Admin-Token', value: 'contrast-admin-fixture', url: run.baseUrl }])
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))

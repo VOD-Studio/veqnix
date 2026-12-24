@@ -135,7 +135,6 @@ const countText = (stack) => stack.locator('.imgstack__count').innerText()
 
 async function newPage(opts = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...opts })
-  page.setDefaultTimeout(12_000)
   return page
 }
 

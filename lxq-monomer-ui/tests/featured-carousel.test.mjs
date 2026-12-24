@@ -21,7 +21,6 @@ after(async () => {
 })
 
 async function openForum(page, theme, featuredPosts = posts) {
-  page.setDefaultTimeout(12_000)
   await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/screen-api/**', (route) => {

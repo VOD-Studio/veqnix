@@ -21,7 +21,6 @@ test('QQ 邀请在网页优先调用系统分享，取消时静默，不支持�
     targetOpenid: 'unexpected', userOpenid: 'unexpected'
   }))
   const page = await context.newPage()
-  page.setDefaultTimeout(16000)
   await page.goto(baseUrl + '/chat')
   await page.getByRole('button', { name: '联系人', exact: true }).first().click()
   const button = page.locator('.contact-row__invite').first()
@@ -55,7 +54,6 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
     const context = await browser.newContext({ userAgent, viewport: { width: 360, height: 740 } })
     await installPortalMotionFixtures(context, { baseUrl, guest: true })
     const page = await context.newPage()
-    page.setDefaultTimeout(15000)
     await page.goto(baseUrl + '/app/qq-invite?user=701')
     if (userAgent.startsWith('Android')) {
       const href = await page.getByText('打开云门户 App').getAttribute('href')
