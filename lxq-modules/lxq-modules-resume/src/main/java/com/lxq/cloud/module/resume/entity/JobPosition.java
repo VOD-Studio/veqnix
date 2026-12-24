@@ -36,6 +36,22 @@ public class JobPosition {
     @Column(length = 64)
     private String salaryRange;
 
+    /** 公司名称 */
+    @Column(length = 64)
+    private String company;
+
+    /** 公司人数规模，如 100-499 人 */
+    @Column(length = 32)
+    private String companySize;
+
+    /** 工作城市 */
+    @Column(length = 32)
+    private String city;
+
+    /** 办公方式：ONSITE 现场 / HYBRID 混合 / REMOTE 远程 */
+    @Column(length = 16)
+    private String workMode;
+
     /** 招聘人数 */
     private Integer headcount;
 

@@ -129,7 +129,7 @@ const filtered = computed(() => {
   const value = keyword.value.toLowerCase()
   return positions.value.filter((position) => {
     const matchesCategory = category.value === ALL || position.category === category.value
-    const matchesKeyword = !value || [position.name, position.requiredSkills, position.requirements]
+    const matchesKeyword = !value || [position.name, position.company, position.city, position.requiredSkills, position.requirements]
       .some((field) => String(field || '').toLowerCase().includes(value))
     return matchesCategory && matchesKeyword
   })

@@ -11,7 +11,7 @@ test('机会刊榜单可重试且不干扰职位列表按描述筛选', async (t
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   const positions = [
     { id: 41, name: '平面设计师', category: '设计', requiredSkills: '排版', requirements: '负责公共艺术展览的物料制作' },
-    { id: 42, name: '视觉设计师', category: '设计', requiredSkills: '插画', requirements: '为演出场馆设计海报' }
+    { id: 42, name: '视觉设计师', category: '设计', requiredSkills: '插画', requirements: '为演出场馆设计海报', company: '云杉科技', companySize: '100-499 人', city: '杭州', workMode: 'HYBRID' }
   ]
   let rankingRequests = 0
   let enabledRequests = 0
@@ -36,6 +36,9 @@ test('机会刊榜单可重试且不干扰职位列表按描述筛选', async (t
   await page.goto(`${baseUrl}/jobs`)
   await page.locator('[data-job-id="42"]').waitFor()
   await page.getByText('榜单暂时无法加载。', { exact: true }).waitFor()
+  await page.getByRole('searchbox', { name: '搜索职位或技能关键词' }).fill('杭州')
+  await page.locator('[data-job-id="42"]').getByText('云杉科技 · 杭州', { exact: true }).waitFor()
+  assert.deepEqual(await page.locator('[data-job-id]').evaluateAll(rows => rows.map(row => row.dataset.jobId)), ['42'])
   await page.getByRole('searchbox', { name: '搜索职位或技能关键词' }).fill('公共艺术展览')
   assert.deepEqual(await page.locator('[data-job-id]').evaluateAll(rows => rows.map(row => row.dataset.jobId)), ['41'])
   await page.getByRole('button', { name: '重试', exact: true }).click()

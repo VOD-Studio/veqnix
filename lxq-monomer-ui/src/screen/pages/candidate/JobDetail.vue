@@ -29,6 +29,8 @@
           </div>
           <p v-if="position.salaryRange" class="job-detail__salary">{{ position.salaryRange }}</p>
           <ul class="job-detail__meta">
+            <li v-if="companyLine"><AppIcon name="home" :size="14" /> {{ companyLine }}</li>
+            <li v-if="placeLine"><AppIcon name="location" :size="14" /> {{ placeLine }}</li>
             <li v-if="position.category"><AppIcon name="briefcase" :size="14" /> {{ position.category }}</li>
             <li v-if="position.minWorkYears != null"><AppIcon name="clock" :size="14" /> {{ Number(position.minWorkYears) > 0 ? `${position.minWorkYears} 年以上经验` : '经验不限' }}</li>
             <li v-if="position.headcount"><AppIcon name="users" :size="14" /> 招 {{ position.headcount }} 人</li>
@@ -82,6 +84,7 @@ import feedback from '@/utils/feedback'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchEnabledPosition } from '@/screen/entities/position/api'
+import { WORK_MODE_TEXT } from '@/screen/entities/position/workMode'
 import { submitCandidate } from '@/screen/entities/candidate/api'
 import ApplyForm from '@/screen/features/apply/ApplyForm.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -105,6 +108,9 @@ const formRef = ref(null)
 const applyPulse = ref(0)
 let positionRequest
 let applicationRevision = 0
+
+const companyLine = computed(() => [position.value?.company, position.value?.companySize].filter(Boolean).join(' · '))
+const placeLine = computed(() => [position.value?.city, WORK_MODE_TEXT[position.value?.workMode]].filter(Boolean).join(' · '))
 
 const skillList = computed(() =>
   (position.value?.requiredSkills || '').split(/[,，、]/).map((s) => s.trim()).filter(Boolean)
