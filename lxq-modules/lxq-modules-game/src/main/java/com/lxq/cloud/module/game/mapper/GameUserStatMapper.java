@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lxq.cloud.module.game.entity.GameUserStat;
 import com.lxq.cloud.module.game.vo.DdzLeaderboardItemVO;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -16,15 +18,29 @@ import java.util.List;
  */
 public interface GameUserStatMapper extends BaseMapper<GameUserStat>
 {
-    /** 排行榜 Top-N（minGames 最低场次门槛；sortBy: winRate 默认 / winGames / totalGames） */
+    /** 累计一局到当周战绩 */
+    @Insert("""
+            INSERT INTO game_user_stat_week
+                   (week_start, game_type, user_id, total_games, win_games, lose_games, spring_games)
+            VALUES (#{weekStart}, #{gameType}, #{userId}, 1, #{win}, #{lose}, #{spring})
+            ON DUPLICATE KEY UPDATE total_games = total_games + 1,
+                                    win_games = win_games + #{win},
+                                    lose_games = lose_games + #{lose},
+                                    spring_games = spring_games + #{spring}
+            """)
+    int addWeekOutcome(@Param("weekStart") LocalDate weekStart, @Param("gameType") String gameType,
+            @Param("userId") Long userId, @Param("win") int win, @Param("lose") int lose, @Param("spring") int spring);
+
+    /** 排行榜 Top-N（weekStart 为空时取累计战绩，否则取该周；minGames 最低场次门槛；sortBy: winRate 默认 / winGames / totalGames） */
     @Select("""
             <script>
             SELECT s.user_id, u.user_name, u.nick_name, u.avatar,
                    s.total_games, s.win_games, s.lose_games, s.spring_games,
                    ROUND(IFNULL(s.win_games / NULLIF(s.total_games, 0), 0), 4) AS win_rate
-              FROM game_user_stat s
+              FROM <choose><when test="weekStart != null">game_user_stat_week</when><otherwise>game_user_stat</otherwise></choose> s
               LEFT JOIN `sys_user` u ON u.user_id = s.user_id
              WHERE s.game_type = #{gameType}
+               <if test="weekStart != null">AND s.week_start = #{weekStart}</if>
                AND s.total_games &gt;= #{minGames}
              <choose>
                <when test='"winGames".equals(sortBy)'>ORDER BY s.win_games DESC, s.total_games DESC</when>
@@ -35,7 +51,8 @@ public interface GameUserStatMapper extends BaseMapper<GameUserStat>
             </script>
             """)
     List<DdzLeaderboardItemVO> selectLeaderboard(@Param("gameType") String gameType,
-            @Param("minGames") int minGames, @Param("sortBy") String sortBy, @Param("limit") int limit);
+            @Param("weekStart") LocalDate weekStart, @Param("minGames") int minGames,
+            @Param("sortBy") String sortBy, @Param("limit") int limit);
 
     /** 我的胜率名次（胜率高于我的条数 + 1；未达门槛场景由 service 判空）。纯文本块 > 直接写 */
     @Select("""

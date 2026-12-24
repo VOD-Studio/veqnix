@@ -239,12 +239,13 @@ public class NmsController
     }
 
     @GetMapping("/stats/leaderboard")
-    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames）")
+    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames；period=week 只看本周）")
     public R<List<DdzLeaderboardItemVO>> leaderboard(
             @RequestParam(defaultValue = "winRate") String sortBy,
-            @RequestParam(defaultValue = "10") int limit)
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "all") String period)
     {
-        return R.ok(statService.leaderboard(NmsRoomService.TYPE_CODE, sortBy, limit));
+        return R.ok(statService.leaderboard(NmsRoomService.TYPE_CODE, sortBy, limit, period));
     }
 
     @GetMapping("/cards")
