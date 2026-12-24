@@ -15,6 +15,12 @@
 
 Redis 有效期 720 分钟，剩余 120 分钟及以内的已鉴权请求可触发自动续期。`POST /auth/refresh` 仍兼容旧的空成功响应。只有 Redis 条件更新成功、用户会话与当前请求匹配时，TokenService 才增加续期分钟响应头。门户鉴权请求在收到响应时再次核对旧令牌，防止旧请求覆盖新账号。[CookieManager.flush()](https://developer.android.com/reference/android/webkit/CookieManager.html) 负责写盘，可能阻塞调用线程，客户端合并执行。网络错误保留登录态，明确 401 走原登录失效处理。主动退出携带当前 Bearer 请求服务端注销，离线时仍结束本地会话，无法确认远端撤销时以服务端原期限为准。系统强杀前未完成写盘或未收到有效续期回包时，可能需提前重登。
 
+### 原生 App 的 30 天会话
+
+原生 App 登录时携带 `X-LXQ-Client: app` 和 `X-LXQ-Device`（机型名称，UTF-8 URL 编码），密码、第三方和微信登录均适用。此类会话有效期为 43200 分钟，每天首次使用时续期，连续 30 天未使用才失效。未携带请求头的网页和现有 WebView 客户端仍为 720 分钟。请求头只影响本次会话的期限和展示名称，不参与鉴权。设备通知凭据的期限跟随主会话。
+
+`GET /auth/sessions` 返回本人的登录设备，`DELETE /auth/sessions/{id}` 让一台设备退出，`DELETE /auth/sessions` 让其他设备全部退出，并立即关闭它们的实时连接。返回的 id 是会话摘要，不能用来登录。修改、找回、移除密码以及管理员重置密码都会让所有设备退出。
+
 ## 授权与绑定
 
 [Google OAuth 政策](https://developers.google.com/identity/protocols/oauth2/policies) 要求在安全浏览器授权。Google 和「QQ 网页登录」由系统浏览器完成授权，QQ 网站应用在客户端发起时使用移动版授权页。普通网页保持原有跳转和网页票据流程，App 缺少 `oauth` 能力时提示升级。微信入口继续隐藏，保留旧接口与数据。首次登录沿用资料引导，邮箱与密码在账户安全页按现有规则设置，无新增强制绑邮箱限制。

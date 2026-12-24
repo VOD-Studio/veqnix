@@ -65,7 +65,7 @@ public class ImDeviceController
         String session = SecurityUtils.getUserKey();
         long ttl = redis.getExpire(CacheConstants.LOGIN_TOKEN_KEY + session);
         if (ttl <= 0) return unauthorized();
-        Duration expiry = Duration.ofSeconds(Math.min(ttl, CacheConstants.EXPIRATION * 60));
+        Duration expiry = Duration.ofSeconds(ttl);
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
         String key = SESSION + session;
@@ -92,7 +92,7 @@ public class ImDeviceController
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
         String token = HexFormat.of().formatHex(random);
-        values.set(DETAILS + grant, token, Duration.ofSeconds(Math.min(ttl, CacheConstants.EXPIRATION * 60)));
+        values.set(DETAILS + grant, token, Duration.ofSeconds(ttl));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(R.ok(Map.of(
                 "owner", String.valueOf(SecurityUtils.getUserId()), "token", token)));
     }
@@ -116,7 +116,7 @@ public class ImDeviceController
         if (grant == null || ttl <= 0 || !session.equals(strings.opsForValue().get(DEVICE + grant)))
             return R.fail("请先开启新消息通知");
         return push.bind(SecurityUtils.getUserId(), grant, registration,
-                Duration.ofSeconds(Math.min(ttl, CacheConstants.EXPIRATION * 60))) ? R.ok() : R.fail("备用推送配置不匹配");
+                Duration.ofSeconds(ttl)) ? R.ok() : R.fail("备用推送配置不匹配");
     }
 
     @DeleteMapping("/push")
@@ -171,7 +171,7 @@ public class ImDeviceController
             result.setResult(unauthorized());
             return result;
         }
-        Duration expiry = Duration.ofSeconds(Math.min(ttl, CacheConstants.EXPIRATION * 60));
+        Duration expiry = Duration.ofSeconds(ttl);
         strings.expire(SESSION + session, expiry);
         strings.expire(DEVICE + grant, expiry);
         Long user = login.getUserid();

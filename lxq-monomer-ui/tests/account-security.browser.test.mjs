@@ -213,3 +213,41 @@ test('a disabled Google client does not advertise a stored binding as usable', {
   assert.equal(await page.getByRole('button', { name: '解绑 Google', exact: true }).isDisabled(), true)
   assert.equal(await page.locator('#security-editor-google').count(), 0)
 })
+
+test('可以在登录设备里让丢失的手机退出登录', { timeout: 60_000 }, async (t) => {
+  const { page, open } = await fixture(t, { hasPassword: true }, 390)
+  const at = new Date(2026, 11, 24, 9, 30).getTime()
+  let devices = [
+    { id: 'a1', current: true, app: false, deviceName: 'Chrome · Windows', ip: '203.0.113.8', signInTime: at },
+    { id: 'b2', current: false, app: true, deviceName: '小米 15', ip: '203.0.113.9', signInTime: at },
+    { id: 'c3', current: false, app: false, deviceName: 'Safari · iPhone', ip: null, signInTime: at }
+  ]
+  const removals = []
+  await page.route('**/screen-api/auth/sessions**', (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json: { code: 200, data: devices } })
+    const id = new URL(request.url()).pathname.split('/sessions')[1].slice(1)
+    removals.push(id)
+    if (removals.length === 1) return route.fulfill({ json: { code: 500, msg: '暂时无法退出' } })
+    devices = devices.filter((device) => device.current || (id && device.id !== id))
+    return route.fulfill({ json: { code: 200, data: null } })
+  })
+  await open()
+  const list = page.getByRole('list', { name: '已登录的设备' })
+  const row = (name) => list.getByRole('listitem').filter({ hasText: name })
+  await row('小米 15').getByText('2026/12/24 09:30 登录 · 203.0.113.9').waitFor()
+  assert.equal(await row('Chrome · Windows').getByText('当前设备').count(), 1)
+  assert.equal(await row('Chrome · Windows').getByRole('button').count(), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+
+  const signOut = page.getByRole('button', { name: '让 小米 15 退出登录', exact: true })
+  await signOut.click()
+  await page.getByText('暂时无法退出').first().waitFor()
+  await signOut.click()
+  await row('小米 15').waitFor({ state: 'detached' })
+  assert.equal(await list.getByRole('listitem').count(), 2)
+  await page.getByRole('button', { name: '退出其他设备', exact: true }).click()
+  await row('Safari · iPhone').waitFor({ state: 'detached' })
+  assert.equal(await page.getByRole('button', { name: '退出其他设备', exact: true }).count(), 0)
+  assert.deepEqual(removals, ['b2', 'b2', ''])
+})
