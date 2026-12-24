@@ -23,6 +23,12 @@ public class DdzRoomItemVO implements Serializable
     /** 谁能加入（PUBLIC/FRIEND/CODE） */
     private String accessMode;
 
+    /** 约定总局数，单局为空 */
+    private Integer matchRounds;
+
+    /** 当前第几局，单局为空 */
+    private Integer matchRound;
+
     private Integer playerMode;
 
     private String status;

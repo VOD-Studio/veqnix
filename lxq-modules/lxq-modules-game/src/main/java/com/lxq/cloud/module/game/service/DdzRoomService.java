@@ -33,6 +33,7 @@ import com.lxq.cloud.module.game.vo.DdzRoomItemVO;
 import com.lxq.cloud.module.game.vo.DdzRoomMessageVO;
 import com.lxq.cloud.module.game.vo.DdzSeatVO;
 import com.lxq.cloud.module.game.vo.DdzStateVO;
+import com.lxq.cloud.module.game.vo.GameMatchVO;
 import com.lxq.cloud.module.game.vo.GamePageResult;
 import com.lxq.common.core.event.GameInviteEvent;
 import com.lxq.common.core.event.UserModifiedEvent;
@@ -345,13 +346,14 @@ public class DdzRoomService
 
     /** 创建房间（WAITING；创建者即 0 号座位；大厅展示直至满员自动开局） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
-    public DdzActionOutcome createRoom(Long userId, Integer playerMode, String accessMode)
+    public DdzActionOutcome createRoom(Long userId, Integer playerMode, String accessMode, Integer rounds)
     {
         requireLogin(userId);
         if (playerMode == null || (playerMode != 3 && playerMode != 4))
         {
             throw new ServiceException("人数模式只支持 3 人或 4 人");
         }
+        Integer matchRounds = GameMatchRounds.normalize(rounds);
         requireTypeEnabled();
         if (roomMapper.countActiveByUser(userId) >= MAX_ACTIVE_ROOMS)
         {
@@ -371,6 +373,7 @@ public class DdzRoomService
         {
             throw new ServiceException("创建房间失败，请稍后重试");
         }
+        beginMatch(room, matchRounds);
         insertSeat(room.getId(), 0, userId);
         return buildOutcome(room.getId(), "created", userId, null);
     }
@@ -747,7 +750,7 @@ public class DdzRoomService
         }
     }
 
-    /** 再来一局：全员确认后自动建新房（同人数/座次/房主），直接发牌进叫分 */
+    /** 再来一局或下一局：全员确认后自动建新房（同人数/座次/房主），直接发牌进叫分 */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public DdzRematchVO rematch(Long userId, Long roomId)
     {
@@ -770,6 +773,16 @@ public class DdzRoomService
             vo.setConfirmedSeats(seats.stream()
                     .filter(item -> item.getRematch() != null && item.getRematch() == 1)
                     .map(GameDdzSeat::getSeatNo).toList());
+            if (GameMatchRounds.hasNext(room.getMatchId(), room.getMatchRounds(), room.getMatchRound()))
+            {
+                // 下一局已经开始时（重复点击、断线重连）直接给出房间
+                Long nextRoomId = roomMapper.selectNextRoundRoomId(room.getMatchId(), room.getMatchRound());
+                if (nextRoomId != null)
+                {
+                    vo.setNewRoomId(nextRoomId);
+                    return vo;
+                }
+            }
             boolean allConfirmed = seats.stream()
                     .allMatch(item -> item.getRematch() != null && item.getRematch() == 1);
             if (allConfirmed)
@@ -784,9 +797,22 @@ public class DdzRoomService
                 newRoom.setRoundNo(0);
                 newRoom.setMoveCount(0);
                 newRoom.setSpringFlag(0);
+                boolean nextRound = GameMatchRounds.hasNext(room.getMatchId(), room.getMatchRounds(),
+                        room.getMatchRound());
+                if (nextRound)
+                {
+                    newRoom.setMatchId(room.getMatchId());
+                    newRoom.setMatchRounds(room.getMatchRounds());
+                    newRoom.setMatchRound(room.getMatchRound() + 1);
+                }
                 if (roomMapper.insert(newRoom) != 1)
                 {
                     throw new ServiceException("创建新对局失败，请稍后重试");
+                }
+                if (!nextRound)
+                {
+                    // 约定的局数已打完，按同样的局数重新开始
+                    beginMatch(newRoom, room.getMatchRounds());
                 }
                 for (GameDdzSeat seat : seats)
                 {
@@ -1212,6 +1238,7 @@ public class DdzRoomService
         {
             boolean win = seat.getRole() != null && seat.getRole() == winnerSide;
             seat.setIsWinner(win ? 1 : 0);
+            seat.setScore(scoreOf(room, seat.getSeatNo() == state.landlordSeat, win, multiplier));
             seatMapper.updateById(seat);
             statOutcomes.add(new GameUserStatService.SeatOutcome(seat.getUserId(), win, false,
                     win && springFlag));
@@ -1376,6 +1403,7 @@ public class DdzRoomService
             over = buildOver(room, state, seatVOs, result, room.getMultiplier(),
                     room.getSpringFlag() != null && room.getSpringFlag() == 1, state.bombTimes, null);
         }
+        GameMatchVO match = matchOf(room);
         Map<Long, DdzStateVO> result = new LinkedHashMap<>();
         for (DdzSeatVO seatVO : seatVOs)
         {
@@ -1410,6 +1438,7 @@ public class DdzRoomService
             vo.setBids(new ArrayList<>(state.bids));
             vo.setLastActions(new ArrayList<>(state.lastActionBySeat.values()));
             vo.setOver(over);
+            vo.setMatch(match);
             vo.setServerTime(System.currentTimeMillis());
             result.put(seatVO.getUserId(), vo);
         }
@@ -1457,11 +1486,46 @@ public class DdzRoomService
             seatVO.setCardCount(hand == null ? 0 : hand.size());
             seatVO.setHand(hand == null ? List.of() : new ArrayList<>(hand));
             boolean isLandlord = seatVO.getSeatNo() != null && seatVO.getSeatNo() == state.landlordSeat;
-            seatVO.setScoreDelta((win ? 1 : -1) * effectiveMultiplier * (isLandlord ? room.getPlayerMode() - 1 : 1));
+            seatVO.setScoreDelta(scoreOf(room, isLandlord, win, effectiveMultiplier));
             seats.add(seatVO);
         }
         over.setSeats(seats);
         return over;
+    }
+
+    /** 单局得分：农民各按倍数输赢，地主承担全部农民的输赢 */
+    private static int scoreOf(GameDdzRoom room, boolean landlord, boolean win, int multiplier)
+    {
+        return (win ? 1 : -1) * multiplier * (landlord ? room.getPlayerMode() - 1 : 1);
+    }
+
+    /** 多局进度和累计得分，单局房间返回 null */
+    private GameMatchVO matchOf(GameDdzRoom room)
+    {
+        if (room.getMatchId() == null)
+        {
+            return null;
+        }
+        boolean settled = DdzRoomStatus.SETTLED.name().equals(room.getStatus());
+        Long nextRoomId = settled ? roomMapper.selectNextRoundRoomId(room.getMatchId(), room.getMatchRound()) : null;
+        return GameMatchRounds.view(room.getMatchId(), room.getMatchRounds(), room.getMatchRound(), settled,
+                nextRoomId, roomMapper.selectMatchScores(room.getMatchId(), room.getMatchRound()));
+    }
+
+    /** 把新房间记为多局对战的首局 */
+    private void beginMatch(GameDdzRoom room, Integer rounds)
+    {
+        if (rounds == null)
+        {
+            return;
+        }
+        room.setMatchId(room.getId());
+        room.setMatchRounds(rounds);
+        room.setMatchRound(1);
+        if (roomMapper.updateById(room) != 1)
+        {
+            throw new ServiceException("创建房间失败，请稍后重试");
+        }
     }
 
     /** 动作结果装配（重查房间/座位/动作，构建全员快照 + 推送元数据） */

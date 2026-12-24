@@ -11,6 +11,7 @@
         <h1>红中麻将</h1>
         <span v-if="room" class="mahjong-room__head-meta">
           <span>房间 {{ room.roomNo }}</span>
+          <span v-if="room.match">{{ matchText(room.match) }}</span>
           <span>{{ room.poolSize }} 张{{ room.rule?.includeHonors ? '（含字牌）' : '（数牌 + 红中）' }}</span>
           <span v-if="isPlaying && room.turnNo">第 {{ room.turnNo }} 巡</span>
         </span>
@@ -236,13 +237,14 @@
               </div>
               <em class="mahjong-room__over-delta" :class="{ 'is-plus': (room.over.deltas?.[idx] || 0) > 0, 'is-minus': (room.over.deltas?.[idx] || 0) < 0 }">
                 {{ (room.over.deltas?.[idx] || 0) > 0 ? '+' : '' }}{{ room.over.deltas?.[idx] ?? 0 }}
+                <small v-if="room.match">{{ totalText(room.match, seat.seatNo) }}</small>
               </em>
             </div>
           </div>
           <div class="mahjong-room__over-acts match-result-acts">
             <button type="button" @click="backHall">返回大厅</button>
             <button v-if="mySeatNo >= 0" type="button" class="is-primary" :disabled="rematchSent || busy" @click="rematch">
-              {{ rematchSent ? '等待其他玩家确认…' : '再来一局' }}
+              {{ rematchSent ? '等待其他玩家确认…' : rematchText(room.match) }}
             </button>
           </div>
         </div>
@@ -255,6 +257,7 @@
 <script setup>
 import './match-stage.css'
 import { chatTime } from './chatTime'
+import { matchText, rematchText, totalText } from './matchRounds'
 import feedback from '@/utils/feedback'
 import WaitingScene from './WaitingScene.vue'
 import { useTurnAction } from './useTurnAction'
@@ -367,7 +370,8 @@ const emptySlots = computed(() => {
 })
 const inviteQuota = computed(() => Math.max(0, 4 - seatCount.value))
 const options = computed(() => room.value?.myOptions || {})
-const rematchSent = computed(() => mySeat.value?.rematch === 1)
+// 下一局已经开始时（例如断线期间）仍可点按钮进入
+const rematchSent = computed(() => mySeat.value?.rematch === 1 && !room.value?.match?.nextRoomId)
 const myWin = computed(() => mySeat.value?.isWinner === 1)
 const fanRows = computed(() => {
   const table = room.value?.rule?.fanTable || {}
@@ -930,6 +934,7 @@ onBeforeUnmount(() => {
 .mahjong-room__over-delta { grid-row:1; grid-column:3; justify-self:end; }
 .mahjong-room__over-melds { display:flex; grid-column:2;flex-wrap:wrap;gap:8px;color:var(--screen-text-placeholder);font-size:9px; }
 .mahjong-room__over-delta { color:var(--screen-text-secondary);font-family:var(--screen-font-serif);font-size:18px;font-style:normal;font-weight:800; }
+.mahjong-room__over-delta small { display:block;color:var(--screen-text-placeholder);font-family:inherit;font-size:10px;font-weight:400;text-align:right; }
 .mahjong-room__over-delta.is-plus { color:var(--screen-color-cinnabar); }
 .mahjong-room__over-delta.is-minus { color:var(--screen-text-secondary); }
 .mahjong-room__over-acts { display:flex;justify-content:flex-end;gap:8px; }

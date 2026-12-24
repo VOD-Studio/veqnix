@@ -61,9 +61,9 @@ public class DdzRealtimeService implements ApplicationRunner
     // ==================== 三入口共用编排 ====================
 
     /** 创建房间（创建者收到自己的 WAITING 快照） */
-    public DdzActionOutcome createRoom(Long userId, Integer playerMode, String accessMode)
+    public DdzActionOutcome createRoom(Long userId, Integer playerMode, String accessMode, Integer rounds)
     {
-        DdzActionOutcome outcome = roomService.createRoom(userId, playerMode, accessMode);
+        DdzActionOutcome outcome = roomService.createRoom(userId, playerMode, accessMode, rounds);
         dispatch(outcome);
         return outcome;
     }

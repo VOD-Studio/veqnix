@@ -3,6 +3,7 @@ package com.lxq.cloud.module.game.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lxq.cloud.module.game.entity.GameMahjongRoom;
+import com.lxq.cloud.module.game.vo.GameMatchVO;
 import com.lxq.cloud.module.game.vo.MahjongAdminRecordVO;
 import com.lxq.cloud.module.game.vo.MahjongRoomItemVO;
 import org.apache.ibatis.annotations.Param;
@@ -84,7 +85,7 @@ public interface GameMahjongRoomMapper extends BaseMapper<GameMahjongRoom>
 
     /** 大厅开放房间（WAITING 且未满 4 人，最新 20 间；seats 由 service 批量装配） */
     @Select("""
-            SELECT r.id AS room_id, r.room_no, r.access_mode, r.status, r.include_honors, r.turn_no, r.rule_json, r.create_time
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.status, r.include_honors, r.turn_no, r.rule_json, r.create_time
               FROM game_mahjong_room r
              WHERE r.status = 'WAITING'
                AND (SELECT COUNT(*) FROM game_mahjong_seat s WHERE s.room_id = r.id) < 4
@@ -97,7 +98,7 @@ public interface GameMahjongRoomMapper extends BaseMapper<GameMahjongRoom>
     /** 我参与的未结束房间（大厅"进行中"）。
      *  ⚠️ DISTINCT 查询的 ORDER BY 列必须在 SELECT 列表内（生产 MySQL 8.4 严格模式 error 3065） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.status, r.include_honors, r.turn_no, r.rule_json,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.status, r.include_honors, r.turn_no, r.rule_json,
                    r.result, r.winner_seat, r.start_time, r.end_time, r.create_time
               FROM game_mahjong_room r
               JOIN game_mahjong_seat s ON s.room_id = r.id
@@ -109,7 +110,7 @@ public interface GameMahjongRoomMapper extends BaseMapper<GameMahjongRoom>
 
     /** 我的历史对局（已结算，按结束时间倒序分页） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.status, r.include_honors, r.turn_no, r.rule_json,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.status, r.include_honors, r.turn_no, r.rule_json,
                    r.result, r.winner_seat, r.start_time, r.end_time, r.create_time
               FROM game_mahjong_room r
               JOIN game_mahjong_seat s ON s.room_id = r.id
@@ -172,4 +173,22 @@ public interface GameMahjongRoomMapper extends BaseMapper<GameMahjongRoom>
             @Param("result") String result, @Param("includeHonors") Integer includeHonors,
             @Param("playerKeyword") String playerKeyword, @Param("beginTime") LocalDateTime beginTime,
             @Param("endTime") LocalDateTime endTime);
+
+    /** 同一桌下一局的房间 */
+    @Select("""
+            SELECT id FROM game_mahjong_room
+             WHERE match_id = #{matchId} AND match_round = #{round} + 1
+            """)
+    Long selectNextRoundRoomId(@Param("matchId") Long matchId, @Param("round") int round);
+
+    /** 同一桌截至某一局的累计得分（未结算的局没有得分，按 0 计） */
+    @Select("""
+            SELECT s.seat_no, COALESCE(SUM(s.score), 0) AS score
+              FROM game_mahjong_room r
+              JOIN game_mahjong_seat s ON s.room_id = r.id
+             WHERE r.match_id = #{matchId} AND r.match_round <= #{round}
+             GROUP BY s.seat_no
+             ORDER BY s.seat_no
+            """)
+    List<GameMatchVO.Score> selectMatchScores(@Param("matchId") Long matchId, @Param("round") int round);
 }

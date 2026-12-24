@@ -19,6 +19,7 @@ import com.lxq.common.core.event.UserModifiedEvent;
 import com.lxq.common.core.exception.ServiceException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -35,6 +36,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -423,6 +425,27 @@ class DdzRoomServiceTest
         verify(roomMapper).settleRoom(eq(ROOM_ID), eq(5), eq("LANDLORD_WIN"), eq(6), eq(1), any(), eq(7));
         verify(statService).recordOutcomes(eq("ddz"), any());
         verify(eventPublisher, atLeastOnce()).publishEvent(any(UserModifiedEvent.class));
+        ArgumentCaptor<GameDdzSeat> saved = ArgumentCaptor.forClass(GameDdzSeat.class);
+        verify(seatMapper, atLeastOnce()).updateById(saved.capture());
+        assertThat(saved.getAllValues()).extracting(GameDdzSeat::getSeatNo, GameDdzSeat::getScore)
+                .contains(tuple(0, -6), tuple(1, 12), tuple(2, -6));
+    }
+
+    @Test
+    void repeatedNextRoundReturnsTheExistingRoom()
+    {
+        GameDdzRoom room = room(DdzRoomStatus.SETTLED.name(), null, 6);
+        room.setMatchId(ROOM_ID);
+        room.setMatchRounds(4);
+        room.setMatchRound(1);
+        List<GameDdzSeat> seats = seats(1);
+        seats.forEach(seat -> seat.setRematch(1));
+        stubCommon(room, seats, List.of());
+        when(seatMapper.selectOne(any())).thenReturn(seats.get(0));
+        when(roomMapper.selectNextRoundRoomId(ROOM_ID, 1)).thenReturn(77L);
+
+        assertThat(roomService.rematch(USER_0, ROOM_ID).getNewRoomId()).isEqualTo(77L);
+        verify(roomMapper, never()).insert(any(GameDdzRoom.class));
     }
 
     @Test

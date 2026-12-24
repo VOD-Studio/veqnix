@@ -82,6 +82,9 @@ public class DdzStateVO implements Serializable
     /** 服务端时间戳（epoch 毫秒，倒计时校准） */
     private Long serverTime;
 
+    /** 多局进度和累计得分，单局为空 */
+    private GameMatchVO match;
+
     /**
      * 叫分记录项。
      */

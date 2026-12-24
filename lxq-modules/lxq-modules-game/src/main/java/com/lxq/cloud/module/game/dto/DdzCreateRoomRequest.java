@@ -21,4 +21,7 @@ public class DdzCreateRoomRequest
 
     /** 谁能加入（PUBLIC 所有人 / FRIEND 房主的好友 / CODE 凭房间号，默认 PUBLIC） */
     private String accessMode;
+
+    /** 打几局（4/8/16），不传只打一局 */
+    private Integer rounds;
 }

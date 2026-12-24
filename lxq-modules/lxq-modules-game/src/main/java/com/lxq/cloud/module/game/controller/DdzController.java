@@ -61,7 +61,7 @@ public class DdzController
     public R<DdzStateVO> createRoom(@Valid @RequestBody DdzCreateRoomRequest request)
     {
         DdzActionOutcome outcome = realtimeService.createRoom(SecurityUtils.getUserId(), request.getPlayerMode(),
-                request.getAccessMode());
+                request.getAccessMode(), request.getRounds());
         return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 
@@ -178,7 +178,7 @@ public class DdzController
     }
 
     @PostMapping("/rooms/{roomId}/rematch")
-    @Operation(summary = "再来一局（全员确认后自动建新房同座次重发牌）")
+    @Operation(summary = "再来一局或下一局（全员确认后自动建新房同座次重发牌）")
     public R<DdzRematchVO> rematch(@PathVariable Long roomId)
     {
         return R.ok(realtimeService.rematch(SecurityUtils.getUserId(), roomId));

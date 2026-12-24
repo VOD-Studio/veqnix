@@ -84,4 +84,7 @@ public class MahjongStateVO implements Serializable
     private MahjongOverVO over;
 
     private Long ownerId;
+
+    /** 多局进度和累计得分，单局为空 */
+    private GameMatchVO match;
 }

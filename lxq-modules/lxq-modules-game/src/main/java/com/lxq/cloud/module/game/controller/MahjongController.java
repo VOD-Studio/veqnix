@@ -203,7 +203,7 @@ public class MahjongController
     }
 
     @PostMapping("/rooms/{roomId}/rematch")
-    @Operation(summary = "再来一局（全员确认后自动建新房同座次）")
+    @Operation(summary = "再来一局或下一局（全员确认后自动建新房同座次）")
     public R<MahjongRematchVO> rematch(@PathVariable Long roomId)
     {
         return R.ok(realtimeService.rematch(SecurityUtils.getUserId(), roomId));

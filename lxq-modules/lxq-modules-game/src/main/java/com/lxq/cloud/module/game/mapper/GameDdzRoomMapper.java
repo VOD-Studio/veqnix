@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lxq.cloud.module.game.entity.GameDdzRoom;
 import com.lxq.cloud.module.game.vo.DdzAdminRecordVO;
 import com.lxq.cloud.module.game.vo.DdzRoomItemVO;
+import com.lxq.cloud.module.game.vo.GameMatchVO;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -136,7 +137,7 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
 
     /** 大厅开放房间（WAITING 且未满员，最新 20 间；seats 由 service 批量装配） */
     @Select("""
-            SELECT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.round_no, r.create_time
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.player_mode, r.status, r.round_no, r.create_time
               FROM game_ddz_room r
              WHERE r.status = 'WAITING'
                AND (SELECT COUNT(*) FROM game_ddz_seat s WHERE s.room_id = r.id) < r.player_mode
@@ -149,7 +150,7 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
     /** 我参与的未结束房间（大厅"进行中"）。
      *  ⚠️ DISTINCT 查询的 ORDER BY 列必须在 SELECT 列表内（生产 MySQL 8.4 严格模式 error 3065） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.result,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.player_mode, r.status, r.result,
                    r.multiplier, r.round_no, r.landlord_seat, r.start_time, r.end_time, r.create_time
               FROM game_ddz_room r
               JOIN game_ddz_seat s ON s.room_id = r.id
@@ -161,7 +162,7 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
 
     /** 我的历史对局（已结算，按结束时间倒序分页） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.player_mode, r.status, r.result,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.match_rounds, r.match_round, r.player_mode, r.status, r.result,
                    r.multiplier, r.round_no, r.landlord_seat, r.start_time, r.end_time, r.create_time
               FROM game_ddz_room r
               JOIN game_ddz_seat s ON s.room_id = r.id
@@ -216,4 +217,22 @@ public interface GameDdzRoomMapper extends BaseMapper<GameDdzRoom>
             @Param("result") String result, @Param("playerKeyword") String playerKeyword,
             @Param("playerMode") Integer playerMode, @Param("beginTime") LocalDateTime beginTime,
             @Param("endTime") LocalDateTime endTime);
+
+    /** 同一桌下一局的房间 */
+    @Select("""
+            SELECT id FROM game_ddz_room
+             WHERE match_id = #{matchId} AND match_round = #{round} + 1
+            """)
+    Long selectNextRoundRoomId(@Param("matchId") Long matchId, @Param("round") int round);
+
+    /** 同一桌截至某一局的累计得分（未结算的局没有得分，按 0 计） */
+    @Select("""
+            SELECT s.seat_no, COALESCE(SUM(s.score), 0) AS score
+              FROM game_ddz_room r
+              JOIN game_ddz_seat s ON s.room_id = r.id
+             WHERE r.match_id = #{matchId} AND r.match_round <= #{round}
+             GROUP BY s.seat_no
+             ORDER BY s.seat_no
+            """)
+    List<GameMatchVO.Score> selectMatchScores(@Param("matchId") Long matchId, @Param("round") int round);
 }

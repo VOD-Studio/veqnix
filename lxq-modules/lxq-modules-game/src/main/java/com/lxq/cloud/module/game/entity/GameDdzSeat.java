@@ -47,6 +47,9 @@ public class GameDdzSeat implements Serializable
     /** 是否胜方（结算写入） */
     private Integer isWinner;
 
+    /** 本局得分（正赢负输，结算写入） */
+    private Integer score;
+
     /** 再来一局意愿（全员确认后自动建新房同座次） */
     private Integer rematch;
 

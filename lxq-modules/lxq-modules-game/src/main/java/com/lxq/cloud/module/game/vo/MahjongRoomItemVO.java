@@ -25,6 +25,12 @@ public class MahjongRoomItemVO implements Serializable
     /** 谁能加入（PUBLIC/FRIEND/CODE） */
     private String accessMode;
 
+    /** 约定总局数，单局为空 */
+    private Integer matchRounds;
+
+    /** 当前第几局，单局为空 */
+    private Integer matchRound;
+
     private String gameType;
 
     private String status;
