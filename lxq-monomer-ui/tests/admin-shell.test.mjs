@@ -35,7 +35,8 @@ const documents = rows.map(({ userId }) => ({
   id: userId, title: `测试文档 ${userId}`, fileName: `fixture-${userId}.md`, chunkCount: 3,
   charCount: 240, status: 'READY', enabled: 1, fileSize: 400, createTime: '2026-12-01 11:30:00',
 }))
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
+const now = new Date()
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(now)
 const notices = [{ noticeId: 41, noticeTitle: '验收公告', noticeType: '2', isRead: false, createTime: today }]
 
 let run
@@ -65,11 +66,13 @@ function probe({ theme, appearance, history, tagsView }) {
 
 async function fixture(t, { width = 1440, height = 900, theme = 'ink', appearance = 'light', reduced = false,
   limited = false, history = [], path = '/admin/index', tagsView = false, menuRows = limited ? restrictedMenu : menu,
+  fixedTime,
 } = {}) {
   const page = await run.browser.newPage({ viewport: { width, height }, hasTouch: width < 500,
     reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: 'light' })
   t.after(() => page.close())
   page.setDefaultTimeout(10_000)
+  if (fixedTime) await page.clock.setFixedTime(fixedTime)
   await page.addInitScript(probe, { theme, appearance, history, tagsView })
   await page.context().addCookies([{ url: run.baseUrl, name: 'Admin-Token', value: 'admin-shell-fixture' }])
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -755,7 +758,8 @@ const pages = [
 ]
 
 test('overview changes the trend range independently and moves calendar focus before selecting a date', async (t) => {
-  const { page } = await fixture(t, { reduced: true })
+  // 固定页面日期，避免运行跨过零点后与上面的 today 不一致
+  const { page } = await fixture(t, { reduced: true, fixedTime: now })
   const range = page.getByRole('group', { name: '趋势时间范围' })
   const trend = page.getByRole('group', { name: '按日的活动趋势' })
   assert.equal(await trend.getByRole('button').count(), 30)
