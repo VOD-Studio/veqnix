@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.controller;
 
 import com.lxq.cloud.module.im.dto.CreateConversationRequest;
+import com.lxq.cloud.module.im.dto.ImConversationNotifyRequest;
 import com.lxq.cloud.module.im.dto.ImConversationPinRequest;
 import com.lxq.cloud.module.im.service.ImConversationService;
 import com.lxq.cloud.module.im.vo.ImConversationVO;
@@ -70,6 +71,14 @@ public class ImConversationController
                                          @Valid @RequestBody ImConversationPinRequest request)
     {
         return R.ok(conversationService.setPinned(SecurityUtils.getUserId(), conversationId, request.getPinned()));
+    }
+
+    @PutMapping("/conversations/{conversationId}/notify")
+    @Operation(summary = "调整本人单聊会话的免打扰状态")
+    public R<ImConversationVO> setNotifyMuted(@PathVariable Long conversationId,
+                                              @Valid @RequestBody ImConversationNotifyRequest request)
+    {
+        return R.ok(conversationService.setNotifyMuted(SecurityUtils.getUserId(), conversationId, request.getMuted()));
     }
 
     @GetMapping("/unread/count")

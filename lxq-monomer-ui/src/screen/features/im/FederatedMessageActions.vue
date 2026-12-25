@@ -21,7 +21,8 @@
       <label :for="editInputId">消息内容</label>
       <textarea :id="editInputId" v-model="editText" maxlength="2000" rows="4" autofocus :disabled="busy" />
     </form>
-    <EmojiPicker v-else class="federated-message__picker" reaction-mode :panel-transition="false" :disabled="busy"
+    <!-- 图片表情依赖联邦的媒体校验，本站消息只提供 Emoji -->
+    <EmojiPicker v-else class="federated-message__picker" reaction-mode :emoji-only="!target?.federationId" :panel-transition="false" :disabled="busy"
                  @select="toggleReaction" @select-sticker="toggleStickerReaction" />
     <p v-if="error" class="federated-message__error" role="alert">{{ error }}</p>
     <template #footer>
@@ -34,7 +35,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, useId } from 'vue'
-import { reactToImFederatedMessage, updateImFederatedMessage } from '@/screen/entities/im/api'
+import { reactToImFederatedMessage, reactToImMessage, updateImFederatedMessage } from '@/screen/entities/im/api'
 import { emojiPreview, resolveMediaUrl } from '@/screen/entities/im/media'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
@@ -105,10 +106,12 @@ async function toggleReaction(emoji, media) {
   if (!props.canReact) return
   const selected = dialogOpen.value ? target.value : props.message
   if (!selected) return
-  const { groupId, msgId } = selected
+  const { groupId, msgId, federationId } = selected
   const sameMessage = String(props.message.msgId) === String(msgId)
   const active = !reacted(emoji, sameMessage ? props.message : selected)
-  await runUpdate(() => reactToImFederatedMessage(groupId, msgId, emoji, active, media), '未能更新回应')
+  await runUpdate(() => federationId
+    ? reactToImFederatedMessage(groupId, msgId, emoji, active, media)
+    : reactToImMessage({ groupId, msgId }, emoji, active), '未能更新回应')
 }
 
 function toggleStickerReaction(url, name) {

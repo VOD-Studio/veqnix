@@ -4,6 +4,7 @@ import com.lxq.cloud.module.game.dto.DdzActionRequest;
 import com.lxq.cloud.module.game.dto.DdzCreateRoomRequest;
 import com.lxq.cloud.module.game.dto.InviteRequest;
 import com.lxq.cloud.module.game.dto.RoomMessageRequest;
+import com.lxq.cloud.module.game.dto.RoomNoRequest;
 import com.lxq.cloud.module.game.service.DdzRealtimeService;
 import com.lxq.cloud.module.game.service.DdzRoomService;
 import com.lxq.cloud.module.game.service.GameUserStatService;
@@ -59,7 +60,8 @@ public class DdzController
     @Operation(summary = "创建房间（3 人一副牌 / 4 人两副牌；创建者 0 号座位）")
     public R<DdzStateVO> createRoom(@Valid @RequestBody DdzCreateRoomRequest request)
     {
-        DdzActionOutcome outcome = realtimeService.createRoom(SecurityUtils.getUserId(), request.getPlayerMode());
+        DdzActionOutcome outcome = realtimeService.createRoom(SecurityUtils.getUserId(), request.getPlayerMode(),
+                request.getAccessMode(), request.getRounds());
         return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 
@@ -75,6 +77,14 @@ public class DdzController
     public R<List<DdzRoomItemVO>> activeRooms()
     {
         return R.ok(roomService.myActiveRooms(SecurityUtils.getUserId()));
+    }
+
+    @PostMapping("/rooms/join-by-no")
+    @Operation(summary = "按房间号加入")
+    public R<DdzStateVO> joinByNo(@Valid @RequestBody RoomNoRequest request)
+    {
+        DdzActionOutcome outcome = realtimeService.joinByNo(SecurityUtils.getUserId(), request.getRoomNo());
+        return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 
     @PostMapping("/rooms/{roomId}/join")
@@ -168,7 +178,7 @@ public class DdzController
     }
 
     @PostMapping("/rooms/{roomId}/rematch")
-    @Operation(summary = "再来一局（全员确认后自动建新房同座次重发牌）")
+    @Operation(summary = "再来一局或下一局（全员确认后自动建新房同座次重发牌）")
     public R<DdzRematchVO> rematch(@PathVariable Long roomId)
     {
         return R.ok(realtimeService.rematch(SecurityUtils.getUserId(), roomId));
@@ -208,11 +218,12 @@ public class DdzController
     }
 
     @GetMapping("/stats/leaderboard")
-    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames；并列按胜场、场次决胜）")
+    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames；并列按胜场、场次决胜；period=week 只看本周）")
     public R<List<DdzLeaderboardItemVO>> leaderboard(
             @RequestParam(defaultValue = "winRate") String sortBy,
-            @RequestParam(defaultValue = "10") int limit)
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "all") String period)
     {
-        return R.ok(statService.leaderboard(DdzRoomService.TYPE_CODE, sortBy, limit));
+        return R.ok(statService.leaderboard(DdzRoomService.TYPE_CODE, sortBy, limit, period));
     }
 }

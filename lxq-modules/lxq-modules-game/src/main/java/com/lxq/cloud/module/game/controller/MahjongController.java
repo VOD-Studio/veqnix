@@ -203,7 +203,7 @@ public class MahjongController
     }
 
     @PostMapping("/rooms/{roomId}/rematch")
-    @Operation(summary = "再来一局（全员确认后自动建新房同座次）")
+    @Operation(summary = "再来一局或下一局（全员确认后自动建新房同座次）")
     public R<MahjongRematchVO> rematch(@PathVariable Long roomId)
     {
         return R.ok(realtimeService.rematch(SecurityUtils.getUserId(), roomId));
@@ -247,12 +247,13 @@ public class MahjongController
     }
 
     @GetMapping("/stats/leaderboard")
-    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames）")
+    @Operation(summary = "战绩排行榜（sortBy：winRate 默认/winGames/totalGames；period=week 只看本周）")
     public R<List<DdzLeaderboardItemVO>> leaderboard(
             @RequestParam(defaultValue = "winRate") String sortBy,
-            @RequestParam(defaultValue = "10") int limit)
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "all") String period)
     {
-        return R.ok(statService.leaderboard(MahjongRoomService.TYPE_CODE, sortBy, limit));
+        return R.ok(statService.leaderboard(MahjongRoomService.TYPE_CODE, sortBy, limit, period));
     }
 
     @GetMapping("/rules")

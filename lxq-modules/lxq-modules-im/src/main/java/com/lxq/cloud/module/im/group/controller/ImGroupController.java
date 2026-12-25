@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.controller;
 
+import com.lxq.cloud.module.im.dto.ImConversationNotifyRequest;
 import com.lxq.cloud.module.im.dto.ImConversationPinRequest;
 import com.lxq.cloud.module.im.group.dto.CreateGroupRequest;
 import com.lxq.cloud.module.im.group.dto.InviteMembersRequest;
@@ -75,6 +76,14 @@ public class ImGroupController
                                               @Valid @RequestBody ImConversationPinRequest request)
     {
         return R.ok(groupService.setPinned(SecurityUtils.getUserId(), groupId, request.getPinned()));
+    }
+
+    @PutMapping("/{groupId}/conversation/notify")
+    @Operation(summary = "调整本人对群会话的免打扰状态（被 @ 时仍会提醒）")
+    public R<ImGroupConversationVO> setNotifyMuted(@PathVariable Long groupId,
+                                                   @Valid @RequestBody ImConversationNotifyRequest request)
+    {
+        return R.ok(groupService.setNotifyMuted(SecurityUtils.getUserId(), groupId, request.getMuted()));
     }
 
     public record HeaderVisibilityRequest(Boolean announcementHidden, Boolean pinsHidden) {}

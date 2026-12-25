@@ -3,10 +3,13 @@ package com.lxq.cloud.module.forum.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lxq.cloud.module.forum.entity.ForumPost;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -36,7 +39,7 @@ public interface ForumPostMapper extends BaseMapper<ForumPost>
             <script>
             SELECT p.post_id, p.user_id, u.user_name, u.nick_name, u.avatar,
                    p.title, LEFT(p.content, 2000) AS content, p.attachments AS attachments_json,
-                   p.comment_count, p.create_time, p.update_time, p.del_flag
+                   p.comment_count, p.like_count, p.create_time, p.update_time, p.del_flag
               FROM forum_post p
                <choose>
                    <when test="!includeDeleted and userId == null and kw == null">STRAIGHT_JOIN</when>
@@ -66,7 +69,7 @@ public interface ForumPostMapper extends BaseMapper<ForumPost>
     @Select("""
             SELECT p.post_id, p.user_id, u.user_name, u.nick_name, u.avatar,
                    p.title, LEFT(p.content, 2000) AS content, p.attachments AS attachments_json,
-                   p.comment_count, p.create_time
+                   p.comment_count, p.like_count, p.create_time
               FROM forum_post p
               STRAIGHT_JOIN `sys_user` u ON u.user_id = p.user_id
              WHERE p.del_flag = '0' AND u.del_flag = '0'
@@ -79,7 +82,7 @@ public interface ForumPostMapper extends BaseMapper<ForumPost>
     @Select("""
             SELECT p.post_id, p.user_id, u.user_name, u.nick_name, u.avatar,
                    p.title, p.content, p.attachments AS attachments_json,
-                   p.comment_count, p.create_time
+                   p.comment_count, p.like_count, p.create_time
               FROM forum_post p
               JOIN `sys_user` u
                 ON u.user_id = p.user_id
@@ -94,7 +97,7 @@ public interface ForumPostMapper extends BaseMapper<ForumPost>
     @Select("""
             SELECT p.post_id, p.user_id, u.user_name, u.nick_name, u.avatar,
                    p.title, p.content, p.attachments AS attachments_json,
-                   p.comment_count, p.create_time, p.update_time, p.del_flag
+                   p.comment_count, p.like_count, p.create_time, p.update_time, p.del_flag
               FROM forum_post p
               LEFT JOIN `sys_user` u
                 ON u.user_id = p.user_id
@@ -128,4 +131,32 @@ public interface ForumPostMapper extends BaseMapper<ForumPost>
                AND del_flag = '0'
             """)
     int changeCommentCount(@Param("postId") Long postId, @Param("delta") int delta);
+
+    /** 重复点赞由主键忽略，返回实际新增条数 */
+    @Insert("INSERT IGNORE INTO forum_post_like (post_id, user_id) VALUES (#{postId}, #{userId})")
+    int insertLike(@Param("postId") Long postId, @Param("userId") Long userId);
+
+    @Delete("DELETE FROM forum_post_like WHERE post_id = #{postId} AND user_id = #{userId}")
+    int deleteLike(@Param("postId") Long postId, @Param("userId") Long userId);
+
+    /** 点赞不算修改帖子，更新时间保持不变 */
+    @Update("""
+            UPDATE forum_post
+               SET like_count = GREATEST(CAST(like_count AS SIGNED) + #{delta}, 0), update_time = update_time
+             WHERE post_id = #{postId}
+               AND del_flag = '0'
+            """)
+    int changeLikeCount(@Param("postId") Long postId, @Param("delta") int delta);
+
+    @Select("SELECT like_count FROM forum_post WHERE post_id = #{postId} AND del_flag = '0'")
+    Integer selectLikeCount(@Param("postId") Long postId);
+
+    @Select("""
+            <script>
+            SELECT post_id FROM forum_post_like
+             WHERE user_id = #{userId}
+               AND post_id IN <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<Long> selectLikedPostIds(@Param("userId") Long userId, @Param("postIds") Collection<Long> postIds);
 }

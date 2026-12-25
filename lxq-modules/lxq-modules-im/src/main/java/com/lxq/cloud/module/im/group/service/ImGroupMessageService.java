@@ -774,6 +774,12 @@ public class ImGroupMessageService
         return row == null || row.getMsgType() == ImMessageContentValidator.REVOKED_MESSAGE_TYPE ? null : toView(row);
     }
 
+    /** 展示已完成可见性校验的消息，含提及修正和联邦信息。 */
+    public ImGroupMessageVO view(ImGroupMessage message)
+    {
+        return toView(message);
+    }
+
     private ImGroupMessageVO toView(ImGroupMessage message)
     {
         return toView(message, true, new HashMap<>());

@@ -1,8 +1,10 @@
 package com.lxq.cloud.module.im.controller;
 
+import com.lxq.cloud.module.im.dto.MessageReactionRequest;
 import com.lxq.cloud.module.im.dto.ReadMessagesRequest;
 import com.lxq.cloud.module.im.dto.RevokeMessageRequest;
 import com.lxq.cloud.module.im.dto.SendMessageRequest;
+import com.lxq.cloud.module.im.service.ImMessageReactionService;
 import com.lxq.cloud.module.im.service.ImMessageService;
 import com.lxq.cloud.module.im.vo.ImMessageVO;
 import com.lxq.cloud.module.im.vo.ImHistoryWindow;
@@ -38,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ImMessageController
 {
     private final ImMessageService messageService;
+    private final ImMessageReactionService reactionService;
 
     @PostMapping("/message")
     @RequiresLogin
@@ -57,6 +60,15 @@ public class ImMessageController
         return R.ok(messageService.revoke(SecurityUtils.getUserId(), request.getMessageId()));
     }
 
+    @PutMapping("/messages/{messageId}/reactions")
+    @RequiresLogin
+    @Operation(summary = "添加或取消单聊消息的表情回应")
+    public R<ImMessageVO> react(@PathVariable Long messageId, @Valid @RequestBody MessageReactionRequest request)
+    {
+        return R.ok(reactionService.reactDirect(SecurityUtils.getUserId(), messageId,
+                request.getEmoji(), request.getActive()));
+    }
+
     @DeleteMapping("/messages/{messageId}")
     @Operation(summary = "从本人记录删除单聊消息")
     public R<Void> hideMessage(@PathVariable Long messageId)
@@ -74,7 +86,10 @@ public class ImMessageController
             @RequestParam(required = false) Long anchorId,
             @RequestParam(defaultValue = "30") int pageSize)
     {
-        return R.ok(messageService.historyWindow(SecurityUtils.getUserId(), conversationId, pageSize, cursor, anchorId));
+        ImHistoryWindow<ImMessageVO> window = messageService.historyWindow(
+                SecurityUtils.getUserId(), conversationId, pageSize, cursor, anchorId);
+        reactionService.attachDirect(window.records());
+        return R.ok(window);
     }
 
     @GetMapping("/messages")
@@ -85,7 +100,9 @@ public class ImMessageController
             @RequestParam(defaultValue = "1") long pageNum,
             @RequestParam(defaultValue = "30") long pageSize)
     {
-        return R.ok(messageService.history(SecurityUtils.getUserId(), conversationId, pageNum, pageSize));
+        ImPageResult<ImMessageVO> page = messageService.history(SecurityUtils.getUserId(), conversationId, pageNum, pageSize);
+        reactionService.attachDirect(page.getRecords());
+        return R.ok(page);
     }
 
     @GetMapping("/messages/search")
@@ -98,7 +115,10 @@ public class ImMessageController
             @RequestParam(defaultValue = "1") long pageNum,
             @RequestParam(defaultValue = "20") long pageSize)
     {
-        return R.ok(messageService.search(SecurityUtils.getUserId(), conversationId, keyword, category, pageNum, pageSize));
+        ImPageResult<ImMessageVO> page = messageService.search(SecurityUtils.getUserId(), conversationId,
+                keyword, category, pageNum, pageSize);
+        reactionService.attachDirect(page.getRecords());
+        return R.ok(page);
     }
 
     @PutMapping("/messages/read")

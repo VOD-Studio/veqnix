@@ -27,6 +27,17 @@
             </p>
           </section>
 
+          <section v-if="task.items?.length" class="task-detail__items" aria-label="任务清单">
+            <h4>清单 {{ task.itemDoneCount }}/{{ task.items.length }}</h4>
+            <label v-for="item in task.items" :key="item.itemId" :class="{ 'is-done': item.done }">
+              <input type="checkbox" :checked="item.done" :disabled="!canToggle(item)"
+                     @click.prevent="toggleItem(item)" />
+              <span>{{ item.content }}</span>
+              <small v-if="item.done">{{ participantName(item.doneBy, item.doneByName) }} 已完成</small>
+              <small v-else-if="item.assigneeId">{{ participantName(item.assigneeId, item.assigneeName) }}负责</small>
+            </label>
+          </section>
+
           <!-- 名单页签：未确认在前（默认），已确认名单随后 -->
           <div class="task-detail__tabs" role="tablist">
             <button type="button" role="tab" :aria-selected="tab === 'pending'" :class="{ 'is-active': tab === 'pending' }"
@@ -119,6 +130,23 @@ const STATUS_LABELS = { 0: '进行中', 1: '已完结', 2: '已取消' }
 const statusLabel = computed(() => STATUS_LABELS[task.value?.status] ?? '')
 const statusClass = computed(() => (task.value?.status === 0 ? 'is-active' : 'is-muted'))
 
+function canToggle(item) {
+  return !props.readOnly && !acting.value && task.value.status === 0 && task.value.myConfirmed != null
+    && (!item.assigneeId || sameId(item.assigneeId, props.accountId) || isCreator.value)
+}
+
+async function toggleItem(item) {
+  if (!canToggle(item)) return
+  acting.value = 'item'
+  try {
+    await im.updateGroupTaskItem(props.taskId, item.itemId, !item.done, props.groupId)
+  } catch (error) {
+    feedback.error(error?.message || '清单更新失败，请稍后重试')
+  } finally {
+    acting.value = ''
+  }
+}
+
 function shortTime(value) {
   const raw = String(value || '')
   return raw.includes('T') ? raw.slice(0, 16).replace('T', ' ') : raw.slice(0, 16)
@@ -190,6 +218,13 @@ async function finishTask(cancel) {
 .task-detail__progress i { display:block;height:100%;background:var(--screen-color-primary);border-radius:999px;transition:width .35s ease; }
 .task-detail__stats { margin:0;font-size:12px;font-weight:600;color:var(--screen-text-secondary); }
 .task-detail__stats[data-tone='done'] { color:var(--screen-color-primary); }
+.task-detail__items { display:flex;flex-direction:column;gap:4px;margin-top:13px; }
+.task-detail__items h4 { margin:0 0 2px;font-size:12px;color:var(--screen-text-secondary); }
+.task-detail__items label { display:flex;align-items:center;gap:9px;min-height:36px;padding:4px 8px;border-radius:8px;background:var(--screen-bg-soft);font-size:12.5px;color:var(--screen-text-primary); }
+.task-detail__items input { flex:none;width:15px;height:15px;accent-color:var(--screen-color-primary); }
+.task-detail__items span { flex:1;min-width:0;overflow-wrap:anywhere; }
+.task-detail__items small { flex:none;color:var(--screen-text-secondary);font-size:11px; }
+.task-detail__items .is-done span { color:var(--screen-text-secondary);text-decoration:line-through; }
 .task-detail__tabs { display:flex;gap:6px; }
 .task-detail__tabs button { flex:1;padding:7px 0;border-radius:8px;border:1px solid var(--screen-border-color-light);color:var(--screen-text-secondary);font-size:12px;font-weight:600;background:transparent;transition:border-color .15s ease,color .15s ease; }
 .task-detail__tabs button:hover:not(.is-active) { color:var(--screen-text-primary);border-color:var(--screen-border-color); }
@@ -203,5 +238,5 @@ async function finishTask(cancel) {
 .task-detail__empty { justify-content:center;color:var(--screen-text-muted);font-size:12px; }
 .task-detail__mine { display:inline-flex;align-items:center;gap:4px;color:var(--screen-color-primary);font-size:12.5px;font-weight:600; }
 /* 正文块间距：原由弹窗容器的 gap 提供，改用 AppModal 后在内容层补回 */
-.task-detail__head + .task-detail__tabs, .task-detail__tabs + .task-detail__list { margin-top:13px; }
+.task-detail__head + .task-detail__tabs, .task-detail__items + .task-detail__tabs, .task-detail__tabs + .task-detail__list { margin-top:13px; }
 </style>

@@ -9,7 +9,8 @@
     <JobMark v-if="sharedInstance" :job-id="position.id" :instance="sharedInstance" />
     <span class="job-card__copy">
       <strong class="job-card__title">{{ position.name }}</strong>
-      <span v-if="position.category || position.minWorkYears != null || position.headcount" class="job-card__details">
+      <span v-if="companyLine || position.category || position.minWorkYears != null || position.headcount" class="job-card__details">
+        <span v-if="companyLine">{{ companyLine }}</span>
         <span v-if="position.category">{{ position.category }}</span>
         <span v-if="position.minWorkYears != null">
           {{ Number(position.minWorkYears) > 0 ? `${position.minWorkYears} 年以上经验` : '经验不限' }}
@@ -37,6 +38,7 @@ const props = defineProps({
   position: { type: Object, required: true },
   sharedInstance: { type: String, default: '' }
 })
+const companyLine = computed(() => [props.position.company, props.position.city].filter(Boolean).join(' · '))
 const skillList = computed(() => String(props.position.requiredSkills || '').split(/[,，、]/)
   .map((item) => item.trim()).filter(Boolean).slice(0, 4))
 

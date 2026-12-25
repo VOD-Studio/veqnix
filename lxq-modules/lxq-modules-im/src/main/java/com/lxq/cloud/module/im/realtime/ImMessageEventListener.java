@@ -2,8 +2,10 @@ package com.lxq.cloud.module.im.realtime;
 
 import com.lxq.cloud.module.im.collab.event.ImCollabEvent;
 import com.lxq.cloud.module.im.event.ImAppearanceChangedEvent;
+import com.lxq.cloud.module.im.event.ImConversationNotifyChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
 import com.lxq.cloud.module.im.event.ImMessageCreatedEvent;
+import com.lxq.cloud.module.im.event.ImMessageUpdatedEvent;
 import com.lxq.cloud.module.im.event.ImReceiptCreatedEvent;
 import com.lxq.cloud.module.im.event.ImVisibilityChangedEvent;
 import com.lxq.cloud.module.im.group.event.ImGroupActionEvent;
@@ -39,6 +41,13 @@ public class ImMessageEventListener
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onMessageUpdated(ImMessageUpdatedEvent event)
+    {
+        event.targetUserIds().forEach(userId ->
+                realtimePublisher.publishMessageUpdated(userId, event.message()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onReceiptCreated(ImReceiptCreatedEvent event)
     {
         realtimePublisher.publishReceipt(event.targetUserId(), event.receipt());
@@ -60,6 +69,12 @@ public class ImMessageEventListener
     public void onConversationPinChanged(ImConversationPinChangedEvent event)
     {
         realtimePublisher.publishConversationPin(event.userId(), event.pin());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onConversationNotifyChanged(ImConversationNotifyChangedEvent event)
+    {
+        realtimePublisher.publishConversationNotify(event.userId(), event.state());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

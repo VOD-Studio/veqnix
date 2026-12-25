@@ -70,6 +70,7 @@
       @retry-group-contacts="loadGroupContacts"
       @delete-conversation="deleteConversation"
       @pin-conversation="toggleConversationPin"
+      @mute-conversation="toggleConversationMuted"
       @create-group="openGroupCreate"
       @favorites="openFavorites"
       @profile="openUserProfile"
@@ -830,6 +831,14 @@ async function toggleConversationPin(conversation) {
     showChatFeedback(error)
   } finally {
     pinPending.value.delete(id)
+  }
+}
+
+async function toggleConversationMuted(conversation) {
+  try {
+    await im.setConversationMuted(conversation.conversationId, !conversation.notifyMuted)
+  } catch (error) {
+    showChatFeedback(error)
   }
 }
 

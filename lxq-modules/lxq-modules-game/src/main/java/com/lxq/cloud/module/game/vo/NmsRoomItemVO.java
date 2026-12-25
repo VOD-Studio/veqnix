@@ -20,6 +20,9 @@ public class NmsRoomItemVO implements Serializable
 
     private String roomNo;
 
+    /** 谁能加入（PUBLIC/FRIEND/CODE） */
+    private String accessMode;
+
     private Integer playerMode;
 
     private String botLevel;

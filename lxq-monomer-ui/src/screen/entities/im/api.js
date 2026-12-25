@@ -41,6 +41,9 @@ export const deleteImConversation = (conversationId) => authApi.delete(`/api/im/
 /** 更新当前账号的私聊置顶状态。 */
 export const pinImConversation = (conversationId, pinned) => authApi.put(`/api/im/conversations/${conversationId}/pin`, { pinned })
 
+/** 更新当前账号的私聊免打扰状态。 */
+export const muteImConversation = (conversationId, muted) => authApi.put(`/api/im/conversations/${conversationId}/notify`, { muted })
+
 /** REST 发送入口（WebSocket 不可用时供诊断和接口调用使用）。 */
 export const sendImMessage = (payload) => authApi.post('/api/im/message', payload)
 
@@ -161,6 +164,9 @@ export const deleteImGroupConversation = (groupId) => authApi.delete(`/api/im/gr
 /** 更新当前账号的群聊置顶状态。 */
 export const pinImGroupConversation = (groupId, pinned) => authApi.put(`/api/im/groups/${groupId}/conversation/pin`, { pinned })
 
+/** 更新当前账号的群聊免打扰状态，与管理员禁言无关。 */
+export const muteImGroupConversation = (groupId, muted) => authApi.put(`/api/im/groups/${groupId}/conversation/notify`, { muted })
+
 export const updateImGroupHeader = (groupId, changes) => authApi.put(`/api/im/groups/${groupId}/conversation/header`, changes)
 
 /** 群详情。 */
@@ -182,6 +188,11 @@ export const updateImFederatedMessage = (groupId, messageId, text) =>
 export const reactToImFederatedMessage = (groupId, messageId, emoji, active, media) =>
   authApi.put(`/api/im/federation/rooms/${groupId}/messages/${messageId}/reactions`,
     { emoji, active, ...(active && media ? { media } : {}) })
+
+/** 本站单聊和普通群消息的表情回应，返回更新后的消息。 */
+export const reactToImMessage = (message, emoji, active) => authApi.put(message.groupId
+  ? `/api/im/groups/${message.groupId}/messages/${message.msgId}/reactions`
+  : `/api/im/messages/${message.msgId}/reactions`, { emoji, active })
 
 /** 群公告的确认针对已打开的版本。 */
 export const fetchImGroupAnnouncement = (groupId) => authApi.get(`/api/im/groups/${groupId}/announcement`)
@@ -288,6 +299,10 @@ export const fetchImGroupTask = (groupId, taskId) =>
 /** 确认群任务（统计实时同步全员）。 */
 export const confirmImGroupTask = (groupId, taskId) =>
   authApi.post(`/api/im/groups/${groupId}/tasks/${taskId}/confirm`)
+
+/** 勾选或取消勾选清单项，返回最新任务详情。 */
+export const updateImGroupTaskItem = (groupId, taskId, itemId, done) =>
+  authApi.put(`/api/im/groups/${groupId}/tasks/${taskId}/items/${itemId}`, { done })
 
 /** 完结/取消群任务（仅创建者）。 */
 export const finishImGroupTask = (groupId, taskId, cancel = false) =>

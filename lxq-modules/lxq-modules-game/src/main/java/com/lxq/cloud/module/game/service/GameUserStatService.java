@@ -12,6 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,12 +50,15 @@ public class GameUserStatService
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public void recordOutcomes(String gameType, List<SeatOutcome> outcomes)
     {
+        LocalDate weekStart = currentWeekStart();
         for (SeatOutcome outcome : outcomes)
         {
             if (outcome == null || outcome.userId() == null)
             {
                 continue;
             }
+            statMapper.addWeekOutcome(weekStart, gameType, outcome.userId(), outcome.win() ? 1 : 0,
+                    !outcome.win() && !outcome.draw() ? 1 : 0, outcome.springWin() ? 1 : 0);
             GameUserStat stat = statMapper.selectOne(new LambdaQueryWrapper<GameUserStat>()
                     .eq(GameUserStat::getUserId, outcome.userId())
                     .eq(GameUserStat::getGameType, gameType));
@@ -106,13 +112,14 @@ public class GameUserStatService
         recordOutcomes(gameType, outcomes);
     }
 
-    /** 排行榜 Top-N（sortBy：winRate 默认/winGames/totalGames；胜率榜带最低场次门槛） */
-    public List<DdzLeaderboardItemVO> leaderboard(String gameType, String sortBy, int limit)
+    /** 排行榜 Top-N（sortBy：winRate 默认/winGames/totalGames；胜率榜带最低场次门槛；period=week 只看本周） */
+    public List<DdzLeaderboardItemVO> leaderboard(String gameType, String sortBy, int limit, String period)
     {
         int safeLimit = Math.min(50, Math.max(1, limit));
         String safeSort = normalizeSort(sortBy);
         int minGames = "winRate".equals(safeSort) ? MIN_GAMES_FOR_RATE_RANK : 1;
-        List<DdzLeaderboardItemVO> rows = statMapper.selectLeaderboard(gameType, minGames, safeSort, safeLimit);
+        List<DdzLeaderboardItemVO> rows = statMapper.selectLeaderboard(gameType,
+                "week".equals(period) ? currentWeekStart() : null, minGames, safeSort, safeLimit);
         for (int i = 0; i < rows.size(); i++)
         {
             rows.get(i).setRank((long) (i + 1));
@@ -166,6 +173,12 @@ public class GameUserStatService
         }
         return new GamePageResult<>(records, page.getTotal(), page.getCurrent(), page.getSize(),
                 page.getCurrent() < page.getPages());
+    }
+
+    /** 本周一，按应用时区 */
+    private LocalDate currentWeekStart()
+    {
+        return LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     private String normalizeSort(String sortBy)
