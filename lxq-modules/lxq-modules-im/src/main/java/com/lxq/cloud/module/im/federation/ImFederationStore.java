@@ -50,6 +50,8 @@ import com.lxq.cloud.module.im.service.ImMessageContentValidator;
 import com.lxq.cloud.module.im.service.ImMediaQuote;
 import com.lxq.common.core.exception.ServiceException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -85,6 +87,7 @@ public class ImFederationStore
     private static final Pattern EVENT_ADDRESS = Pattern.compile("[A-Za-z0-9]{1,64}@[a-z0-9][a-z0-9.:-]{0,252}");
     private static final Pattern GALLERY_MEDIA_ID = Pattern.compile(
             "(lxq-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-([2-9])");
+    private static final Logger log = LoggerFactory.getLogger(ImFederationStore.class);
     private static final String MESSAGE_COLUMNS = """
             SELECT f.*, m.sender_id, m.msg_type, m.send_time, s.federation_id AS sender_federation_id
               FROM im_federation_message f
@@ -271,7 +274,8 @@ public class ImFederationStore
 
     private record Message(long messageId, long groupId, long senderId, String federationId, Long seq,
                            String txn, String type, JsonNode content, String fallback, String replyTo,
-                           String senderFederationId, boolean redacted, boolean edited, long editSeq, String createdAt) {}
+                           String senderFederationId, boolean redacted, boolean edited, long editSeq, String createdAt,
+                           boolean rejected) {}
 
     public Room findRoom(Long groupId)
     {
@@ -286,7 +290,7 @@ public class ImFederationStore
         {
             view.setFederationId(message.federationId());
             view.setFederationSeq(message.seq());
-            view.setFederationStatus(message.seq() == null ? "pending" : "confirmed");
+            view.setFederationStatus(message.seq() != null ? "confirmed" : message.rejected() ? "rejected" : "pending");
             view.setEdited(message.edited() && !message.redacted());
             if (!message.redacted() && message.seq() != null) view.setReactions(reactions(message.messageId()));
         }
@@ -1688,7 +1692,7 @@ public class ImFederationStore
         String owner = requiredText(request, "owner_domain");
         String name = shorten(requiredText(request, "name"), 30);
         validateAddress(address, EVENT_ADDRESS);
-        if (!owner.equals(addressDomain(address)) || domain.equals(owner)) throw ImFederationFailure.invalid("镜像群归属域名无效");
+        if (domain.equals(owner) || domain.equals(addressDomain(address))) throw ImFederationFailure.invalid("镜像群归属域名无效");
         String kind = requiredText(request, "kind");
         if (!List.of("group", "direct").contains(kind)) throw ImFederationFailure.unsupported();
 
@@ -1710,6 +1714,9 @@ public class ImFederationStore
             room = required(findRoomByAddress(address), "镜像群不存在");
         }
         if (!kind.equals(room.kind())) throw ImFederationFailure.conflict("联邦房间类型已确定");
+        // 群主转让到其他站点后，房间地址不变而归属站改变。
+        if (!room.isOwner() && !owner.equals(room.ownerDomain()))
+            jdbc.update("UPDATE im_federation_room SET owner_domain=? WHERE group_id=? AND role='mirror'", owner, room.groupId());
         return mirror(required(findRoomByAddress(address), "镜像群不存在").groupId());
     }
 
@@ -2500,6 +2507,29 @@ public class ImFederationStore
         return messageResponse(required(messageById(groupId, previous.messageId()), "消息映射不存在"));
     }
 
+    /** 归属站永久拒绝后不会再有回声。编辑、撤回等事件没有对应的待确认消息，忽略即可。 */
+    @Transactional(transactionManager = "imTransactionManager")
+    void rejectMessage(long groupId, JsonNode request)
+    {
+        lockGroup(groupId);
+        activeOrArchivedRoom(groupId);
+        String txn = requiredText(request, "txn_id");
+        String code = shorten(requiredText(request, "code"), 64);
+        int updated = jdbc.update("""
+                UPDATE im_federation_message SET reject_code=?
+                 WHERE group_id=? AND txn_id=? AND seq IS NULL AND reject_code IS NULL
+                """, code, groupId, txn);
+        if (updated == 0) return;
+        log.warn("归属站拒绝了群 {} 的消息，错误码 {}", groupId, code);
+        Message rejected = first(MESSAGE_COLUMNS + " WHERE f.group_id=? AND f.txn_id=?", this::message, groupId, txn);
+        ImGroupMessage message = rejected == null ? null : messages.selectById(rejected.messageId());
+        if (message == null || ImGroupBotService.isBotUserId(message.getSenderId())) return;
+        ImGroupMessageVO view = ImGroupMessageVO.from(message);
+        decorateMessage(view);
+        // 未确认的消息只有发送者看得到，拒绝结果也只通知发送者。
+        events.publishEvent(new ImGroupMessageCreatedEvent(view, List.of(message.getSenderId())));
+    }
+
     @Transactional(transactionManager = "imTransactionManager")
     Map<String, Object> redactMessage(long groupId, String address, JsonNode request)
     {
@@ -2717,7 +2747,8 @@ public class ImFederationStore
                 r.getString("federation_id"), r.getObject("seq", Long.class), r.getString("txn_id"),
                 r.getString("event_type"), parsed(r.getString("payload")), r.getString("fallback_text"),
                 r.getString("reply_to"), r.getString("sender_federation_id"), r.getInt("msg_type") == 4,
-                r.getBoolean("edited"), r.getLong("edit_seq"), timestamp(r, "send_time"));
+                r.getBoolean("edited"), r.getLong("edit_seq"), timestamp(r, "send_time"),
+                r.getString("reject_code") != null);
     }
 
     private Shadow shadowByAddress(String address)

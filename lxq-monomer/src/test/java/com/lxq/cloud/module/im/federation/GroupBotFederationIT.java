@@ -121,6 +121,14 @@ class GroupBotFederationIT
             return chat.send(user,r).getMsgId();
         }
 
+        com.lxq.cloud.module.im.group.vo.ImGroupMessageVO view(long id)
+        {
+            var view=com.lxq.cloud.module.im.group.vo.ImGroupMessageVO.from(
+                    app.getBean(ImGroupMessageMapper.class).selectById(id));
+            store.decorateMessage(view);
+            return view;
+        }
+
         long relay(Site dest, String type) throws Exception
         {
             var row = db.queryForMap("SELECT * FROM im_federation_outbox WHERE group_id=? AND event_type=? ORDER BY cursor_id DESC LIMIT 1",group,type);
@@ -186,6 +194,31 @@ class GroupBotFederationIT
         assertNotEquals(file.attachmentId(),attachment);
         assertArrayEquals(data, peer.files.download(peer.user, attachment).content().getContentAsByteArray());
         assertThrows(ServiceException.class, () -> peer.files.download(home.user, attachment));
+    }
+
+    @Test void rejectedMessageAndMovedOwner() throws Exception
+    {
+        long id=peer.send(1,"太长的消息");
+        String txn=peer.db.queryForObject("SELECT txn_id FROM im_federation_message WHERE message_id=?",String.class,id);
+        var body=json.createObjectNode().put("txn_id",txn).put("code","CONTENT_TOO_LARGE").put("message","too large");
+        assertEquals("pending",peer.view(id).getFederationStatus());
+        peer.store.rejectMessage(peer.group,body);
+        peer.store.rejectMessage(peer.group,body);
+        assertEquals("rejected",peer.view(id).getFederationStatus());
+        // 编辑、撤回等事件的事务没有对应消息，同样按已处理返回。
+        peer.store.rejectMessage(peer.group,body.deepCopy().put("txn_id","lxq-redact-1"));
+        // 已确认的消息不会因为迟到的拒绝变成失败。
+        long confirmed=peer.send(1,"正常消息");
+        peer.relay(home,ImFederationStore.TEXT);
+        String confirmedTxn=peer.db.queryForObject("SELECT txn_id FROM im_federation_message WHERE message_id=?",String.class,confirmed);
+        peer.store.rejectMessage(peer.group,body.deepCopy().put("txn_id",confirmedTxn));
+        assertEquals("confirmed",peer.view(confirmed).getFederationStatus());
+
+        var mirror=json.createObjectNode().put("federation_room_id","g"+homeId+"@home.test").put("owner_domain","third.test")
+                .put("name","跨站测试").put("kind","group");
+        assertEquals("third.test",peer.store.upsertMirror(mirror).get("owner_domain"));
+        assertEquals("third.test",peer.store.findRoom(peer.group).ownerDomain());
+        assertThrows(ImFederationFailure.class,()->peer.store.upsertMirror(mirror.deepCopy().put("owner_domain","peer.test")));
     }
 
     @Test void sharedTools() throws Exception

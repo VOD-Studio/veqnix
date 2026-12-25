@@ -1408,6 +1408,7 @@ function startQuote(message, itemIndex) {
     emit('notice', new Error('消息还未送达，稍等一下再引用'))
     return
   }
+  if (message.federationStatus === 'rejected') return
   const mine = isMine(message)
   const member = memberMap.value.get(String(message.senderId))
   const publicName = member ? publicMentionName(member) : message.senderDisplayName || '群成员'

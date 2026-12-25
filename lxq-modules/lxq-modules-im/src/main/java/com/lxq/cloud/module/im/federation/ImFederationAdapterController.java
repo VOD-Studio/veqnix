@@ -47,7 +47,8 @@ public class ImFederationAdapterController
     @GetMapping("/capabilities")
     Map<String, Object> capabilities()
     {
-        return Map.of("adapter_version", "v1", "capabilities", List.of("core.text", "core.media", "core.reply", "core.redact",
+        return Map.of("adapter_version", "v1", "capabilities", List.of("core.text", "core.media",
+                        "core.media.file", "core.media.voice", "core.reply", "core.redact",
                         "core.read", "core.dm", "core.edit", "ext.sticker", "ext.reaction", "ext.pat",
                         "core.governance", "core.ephemeral", "ext.poll"),
                 "supports_push", false);
@@ -209,6 +210,13 @@ public class ImFederationAdapterController
     Map<String, Object> ackMessage(@PathVariable("groupId") String groupId, @RequestBody JsonNode body)
     {
         return store.ackMessage(ImFederationStore.positiveId(groupId), body);
+    }
+
+    @PostMapping("/rooms/{groupId}/messages/reject")
+    ResponseEntity<Void> rejectMessage(@PathVariable("groupId") String groupId, @RequestBody JsonNode body)
+    {
+        store.rejectMessage(ImFederationStore.positiveId(groupId), body);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/rooms/{groupId}/messages/{address}/redact")
