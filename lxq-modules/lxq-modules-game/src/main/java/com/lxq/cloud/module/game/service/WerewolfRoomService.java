@@ -132,6 +132,8 @@ public class WerewolfRoomService
 
     private final GameUserStatService statService;
 
+    private final GameRoomAccessService accessService;
+
     private final ObjectMapper objectMapper;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -208,6 +210,7 @@ public class WerewolfRoomService
         room.setRoomNo(generateRoomNo());
         room.setGameType(TYPE_CODE);
         room.setOwnerId(userId);
+        room.setAccessMode(GameRoomAccessService.normalize(request == null ? null : request.getAccessMode()));
         room.setStatus(GameWerewolfRoom.STATUS_WAITING);
         room.setRuleJson(writeRule(rule));
         room.setPlayerCount(rule.getPlayerCount());
@@ -253,6 +256,7 @@ public class WerewolfRoomService
         synchronized (lockFor(room.getId()))
         {
             room = requireRoom(room.getId());
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
             seatIn(userId, room);
             return buildWaitingOutcome(room.getId(), "joined", userId);
         }
@@ -267,6 +271,7 @@ public class WerewolfRoomService
         synchronized (lockFor(roomId))
         {
             GameWerewolfRoom room = requireRoom(roomId);
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room);
             return buildWaitingOutcome(roomId, "joined", userId);
         }
@@ -766,7 +771,7 @@ public class WerewolfRoomService
     /** 大厅开放房间 */
     public List<WerewolfRoomItemVO> openRooms(Long userId)
     {
-        List<WerewolfRoomItemVO> rooms = roomMapper.selectOpenRooms();
+        List<WerewolfRoomItemVO> rooms = roomMapper.selectOpenRooms(userId);
         fillRooms(rooms, userId);
         return rooms;
     }
@@ -939,6 +944,7 @@ public class WerewolfRoomService
                 newRoom.setRoomNo(generateRoomNo());
                 newRoom.setGameType(TYPE_CODE);
                 newRoom.setOwnerId(room.getOwnerId());
+                newRoom.setAccessMode(room.getAccessMode());
                 newRoom.setStatus(GameWerewolfRoom.STATUS_WAITING);
                 newRoom.setRuleJson(room.getRuleJson());
                 newRoom.setPlayerCount(room.getPlayerCount());

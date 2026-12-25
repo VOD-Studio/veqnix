@@ -1,16 +1,22 @@
 package com.lxq.cloud.module.forum.service;
 
 import com.lxq.cloud.module.forum.mapper.ForumPostMapper;
+import com.lxq.cloud.module.forum.vo.ForumLikeVO;
 import com.lxq.cloud.module.forum.vo.ForumPageResult;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
+import com.lxq.common.core.exception.ServiceException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -108,5 +114,38 @@ class ForumPostServiceTest
         assertFalse(page.isHasMore());
         verify(postMapper).countPosts(null, null, false);
         verifyNoMoreInteractions(postMapper);
+    }
+
+    @Test
+    void repeatedLikesDoNotChangeTheCount()
+    {
+        when(postMapper.insertLike(3L, 9L)).thenReturn(1, 0);
+        when(postMapper.changeLikeCount(3L, 1)).thenReturn(1);
+        when(postMapper.selectLikeCount(3L)).thenReturn(5);
+
+        assertEquals(new ForumLikeVO(3L, true, 5), service.setLiked(9L, 3L, true));
+        assertEquals(new ForumLikeVO(3L, true, 5), service.setLiked(9L, 3L, true));
+        verify(postMapper, times(1)).changeLikeCount(3L, 1);
+
+        // 没点过赞时取消，不能把计数减掉
+        service.setLiked(9L, 3L, false);
+        verify(postMapper, never()).changeLikeCount(3L, -1);
+    }
+
+    @Test
+    void likingAMissingPostFailsSoTheRecordIsRolledBack()
+    {
+        when(postMapper.insertLike(4L, 9L)).thenReturn(1);
+        assertThrows(ServiceException.class, () -> service.setLiked(9L, 4L, true));
+    }
+
+    @Test
+    void likedLookupIsDeduplicatedAndBounded()
+    {
+        when(postMapper.selectLikedPostIds(9L, List.of(2L, 1L))).thenReturn(List.of(1L));
+        assertEquals(List.of(1L), service.likedPostIds(9L, List.of(2L, 1L, 2L, -1L)));
+        assertEquals(List.of(), service.likedPostIds(9L, List.of()));
+        assertThrows(ServiceException.class,
+                () -> service.likedPostIds(9L, LongStream.rangeClosed(1, 101).boxed().toList()));
     }
 }

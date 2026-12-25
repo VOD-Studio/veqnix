@@ -84,19 +84,20 @@ public interface GameWerewolfRoomMapper extends BaseMapper<GameWerewolfRoom>
 
     /** 大厅开放房间（WAITING 且未满板子人数,最新 20 间；seats 由 service 批量装配） */
     @Select("""
-            SELECT r.id AS room_id, r.room_no, r.status, r.player_count, r.day_no, r.phase, r.rule_json, r.create_time
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.status, r.player_count, r.day_no, r.phase, r.rule_json, r.create_time
               FROM game_werewolf_room r
              WHERE r.status = 'WAITING'
                AND (SELECT COUNT(*) FROM game_werewolf_seat s WHERE s.room_id = r.id) < r.player_count
+            """ + GameRoomAccessMapper.VISIBLE + """
              ORDER BY r.create_time DESC
              LIMIT 20
             """)
-    List<WerewolfRoomItemVO> selectOpenRooms();
+    List<WerewolfRoomItemVO> selectOpenRooms(@Param("userId") Long userId);
 
     /** 我参与的未结束房间（大厅"进行中"）。
      *  ⚠️ DISTINCT 查询的 ORDER BY 列必须在 SELECT 列表内（生产 MySQL 8.4 严格模式 error 3065） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.status, r.player_count, r.day_no, r.phase,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.status, r.player_count, r.day_no, r.phase,
                    r.rule_json, r.result, r.start_time, r.end_time, r.create_time
               FROM game_werewolf_room r
               JOIN game_werewolf_seat s ON s.room_id = r.id
@@ -108,7 +109,7 @@ public interface GameWerewolfRoomMapper extends BaseMapper<GameWerewolfRoom>
 
     /** 我的历史对局（已结算,按结束时间倒序分页） */
     @Select("""
-            SELECT DISTINCT r.id AS room_id, r.room_no, r.status, r.player_count, r.day_no, r.phase,
+            SELECT DISTINCT r.id AS room_id, r.room_no, r.access_mode, r.status, r.player_count, r.day_no, r.phase,
                    r.rule_json, r.result, r.start_time, r.end_time, r.create_time
               FROM game_werewolf_room r
               JOIN game_werewolf_seat s ON s.room_id = r.id
@@ -146,7 +147,7 @@ public interface GameWerewolfRoomMapper extends BaseMapper<GameWerewolfRoom>
     /** 后台对局记录分页（全部状态；筛选：状态/结果/人数/玩家关键词/时间范围） */
     @Select("""
             <script>
-            SELECT r.id AS room_id, r.room_no, r.status, r.player_count, r.day_no, r.phase,
+            SELECT r.id AS room_id, r.room_no, r.access_mode, r.status, r.player_count, r.day_no, r.phase,
                    r.rule_json, r.result, r.move_count, r.start_time, r.end_time, r.create_time
               FROM game_werewolf_room r
              <where>

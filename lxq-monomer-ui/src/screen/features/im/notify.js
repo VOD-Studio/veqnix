@@ -339,6 +339,9 @@ function privateToast(conversationId) {
 export function notifyIncomingMessage(store, message, options = {}) {
   if (!desktopAlerts.value) return
   const conversationId = message.conversationId
+  const conversation = (store.conversations || []).find(
+    (item) => String(item.conversationId) === String(conversationId))
+  if (conversation?.notifyMuted && !options?.mentioned) return
   if (hideDetails()) {
     privateToast(conversationId)
     playDing()
@@ -348,8 +351,6 @@ export function notifyIncomingMessage(store, message, options = {}) {
     }
     return
   }
-  const conversation = (store.conversations || []).find(
-    (item) => String(item.conversationId) === String(conversationId))
   const mentioned = Boolean(options?.mentioned)
   const isGroup = conversation?.chatType === 'group' || message.chatType === 'group'
   let title

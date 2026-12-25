@@ -49,7 +49,7 @@ class ImDeviceControllerTest
         when(redis.getCacheObject(CacheConstants.LOGIN_TOKEN_KEY + "s1")).thenReturn(user);
         when(redis.getExpire(CacheConstants.LOGIN_TOKEN_KEY + "s1")).thenReturn(3600L);
         when(permissions.loadLoginPermissions(user)).thenReturn(true);
-        when(messages.unreadSummary(70L)).thenReturn(new ImUnreadVO(6, Map.of(9L, 2, 8L, 0), Map.of(9L, 4)));
+        when(messages.deviceUnread(70L)).thenReturn(new ImUnreadVO(6, Map.of(9L, 2, 8L, 0), Map.of(9L, 4)));
     }
 
     @Test
@@ -229,7 +229,7 @@ class ImDeviceControllerTest
         assertThat(pending.hasResult()).isFalse();
         signals.changed(70L);
         assertThat(((ResponseEntity<?>) pending.getResult()).getStatusCode().value()).isEqualTo(204);
-        when(messages.unreadSummary(70L)).thenReturn(new ImUnreadVO(0, Map.of(), Map.of()));
+        when(messages.deviceUnread(70L)).thenReturn(new ImUnreadVO(0, Map.of(), Map.of()));
         assertThat(((ResponseEntity<?>) controller.unread(grant, cursor, "").getResult()).getStatusCode().value()).isEqualTo(200);
     }
 }

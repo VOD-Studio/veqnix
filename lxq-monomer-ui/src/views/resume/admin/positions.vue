@@ -7,10 +7,11 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>岗位名称</th><th>类别</th><th>必需技能</th><th>最低年限</th><th>薪资范围</th><th>岗位要求</th><th>启用</th><th v-if="canManagePositions">操作</th></tr></thead>
+          <thead><tr><th>岗位名称</th><th>公司 / 城市</th><th>类别</th><th>必需技能</th><th>最低年限</th><th>薪资范围</th><th>岗位要求</th><th>启用</th><th v-if="canManagePositions">操作</th></tr></thead>
           <tbody>
             <tr v-for="p in positions" :key="p.id">
               <td class="cell-strong">{{ p.name }}</td>
+              <td>{{ [p.company, p.city].filter(Boolean).join(' · ') || '—' }}</td>
               <td>{{ p.category || '—' }}</td>
               <td class="cell-small">{{ p.requiredSkills || '—' }}</td>
               <td>{{ p.minWorkYears != null ? p.minWorkYears + ' 年' : '—' }}</td>
@@ -50,6 +51,17 @@
           <el-form-item label="薪资范围"><el-input v-model="positionForm.salaryRange" placeholder="20K-35K·13薪"/></el-form-item>
           <el-form-item label="招聘人数"><el-input-number v-model="positionForm.headcount" :min="1" :max="99" class="full-width"/></el-form-item>
         </div>
+        <div class="form-row3">
+          <el-form-item label="公司名称"><el-input v-model="positionForm.company" maxlength="64"/></el-form-item>
+          <el-form-item label="公司规模"><el-input v-model="positionForm.companySize" maxlength="32" placeholder="100-499 人"/></el-form-item>
+          <el-form-item label="工作城市"><el-input v-model="positionForm.city" maxlength="32" placeholder="杭州"/></el-form-item>
+        </div>
+        <el-form-item label="办公方式">
+          <el-select v-model="positionForm.workMode" class="full-width" placeholder="未填写">
+            <el-option label="未填写" value=""/>
+            <el-option v-for="(label, value) in WORK_MODE_TEXT" :key="value" :label="label" :value="value"/>
+          </el-select>
+        </el-form-item>
         <el-form-item label="岗位要求（JD）"><el-input v-model="positionForm.requirements" type="textarea" :rows="3"/></el-form-item>
       </el-form>
       <template #footer>
@@ -63,6 +75,7 @@
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
 import { listAllPositions, addPosition, updatePosition, delPosition } from '@/api/resume'
+import { WORK_MODE_TEXT } from '@/screen/entities/position/workMode'
 import auth from '@/plugins/auth'
 
 const canManagePositions = computed(() => auth.hasRoleOr(['hr', 'admin']))

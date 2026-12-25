@@ -5,8 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lxq.cloud.module.email.entity.EmailRecipient;
 import com.lxq.cloud.module.email.mapper.EmailRecipientMapper;
 import com.lxq.common.core.constant.EmailVerificationConstants;
+import com.lxq.common.core.constant.SecurityConstants;
+import com.lxq.common.core.domain.R;
 import com.lxq.common.core.event.UserModifiedEvent;
 import com.lxq.common.redis.service.RedisService;
+import com.lxq.system.api.RemoteUserService;
+import com.lxq.system.api.domain.SysUser;
+import com.lxq.system.api.model.LoginUser;
 import jakarta.annotation.Resource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -35,6 +40,9 @@ public class EmailRecipientService {
 
     @Resource
     private ApplicationEventPublisher eventPublisher;
+
+    @Resource
+    private RemoteUserService remoteUserService;
 
     /**
      * 查询全部收件人
@@ -79,10 +87,13 @@ public class EmailRecipientService {
     /**
      * 新增收件人（允许同一邮箱重复订阅不同城市，不做唯一性拦截）。
      * 邮箱必须先经 SUBSCRIBE 场景验证码验证（一次性消费），防止订阅无效邮箱。
+     * 订阅到本人账号已验证的邮箱时不再要求验证码。
      */
     public EmailRecipient addForUser(EmailRecipient recipient, Long userId, boolean admin) {
         checkParam(recipient);
-        verifySubscribeCode(recipient.getEmail(), recipient.getVerifyCode());
+        if (!isOwnVerifiedEmail(userId, recipient.getEmail())) {
+            verifySubscribeCode(recipient.getEmail(), recipient.getVerifyCode());
+        }
         recipient.setId(null);
         recipient.setCreateTime(null);
         recipient.setUpdateTime(null);
@@ -100,6 +111,14 @@ public class EmailRecipientService {
                     changesOf(UserModifiedEvent.diff("订阅", null, recipientLabel(recipient))));
         }
         return recipient;
+    }
+
+    /** 以数据库中的当前邮箱为准，换绑后旧会话里的地址不再有效。 */
+    private boolean isOwnVerifiedEmail(Long userId, String email) {
+        R<LoginUser> result = remoteUserService.getUserInfoById(userId, SecurityConstants.INNER);
+        SysUser user = result != null && R.isSuccess(result) && result.getData() != null
+                ? result.getData().getSysUser() : null;
+        return user != null && "1".equals(user.getEmailVerified()) && email.equalsIgnoreCase(user.getEmail());
     }
 
     /**

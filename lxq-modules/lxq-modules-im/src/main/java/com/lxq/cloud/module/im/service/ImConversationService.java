@@ -2,10 +2,13 @@ package com.lxq.cloud.module.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lxq.cloud.module.im.entity.ImConversation;
+import com.lxq.cloud.module.im.event.ImConversationNotifyChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
 import com.lxq.cloud.module.im.event.ImVisibilityChangedEvent;
+import com.lxq.cloud.module.im.group.mapper.ImGroupMessageMapper;
 import com.lxq.cloud.module.im.group.service.ImGroupService;
 import com.lxq.cloud.module.im.mapper.ImConversationMapper;
+import com.lxq.cloud.module.im.vo.ImConversationNotifyVO;
 import com.lxq.cloud.module.im.vo.ImConversationPinVO;
 import com.lxq.cloud.module.im.vo.ImConversationVO;
 import com.lxq.cloud.module.im.vo.ImUnreadCount;
@@ -37,6 +40,7 @@ public class ImConversationService
     private final ImUserService userService;
     private final ImOnlineService onlineService;
     private final ImGroupService groupService;
+    private final ImGroupMessageMapper groupMessageMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
@@ -91,6 +95,33 @@ public class ImConversationService
         {
             eventPublisher.publishEvent(new ImConversationPinChangedEvent(userId,
                     new ImConversationPinVO(conversationId, null, view.getPinnedAt())));
+        }
+        return view;
+    }
+
+    /** 本人对该会话的免打扰偏好，对方不受影响也不会得知。 */
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public ImConversationVO setNotifyMuted(Long userId, Long conversationId, boolean muted)
+    {
+        if (userId == null)
+        {
+            throw new ServiceException("登录状态无效");
+        }
+        if (conversationId == null || conversationId <= 0)
+        {
+            throw new ServiceException("会话ID不合法");
+        }
+        boolean changed = conversationMapper.setNotifyMutedForUser(conversationId, userId, muted) > 0;
+        ImConversationVO view = conversationMapper.selectConversationForUser(userId, conversationId);
+        if (view == null)
+        {
+            throw new ServiceException("会话不存在或无权访问");
+        }
+        view.setOnline(onlineService.isOnline(view.getPeerUserId()));
+        if (changed)
+        {
+            eventPublisher.publishEvent(new ImConversationNotifyChangedEvent(userId,
+                    new ImConversationNotifyVO(conversationId, null, muted)));
         }
         return view;
     }
@@ -180,6 +211,46 @@ public class ImConversationService
         return new ImUnreadVO(total, conversations, groups);
     }
 
+    /**
+     * 需要在设备上提醒的未读：去掉免打扰的单聊，免打扰的群只计未读的 @我。
+     * 会话列表和角标仍使用 {@link #unreadSummary}。
+     */
+    public ImUnreadVO deviceUnread(Long userId)
+    {
+        int total = 0;
+        Map<Long, Integer> conversations = new LinkedHashMap<>();
+        for (ImUnreadCount count : conversationMapper.selectUnreadCounts(userId))
+        {
+            if (count.isVisible() && !count.isNotifyMuted())
+            {
+                total += count.getUnreadCount();
+                conversations.put(count.getId(), count.getUnreadCount());
+            }
+        }
+        Map<Long, Integer> groups = new LinkedHashMap<>();
+        for (ImUnreadCount count : groupService.unreadCounts(userId))
+        {
+            int unread = count.getUnreadCount();
+            if (count.isNotifyMuted())
+            {
+                unread = unread > 0 && count.isMentionUnread()
+                        ? groupMessageMapper.countUnreadMentions(count.getId(), userId) : 0;
+            }
+            if (unread > 0)
+            {
+                total += unread;
+                groups.put(count.getId(), unread);
+            }
+        }
+        return new ImUnreadVO(total, conversations, groups);
+    }
+
+    /** 免打扰的群里最近一条未读 @我 的消息；未开启免打扰或没有 @我 时返回 null。 */
+    public Long mutedGroupMention(Long userId, Long groupId)
+    {
+        return groupMessageMapper.selectMutedGroupMention(groupId, userId);
+    }
+
     public Map<String, ImNotificationPreview> notificationPreviews(Long userId, Map<String, Integer> counts)
     {
         Map<String, ImNotificationPreview> results = new java.util.TreeMap<>();
@@ -193,7 +264,8 @@ public class ImConversationService
         if (counts.keySet().stream().anyMatch(key -> key.startsWith("g")))
             for (var chat : groupService.notificationPreviews(userId)) {
                 String key = "g" + chat.getGroupId();
-                if (counts.containsKey(key))
+                // 免打扰的群因 @我 提醒时，最后一条不一定是那条 @我，不带预览以免误导。
+                if (counts.containsKey(key) && !chat.isNotifyMuted())
                     ImNotificationPreview.add(results, key, chat.getLastSenderNickName(), chat.getGroupName(),
                             chat.getLastMessageType(), chat.getLastMessageContent());
             }

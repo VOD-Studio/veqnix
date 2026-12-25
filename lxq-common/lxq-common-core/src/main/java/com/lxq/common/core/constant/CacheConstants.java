@@ -18,6 +18,16 @@ public class CacheConstants
     public final static long REFRESH_TIME = 120;
 
     /**
+     * 手机 App 登录会话有效期，30 天（分钟）。每天首次使用时续期，连续 30 天未使用才失效
+     */
+    public final static long APP_EXPIRATION = 30 * 24 * 60;
+
+    /**
+     * 手机 App 会话的续期间隔，1 天（分钟）
+     */
+    public final static long APP_REFRESH_INTERVAL = 24 * 60;
+
+    /**
      * 密码最大错误次数
      */
     public final static int PASSWORD_MAX_RETRY_COUNT = 5;

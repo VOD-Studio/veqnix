@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.controller;
 
+import com.lxq.cloud.module.im.dto.MessageReactionRequest;
 import com.lxq.cloud.module.im.group.dto.RevokeGroupMessageRequest;
 import com.lxq.cloud.module.im.group.dto.SendGroupMessageRequest;
 import com.lxq.cloud.module.im.group.service.ImGroupMessageService;
@@ -7,6 +8,7 @@ import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupReadAckVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupReadSummaryVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupReaderVO;
+import com.lxq.cloud.module.im.service.ImMessageReactionService;
 import com.lxq.cloud.module.im.vo.ImHistoryWindow;
 import com.lxq.cloud.module.im.vo.ImPageResult;
 import com.lxq.common.core.domain.R;
@@ -43,6 +45,7 @@ import java.util.List;
 public class ImGroupMessageController
 {
     private final ImGroupMessageService groupMessageService;
+    private final ImMessageReactionService reactionService;
 
     @PostMapping("/messages")
     @RequiresLogin
@@ -61,7 +64,10 @@ public class ImGroupMessageController
             @RequestParam(required = false) Long anchorId,
             @RequestParam(defaultValue = "30") int pageSize)
     {
-        return R.ok(groupMessageService.historyWindow(SecurityUtils.getUserId(), groupId, pageSize, cursor, anchorId));
+        ImHistoryWindow<ImGroupMessageVO> window = groupMessageService.historyWindow(
+                SecurityUtils.getUserId(), groupId, pageSize, cursor, anchorId);
+        reactionService.attachGroup(window.records());
+        return R.ok(window);
     }
 
     @GetMapping("/{groupId}/messages")
@@ -71,7 +77,9 @@ public class ImGroupMessageController
                                                      @RequestParam(defaultValue = "1") long pageNum,
                                                      @RequestParam(defaultValue = "30") long pageSize)
     {
-        return R.ok(groupMessageService.history(SecurityUtils.getUserId(), groupId, pageNum, pageSize));
+        ImPageResult<ImGroupMessageVO> page = groupMessageService.history(SecurityUtils.getUserId(), groupId, pageNum, pageSize);
+        reactionService.attachGroup(page.getRecords());
+        return R.ok(page);
     }
 
     @GetMapping("/{groupId}/messages/search")
@@ -83,7 +91,10 @@ public class ImGroupMessageController
                                                     @RequestParam(defaultValue = "1") long pageNum,
                                                     @RequestParam(defaultValue = "20") long pageSize)
     {
-        return R.ok(groupMessageService.search(SecurityUtils.getUserId(), groupId, keyword, category, pageNum, pageSize));
+        ImPageResult<ImGroupMessageVO> page = groupMessageService.search(SecurityUtils.getUserId(), groupId,
+                keyword, category, pageNum, pageSize);
+        reactionService.attachGroup(page.getRecords());
+        return R.ok(page);
     }
 
     @GetMapping("/{groupId}/activities")
@@ -125,6 +136,16 @@ public class ImGroupMessageController
     public R<ImGroupMessageVO> revoke(@Valid @RequestBody RevokeGroupMessageRequest request)
     {
         return R.ok(groupMessageService.revoke(SecurityUtils.getUserId(), request.getMessageId()));
+    }
+
+    @PutMapping("/{groupId}/messages/{messageId}/reactions")
+    @RequiresLogin
+    @Operation(summary = "添加或取消群消息的表情回应（跨站群同样适用）")
+    public R<ImGroupMessageVO> react(@PathVariable Long groupId, @PathVariable Long messageId,
+                                     @Valid @RequestBody MessageReactionRequest request)
+    {
+        return R.ok(reactionService.reactGroup(SecurityUtils.getUserId(), groupId, messageId,
+                request.getEmoji(), request.getActive()));
     }
 
     @DeleteMapping("/{groupId}/messages/{messageId}")

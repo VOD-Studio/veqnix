@@ -30,6 +30,8 @@ import {
   finishImGroupTask,
   openImGroupConversation,
   patImUser,
+  muteImConversation,
+  muteImGroupConversation,
   pinImConversation,
   pinImGroupConversation,
   pinImGroupMessage,
@@ -42,6 +44,7 @@ import {
   updateImGroupAnnouncement,
   updateImGroupHeader,
   updateImGroupIdentity,
+  updateImGroupTaskItem,
   uploadImAttachment,
   uploadImFile
 } from '@/screen/entities/im/api'
@@ -289,6 +292,13 @@ function applyConversationPin(store, conversationId, pinnedAt) {
   for (const list of [store.conversations, store.groupContacts]) {
     const item = list.find((entry) => sameId(entry.conversationId, conversationId))
     if (item) item.pinnedAt = pinnedAt ?? null
+  }
+}
+
+function applyConversationMuted(store, conversationId, muted) {
+  for (const list of [store.conversations, store.groupContacts]) {
+    const item = list.find((entry) => sameId(entry.conversationId, conversationId))
+    if (item) item.notifyMuted = Boolean(muted)
   }
 }
 
@@ -1197,6 +1207,9 @@ export const useImStore = defineStore('im', {
       if (!groupId) throw new Error('任务状态已变化，请重新打开详情后确认')
       return updateGroupTaskDetail(this, taskId, groupId, () => confirmImGroupTask(groupId, taskId))
     },
+    async updateGroupTaskItem(taskId, itemId, done, groupId = this.collabTasks[taskId]?.groupId) {
+      return updateGroupTaskDetail(this, taskId, groupId, () => updateImGroupTaskItem(groupId, taskId, itemId, done))
+    },
     async finishGroupTask(taskId, cancel = false, groupId = this.collabTasks[taskId]?.groupId) {
       if (!groupId) throw new Error('任务状态已变化，请重新打开详情后操作')
       return updateGroupTaskDetail(this, taskId, groupId, () => finishImGroupTask(groupId, taskId, cancel))
@@ -1264,6 +1277,14 @@ export const useImStore = defineStore('im', {
           }
           if (sameId(payload.userId, signedInUserId(this))) task.myConfirmed = true
           this.collabTasks = { ...this.collabTasks, [data.taskId]: { ...task } }
+        }
+        return
+      }
+      if (data.event === 'task_item_changed' && data.taskId) {
+        const task = this.collabTasks[data.taskId]
+        if (task && payload.item) {
+          const items = (task.items || []).map((item) => sameId(item.itemId, payload.item.itemId) ? payload.item : item)
+          this.collabTasks = { ...this.collabTasks, [data.taskId]: { ...task, items, itemDoneCount: payload.itemDoneCount } }
         }
         return
       }
@@ -2093,6 +2114,19 @@ export const useImStore = defineStore('im', {
         if (pendingConversationPins.get(key) === request) pendingConversationPins.delete(key)
       }
     },
+    /** 免打扰只关闭主动提醒，未读照常累计；被 @ 时仍会提醒。 */
+    async setConversationMuted(conversationId, muted) {
+      if (!this.conversations.some((item) => sameId(item.conversationId, conversationId))) return
+      const revision = sessionRevision
+      const groupId = groupIdOf(conversationId)
+      const updated = groupId
+        ? await muteImGroupConversation(groupId, muted)
+        : await muteImConversation(conversationId, muted)
+      if (revision !== sessionRevision) return
+      conversationVersion += 1
+      applyConversationMuted(this, conversationId, updated?.notifyMuted ?? muted)
+      scheduleListRefresh(this)
+    },
     applyMessageHidden(conversationId, messageId) {
       const key = String(conversationId)
       const identity = messageIdentity({ msgId: messageId, chatType: isGroupKey(key) ? 'group' : 'single' })
@@ -2581,6 +2615,18 @@ export const useImStore = defineStore('im', {
         conversation.lastMessageStatus = Math.max(Number(conversation.lastMessageStatus || 0), Number(receipt.status || 0))
       }
     },
+    /** 单聊或群消息的附加内容变化（回应、跨站编辑）；只更新已加载的消息，不影响未读和会话顺序。 */
+    applyMessageUpdate(raw) {
+      if (raw?.groupId) {
+        this.applyFederationMessageUpdate(raw)
+        return
+      }
+      if (!raw?.conversationId || !raw.msgId) return
+      const cached = this.messagesByConversation[raw.conversationId]
+      if (cached?.some((item) => sameId(item.msgId, raw.msgId) && Number(item.msgType) !== 4)) {
+        this.mergeConversationMessages(raw.conversationId, [raw])
+      }
+    },
     applyFederationMessageUpdate(raw) {
       if (!raw?.groupId || !raw?.msgId || departedGroups.has(String(raw.groupId))) return
       const message = normalizeGroupMessage(raw)
@@ -2798,6 +2844,10 @@ export const useImStore = defineStore('im', {
         this.handleSocketMessage(data)
         return
       }
+      if (type === 'message_updated') {
+        this.applyMessageUpdate(data)
+        return
+      }
       if (type === 'group_message' || type === 'group_message_ack') {
         this.handleGroupSocketMessage(data)
         return
@@ -2847,6 +2897,14 @@ export const useImStore = defineStore('im', {
           if (pending) pending.notified = true
           applyConversationPin(this, id, data.pinnedAt)
         }
+        scheduleListRefresh(this)
+        return
+      }
+      if (type === 'conversation_notify') {
+        const id = data?.groupId ? `g${data.groupId}` : data?.conversationId
+        if (!id) return
+        conversationVersion += 1
+        applyConversationMuted(this, id, data.muted)
         scheduleListRefresh(this)
         return
       }

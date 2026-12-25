@@ -1,0 +1,537 @@
+/* veqnix APP 专属设计系统样式 —— 严格限定在 html[data-veqnix-app] 下，绝不影响 PC 端 */
+
+html[data-veqnix-app] {
+  --vx-font: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  --vx-mono: ui-monospace, 'SF Mono', 'HarmonyOS Sans Mono', Consolas, monospace;
+  --vx-ease-lens: cubic-bezier(.3, 1.35, .45, 1);
+  --vx-ease-morph: cubic-bezier(.3, 1.25, .4, 1);
+  --vx-ease-pop: cubic-bezier(.3, 1.5, .5, 1);
+  --vx-ease-panel: cubic-bezier(.3, 1.3, .45, 1);
+  --vx-ease-sheet: cubic-bezier(.3, 1.2, .45, 1);
+  --vx-ease-switch: cubic-bezier(.3, 1.4, .5, 1);
+  --vx-ease-poll: cubic-bezier(.3, 1, .4, 1);
+  --vx-sh-card: 0 10px 30px rgba(var(--sh), .055);
+  --vx-sh-raised: 0 16px 40px rgba(var(--sh), .10);
+  --vx-sh-avatar: 0 6px 16px rgba(var(--sh), .22);
+  --vx-sh-float: 0 16px 34px rgba(var(--sh), .20);
+  --vx-shadow-card: var(--vx-sh-card);
+  --vx-shadow-hero: var(--vx-sh-raised);
+  --brand: var(--solid);
+  --onbrand: var(--solidT);
+  --vx-safe-top: env(safe-area-inset-top, 0px);
+  --vx-safe-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--vx-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-gutter: auto;
+}
+
+html[data-veqnix-app] body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--vx-font);
+  overflow-x: hidden;
+}
+
+/* 根容器 */
+.vx-shell {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--vx-font);
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+  isolation: isolate;
+}
+
+.vx-shell *, .vx-shell *::before, .vx-shell *::after {
+  box-sizing: border-box;
+}
+
+:where(.vx-shell a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.vx-shell button, .vx-shell input, .vx-shell textarea, .vx-shell select) {
+  font-family: inherit;
+  color: inherit;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+:where(.vx-shell button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vx-shell input::placeholder,
+.vx-shell textarea::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+
+.vx-shell img {
+  filter: brightness(var(--ph, 1));
+}
+
+.vx-shell :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--on);
+  outline-offset: 2px;
+}
+
+/* 主滚动画布 */
+.vx-scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.vx-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* 四层液态玻璃（严格复刻 SPEC.md 第 4 节 & preview HTML） */
+.vx-glass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vx-gE, .vx-gC, .vx-gS {
+  position: absolute;
+  pointer-events: none;
+}
+
+.vx-gE {
+  inset: 0;
+  padding: 5px;
+  -webkit-backdrop-filter: blur(2px) saturate(1.9) brightness(var(--gbr, 1.06));
+  backdrop-filter: blur(2px) saturate(1.9) brightness(var(--gbr, 1.06));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.vx-gC {
+  inset: 5px;
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+}
+
+.vx-gS {
+  inset: 0;
+  background: var(--gs);
+  box-shadow: var(--gsh);
+}
+
+.vx-gS.thick { background: var(--gthick); }
+.vx-gS.thin { background: var(--gthin); }
+.vx-gS.tint { background: var(--solid); opacity: .94; }
+
+.vx-glass-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 减少透明度降级（系统设置或 APP 内开关） */
+html[data-veqnix-solid-glass] .vx-gS,
+html[data-veqnix-solid-glass] .vx-gS.thick,
+html[data-veqnix-solid-glass] .vx-gS.thin {
+  background: var(--card);
+}
+html[data-veqnix-solid-glass] .vx-gS.tint {
+  opacity: 1;
+}
+html[data-veqnix-solid-glass] .vx-gE,
+html[data-veqnix-solid-glass] .vx-gC {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .vx-gS, .vx-gS.thick, .vx-gS.thin { background: var(--card); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vx-gS, .vx-gS.thick, .vx-gS.thin { background: var(--card); }
+  .vx-gE, .vx-gC { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* 顶部滚过渐隐（112px，SPEC §4） */
+.vx-edge-fade {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(112px + var(--vx-safe-top));
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(rgba(var(--bg0), .92) 48%, rgba(var(--bg0), 0));
+  transition: opacity .15s linear;
+}
+
+/* 通用排版 */
+.vx-display { font-size: 32px; line-height: 42px; font-weight: 600; margin: 0; color: var(--ink); }
+.vx-title { font-size: 28px; line-height: 36px; font-weight: 600; margin: 0; color: var(--ink); }
+.vx-headline { font-size: 22px; line-height: 30px; font-weight: 600; margin: 0; color: var(--ink); }
+.vx-section { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0; color: var(--ink); }
+.vx-section-title { font-size: 17px; line-height: 24px; font-weight: 600; margin: 0 0 12px; color: var(--ink); }
+.vx-body { font-size: 16px; line-height: 24px; font-weight: 400; color: var(--ink); }
+.vx-row-title { font-size: 16px; line-height: 24px; font-weight: 500; color: var(--ink); }
+.vx-callout { font-size: 15px; line-height: 22px; font-weight: 400; color: var(--ink); }
+.vx-caption { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--sub); }
+
+/* 卡片与三级实色分层（不描边，SPEC §1） */
+.vx-card {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: var(--vx-sh-card);
+}
+
+.vx-card-hero {
+  background: var(--card);
+  border-radius: 28px;
+  box-shadow: var(--vx-sh-raised);
+}
+
+.vx-group-card {
+  background: var(--card);
+  border-radius: 26px;
+  box-shadow: var(--vx-sh-card);
+  overflow: hidden;
+}
+
+.vx-fill-box {
+  background: var(--fill);
+  border-radius: 20px;
+}
+
+/* 按钮体系（SPEC §6.3） */
+.vx-btn-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 26px;
+  background: var(--solid);
+  color: var(--solidT);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform .16s ease, opacity .16s ease;
+}
+
+.vx-btn-solid.sm {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.vx-btn-solid:disabled,
+.vx-btn-solid.is-disabled {
+  opacity: .4;
+  pointer-events: none;
+}
+
+.vx-btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--btn);
+  color: var(--btnT);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform .16s ease, opacity .16s ease;
+}
+
+.vx-btn-soft.sm {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  font-size: 15px;
+}
+
+.vx-btn-soft.lg {
+  height: 50px;
+  padding: 0 22px;
+  border-radius: 25px;
+  font-size: 16px;
+}
+
+.vx-btn-soft:disabled {
+  opacity: .4;
+  pointer-events: none;
+}
+
+.vx-btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  color: var(--on);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.vx-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 22px;
+  border-radius: 25px;
+  background: var(--card);
+  color: var(--err);
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: var(--vx-sh-card);
+  transition: transform .16s ease;
+}
+
+/* 按压回弹 .97 / 160ms（SPEC §6.3） */
+.vx-tap {
+  transition: transform .16s ease;
+}
+.vx-tap:active,
+.vx-btn-solid:active,
+.vx-btn-soft:active,
+.vx-btn-danger:active {
+  transform: scale(.97);
+}
+
+/* 无边框输入框（SPEC §6.4） */
+.vx-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--vx-sh-card);
+}
+
+.vx-field input,
+.vx-field textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--ink);
+  caret-color: var(--seed);
+}
+
+input.vx-field,
+select.vx-field,
+textarea.vx-field {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ink);
+  caret-color: var(--seed);
+}
+
+.vx-field-err {
+  margin: 6px 0 0 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--err);
+}
+
+/* 筛选胶囊（SPEC §6.5） */
+.vx-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 0;
+}
+.vx-chips::-webkit-scrollbar { display: none; }
+
+.vx-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sub);
+  background: transparent;
+  transition: background .22s ease, color .22s ease, transform .16s ease;
+}
+
+.vx-chip.is-card {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--vx-sh-card);
+}
+
+.vx-chip.is-active {
+  background: var(--btn);
+  color: var(--btnT);
+  box-shadow: none;
+}
+
+/* 多选圆点（28px，无圈线，SPEC §6.5） */
+.vx-check-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--solidT);
+  transition: background .22s var(--vx-ease-switch), transform .22s var(--vx-ease-switch);
+}
+.vx-check-dot.is-checked {
+  background: var(--solid);
+  transform: scale(1.04);
+}
+
+/* 骨架呼吸（SPEC §6.7：1 ↔ .55，0.7s） */
+.vx-skel {
+  background: var(--fill);
+  border-radius: 14px;
+  animation: vx-breathe .7s ease-in-out infinite alternate;
+}
+
+@keyframes vx-breathe {
+  from { opacity: 1; }
+  to { opacity: .55; }
+}
+
+/* 全局 Toast 适配 veqnix（仅 html[data-veqnix-app]） */
+html[data-veqnix-app] .feedback-host {
+  bottom: calc(98px + var(--vx-safe-bottom)) !important;
+  z-index: 900 !important;
+}
+
+html[data-veqnix-app] .feedback-card {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gsh) !important;
+  font-family: var(--vx-font) !important;
+  font-size: 15px !important;
+}
+
+/* 减弱动态 */
+@media (prefers-reduced-motion: reduce) {
+  .vx-shell .mv,
+  .vx-shell .vx-tap,
+  .vx-shell .vx-btn-solid,
+  .vx-shell .vx-btn-soft,
+  .vx-shell .vx-skel {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+html[data-veqnix-still] .vx-shell * {
+  transition-duration: 0.001ms !important;
+  animation-duration: 0.001ms !important;
+}
+
+/* 页面内容标准边距与底栏避让 */
+.vx-page {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(16px + var(--vx-safe-top)) 20px calc(116px + var(--vx-safe-bottom));
+}
+
+.vx-page.is-inner,
+.vx-page:has(.vx-inner-top) {
+  padding-top: calc(74px + var(--vx-safe-top));
+  padding-bottom: calc(36px + var(--vx-safe-bottom));
+}
+
+.vx-page.is-photo-hero {
+  padding: 0 0 calc(40px + var(--vx-safe-bottom));
+}
+
+.vx-page.is-chat {
+  padding: calc(74px + var(--vx-safe-top)) 16px calc(92px + var(--vx-safe-bottom));
+}
+
+.vx-page.is-form {
+  padding: calc(24px + var(--vx-safe-top)) 24px calc(36px + var(--vx-safe-bottom));
+}
+
+/* 页面内分节标题 */
+.vx-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 26px 0 12px;
+}
+
+.vx-sec-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vx-sec-head a,
+.vx-sec-head button {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--on);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

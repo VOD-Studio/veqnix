@@ -6,12 +6,15 @@ import com.lxq.cloud.module.resume.repository.JobPositionRepository;
 import com.lxq.common.security.annotation.Logical;
 import com.lxq.common.security.annotation.RequiresLogin;
 import com.lxq.common.security.annotation.RequiresRoles;
+import com.lxq.common.security.utils.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 岗位接口：求职者端公开查询启用岗位；管理端 CRUD 需登录且具备 HR人事/管理员角色（/admin/**）
@@ -20,6 +23,8 @@ import java.util.List;
 @RequestMapping("/api/positions")
 @RequiredArgsConstructor
 public class PositionController {
+
+    private static final Set<String> WORK_MODES = Set.of("ONSITE", "HYBRID", "REMOTE");
 
     private final JobPositionRepository jobPositionRepository;
 
@@ -44,6 +49,31 @@ public class PositionController {
         return jobPositionRepository.findPopular(PageRequest.of(0, 10));
     }
 
+    /** 【登录】本人收藏的在招职位，最近收藏的在前。 */
+    @RequiresLogin
+    @GetMapping("/favorites")
+    public List<JobPosition> favorites() {
+        return jobPositionRepository.findFavorites(SecurityUtils.getUserId());
+    }
+
+    /** 【登录】收藏职位，重复收藏不报错。 */
+    @RequiresLogin
+    @PutMapping("/{id}/favorite")
+    public Map<String, Object> addFavorite(@PathVariable("id") Long id) {
+        jobPositionRepository.findByIdAndEnabledTrue(id)
+                .orElseThrow(() -> new IllegalArgumentException("职位不存在或已下线"));
+        jobPositionRepository.addFavorite(SecurityUtils.getUserId(), id);
+        return Map.of("positionId", id, "favorite", true);
+    }
+
+    /** 【登录】取消收藏，已下线的职位也可以取消。 */
+    @RequiresLogin
+    @DeleteMapping("/{id}/favorite")
+    public Map<String, Object> removeFavorite(@PathVariable("id") Long id) {
+        jobPositionRepository.removeFavorite(SecurityUtils.getUserId(), id);
+        return Map.of("positionId", id, "favorite", false);
+    }
+
     /** 【管理端】全部岗位 */
     @RequiresLogin
     @GetMapping("/admin")
@@ -64,6 +94,10 @@ public class PositionController {
             throw new IllegalArgumentException("岗位已存在: " + p.getName());
         });
         position.setName(position.getName().trim());
+        position.setCompany(text(position.getCompany(), "公司名称", 64));
+        position.setCompanySize(text(position.getCompanySize(), "公司规模", 32));
+        position.setCity(text(position.getCity(), "工作城市", 32));
+        position.setWorkMode(workMode(position.getWorkMode()));
         return jobPositionRepository.save(position);
     }
 
@@ -89,6 +123,18 @@ public class PositionController {
         if (patch.getSalaryRange() != null) {
             position.setSalaryRange(patch.getSalaryRange());
         }
+        if (patch.getCompany() != null) {
+            position.setCompany(text(patch.getCompany(), "公司名称", 64));
+        }
+        if (patch.getCompanySize() != null) {
+            position.setCompanySize(text(patch.getCompanySize(), "公司规模", 32));
+        }
+        if (patch.getCity() != null) {
+            position.setCity(text(patch.getCity(), "工作城市", 32));
+        }
+        if (patch.getWorkMode() != null) {
+            position.setWorkMode(workMode(patch.getWorkMode()));
+        }
         if (patch.getHeadcount() != null) {
             position.setHeadcount(patch.getHeadcount());
         }
@@ -107,5 +153,25 @@ public class PositionController {
     @DeleteMapping("/admin/{id}")
     public void delete(@PathVariable("id") Long id) {
         jobPositionRepository.deleteById(id);
+    }
+
+    /** 空字符串表示清空。 */
+    private static String text(String value, String label, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String text = value.trim();
+        if (text.length() > maxLength) {
+            throw new IllegalArgumentException(label + "不能超过" + maxLength + "个字符");
+        }
+        return text;
+    }
+
+    private static String workMode(String value) {
+        String mode = text(value, "办公方式", 16);
+        if (mode != null && !WORK_MODES.contains(mode)) {
+            throw new IllegalArgumentException("办公方式只能是 ONSITE、HYBRID 或 REMOTE");
+        }
+        return mode;
     }
 }

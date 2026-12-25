@@ -5,15 +5,20 @@ import com.lxq.cloud.module.im.attachment.ImAttachmentService;
 import com.lxq.cloud.module.im.collab.dto.CastVoteRequest;
 import com.lxq.cloud.module.im.collab.dto.CreateGroupTaskRequest;
 import com.lxq.cloud.module.im.collab.dto.CreateGroupVoteRequest;
+import com.lxq.cloud.module.im.collab.dto.GroupTaskItemRequest;
 import com.lxq.cloud.module.im.collab.entity.ImGroupTask;
+import com.lxq.cloud.module.im.collab.entity.ImGroupTaskItem;
 import com.lxq.cloud.module.im.collab.entity.ImGroupVote;
 import com.lxq.cloud.module.im.collab.entity.ImGroupVoteOption;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskConfirmMapper;
+import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskItemMapper;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskMapper;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupVoteBallotMapper;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupVoteMapper;
 import com.lxq.cloud.module.im.collab.mapper.ImGroupVoteOptionMapper;
 import com.lxq.cloud.module.im.collab.vo.ImCollabEventVO;
+import com.lxq.cloud.module.im.collab.vo.ImGroupTaskVO;
+import com.lxq.cloud.module.im.collab.vo.ImTaskConfirmVO;
 import com.lxq.cloud.module.im.federation.ImFederationPolls;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
@@ -54,6 +59,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -75,6 +81,7 @@ class ImGroupCollabServiceTest
     private final ImGroupService groupService = registerMock(ImGroupService.class);
     private final ImGroupTaskMapper tasks = registerMock(ImGroupTaskMapper.class);
     private final ImGroupTaskConfirmMapper confirms = registerMock(ImGroupTaskConfirmMapper.class);
+    private final ImGroupTaskItemMapper items = registerMock(ImGroupTaskItemMapper.class);
     private final ImGroupVoteMapper votes = registerMock(ImGroupVoteMapper.class);
     private final ImGroupVoteOptionMapper options = registerMock(ImGroupVoteOptionMapper.class);
     private final ImGroupVoteBallotMapper ballots = registerMock(ImGroupVoteBallotMapper.class);
@@ -199,6 +206,82 @@ class ImGroupCollabServiceTest
         order.verify(groups).lockGroup(GROUP_ID);
         order.verify(tasks).selectById(COLLAB_ID);
         verifyNoInteractions(confirms, realtime);
+    }
+
+    @Test
+    void checklistItemIsLimitedToItsAssigneeAndCreatorAndPushedOncePerChange()
+    {
+        long creator = 1L;
+        long other = 2L;
+        when(tasks.selectById(COLLAB_ID)).thenReturn(activeTask(creator));
+        when(confirms.selectTaskConfirms(COLLAB_ID)).thenReturn(List.of(member(creator), member(USER_ID), member(other)));
+        when(members.selectActiveMemberIds(GROUP_ID)).thenReturn(List.of(creator, USER_ID, other));
+        ImGroupTaskItem item = new ImGroupTaskItem();
+        item.setId(5L);
+        item.setTaskId(COLLAB_ID);
+        item.setContent("炉子");
+        item.setAssigneeId(USER_ID);
+        when(items.selectById(5L)).thenReturn(item);
+        when(items.selectItems(COLLAB_ID)).thenReturn(List.of(item));
+        when(items.updateDone(5L, USER_ID)).thenAnswer(call ->
+        {
+            item.setDoneBy(USER_ID);
+            return 1;
+        });
+
+        assertThatThrownBy(() -> taskService.updateItem(other, GROUP_ID, COLLAB_ID, 5L, true))
+                .hasMessage("这一项由其他人负责");
+        assertThatThrownBy(() -> taskService.updateItem(99L, GROUP_ID, COLLAB_ID, 5L, true))
+                .hasMessage("你不在该任务的名单中");
+
+        ImGroupTaskVO view = taskService.updateItem(USER_ID, GROUP_ID, COLLAB_ID, 5L, true);
+        assertThat(view.getItemDoneCount()).isEqualTo(1);
+        assertThat(view.getItems().get(0).getDoneByName()).isEqualTo("成员" + USER_ID);
+        verify(realtime).publishCollab(eq(other), argThat(event ->
+                ImCollabEventVO.EVENT_TASK_ITEM_CHANGED.equals(event.getEvent())));
+
+        // 重复勾选、创建者代勾已完成的项都不再写库或推送
+        taskService.updateItem(creator, GROUP_ID, COLLAB_ID, 5L, true);
+        verify(items, times(1)).updateDone(any(), any());
+        verify(realtime, times(1)).publishCollab(eq(other), any());
+    }
+
+    @Test
+    void checklistRejectsAssigneesOutsideTheGroup() throws SQLException
+    {
+        prepareCreation(true);
+        when(members.selectActiveMemberIds(GROUP_ID)).thenReturn(List.of(USER_ID));
+        CreateGroupTaskRequest request = new CreateGroupTaskRequest();
+        request.setTitle("出发前要带齐");
+        GroupTaskItemRequest item = new GroupTaskItemRequest();
+        item.setContent("炉子");
+        item.setAssigneeId(999L);
+        request.setItems(List.of(item));
+        assertThatThrownBy(() -> taskService.create(USER_ID, GROUP_ID, request))
+                .hasMessage("清单负责人须为本站在群成员");
+        verify(connection).rollback();
+        verifyNoInteractions(realtime);
+    }
+
+    private static ImGroupTask activeTask(long creator)
+    {
+        ImGroupTask task = new ImGroupTask();
+        task.setId(COLLAB_ID);
+        task.setGroupId(GROUP_ID);
+        task.setCreatorId(creator);
+        task.setTitle("出发前要带齐");
+        task.setStatus(ImGroupTask.STATUS_ACTIVE);
+        task.setDelFlag("0");
+        return task;
+    }
+
+    private static ImTaskConfirmVO member(long userId)
+    {
+        ImTaskConfirmVO member = new ImTaskConfirmVO();
+        member.setUserId(userId);
+        member.setConfirmed(false);
+        member.setDisplayName("成员" + userId);
+        return member;
     }
 
     @Test

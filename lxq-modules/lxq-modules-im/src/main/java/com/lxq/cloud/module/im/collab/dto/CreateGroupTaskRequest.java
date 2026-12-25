@@ -1,10 +1,12 @@
 package com.lxq.cloud.module.im.collab.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 创建群任务请求：需要确认的对象默认为创建时刻全体在群成员。
@@ -28,4 +30,9 @@ public class CreateGroupTaskRequest
 
     /** 提醒时间（可空为不提醒；须晚于当前时间） */
     private LocalDateTime remindTime;
+
+    /** 清单（可空，最多20条）；跨站任务不支持清单 */
+    @Valid
+    @Size(max = 20, message = "清单不能超过20条")
+    private List<GroupTaskItemRequest> items;
 }

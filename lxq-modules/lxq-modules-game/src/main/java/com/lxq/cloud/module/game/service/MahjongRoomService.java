@@ -32,6 +32,7 @@ import com.lxq.cloud.module.game.mahjong.enums.MahjongPhase;
 import com.lxq.cloud.module.game.vo.GamePageResult;
 import com.lxq.cloud.module.game.vo.MahjongInviteVO;
 import com.lxq.cloud.module.game.vo.MahjongMoveVO;
+import com.lxq.cloud.module.game.vo.GameMatchVO;
 import com.lxq.cloud.module.game.vo.MahjongRematchVO;
 import com.lxq.cloud.module.game.vo.MahjongRoomItemVO;
 import com.lxq.cloud.module.game.vo.MahjongRoomMessageVO;
@@ -125,6 +126,8 @@ public class MahjongRoomService
 
     private final GameUserStatService statService;
 
+    private final GameRoomAccessService accessService;
+
     private final ObjectMapper objectMapper;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -204,6 +207,7 @@ public class MahjongRoomService
         MahjongRuleConfig rule = request == null || request.getRule() == null
                 ? MahjongRuleConfig.defaults() : request.getRule();
         rule.normalize();
+        Integer rounds = GameMatchRounds.normalize(request == null ? null : request.getRounds());
         requireTypeEnabled();
         if (roomMapper.countActiveByUser(userId) >= MAX_ACTIVE_ROOMS)
         {
@@ -213,6 +217,7 @@ public class MahjongRoomService
         room.setRoomNo(generateRoomNo());
         room.setGameType(TYPE_CODE);
         room.setOwnerId(userId);
+        room.setAccessMode(GameRoomAccessService.normalize(request == null ? null : request.getAccessMode()));
         room.setStatus(GameMahjongRoom.STATUS_WAITING);
         room.setRuleJson(writeRule(rule));
         room.setIncludeHonors(rule.isIncludeHonors() ? 1 : 0);
@@ -223,6 +228,7 @@ public class MahjongRoomService
         {
             throw new ServiceException("创建房间失败，请稍后重试");
         }
+        beginMatch(room, rounds);
         insertSeat(room.getId(), 0, userId, 0);
         boolean withBots = request != null && Boolean.TRUE.equals(request.getWithBots());
         if (withBots)
@@ -258,6 +264,7 @@ public class MahjongRoomService
         synchronized (lockFor(room.getId()))
         {
             room = requireRoom(room.getId());
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
             seatIn(userId, room);
             return buildWaitingOutcome(room.getId(), "joined", userId);
         }
@@ -272,6 +279,7 @@ public class MahjongRoomService
         synchronized (lockFor(roomId))
         {
             GameMahjongRoom room = requireRoom(roomId);
+            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room);
             return buildWaitingOutcome(roomId, "joined", userId);
         }
@@ -818,7 +826,10 @@ public class MahjongRoomService
                 && room.getStateJson() != null)
         {
             MahjongGameState state = cachedState(room);
-            return MahjongViewBuilder.forState(roomId, room.getRoomNo(), room.getStatus(), state, seatBases, mySeatNo);
+            MahjongStateVO vo = MahjongViewBuilder.forState(roomId, room.getRoomNo(), room.getStatus(), state,
+                    seatBases, mySeatNo);
+            vo.setMatch(matchOf(room));
+            return vo;
         }
         return waitingOrFinishedState(room, seatBases, mySeatNo);
     }
@@ -826,7 +837,7 @@ public class MahjongRoomService
     /** 大厅开放房间 */
     public List<MahjongRoomItemVO> openRooms(Long userId)
     {
-        List<MahjongRoomItemVO> rooms = roomMapper.selectOpenRooms();
+        List<MahjongRoomItemVO> rooms = roomMapper.selectOpenRooms(userId);
         fillRooms(rooms, userId);
         return rooms;
     }
@@ -938,7 +949,7 @@ public class MahjongRoomService
                 .orElseThrow(() -> new ServiceException("消息发送失败，请稍后重试"));
     }
 
-    /** 再来一局：全员确认后自动建新房（同规则/座次/房主/机器人）直接开局 */
+    /** 再来一局或下一局：全员确认后自动建新房（同规则/座次/房主/机器人）直接开局 */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public MahjongRematchVO rematch(Long userId, Long roomId)
     {
@@ -955,30 +966,56 @@ public class MahjongRoomService
             mine.setRematch(1);
             seatMapper.updateById(mine);
             List<GameMahjongSeat> seats = listSeatEntities(roomId);
+            // 机器人不会点确认，真人都确认即可
+            seats.stream().filter(item -> item.getIsBot() != null && item.getIsBot() == 1)
+                    .forEach(item -> item.setRematch(GameMahjongSeat.FLAG_YES));
             MahjongRematchVO vo = new MahjongRematchVO();
             vo.setRoomId(roomId);
             vo.setAllSeats(seats.stream().map(GameMahjongSeat::getSeatNo).toList());
             vo.setConfirmedSeats(seats.stream()
                     .filter(item -> item.getRematch() != null && item.getRematch() == 1)
                     .map(GameMahjongSeat::getSeatNo).toList());
+            if (GameMatchRounds.hasNext(room.getMatchId(), room.getMatchRounds(), room.getMatchRound()))
+            {
+                // 下一局已经开始时（重复点击、断线重连）直接给出房间
+                Long nextRoomId = roomMapper.selectNextRoundRoomId(room.getMatchId(), room.getMatchRound());
+                if (nextRoomId != null)
+                {
+                    vo.setNewRoomId(nextRoomId);
+                    return vo;
+                }
+            }
             boolean allConfirmed = seats.stream()
                     .allMatch(item -> item.getRematch() != null && item.getRematch() == 1);
             if (allConfirmed)
             {
-                // 机器人座位自动确认；真人未点确认则不会进入此分支
                 GameMahjongRoom newRoom = new GameMahjongRoom();
                 newRoom.setRoomNo(generateRoomNo());
                 newRoom.setGameType(TYPE_CODE);
                 newRoom.setOwnerId(room.getOwnerId());
+                newRoom.setAccessMode(room.getAccessMode());
                 newRoom.setStatus(GameMahjongRoom.STATUS_WAITING);
                 newRoom.setRuleJson(room.getRuleJson());
                 newRoom.setIncludeHonors(room.getIncludeHonors());
                 newRoom.setTurnNo(0);
                 newRoom.setStateVersion(0);
                 newRoom.setMoveCount(0);
+                boolean nextRound = GameMatchRounds.hasNext(room.getMatchId(), room.getMatchRounds(),
+                        room.getMatchRound());
+                if (nextRound)
+                {
+                    newRoom.setMatchId(room.getMatchId());
+                    newRoom.setMatchRounds(room.getMatchRounds());
+                    newRoom.setMatchRound(room.getMatchRound() + 1);
+                }
                 if (roomMapper.insert(newRoom) != 1)
                 {
                     throw new ServiceException("创建新对局失败，请稍后重试");
+                }
+                if (!nextRound)
+                {
+                    // 约定的局数已打完，按同样的局数重新开始
+                    beginMatch(newRoom, room.getMatchRounds());
                 }
                 for (GameMahjongSeat seat : seats)
                 {
@@ -1035,6 +1072,8 @@ public class MahjongRoomService
                         room.getStatus(), state, seatBases, seat.getSeatNo()));
                 outcome.memberUserIds.add(seat.getUserId());
             }
+            GameMatchVO match = matchOf(room);
+            outcome.states.values().forEach(item -> item.setMatch(match));
         }
         else
         {
@@ -1240,6 +1279,8 @@ public class MahjongRoomService
                     room.getStatus(), state, seatBases, seat.getSeatNo()));
             outcome.memberUserIds.add(seat.getUserId());
         }
+        GameMatchVO match = matchOf(room);
+        outcome.states.values().forEach(item -> item.setMatch(match));
         if (state.isFinished())
         {
             outcome.over = MahjongViewBuilder.overVo(roomId, room.getRoomNo(), state, null);
@@ -1290,6 +1331,7 @@ public class MahjongRoomService
         vo.setServerTime(System.currentTimeMillis());
         vo.setVersion(room.getStateVersion());
         vo.setOwnerId(room.getOwnerId());
+        vo.setMatch(matchOf(room));
         vo.setMySeat(viewerSeat);
         vo.setMyTurn(false);
         vo.setClaimOpen(false);
@@ -1315,6 +1357,35 @@ public class MahjongRoomService
         }
         vo.setSeats(seats);
         return vo;
+    }
+
+    /** 多局进度和累计得分，单局房间返回 null */
+    private GameMatchVO matchOf(GameMahjongRoom room)
+    {
+        if (room.getMatchId() == null)
+        {
+            return null;
+        }
+        boolean settled = GameMahjongRoom.STATUS_SETTLED.equals(room.getStatus());
+        Long nextRoomId = settled ? roomMapper.selectNextRoundRoomId(room.getMatchId(), room.getMatchRound()) : null;
+        return GameMatchRounds.view(room.getMatchId(), room.getMatchRounds(), room.getMatchRound(), settled,
+                nextRoomId, roomMapper.selectMatchScores(room.getMatchId(), room.getMatchRound()));
+    }
+
+    /** 把新房间记为多局对战的首局 */
+    private void beginMatch(GameMahjongRoom room, Integer rounds)
+    {
+        if (rounds == null)
+        {
+            return;
+        }
+        room.setMatchId(room.getId());
+        room.setMatchRounds(rounds);
+        room.setMatchRound(1);
+        if (roomMapper.updateById(room) != 1)
+        {
+            throw new ServiceException("创建房间失败，请稍后重试");
+        }
     }
 
     private MahjongGameState cachedState(GameMahjongRoom room)

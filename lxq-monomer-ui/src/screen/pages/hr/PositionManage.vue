@@ -32,7 +32,7 @@
             <span class="hr-status" :class="p.enabled ? 'is-passed' : ''">{{ p.enabled ? '招聘中' : '已下线' }}</span>
           </h3>
           <p class="position-manage__row-meta">
-            {{ [p.category, p.minWorkYears != null ? p.minWorkYears + ' 年以上' : '', p.salaryRange, p.headcount ? '招 ' + p.headcount + ' 人' : ''].filter(Boolean).join(' · ') }}
+            {{ [p.company, p.city, p.category, p.minWorkYears != null ? p.minWorkYears + ' 年以上' : '', p.salaryRange, p.headcount ? '招 ' + p.headcount + ' 人' : ''].filter(Boolean).join(' · ') }}
           </p>
           <p v-if="p.requiredSkills" class="position-manage__row-skills">{{ p.requiredSkills }}</p>
         </div>
@@ -71,6 +71,29 @@
             <input id="pm-headcount" v-model.number="form.headcount" class="hr-form__input" type="number" min="1" max="99" />
           </div>
         </div>
+        <div class="hr-form__row">
+          <div class="hr-form__field">
+            <label class="hr-form__label" for="pm-company">公司名称</label>
+            <input id="pm-company" v-model.trim="form.company" class="hr-form__input" maxlength="64" />
+          </div>
+          <div class="hr-form__field">
+            <label class="hr-form__label" for="pm-company-size">公司规模</label>
+            <input id="pm-company-size" v-model.trim="form.companySize" class="hr-form__input" maxlength="32" placeholder="如：100-499 人" />
+          </div>
+        </div>
+        <div class="hr-form__row">
+          <div class="hr-form__field">
+            <label class="hr-form__label" for="pm-city">工作城市</label>
+            <input id="pm-city" v-model.trim="form.city" class="hr-form__input" maxlength="32" placeholder="如：杭州" />
+          </div>
+          <div class="hr-form__field">
+            <label class="hr-form__label" for="pm-work-mode">办公方式</label>
+            <select id="pm-work-mode" v-model="form.workMode" class="hr-form__input">
+              <option value="">未填写</option>
+              <option v-for="(label, value) in WORK_MODE_TEXT" :key="value" :value="value">{{ label }}</option>
+            </select>
+          </div>
+        </div>
         <div class="hr-form__field">
           <label class="hr-form__label" for="pm-skills">技能要求</label>
           <input id="pm-skills" v-model.trim="form.requiredSkills" class="hr-form__input" placeholder="逗号分隔，如：Java, Spring, MySQL" />
@@ -98,6 +121,7 @@ import { useAuthStore } from '@/screen/app/store/auth'
 import {
   createPosition, fetchAllPositions, removePosition, updatePosition
 } from '@/screen/entities/position/api'
+import { WORK_MODE_TEXT } from '@/screen/entities/position/workMode'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -117,7 +141,7 @@ const editing = ref(null)
 const formError = ref('')
 const actionPending = ref(false)
 
-const emptyForm = { name: '', category: '', requiredSkills: '', minWorkYears: 3, salaryRange: '', headcount: 1, requirements: '' }
+const emptyForm = { name: '', category: '', requiredSkills: '', minWorkYears: 3, salaryRange: '', headcount: 1, requirements: '', company: '', companySize: '', city: '', workMode: '' }
 const form = reactive({ ...emptyForm })
 
 const auth = useAuthStore()
@@ -148,7 +172,8 @@ function openEdit(row) {
   Object.assign(form, {
     name: row.name, category: row.category, requiredSkills: row.requiredSkills,
     minWorkYears: row.minWorkYears, salaryRange: row.salaryRange,
-    headcount: row.headcount, requirements: row.requirements
+    headcount: row.headcount, requirements: row.requirements, company: row.company || '',
+    companySize: row.companySize || '', city: row.city || '', workMode: row.workMode || ''
   })
   dialogVisible.value = true
 }

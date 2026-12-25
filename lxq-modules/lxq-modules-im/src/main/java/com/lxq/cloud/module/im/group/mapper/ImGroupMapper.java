@@ -85,6 +85,7 @@ public interface ImGroupMapper extends BaseMapper<ImGroup>
                         ELSE gm.send_time END AS last_message_time,
                    g.create_time,
                    m.pinned_at,
+                   m.notify_muted,
                    m.unread_count
               FROM im_group_member m
               JOIN im_group g ON g.id = m.group_id AND g.status = '0' AND g.del_flag = '0'
@@ -141,7 +142,7 @@ public interface ImGroupMapper extends BaseMapper<ImGroup>
     ImGroupConversationVO selectGroupConversation(@Param("userId") Long userId, @Param("groupId") Long groupId);
 
     @Select("""
-            SELECT g.id, m.unread_count, TRUE AS visible
+            SELECT g.id, m.unread_count, m.notify_muted, m.mention_unread, TRUE AS visible
               FROM im_group_member m
               JOIN im_group g ON g.id = m.group_id AND g.status = '0' AND g.del_flag = '0'
              WHERE m.user_id = #{userId}

@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.resume.entity.Candidate;
 import com.lxq.cloud.module.resume.entity.FlowInstance;
 import com.lxq.cloud.module.resume.entity.FlowNodeRecord;
-import com.lxq.cloud.module.resume.entity.Question;
 import com.lxq.cloud.module.resume.graph.FlowKeys;
 import com.lxq.cloud.module.resume.graph.FlowNodes;
 import com.lxq.cloud.module.resume.graph.NodeStatusDecorator;
@@ -44,6 +43,7 @@ public class FlowEngineService {
     private final QuestionRepository questionRepository;
     private final OfferInfoRepository offerInfoRepository;
     private final ResumeFileRepository resumeFileRepository;
+    private final ExamAnswerService examAnswerService;
     private final NodeStatusDecorator nodeStatusDecorator;
     private final SseService sseService;
     private final ObjectMapper objectMapper;
@@ -83,28 +83,12 @@ public class FlowEngineService {
      * @return 是否已自动恢复流程
      */
     public boolean submitAnswers(String flowId, List<Map<String, Object>> answers) {
-        for (Map<String, Object> item : answers) {
-            Long questionId = Long.valueOf(String.valueOf(item.get("questionId")));
-            Question question = questionRepository.findById(questionId)
-                    .orElseThrow(() -> new IllegalArgumentException("题目不存在: " + questionId));
-            if (!question.getFlowId().equals(flowId)) {
-                throw new IllegalArgumentException("题目不属于该流程: " + questionId);
-            }
-            question.setAnswer(String.valueOf(item.getOrDefault("answer", "")));
-            questionRepository.save(question);
+        if (!examAnswerService.submit(flowId, answers)) {
+            return false;
         }
-        List<Question> questions = questionRepository.findByFlowIdOrderByIdAsc(flowId);
-        boolean allAnswered = !questions.isEmpty() && questions.stream()
-                .allMatch(q -> q.getAnswer() != null && !q.getAnswer().isBlank());
-        FlowInstance instance = getFlow(flowId);
-        if (allAnswered && FlowInstance.STATUS_WAITING_HUMAN.equals(instance.getStatus())) {
-            instance.setStatus(FlowInstance.STATUS_RUNNING);
-            flowInstanceRepository.save(instance);
-            resumeAt(flowId, FlowNodes.HITL_NODE, Map.of(FlowKeys.HUMAN_CONFIRMED, true));
-            log.info("全部题目作答完成，自动恢复流程: flowId={}", flowId);
-            return true;
-        }
-        return false;
+        resumeAt(flowId, FlowNodes.HITL_NODE, Map.of(FlowKeys.HUMAN_CONFIRMED, true));
+        log.info("全部题目作答完成，自动恢复流程: flowId={}", flowId);
+        return true;
     }
 
     /**

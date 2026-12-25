@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.service;
 
+import com.lxq.cloud.module.im.event.ImConversationNotifyChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
 import com.lxq.cloud.module.im.event.ImVisibilityChangedEvent;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
@@ -21,6 +22,7 @@ import com.lxq.cloud.module.im.group.vo.ImGroupVO;
 import com.lxq.cloud.module.im.mapper.ImUserMapper;
 import com.lxq.cloud.module.im.service.ImMessageContentValidator;
 import com.lxq.cloud.module.im.service.ImOnlineService;
+import com.lxq.cloud.module.im.vo.ImConversationNotifyVO;
 import com.lxq.cloud.module.im.vo.ImConversationPinVO;
 import com.lxq.cloud.module.im.vo.ImUnreadCount;
 import com.lxq.cloud.module.im.vo.ImUserVO;
@@ -231,6 +233,20 @@ public class ImGroupService
                     new ImConversationPinVO(null, groupId, view.getPinnedAt())));
         }
         return view;
+    }
+
+    /** 本人对该群的免打扰偏好，不影响其他成员，也不是禁言。 */
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public ImGroupConversationVO setNotifyMuted(Long userId, Long groupId, boolean muted)
+    {
+        groupMapper.lockGroup(groupId);
+        requireActiveMember(groupId, userId);
+        if (memberMapper.setNotifyMuted(groupId, userId, muted) > 0)
+        {
+            eventPublisher.publishEvent(new ImConversationNotifyChangedEvent(userId,
+                    new ImConversationNotifyVO(null, groupId, muted)));
+        }
+        return loadGroupConversation(userId, groupId);
     }
 
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)

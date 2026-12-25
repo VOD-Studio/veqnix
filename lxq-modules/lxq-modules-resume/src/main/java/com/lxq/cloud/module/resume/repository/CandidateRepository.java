@@ -47,6 +47,19 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
             @Param("status") String status, @Param("grade") String grade, @Param("limit") int limit,
             @Param("offset") long offset);
 
+    /** 本人的投递记录，同一份简历多次投递各占一条。 */
+    @Query(value = """
+            SELECT f.flow_id AS flowId, f.candidate_id AS candidateId, c.target_position AS targetPosition,
+                   f.status AS status, f.current_node AS currentNode, f.final_grade AS finalGrade,
+                   f.created_at AS createdAt, f.updated_at AS updatedAt
+              FROM candidate c
+              JOIN flow_instance f ON f.candidate_id = c.id
+             WHERE c.owner_user_id = :ownerUserId OR UPPER(c.email) = UPPER(:email)
+             ORDER BY f.id DESC LIMIT :limit
+            """, nativeQuery = true)
+    List<MyFlowSummary> findMyFlows(@Param("ownerUserId") Long ownerUserId, @Param("email") String email,
+                                    @Param("limit") int limit);
+
     @Query(value = SUMMARY_COLUMNS + SUMMARY_FROM + "WHERE c.ip = :ip ORDER BY c.id DESC", nativeQuery = true)
     List<CandidateFlowSummary> findFlowSummariesByIp(@Param("ip") String ip);
 }

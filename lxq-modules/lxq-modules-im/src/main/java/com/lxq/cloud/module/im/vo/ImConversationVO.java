@@ -49,5 +49,8 @@ public class ImConversationVO
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime pinnedAt;
 
+    /** 本人是否开启免打扰；未读照常累计，只是不主动提醒。 */
+    private boolean notifyMuted;
+
     private Integer unreadCount;
 }

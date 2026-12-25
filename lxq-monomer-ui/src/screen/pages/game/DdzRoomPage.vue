@@ -8,7 +8,7 @@
       <div class="table-room__title ddz-room__head-info">
         <h1>斗地主</h1>
         <span v-if="room">
-          房间 {{ room.roomNo }} · {{ modeText }}<template v-if="room.multiplier"> · {{ room.multiplier }} 倍</template>
+          房间 {{ room.roomNo }} · {{ modeText }}<template v-if="room.match"> · {{ matchText(room.match) }}</template><template v-if="room.multiplier"> · {{ room.multiplier }} 倍</template>
         </span>
       </div>
       <GameRoomStatus v-if="room" :action="roundStatus" :connection="game.socketState" :seconds="null"
@@ -146,11 +146,11 @@
               <!-- 结算后留在牌桌：保留终局牌面（各家最后出牌/手牌），可确认再来一局或离开 -->
               <template v-else-if="isSettled">
                 <span class="ddz-room__wait-tip">
-                  {{ rematchSent ? `已确认，等待其他玩家（${rematchCount}/${seatedCount}）…` : `对局已结束 · 再来一局 ${rematchCount}/${seatedCount}` }}
+                  {{ rematchSent ? `已确认，等待其他玩家（${rematchCount}/${seatedCount}）…` : `对局已结束 · ${rematchText(room.match)} ${rematchCount}/${seatedCount}` }}
                 </span>
                 <button type="button" class="is-pass" @click="backHall">返回大厅</button>
                 <button type="button" class="is-play" :disabled="rematchSent || busy" @click="rematch">
-                  {{ rematchSent ? '等待其他玩家…' : '再来一局' }}
+                  {{ rematchSent ? '等待其他玩家…' : rematchText(room?.match) }}
                 </button>
               </template>
             </div>
@@ -215,7 +215,7 @@
                            @click="openProfileCard(seat.userId, $event)" />
                 <div>
                   <strong>{{ nameOf(seat.userId, seat.nickName || seat.userName) || `座位${seat.seatNo}` }}</strong>
-                  <small><em class="ddz-room__over-role" :class="seat.role === 1 ? 'is-landlord' : 'is-farmer'">{{ seat.role === 1 ? '地主' : '农民' }}</em> · <i>{{ scoreDeltaText(seat) }}</i></small>
+                  <small><em class="ddz-room__over-role" :class="seat.role === 1 ? 'is-landlord' : 'is-farmer'">{{ seat.role === 1 ? '地主' : '农民' }}</em> · <i>{{ scoreDeltaText(seat) }}</i><template v-if="room?.match"> · {{ totalText(room.match, seat.seatNo) }}</template></small>
                 </div>
               </div>
               <DdzCards :cards="seat.hand || []" size="mini" empty-text="已出完" />
@@ -225,7 +225,7 @@
             <button type="button" @click="backHall">返回大厅</button>
             <button type="button" title="回到牌桌查看上局最后的出牌，稍后再决定" @click="overVisible = false">待准备</button>
             <button type="button" class="is-primary" :disabled="rematchSent || busy" @click="rematch">
-              {{ rematchSent ? '等待其他玩家确认…' : '再来一局' }}
+              {{ rematchSent ? '等待其他玩家确认…' : rematchText(room?.match) }}
             </button>
           </div>
         </div>
@@ -238,6 +238,7 @@
 <script setup>
 import './match-stage.css'
 import { chatTime } from './chatTime'
+import { matchText, rematchText, totalText } from './matchRounds'
 import feedback from '@/utils/feedback'
 import { combo, completeRun, playError, targetFor } from './ddzPlay'
 import { useTurnAction } from './useTurnAction'
@@ -373,7 +374,8 @@ const myWin = computed(() => {
   const mine = over.value.seats?.find((seat) => seat.seatNo === mySeatNo.value)
   return mine?.isWinner === 1
 })
-const rematchSent = computed(() => mySeat.value?.rematch === 1)
+// 下一局已经开始时（例如断线期间）仍可点按钮进入
+const rematchSent = computed(() => mySeat.value?.rematch === 1 && !room.value?.match?.nextRoomId)
 /** 再来一局确认进度（结算后留在牌桌等待全员确认时展示） */
 const seatedCount = computed(() => (room.value?.seats || []).length)
 const rematchCount = computed(() => (room.value?.seats || []).filter((seat) => seat.rematch === 1).length)

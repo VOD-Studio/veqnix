@@ -101,6 +101,9 @@
                   <span v-if="item.pinnedAt" class="conversation-item__pin" role="img" aria-label="已置顶" title="已置顶">
                     <AppIcon name="pin" :size="13" />
                   </span>
+                  <span v-if="item.notifyMuted" class="conversation-item__muted" role="img" aria-label="已开启免打扰" title="已开启免打扰">
+                    <AppIcon name="bell-off" :size="13" />
+                  </span>
                   <time>{{ shortTime(item.lastMessageTime) }}</time>
                 </span>
               </span>
@@ -109,7 +112,7 @@
                 <span v-if="isFederatedDirectConversation(item)" class="conversation-item__direct">跨站私聊</span>
                 <em v-if="hasMention(item)" class="conversation-item__at-me">@我</em>
                 <small>{{ hasDraft(item) ? '草稿' : previewText(item) }}</small>
-                <b v-if="item.unreadCount" :aria-label="`${item.unreadCount} 条未读`">{{ badge(item.unreadCount) }}</b>
+                <b v-if="item.unreadCount" :class="{ 'is-muted': item.notifyMuted }" :aria-label="`${item.unreadCount} 条未读`">{{ badge(item.unreadCount) }}</b>
               </span>
             </span>
           </button>
@@ -192,6 +195,9 @@
                 @click="runMenuAction('pin-conversation')">
           <AppIcon name="pin" :size="16" /> {{ menuItem.pinnedAt ? '取消置顶' : '置顶会话' }}
         </button>
+        <button type="button" role="menuitem" tabindex="-1" @click="runMenuAction('mute-conversation')">
+          <AppIcon :name="menuItem.notifyMuted ? 'bell' : 'bell-off'" :size="16" /> {{ menuItem.notifyMuted ? '取消免打扰' : '消息免打扰' }}
+        </button>
         <QqInviteButton v-if="canInvite(menuItem)" :peer="menuItem" variant="menu" role="menuitem" tabindex="-1"
                         @start="closeMenu(true)" />
         <button type="button" role="menuitem" tabindex="-1" class="conversation-menu__danger" :disabled="deleting"
@@ -256,7 +262,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
-  'group-profile', 'retry-conversations', 'retry-group-contacts', 'pin-conversation', 'delete-conversation', 'favorites'])
+  'group-profile', 'retry-conversations', 'retry-group-contacts', 'pin-conversation', 'mute-conversation', 'delete-conversation', 'favorites'])
 const imAppearance = useImAppearanceStore()
 const im = useImStore()
 
@@ -601,6 +607,7 @@ defineExpose({ focusConversation })
 .conversation-item { min-width:0;flex:1; }
 .conversation-item__meta { display:flex;flex:0 0 auto;align-items:center;gap:6px; }
 .conversation-item__pin { display:inline-flex;color:var(--screen-color-accent); }
+.conversation-item__muted { display:inline-flex;color:var(--screen-text-secondary); }
 .contact-row { display:flex;align-items:center; }
 .contact-row .contact-item { flex:1;min-width:0; }
 .conversation-menu {
@@ -633,6 +640,7 @@ defineExpose({ focusConversation })
 /* 群聊"有人@我"未读提示：预览行前缀红字（微信式），进群已读即消 */
 .conversation-item__at-me { flex:0 0 auto;color:var(--screen-color-danger);font-size:11px;font-style:normal;font-weight:700; }
 .conversation-item__bottom b { min-width:18px;height:18px;flex:0 0 auto; }
+.conversation-item__bottom b.is-muted { color:var(--screen-text-secondary);background:var(--screen-bg-soft); }
 .contact-item > .app-icon { color:var(--screen-color-primary); }
 .chat-sidebar__loading,.chat-sidebar__empty { padding:28px 12px;color:var(--screen-text-secondary);font-size:12px;text-align:center; }
 .chat-sidebar__empty p { margin:0; }

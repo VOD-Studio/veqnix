@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.resume.controller;
 
+import com.lxq.cloud.module.resume.service.ExamAnswerService;
 import com.lxq.cloud.module.resume.service.FlowEngineService;
 import com.lxq.cloud.module.resume.service.SseService;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.Map;
 public class FlowController {
 
     private final FlowEngineService flowEngineService;
+    private final ExamAnswerService examAnswerService;
     private final SseService sseService;
 
     /** 流程完整快照（节点状态/评分/题目/Offer） */
@@ -39,12 +41,29 @@ public class FlowController {
     @PostMapping("/{flowId}/exam/answers")
     public Map<String, Object> submitAnswers(@PathVariable("flowId") String flowId,
                                              @RequestBody Map<String, List<Map<String, Object>>> body) {
+        List<Map<String, Object>> answers = requireAnswers(body);
+        boolean resumed = flowEngineService.submitAnswers(flowId, answers);
+        return Map.of("saved", answers.size(), "resumed", resumed);
+    }
+
+    /**
+     * 保存未交卷的作答，可只传改动过的题；下次打开从流程快照的 questions[].answer 取回
+     * body: {"answers": [{"questionId": 1, "answer": "..."}]}
+     */
+    @PutMapping("/{flowId}/exam/draft")
+    public Map<String, Object> saveDraft(@PathVariable("flowId") String flowId,
+                                         @RequestBody Map<String, List<Map<String, Object>>> body) {
+        List<Map<String, Object>> answers = requireAnswers(body);
+        examAnswerService.saveDraft(flowId, answers);
+        return Map.of("saved", answers.size());
+    }
+
+    private static List<Map<String, Object>> requireAnswers(Map<String, List<Map<String, Object>>> body) {
         List<Map<String, Object>> answers = body.get("answers");
         if (answers == null) {
             throw new IllegalArgumentException("answers 不能为空");
         }
-        boolean resumed = flowEngineService.submitAnswers(flowId, answers);
-        return Map.of("saved", answers.size(), "resumed", resumed);
+        return answers;
     }
 
     /**

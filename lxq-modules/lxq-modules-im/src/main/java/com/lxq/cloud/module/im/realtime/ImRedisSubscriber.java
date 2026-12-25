@@ -42,13 +42,17 @@ public class ImRedisSubscriber implements MessageListener
                     new String(redisMessage.getBody(), StandardCharsets.UTF_8), ImPushEvent.class);
             switch (event.getType())
             {
-                case "message", "group_message", "group_event", "visibility_changed", "unread_changed" ->
+                case "message", "group_message", "group_event", "visibility_changed", "unread_changed",
+                     "conversation_notify" ->
                         unreadSignals.changed(event.getTargetUserId());
             }
             switch (event.getType())
             {
                 case "unread_changed" -> { /* 仅唤醒未读订阅，不向网页发送额外帧。 */ }
                 case "message" -> dispatchMessage(event);
+                // 单聊消息的回应变化：纯投递，不走 dispatchMessage，避免误标送达
+                case "message_updated" -> sessionRegistry.sendToUser(
+                        event.getTargetUserId(), "message_updated", event.getMessage());
                 case "receipt" -> sessionRegistry.sendToUser(
                         event.getTargetUserId(), "receipt", event.getReceipt());
                 case "presence" -> sessionRegistry.broadcast("presence", event.getPresence());
@@ -74,6 +78,8 @@ public class ImRedisSubscriber implements MessageListener
                         event.getTargetUserId(), "visibility_changed", event.getVisibility());
                 case "conversation_pin" -> sessionRegistry.sendToUser(
                         event.getTargetUserId(), "conversation_pin", event.getConversationPin());
+                case "conversation_notify" -> sessionRegistry.sendToUser(
+                        event.getTargetUserId(), "conversation_notify", event.getConversationNotify());
                 // 群协作（任务确认/提醒、投票进度/截止）：纯投递在线设备，离线由详情接口兜底
                 case "collab_event" -> sessionRegistry.sendToUser(
                         event.getTargetUserId(), "collab_event", event.getCollabEvent());

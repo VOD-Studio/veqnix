@@ -40,6 +40,8 @@ public class ForumPostVO implements Serializable
 
     private Integer commentCount;
 
+    private Integer likeCount;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

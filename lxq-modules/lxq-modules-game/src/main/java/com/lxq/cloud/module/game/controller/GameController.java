@@ -69,12 +69,13 @@ public class GameController
     }
 
     @GetMapping("/gomoku/stats/leaderboard")
-    @Operation(summary = "五子棋战绩排行榜（可按胜率、胜场或总场次排序）")
+    @Operation(summary = "五子棋战绩排行榜（可按胜率、胜场或总场次排序；period=week 只看本周）")
     public R<List<DdzLeaderboardItemVO>> gomokuLeaderboard(
             @RequestParam(defaultValue = "winRate") String sortBy,
-            @RequestParam(defaultValue = "10") int limit)
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "all") String period)
     {
-        return R.ok(statService.leaderboard(GOMOKU_TYPE_CODE, sortBy, limit));
+        return R.ok(statService.leaderboard(GOMOKU_TYPE_CODE, sortBy, limit, period));
     }
 
     @GetMapping("/quick-messages/{gameType}")
