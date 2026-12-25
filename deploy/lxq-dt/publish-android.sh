@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在部署主机上把云门户 Android 正式包发布到 data/downloads，供 .github/workflows/android.yml 经 SSH 调用。
+# 在部署主机上把云门户 Android 正式包发布到 data/downloads，供 .github/workflows/ci-cd.yml 经 SSH 调用。
 # 与 scripts/publish-android.ps1 的 Publish 语义一致：排它锁、前置校验、.history/pending.json、
 # 不可变版本包、历史记录、稳定直链、latest.json；所有写入都是同目录临时文件 + 原子重命名。
 # 本脚本只做文件层校验（摘要、记录、历史）；证书、包名和版本由 CI 在上传前用 apksigner/aapt2 核过。

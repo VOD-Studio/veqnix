@@ -116,31 +116,32 @@
           </button>
         </div>
       </div>
-
-      <div v-if="emojiOpen" class="vx-compose-emojis">
-        <button v-for="e in emojis" :key="e" type="button" class="vx-emoji-chip vx-tap" @click="insertAtCursor(e)">{{ e }}</button>
-      </div>
     </div>
 
     <!-- 底部悬浮工具条 -->
     <div class="vx-compose-dock">
-      <VxGlass kind="thick" :radius="28" class="vx-compose-toolbar">
-        <button type="button" class="vx-tool-item vx-tap" :disabled="submitting" @click="imageInputRef?.click()">
-          <VxIcon name="image" :size="20" />
-          <span>图片</span>
-        </button>
-        <button type="button" class="vx-tool-item vx-tap" :disabled="submitting" @click="videoInputRef?.click()">
-          <VxIcon name="video" :size="20" />
-          <span>视频</span>
-        </button>
-        <button type="button" class="vx-tool-item vx-tap" @click="emojiOpen = !emojiOpen">
-          <VxIcon name="smile" :size="20" />
-          <span>表情</span>
-        </button>
-        <button type="button" class="vx-tool-item vx-tap" @click="insertAtCursor('@')">
-          <VxIcon name="at-sign" :size="20" />
-          <span>提到</span>
-        </button>
+      <div v-if="emojiOpen" class="vx-compose-emojis">
+        <button v-for="e in emojis" :key="e" type="button" class="vx-emoji-chip vx-tap" @click="insertAtCursor(e)">{{ e }}</button>
+      </div>
+      <VxGlass kind="thick" :radius="26" class="vx-compose-toolbar">
+        <div class="vx-compose-toolbar-inner">
+          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': imageCount > 0 }" :disabled="submitting" @click="imageInputRef?.click()">
+            <VxIcon name="image" :size="19" class="vx-tool-ic" />
+            <span>图片{{ imageCount ? ` ${imageCount}` : '' }}</span>
+          </button>
+          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': videoCount > 0 }" :disabled="submitting" @click="videoInputRef?.click()">
+            <VxIcon name="video" :size="19" class="vx-tool-ic" />
+            <span>视频{{ videoCount ? ` ${videoCount}` : '' }}</span>
+          </button>
+          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': emojiOpen }" :aria-expanded="emojiOpen" @click="emojiOpen = !emojiOpen">
+            <VxIcon name="smile" :size="19" class="vx-tool-ic" />
+            <span>表情</span>
+          </button>
+          <button type="button" class="vx-tool-item vx-tap" @click="insertAtCursor('@')">
+            <VxIcon name="at-sign" :size="19" class="vx-tool-ic" />
+            <span>提到</span>
+          </button>
+        </div>
       </VxGlass>
     </div>
 
@@ -203,6 +204,8 @@ const media = useStagedMedia({
 })
 
 const hasBodyOrMedia = computed(() => Boolean(content.value.trim() || media.staged.value.length))
+const imageCount = computed(() => media.staged.value.filter((m) => m.kind === 'image').length)
+const videoCount = computed(() => media.staged.value.filter((m) => m.kind === 'video').length)
 const canSubmit = computed(() => Boolean(!editLoadError.value && title.value.trim() && hasBodyOrMedia.value))
 
 const isDirty = computed(() => {
@@ -396,6 +399,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
+  caret-color: var(--on);
 }
 
 .vx-char-count {
@@ -414,6 +418,7 @@ onBeforeUnmount(() => {
   font-size: 16px;
   line-height: 27px;
   color: var(--ink);
+  caret-color: var(--on);
   resize: none;
   margin-bottom: 8px;
 }
@@ -554,42 +559,105 @@ onBeforeUnmount(() => {
 .vx-compose-emojis {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  margin-top: 14px;
-  padding: 12px;
-  border-radius: 22px;
-  background: var(--card);
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 24px;
+  background: var(--gthick);
+  box-shadow: var(--gsh), inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+  backdrop-filter: blur(16px) saturate(1.7);
 }
 
 .vx-emoji-chip {
   height: 44px;
+  border-radius: 14px;
   font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .16s ease, transform .16s ease;
+}
+
+.vx-emoji-chip:active {
+  background: var(--fill);
 }
 
 .vx-compose-dock {
   position: fixed;
   left: 16px;
   right: 16px;
+  max-width: 528px;
+  margin: 0 auto;
   bottom: calc(var(--vx-safe-bottom) + 12px);
   z-index: 40;
 }
 
 .vx-compose-toolbar {
-  height: 56px;
-  padding: 0 12px;
+  width: 100%;
+  height: 54px;
+}
+
+.vx-compose-toolbar-inner {
+  width: 100%;
+  height: 100%;
+  padding: 5px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
+  gap: 4px;
 }
 
 .vx-tool-item {
+  width: 100%;
   height: 44px;
+  padding: 0 6px;
+  border-radius: 21px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1;
   font-weight: 500;
+  white-space: nowrap;
+  transition: background .18s ease, color .18s ease, transform .16s ease;
+}
+
+.vx-tool-item .vx-tool-ic {
+  flex: none;
+  color: var(--on);
+}
+
+.vx-tool-item:active {
+  background: var(--fill);
+}
+
+.vx-tool-item.is-active {
+  background: var(--btn);
+  color: var(--btnT);
+}
+
+.vx-tool-item.is-active .vx-tool-ic {
+  color: var(--btnT);
+}
+
+.vx-tool-item:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+@media (max-width: 359px) {
+  .vx-compose-dock {
+    left: 10px;
+    right: 10px;
+  }
+
+  .vx-tool-item {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12.5px;
+  }
 }
 </style>

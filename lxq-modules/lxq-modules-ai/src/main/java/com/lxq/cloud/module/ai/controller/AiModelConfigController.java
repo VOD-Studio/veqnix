@@ -75,7 +75,7 @@ public class AiModelConfigController extends BaseController
     }
 
     @RequiresPermissions("ai:model:add")
-    @Log(title = "AI-模型配置", businessType = BusinessType.INSERT)
+    @Log(title = "AI-模型配置", businessType = BusinessType.INSERT, isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping
     public R add(@RequestBody AiModelConfig entity)
     {
@@ -84,7 +84,7 @@ public class AiModelConfigController extends BaseController
     }
 
     @RequiresPermissions("ai:model:edit")
-    @Log(title = "AI-模型配置", businessType = BusinessType.UPDATE)
+    @Log(title = "AI-模型配置", businessType = BusinessType.UPDATE, isSaveRequestData = false, isSaveResponseData = false)
     @PutMapping
     public R edit(@RequestBody AiModelConfig entity)
     {
@@ -123,7 +123,7 @@ public class AiModelConfigController extends BaseController
 
     /** 测试连接：按表单（或已有配置）真实调用一次，返回耗时与回复 */
     @RequiresPermissions("ai:model:test")
-    @Log(title = "AI-模型配置-测试连接", businessType = BusinessType.OTHER)
+    @Log(title = "AI-模型配置-测试连接", businessType = BusinessType.OTHER, isSaveRequestData = false, isSaveResponseData = false)
     @PostMapping("/test")
     public R test(@RequestBody AiModelConfig entity)
     {

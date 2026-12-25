@@ -1580,3 +1580,156 @@ test('veqnix APP 首页顺序、狼人杀专属牌桌与已在房直进、圆形
 
   assert.deepEqual(errors, [])
 })
+
+test('veqnix APP 发帖底部工具栏不换行、游戏页底部排行榜默认加载总榜并支持切换重试、聊天底栏克制统一', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.2'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  const boardRequests = []
+  let failMahjongAllOnce = false
+  await context.route('**/screen-api/api/game/**/stats/leaderboard**', (route) => {
+    const url = new URL(route.request().url())
+    const period = url.searchParams.get('period') || 'all'
+    const match = url.pathname.match(/\/api\/game\/([^/]+)\/stats\/leaderboard/)
+    const game = match ? match[1] : 'unknown'
+    boardRequests.push({ game, period })
+    if (game === 'mahjong' && period === 'all' && failMahjongAllOnce) {
+      failMahjongAllOnce = false
+      return route.fulfill({ json: { code: 500, msg: '模拟排行榜短暂超时' } })
+    }
+    if (period === 'week') {
+      return route.fulfill({ json: { code: 200, data: [] } })
+    }
+    return route.fulfill({
+      json: {
+        code: 200,
+        data: [
+          { userId: 101, nickName: '林澈', winGames: 14, totalGames: 20, winRate: 0.7 },
+          { userId: 102, userName: 'chenxi', winGames: 9, totalGames: 15, winRate: 60 }
+        ]
+      }
+    })
+  })
+
+  const group = { groupId: 18, groupName: '项目群', memberCount: 3, myRole: 3, unreadCount: 0, lastMessageId: 900, lastMessageTime: '2026-12-25 11:55:00.000' }
+  const msg = { msgId: 900, groupId: 18, senderId: 602, msgType: 1, status: 1, content: '晚上吃点啥', mentionList: [], sendTime: '2026-12-25 11:56:00.000' }
+  await context.route('**/api/im/groups/conversations**', (r) => r.fulfill({ json: { code: 200, data: [group] } }))
+  await context.route('**/api/im/groups/18/messages**', (r) => r.fulfill({ json: { code: 200, data: { records: [msg], pageNum: 1, hasMore: false } } }))
+  await context.route('**/api/im/groups/18/read', (r) => r.fulfill({ json: { code: 200, data: {} } }))
+  await context.routeWebSocket('**/ws/chat', (socket) => {
+    socket.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
+  })
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 手机发帖页：底部工具栏四项水平排布且文字绝不竖排折行
+  await page.goto(run.baseUrl + '/forum?compose=1', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-compose-toolbar-inner').waitFor({ timeout: 15000 })
+  const toolbarMetrics = await page.evaluate(() => {
+    const bar = document.querySelector('.vx-compose-toolbar')?.getBoundingClientRect()
+    const btns = [...document.querySelectorAll('.vx-compose-toolbar-inner .vx-tool-item')]
+    return {
+      barWidth: bar ? Math.round(bar.width) : 0,
+      viewportWidth: window.innerWidth,
+      count: btns.length,
+      items: btns.map((b) => {
+        const r = b.getBoundingClientRect()
+        const label = b.querySelector('span')
+        const lr = label?.getBoundingClientRect()
+        return {
+          text: label?.textContent?.trim() || '',
+          top: Math.round(r.top),
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+          labelHeight: lr ? Math.round(lr.height) : 0
+        }
+      })
+    }
+  })
+  assert.equal(toolbarMetrics.count, 4, '发帖工具栏应包含 4 枚工具按钮')
+  assert.ok(toolbarMetrics.barWidth >= toolbarMetrics.viewportWidth - 40, `工具栏应铺满视口宽度: ${JSON.stringify(toolbarMetrics)}`)
+  const firstTop = toolbarMetrics.items[0].top
+  for (const item of toolbarMetrics.items) {
+    assert.ok(Math.abs(item.top - firstTop) <= 2, `按钮应在同一直线排布: ${JSON.stringify(toolbarMetrics.items)}`)
+    assert.ok(item.width >= 64, `按钮宽度应充足避免挤压: ${JSON.stringify(item)}`)
+    assert.ok(item.labelHeight <= 24, `按钮文字不得竖排折行: ${JSON.stringify(item)}`)
+  }
+  await maybeShot(page, '97-compose-toolbar-light')
+  await page.locator('.vx-compose-toolbar-inner .vx-tool-item', { hasText: '表情' }).click()
+  await page.locator('.vx-compose-emojis').waitFor({ timeout: 5000 })
+  await maybeShot(page, '97b-compose-emojis-light')
+
+  // 2. 游戏页底部排行榜：默认加载总榜，显示 nickName 与 userName 回退，切换本周后可一键回切总榜，失败可点重试
+  await page.goto(run.baseUrl + '/game', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-games-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-lb-row').first().waitFor({ timeout: 15000 })
+  assert.equal(boardRequests[0]?.period, 'all', `默认应拉取总榜 (all)，实际: ${JSON.stringify(boardRequests)}`)
+  const boardText = await page.locator('.vx-lb-section').innerText()
+  assert.ok(boardText.includes('林澈'), `排行榜应显示首名玩家: ${boardText}`)
+  assert.ok(boardText.includes('chenxi'), `缺少 nickName 时应回退显示 userName: ${boardText}`)
+  assert.ok(boardText.includes('70%') && boardText.includes('60%'), `胜率百分比格式应正确: ${boardText}`)
+  await page.locator('.vx-lb-section').scrollIntoViewIfNeeded()
+  await maybeShot(page, '98-games-leaderboard')
+
+  await page.locator('.vx-lb-period button', { hasText: '本周' }).click()
+  await page.locator('.vx-lb-empty').waitFor({ timeout: 10000 })
+  await page.locator('.vx-lb-empty button', { hasText: '查看总榜' }).click()
+  await page.locator('.vx-lb-row').first().waitFor({ timeout: 10000 })
+
+  failMahjongAllOnce = true
+  await page.locator('.vx-lb-chips button', { hasText: '斗地主' }).click()
+  await page.locator('.vx-lb-row').first().waitFor({ timeout: 10000 })
+  await page.locator('.vx-lb-chips button', { hasText: '红中麻将' }).click()
+  await page.locator('.vx-lb-empty button', { hasText: '重新加载' }).waitFor({ timeout: 10000 })
+  await page.locator('.vx-lb-empty button', { hasText: '重新加载' }).click()
+  await page.locator('.vx-lb-row').first().waitFor({ timeout: 10000 })
+
+  // 3. APP 聊天底部输入条：+ 按钮与发送胶囊不再高亮刺眼，与语音/表情按钮体量统一
+  await page.goto(run.baseUrl + '/chat', { waitUntil: 'domcontentloaded' })
+  const groupRow = page.locator('.chat-sidebar').getByText('项目群').last()
+  await groupRow.waitFor({ timeout: 15000 })
+  await groupRow.click()
+  await page.locator('.chat-window__input-box').waitFor({ timeout: 15000 })
+  const composerBefore = await page.evaluate(() => {
+    const more = document.querySelector('.chat-window__more')
+    const voice = document.querySelector('.chat-window__voice-toggle')
+    const emoji = document.querySelector('.chat-window__emoji-btn')
+    const csMore = more ? getComputedStyle(more) : null
+    const csVoice = voice ? getComputedStyle(voice) : null
+    return {
+      moreShadow: csMore?.boxShadow || '',
+      moreWidth: more ? Math.round(more.getBoundingClientRect().width) : 0,
+      voiceWidth: voice ? Math.round(voice.getBoundingClientRect().width) : 0,
+      emojiWidth: emoji ? Math.round(emoji.getBoundingClientRect().width) : 0,
+      moreBg: csMore?.backgroundColor || '',
+      voiceColor: csVoice?.color || ''
+    }
+  })
+  assert.equal(composerBefore.moreShadow, 'none', `聊天 + 按钮不应再带刺眼色晕阴影: ${JSON.stringify(composerBefore)}`)
+  assert.ok(Math.abs(composerBefore.moreWidth - composerBefore.voiceWidth) <= 2, `按钮尺寸应统一: ${JSON.stringify(composerBefore)}`)
+  await maybeShot(page, '99a-chat-composer-idle')
+
+  const chatInput = page.locator('.chat-window__input-box textarea').first()
+  await chatInput.fill('风格统一测试')
+  await page.locator('.chat-window__send span').waitFor({ timeout: 5000 })
+  const sendStyle = await page.evaluate(() => {
+    const el = document.querySelector('.chat-window__send span')
+    const cs = el ? getComputedStyle(el) : null
+    return { shadow: cs?.boxShadow || '', bg: cs?.backgroundColor || '', color: cs?.color || '' }
+  })
+  assert.equal(sendStyle.shadow, 'none', `发送按钮不应再带高饱和悬浮阴影: ${JSON.stringify(sendStyle)}`)
+  await maybeShot(page, '99b-chat-composer-typing')
+
+  assert.deepEqual(errors, [])
+})

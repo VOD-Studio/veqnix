@@ -9,6 +9,7 @@ import net.i2p.crypto.eddsa.spec.EdDSAPrivateKeySpec;
 import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import com.lxq.common.core.config.ExternalApiConfigProvider;
 import com.lxq.common.core.config.SiteIntegrationConfigProvider;
 import com.lxq.common.core.config.SiteIntegrationKeys;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
@@ -35,6 +36,9 @@ public class JWTUtil {
     @Autowired(required = false)
     private SiteIntegrationConfigProvider integrationConfig;
 
+    @Autowired(required = false)
+    private ExternalApiConfigProvider apiConfig;
+
     @Value("${weather.hf.private-key:}")
     private String privateKeyPem;
 
@@ -45,21 +49,33 @@ public class JWTUtil {
     private String sub;
 
     public String getJwt() throws Exception {
-        String effectiveKey = integrationConfig == null
-                ? privateKeyPem
-                : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_PRIVATE_KEY, privateKeyPem);
-        String effectiveKid = integrationConfig == null
-                ? kid
-                : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_KID, kid);
-        String effectiveSub = integrationConfig == null
-                ? sub
-                : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_SUB, sub);
+        ExternalApiConfigProvider.ApiSpec modelSpec = apiConfig == null
+                ? null
+                : apiConfig.byBuiltinCode(ExternalApiConfigProvider.BUILTIN_QWEATHER).orElse(null);
+        if (modelSpec != null && !modelSpec.enabled()) {
+            throw new IllegalStateException("和风天气服务已在「门户管理 → 模型配置」中停用");
+        }
+        String effectiveKey = firstNonBlank(
+                modelSpec == null ? "" : modelSpec.apiKey(),
+                integrationConfig == null ? "" : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_PRIVATE_KEY, ""),
+                privateKeyPem);
+        String effectiveKid = firstNonBlank(
+                modelSpec == null ? "" : modelSpec.extraValue("kid", ""),
+                integrationConfig == null ? "" : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_KID, ""),
+                kid);
+        String effectiveSub = firstNonBlank(
+                modelSpec == null ? "" : modelSpec.extraValue("sub", ""),
+                integrationConfig == null ? "" : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_SUB, ""),
+                sub);
+        return buildJwt(effectiveKey, effectiveKid, effectiveSub);
+    }
 
+    public String buildJwt(String effectiveKey, String effectiveKid, String effectiveSub) throws Exception {
         if (effectiveKey == null || effectiveKey.isBlank()
                 || effectiveKid == null || effectiveKid.isBlank()
                 || effectiveSub == null || effectiveSub.isBlank()) {
             throw new IllegalStateException(
-                    "和风天气凭据未配置，请在「系统管理 → 站点与集成配置」或环境变量设置 WEATHER_HF_PRIVATE_KEY、WEATHER_HF_KID 和 WEATHER_HF_SUB");
+                    "和风天气凭据未配置，请在「门户管理 → 模型配置」中配置和风天气凭据或设置环境变量");
         }
         String cleanKid = effectiveKid.trim();
         String cleanSub = effectiveSub.trim();
@@ -118,8 +134,16 @@ public class JWTUtil {
         String signatureString = Base64.getUrlEncoder().encodeToString(signature);
 
         // Print the final JWT
-        String jwt = data + "." + signatureString;
-        return jwt;
+        return data + "." + signatureString;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return "";
     }
 
 }

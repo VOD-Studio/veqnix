@@ -4,7 +4,7 @@
       <div>
         <h1>站点与集成配置</h1>
         <p class="subtitle">
-          集中管理公开站点信息、SMTP 邮件、和风天气与群机器人外部服务。优先级：<strong>后台已保存值 &gt; 环境变量兜底</strong>，保存后热生效无需重启。
+          集中管理公开站点信息、SMTP 邮件与 AI / 外部服务功能开关。所有 API 密钥、端点与模型标识已统一收口至「<strong>门户管理 → 模型配置</strong>」维护，保存后热生效无需重启。
         </p>
       </div>
       <div class="head-actions">
@@ -21,7 +21,7 @@
       show-icon
       :closable="false"
       title="未检测到服务端环境变量 APP_CONFIG_ENCRYPTION_KEY（至少 16 位字符）"
-      description="当前可以正常保存非敏感配置（如站点名称、SMTP 地址、模型名称），但无法在后台保存密码、授权码、私钥或 API Key。请先在部署环境注入 APP_CONFIG_ENCRYPTION_KEY 后重启服务。"
+      description="当前可以正常保存非敏感配置（如站点名称、SMTP 地址、功能开关），但无法在后台保存 SMTP 授权码等密文项。请先在部署环境注入 APP_CONFIG_ENCRYPTION_KEY 后重启服务。"
     />
 
     <el-skeleton v-if="!loaded && loading" animated :rows="8" />
@@ -224,80 +224,53 @@
         </div>
       </el-tab-pane>
 
-      <!-- 3. 和风天气 -->
-      <el-tab-pane label="和风天气" name="weather">
+      <!-- 3. 功能开关（原和风天气与群机器人 API 设置统一迁至模型配置，此处仅保留各能力是否开启） -->
+      <el-tab-pane label="功能开关" name="features">
         <div class="two-col">
           <section class="panel">
-            <div class="panel-head">
-              <h2>和风天气 EdDSA (JWT) 凭据</h2>
-              <span>用于每日天气订阅邮件与群机器人实时天气查询，支持保存后立即生效。</span>
+            <div class="panel-head panel-head-row">
+              <div>
+                <h2>AI 与外部扩展功能开关</h2>
+                <span>按需开启或关闭各项能力；关闭后立即对群机器人、聊天语音转写与天气订阅生效。API 密钥与端点请在「模型配置」中管理。</span>
+              </div>
+              <el-button type="primary" plain @click="goModelConfig">前往模型配置</el-button>
             </div>
-            <el-form label-position="top" class="setting-form">
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>专属 API Host</span>
-                    <el-tag size="small" :type="sourceTagType('weather', 'weather.hf.host')">{{ sourceLabel('weather', 'weather.hf.host') }}</el-tag>
-                  </span>
-                </template>
-                <el-input v-model="forms.weather['weather.hf.host']" placeholder="https://xxxx.re.qweatherapi.com" clearable />
-                <p class="hint">仅允许公网 HTTPS 域名，服务端自动校验防内网 SSRF。</p>
-              </el-form-item>
 
-              <div class="field-grid">
-                <el-form-item>
-                  <template #label>
-                    <span class="label-row">
-                      <span>凭据 ID（Kid）</span>
-                      <el-tag size="small" :type="sourceTagType('weather', 'weather.hf.kid')">{{ sourceLabel('weather', 'weather.hf.kid') }}</el-tag>
-                    </span>
-                  </template>
-                  <el-input v-model="forms.weather['weather.hf.kid']" placeholder="和风天气控制台 Key ID" clearable />
-                </el-form-item>
-
-                <el-form-item>
-                  <template #label>
-                    <span class="label-row">
-                      <span>项目/账号标识（Sub）</span>
-                      <el-tag size="small" :type="sourceTagType('weather', 'weather.hf.sub')">{{ sourceLabel('weather', 'weather.hf.sub') }}</el-tag>
-                    </span>
-                  </template>
-                  <el-input v-model="forms.weather['weather.hf.sub']" placeholder="和风天气控制台 Project/Account ID" clearable />
-                </el-form-item>
-              </div>
-
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>Ed25519 私钥 PEM（密文存储）</span>
-                    <el-tag size="small" :type="sourceTagType('weather', 'weather.hf.private_key')">{{ sourceLabel('weather', 'weather.hf.private_key') }}</el-tag>
-                  </span>
-                </template>
-                <el-input
-                  v-model="forms.weather['weather.hf.private_key']"
-                  type="textarea"
-                  :rows="4"
-                  class="mono-input"
-                  :disabled="clearSet.has('weather.hf.private_key')"
-                  :placeholder="secretPlaceholder('weather', 'weather.hf.private_key', '粘贴完整 PKCS#8 PEM 私钥（-----BEGIN PRIVATE KEY----- ...）')"
-                />
-                <div v-if="hasDbOverride('weather', 'weather.hf.private_key')" class="secret-footer">
-                  <el-button text type="danger" @click="toggleClear('weather.hf.private_key')">
-                    {{ clearSet.has('weather.hf.private_key') ? '取消清除私钥' : '清除已存私钥' }}
-                  </el-button>
+            <div class="feature-grid">
+              <div
+                v-for="item in FEATURE_ITEMS"
+                :key="item.key"
+                class="feature-card"
+                :class="{ 'is-off': forms.features[item.key] !== 'true' }"
+              >
+                <div class="feature-card-top">
+                  <div class="feature-card-title">
+                    <strong>{{ item.title }}</strong>
+                    <el-tag size="small" :type="item.ready ? 'success' : 'info'" effect="light">
+                      {{ item.statusText }}
+                    </el-tag>
+                  </div>
+                  <el-switch
+                    v-model="forms.features[item.key]"
+                    active-value="true"
+                    inactive-value="false"
+                    :aria-label="item.title"
+                  />
                 </div>
-              </el-form-item>
-
-              <div v-hasPermi="['system:integration:edit']" class="form-footer">
-                <el-button type="primary" :loading="savingGroup === 'weather'" @click="handleSave('weather')">保存天气配置</el-button>
+                <p class="feature-card-desc">{{ item.desc }}</p>
               </div>
-            </el-form>
+            </div>
+
+            <div v-hasPermi="['system:integration:edit']" class="form-footer feature-footer">
+              <el-button type="primary" :loading="savingGroup === 'features'" @click="handleSave('features')">保存功能开关</el-button>
+              <el-button text type="primary" @click="goModelConfig">配置 API 密钥与模型 →</el-button>
+            </div>
           </section>
 
           <section v-hasPermi="['system:integration:test']" class="panel side-panel">
             <div class="panel-head">
-              <h2>测试天气查询</h2>
-              <span>使用当前生效的私钥与 Host 查询实况天气。</span>
+              <h2>快捷验收：天气查询</h2>
+              <span>验证当前在「模型配置」中维护的和风天气凭据与开关状态。</span>
             </div>
             <el-form label-position="top">
               <el-form-item label="省份">
@@ -320,159 +293,31 @@
           </section>
         </div>
       </el-tab-pane>
-
-      <!-- 4. 群机器人能力 -->
-      <el-tab-pane label="群机器人能力" name="group_bot">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>联网搜索与多模态媒体服务</h2>
-            <span>主对话/视觉/向量模型请在「AI助手 → 模型配置」中维护；此处配置群机器人联网搜索与音视频/生图扩展。</span>
-          </div>
-          <el-form label-position="top" class="setting-form">
-            <div class="field-grid">
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>Tavily 联网搜索 Key（密文）</span>
-                    <el-tag size="small" :type="sourceTagType('group_bot', 'group_bot.search_key')">{{ sourceLabel('group_bot', 'group_bot.search_key') }}</el-tag>
-                  </span>
-                </template>
-                <div class="secret-row">
-                  <el-input
-                    v-model="forms.group_bot['group_bot.search_key']"
-                    type="password"
-                    show-password
-                    autocomplete="new-password"
-                    :disabled="clearSet.has('group_bot.search_key')"
-                    :placeholder="secretPlaceholder('group_bot', 'group_bot.search_key', 'tvly-...')"
-                  />
-                  <el-button
-                    v-if="hasDbOverride('group_bot', 'group_bot.search_key')"
-                    text
-                    type="danger"
-                    @click="toggleClear('group_bot.search_key')"
-                  >
-                    {{ clearSet.has('group_bot.search_key') ? '取消清除' : '清除' }}
-                  </el-button>
-                </div>
-              </el-form-item>
-
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>DeepSeek Search 兜底 Key（密文）</span>
-                    <el-tag size="small" :type="sourceTagType('group_bot', 'group_bot.deepseek_search_key')">{{ sourceLabel('group_bot', 'group_bot.deepseek_search_key') }}</el-tag>
-                  </span>
-                </template>
-                <div class="secret-row">
-                  <el-input
-                    v-model="forms.group_bot['group_bot.deepseek_search_key']"
-                    type="password"
-                    show-password
-                    autocomplete="new-password"
-                    :disabled="clearSet.has('group_bot.deepseek_search_key')"
-                    :placeholder="secretPlaceholder('group_bot', 'group_bot.deepseek_search_key', 'Tavily 额度耗尽时自动回退')"
-                  />
-                  <el-button
-                    v-if="hasDbOverride('group_bot', 'group_bot.deepseek_search_key')"
-                    text
-                    type="danger"
-                    @click="toggleClear('group_bot.deepseek_search_key')"
-                  >
-                    {{ clearSet.has('group_bot.deepseek_search_key') ? '取消清除' : '清除' }}
-                  </el-button>
-                </div>
-              </el-form-item>
-
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>多模态媒体服务地址（OpenAI 兼容）</span>
-                    <el-tag size="small" :type="sourceTagType('group_bot', 'group_bot.media_base')">{{ sourceLabel('group_bot', 'group_bot.media_base') }}</el-tag>
-                  </span>
-                </template>
-                <el-input v-model="forms.group_bot['group_bot.media_base']" placeholder="https://api.example.com/v1" clearable />
-              </el-form-item>
-
-              <el-form-item>
-                <template #label>
-                  <span class="label-row">
-                    <span>多模态媒体 API Key（密文）</span>
-                    <el-tag size="small" :type="sourceTagType('group_bot', 'group_bot.media_key')">{{ sourceLabel('group_bot', 'group_bot.media_key') }}</el-tag>
-                  </span>
-                </template>
-                <div class="secret-row">
-                  <el-input
-                    v-model="forms.group_bot['group_bot.media_key']"
-                    type="password"
-                    show-password
-                    autocomplete="new-password"
-                    :disabled="clearSet.has('group_bot.media_key')"
-                    :placeholder="secretPlaceholder('group_bot', 'group_bot.media_key', '输入媒体服务 API Key')"
-                  />
-                  <el-button
-                    v-if="hasDbOverride('group_bot', 'group_bot.media_key')"
-                    text
-                    type="danger"
-                    @click="toggleClear('group_bot.media_key')"
-                  >
-                    {{ clearSet.has('group_bot.media_key') ? '取消清除' : '清除' }}
-                  </el-button>
-                </div>
-              </el-form-item>
-
-              <el-form-item label="生图模型（IMAGE_MODEL）">
-                <el-input v-model="forms.group_bot['group_bot.image_model']" placeholder="可选" clearable />
-              </el-form-item>
-
-              <el-form-item label="生视频模型（VIDEO_MODEL）">
-                <el-input v-model="forms.group_bot['group_bot.video_model']" placeholder="可选" clearable />
-              </el-form-item>
-
-              <el-form-item label="语音合成模型（VOICE_MODEL）">
-                <el-input v-model="forms.group_bot['group_bot.voice_model']" placeholder="可选" clearable />
-              </el-form-item>
-
-              <el-form-item label="语音合成音色（VOICE）">
-                <el-input v-model="forms.group_bot['group_bot.voice']" placeholder="默认 alloy" clearable />
-              </el-form-item>
-
-              <el-form-item label="语音转文字模型（TRANSCRIBE_MODEL）">
-                <el-input v-model="forms.group_bot['group_bot.transcribe_model']" placeholder="同时用于聊天语音转文字" clearable />
-              </el-form-item>
-
-              <el-form-item label="视频理解模型（VISION_MODEL）">
-                <el-input v-model="forms.group_bot['group_bot.vision_model']" placeholder="可选" clearable />
-              </el-form-item>
-            </div>
-
-            <div v-hasPermi="['system:integration:edit']" class="form-footer">
-              <el-button type="primary" :loading="savingGroup === 'group_bot'" @click="handleSave('group_bot')">保存群机器人配置</el-button>
-            </div>
-          </el-form>
-        </section>
-      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup name="SystemIntegration">
+import { useRouter } from 'vue-router'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
+  getIntegrationCapabilities,
   getIntegrationConfig,
   saveIntegrationGroup,
   testIntegrationMail,
   testIntegrationWeather
 } from '@/api/system/integration'
 
+const router = useRouter()
 const activeTab = ref('site')
 const loading = ref(false)
 const loaded = ref(false)
 const encryptionConfigured = ref(false)
 const savingGroup = ref('')
-const meta = reactive({ site: {}, mail: {}, weather: {}, group_bot: {} })
-const forms = reactive({ site: {}, mail: {}, weather: {}, group_bot: {} })
+const meta = reactive({ site: {}, mail: {}, features: {} })
+const forms = reactive({ site: {}, mail: {}, features: {} })
+const capabilities = ref({ searchProviders: [], weatherReady: false, mediaActive: {} })
 const clearSet = ref(new Set())
 
 const mailTestTo = ref('')
@@ -483,10 +328,67 @@ const weatherTest = reactive({ province: '北京', city: '北京' })
 const testingWeather = ref(false)
 const weatherTestResult = ref(null)
 
+const FEATURE_ITEMS = computed(() => {
+  const cap = capabilities.value || {}
+  const searchList = cap.searchProviders || []
+  const media = cap.mediaActive || {}
+  return [
+    {
+      key: 'feature.web_search.enabled',
+      title: '联网搜索与实时新闻',
+      desc: '控制群机器人是否允许通过 Tavily / DeepSeek Search 检索网页信息与实时新闻。',
+      ready: searchList.length > 0,
+      statusText: searchList.length ? `已就绪 · ${searchList.join(' / ')}` : '未配置密钥'
+    },
+    {
+      key: 'feature.weather.enabled',
+      title: '和风天气查询与预报',
+      desc: '控制每日天气邮件推送、订阅城市明早天气预览以及群机器人实时天气查询。',
+      ready: Boolean(cap.weatherReady),
+      statusText: cap.weatherReady ? '已就绪 · 和风天气' : '未配置凭据'
+    },
+    {
+      key: 'feature.image_gen.enabled',
+      title: 'AI 生成图片',
+      desc: '控制群机器人是否允许响应群成员请求调用生图模型生成图片。',
+      ready: Boolean(media.image),
+      statusText: media.image ? `已就绪 · ${media.image}` : '未配置模型'
+    },
+    {
+      key: 'feature.video_gen.enabled',
+      title: 'AI 生成视频',
+      desc: '控制群机器人是否允许调用生视频模型生成短视频并发送到群聊。',
+      ready: Boolean(media.video),
+      statusText: media.video ? `已就绪 · ${media.video}` : '未配置模型'
+    },
+    {
+      key: 'feature.voice_tts.enabled',
+      title: '语音合成（TTS）',
+      desc: '控制群机器人是否允许将文字合成为语音消息发送到群聊。',
+      ready: Boolean(media.voice),
+      statusText: media.voice ? `已就绪 · ${media.voice}` : '未配置模型'
+    },
+    {
+      key: 'feature.voice_transcribe.enabled',
+      title: '语音转文字（STT）',
+      desc: '控制单聊/群聊语音消息转文字以及群机器人音频附件识别能力。',
+      ready: Boolean(media.transcribe),
+      statusText: media.transcribe ? `已就绪 · ${media.transcribe}` : '未配置模型'
+    },
+    {
+      key: 'feature.video_vision.enabled',
+      title: '视频内容理解',
+      desc: '控制群机器人是否允许分析群内发送的视频附件画面与声音。',
+      ready: Boolean(media.video_vision),
+      statusText: media.video_vision ? `已就绪 · ${media.video_vision}` : '未配置模型'
+    }
+  ]
+})
+
 function applyView(data) {
   encryptionConfigured.value = Boolean(data?.encryptionConfigured)
   const groups = data?.groups || {}
-  for (const group of ['site', 'mail', 'weather', 'group_bot']) {
+  for (const group of ['site', 'mail', 'features']) {
     const entries = groups[group] || {}
     meta[group] = entries
     const nextForm = {}
@@ -502,11 +404,20 @@ function applyView(data) {
 async function loadConfig() {
   loading.value = true
   try {
-    const res = await getIntegrationConfig()
-    applyView(res.data)
+    const [cfgRes, capRes] = await Promise.all([
+      getIntegrationConfig(),
+      getIntegrationCapabilities().catch(() => ({ data: {} }))
+    ])
+    applyView(cfgRes.data)
+    capabilities.value = capRes?.data || {}
   } finally {
     loading.value = false
   }
+}
+
+function goModelConfig() {
+  const matched = router.getRoutes().find((r) => r.path?.endsWith('/ai/model') || r.name === 'AiModel')
+  router.push(matched ? matched.path : '/admin/forum/ai/model')
 }
 
 function fieldMeta(group, key) {
@@ -656,6 +567,13 @@ onMounted(loadConfig)
   padding-bottom: 12px;
   border-bottom: 1px solid var(--admin-divider);
 }
+.panel-head-row {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .panel-head h2 {
   margin: 0;
   font-size: 16px;
@@ -669,6 +587,50 @@ onMounted(loadConfig)
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 20px;
 }
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.feature-card {
+  border: 1px solid var(--admin-divider);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--admin-bg, transparent);
+  transition: border-color .18s ease, opacity .18s ease;
+}
+.feature-card.is-off {
+  opacity: .72;
+}
+.feature-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.feature-card-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.feature-card-title strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.feature-card-desc {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--admin-muted);
+  line-height: 1.55;
+}
+.feature-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .label-row {
   display: inline-flex;
   align-items: center;
@@ -679,13 +641,6 @@ onMounted(loadConfig)
   width: 100%;
   gap: 8px;
   align-items: center;
-}
-.secret-footer {
-  margin-top: 4px;
-}
-.mono-input :deep(textarea) {
-  font-family: var(--admin-mono);
-  font-size: 12.5px;
 }
 .hint {
   margin: 4px 0 0;
@@ -699,7 +654,7 @@ onMounted(loadConfig)
   text-underline-offset: 2px;
 }
 .form-footer {
-  margin-top: 12px;
+  margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--admin-divider);
 }
@@ -712,7 +667,8 @@ onMounted(loadConfig)
   }
 }
 @media (max-width: 720px) {
-  .field-grid {
+  .field-grid,
+  .feature-grid {
     grid-template-columns: 1fr;
   }
 }

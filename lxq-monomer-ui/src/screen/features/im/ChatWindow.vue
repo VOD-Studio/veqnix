@@ -383,11 +383,11 @@
                 <button v-if="phoneComposer && !isArchived" class="chat-window__quick chat-window__emoji-btn" ref="emojiToggle" type="button" data-emoji-toggle :disabled="!chatEnabled"
                         :aria-label="showKeyboardToggle ? '切换到键盘' : '选择表情'"
                         :aria-expanded="emojiVisible" @click="showKeyboardToggle ? returnToKeyboard() : openEmoji()">
-                  <AppIcon :name="showKeyboardToggle ? 'keyboard' : 'smile'" :size="inApp ? 23 : 27" :stroke-width="1.65" />
+                  <AppIcon :name="showKeyboardToggle ? 'keyboard' : 'smile'" :size="inApp ? 21 : 27" :stroke-width="inApp ? 1.75 : 1.65" />
                 </button>
                 <button v-if="phoneComposer && !isArchived && !hasContent" ref="toolsToggle" type="button" class="chat-window__quick chat-window__more"
                         aria-label="更多聊天功能" :aria-expanded="toolsOpen" :disabled="!chatEnabled" @click="toggleTools">
-                  <AppIcon :name="inApp ? 'plus' : 'plus-circle'" :size="inApp ? 21 : 27" :stroke-width="inApp ? 2.1 : 1.65" />
+                  <AppIcon :name="inApp ? 'plus' : 'plus-circle'" :size="inApp ? 20 : 27" :stroke-width="inApp ? 1.8 : 1.65" />
                 </button>
                 <button v-else-if="!phoneComposer || !isArchived" type="button" class="chat-window__send" :disabled="!canSend" aria-label="发送消息" @mousedown.prevent @click="submit">
                   <AppIcon v-if="!phoneComposer" name="send" :size="18" />

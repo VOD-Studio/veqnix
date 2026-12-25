@@ -1,12 +1,22 @@
 package com.lxq.cloud.module.game.service;
 
 import com.lxq.cloud.module.game.mapper.GameUserStatMapper;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.SqlSource;
+import org.apache.ibatis.scripting.xmltags.XMLLanguageDriver;
+import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -39,6 +49,35 @@ class GameUserStatServiceTest
         verify(mapper).selectLeaderboard(eq("ddz"), argThat(this::isThisMonday), eq(1), eq("winRate"), eq(10));
         service.leaderboard("ddz", "winRate", 10, "all");
         verify(mapper).selectLeaderboard(eq("ddz"), isNull(), eq(1), eq("winRate"), eq(10));
+    }
+
+    @Test
+    void leaderboardDynamicSqlBuildsValidQueriesForAllAndWeekPeriods() throws Exception
+    {
+        Method method = GameUserStatMapper.class.getMethod(
+                "selectLeaderboard", String.class, LocalDate.class, int.class, String.class, int.class);
+        String script = String.join("\n", method.getAnnotation(Select.class).value());
+        SqlSource sqlSource = new XMLLanguageDriver().createSqlSource(new Configuration(), script, Map.class);
+
+        Map<String, Object> allParams = new HashMap<>();
+        allParams.put("gameType", "mahjong");
+        allParams.put("weekStart", null);
+        allParams.put("minGames", 1);
+        allParams.put("sortBy", "winRate");
+        allParams.put("limit", 10);
+        BoundSql allSql = sqlSource.getBoundSql(allParams);
+        String normalizedAllSql = allSql.getSql().replaceAll("\\s+", " ");
+        assertTrue(normalizedAllSql.contains("FROM game_user_stat s"), normalizedAllSql);
+        assertFalse(normalizedAllSql.contains("week_start"), normalizedAllSql);
+
+        Map<String, Object> weekParams = new HashMap<>(allParams);
+        weekParams.put("weekStart", LocalDate.of(2026, 12, 21));
+        weekParams.put("sortBy", "winGames");
+        BoundSql weekSql = sqlSource.getBoundSql(weekParams);
+        String normalizedWeekSql = weekSql.getSql().replaceAll("\\s+", " ");
+        assertTrue(normalizedWeekSql.contains("FROM game_user_stat_week s"), normalizedWeekSql);
+        assertTrue(normalizedWeekSql.contains("s.week_start = ?"), normalizedWeekSql);
+        assertTrue(normalizedWeekSql.contains("ORDER BY s.win_games DESC"), normalizedWeekSql);
     }
 
     private boolean isThisMonday(LocalDate date)

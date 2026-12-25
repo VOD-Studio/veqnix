@@ -156,10 +156,26 @@
       </div>
     </section>
 
-    <!-- 排行榜（按所选游戏 + 三种排序 + 我的战绩 + 战绩入口跟随所选游戏） -->
-    <section>
+    <!-- 排行榜（按所选游戏 + 总榜/本周 + 三种排序 + 我的战绩 + 战绩入口跟随所选游戏） -->
+    <section class="vx-lb-section">
       <div class="vx-sec-head">
-        <h2>排行榜</h2>
+        <div class="vx-lb-head-left">
+          <h2>排行榜</h2>
+          <div class="vx-lb-period" role="tablist" aria-label="排行榜统计周期">
+            <button
+              v-for="p in RANK_PERIODS"
+              :key="p.value"
+              type="button"
+              role="tab"
+              class="vx-lb-period-btn"
+              :aria-selected="lbPeriod === p.value"
+              :class="{ 'is-active': lbPeriod === p.value }"
+              @click="lbPeriod = p.value"
+            >
+              {{ p.label }}
+            </button>
+          </div>
+        </div>
         <button type="button" class="vx-history-link" @click="router.push(`/game/${lbGame}/history`)">
           {{ activeLbGameName }}战绩 <VxIcon name="chevron-right" :size="16" />
         </button>
@@ -193,10 +209,23 @@
       </div>
 
       <div class="vx-group-card vx-lb-card">
-        <div v-if="lbLoading" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+        <div v-if="!auth.isLoggedIn" class="vx-lb-empty">
+          <p class="vx-caption" style="margin: 0 0 10px;">登录后查看战绩排行榜</p>
+          <button type="button" class="vx-btn-soft sm" @click="router.push({ name: 'UserLogin', query: { redirect: '/game' } })">去登录</button>
+        </div>
+        <div v-else-if="lbLoading" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
           <div v-for="i in 3" :key="i" class="vx-skel" style="height: 44px;"></div>
         </div>
-        <div v-else-if="!leaderboard.length" class="vx-lb-empty vx-caption">还没有上榜战绩，开一局占个头名</div>
+        <div v-else-if="lbError" class="vx-lb-empty">
+          <p class="vx-caption" style="margin: 0 0 10px;">{{ lbError }}</p>
+          <button type="button" class="vx-btn-soft sm" @click="loadLeaderboard">重新加载</button>
+        </div>
+        <div v-else-if="!leaderboard.length" class="vx-lb-empty">
+          <p class="vx-caption" style="margin: 0;">
+            {{ lbPeriod === 'week' ? '本周还没有上榜战绩，可切换到总榜查看' : '还没有上榜战绩，开一局占个头名' }}
+          </p>
+          <button v-if="lbPeriod === 'week'" type="button" class="vx-btn-soft sm" style="margin-top: 10px;" @click="lbPeriod = 'all'">查看总榜</button>
+        </div>
         <div v-else class="vx-lb-list">
           <div v-for="(row, idx) in leaderboard.slice(0, 10)" :key="row.userId || idx" class="vx-lb-row">
             <span class="vx-lb-rank" :class="{ 'is-top': idx < 3 }">{{ idx + 1 }}</span>
@@ -306,6 +335,11 @@ const RANK_SORTS = [
   { value: 'totalGames', label: '勤局榜' }
 ]
 
+const RANK_PERIODS = [
+  { value: 'all', label: '总榜' },
+  { value: 'week', label: '本周' }
+]
+
 const enabledSet = ref(new Set(CATALOG.map((g) => g.code)))
 const activeRooms = ref([])
 const openRooms = ref([])
@@ -314,7 +348,9 @@ const joiningHero = ref(false)
 
 const lbGame = ref('mahjong')
 const lbSort = ref('winRate')
+const lbPeriod = ref('all')
 const lbLoading = ref(false)
+const lbError = ref('')
 const leaderboard = ref([])
 let lbSeq = 0
 
@@ -348,7 +384,7 @@ function hostNameOf(room) {
 }
 
 function displayName(row) {
-  const base = row?.nickName || row?.username || '玩家'
+  const base = row?.nickName || row?.userName || row?.username || '玩家'
   return row?.userId ? remarks.displayNameOf(row.userId, base) : base
 }
 
@@ -409,7 +445,8 @@ const heroCta = computed(() => {
 
 function formatRate(v) {
   const n = Number(v || 0)
-  return `${n > 1 ? Math.round(n) : Math.round(n * 100)}%`
+  const pct = n > 1 ? n : n * 100
+  return `${Math.round(pct * 10) / 10}%`
 }
 
 function formatRankVal(row) {
@@ -496,23 +533,37 @@ async function submitJoinByNo() {
 }
 
 async function loadLeaderboard() {
-  if (!auth.isLoggedIn) { leaderboard.value = []; return }
+  if (!auth.isLoggedIn) {
+    leaderboard.value = []
+    lbError.value = ''
+    lbLoading.value = false
+    return
+  }
   const seq = ++lbSeq
   lbLoading.value = true
+  lbError.value = ''
   try {
-    const res = await fetchGameLeaderboardPeriod(lbGame.value, { sortBy: lbSort.value, period: 'week', limit: 10 })
+    const res = await fetchGameLeaderboardPeriod(lbGame.value, {
+      sortBy: lbSort.value,
+      period: lbPeriod.value,
+      limit: 10
+    })
     if (seq !== lbSeq) return
-    leaderboard.value = Array.isArray(res) ? res : []
-  } catch {
+    leaderboard.value = Array.isArray(res) ? res : (Array.isArray(res?.records) ? res.records : [])
+  } catch (err) {
     if (seq !== lbSeq) return
     leaderboard.value = []
+    lbError.value = err?.message || '排行榜加载失败，请重试'
   } finally {
     if (seq === lbSeq) lbLoading.value = false
   }
 }
 
-onMounted(async () => {
+async function loadGameOverview() {
   if (!auth.isLoggedIn) return
+  // 排行榜独立并发拉取，不再阻塞在 10 个大厅/战绩请求之后
+  loadLeaderboard()
+
   // 活跃房（当前用户已在内的房间）按游戏独立异步加载，避免单个慢接口阻塞等人的房间展示
   const activeFetchers = [
     ['mahjong', '红中麻将', 'tile', (r) => r.maxPlayers || 4, fetchMahjongActiveRooms],
@@ -564,10 +615,19 @@ onMounted(async () => {
     ...(wf || []).map((r) => ({ ...r, game: 'werewolf', gameName: '狼人杀', icon: 'wolf', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9 })),
     ...(nms || []).map((r) => ({ ...r, game: 'nms', gameName: '牛马杀', icon: 'ox', maxPlayers: r.playerMode || r.maxPlayers || 4 }))
   ]
-  loadLeaderboard()
+}
+
+onMounted(loadGameOverview)
+
+watch(() => auth.isLoggedIn, (loggedIn) => {
+  if (loggedIn) loadGameOverview()
+  else {
+    leaderboard.value = []
+    lbError.value = ''
+  }
 })
 
-watch([lbGame, lbSort], loadLeaderboard)
+watch([lbGame, lbSort, lbPeriod], loadLeaderboard)
 </script>
 
 <style scoped>
@@ -899,6 +959,36 @@ watch([lbGame, lbSort], loadLeaderboard)
 .vx-or-copy {
   flex: 1;
   min-width: 0;
+}
+
+.vx-lb-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vx-lb-period {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 14px;
+  background: var(--fill);
+  gap: 2px;
+}
+
+.vx-lb-period-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  transition: background .18s ease, color .18s ease;
+}
+
+.vx-lb-period-btn.is-active {
+  background: var(--card);
+  color: var(--on);
+  box-shadow: 0 1px 4px rgba(var(--sh), .10);
 }
 
 .vx-lb-chips {

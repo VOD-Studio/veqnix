@@ -8,6 +8,14 @@ export function getIntegrationConfig() {
   })
 }
 
+/** 获取「模型配置」中外部 API / 多模态能力的当前就绪摘要（供功能开关页展示状态） */
+export function getIntegrationCapabilities() {
+  return request({
+    url: '/system/integration/capabilities',
+    method: 'get'
+  })
+}
+
 /** 按分组保存站点与外部集成配置 */
 export function saveIntegrationGroup(groupCode, data) {
   return request({

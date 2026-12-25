@@ -266,18 +266,19 @@
       </VxGlass>
     </footer>
 
-    <!-- 底部液态玻璃输入栏（SPEC §6.4：左 48px tint 圆钮 + 右 48px 玻璃胶囊） -->
+    <!-- 底部液态玻璃输入栏（统一克制玻璃风格） -->
     <footer v-else class="vx-cr-composer" @click.stop>
       <VxGlass
         tag="button"
         type="button"
-        kind="tint"
+        :kind="attachOpen ? 'thick' : 'regular'"
         class="vx-plus-btn vx-tap"
-        :radius="24"
+        :class="{ 'is-open': attachOpen }"
+        :radius="23"
         :aria-label="attachOpen ? '收起附件' : '打开附件'"
         @click="toggleAttach"
       >
-        <VxIcon :name="attachOpen ? 'x' : 'plus'" :size="22" :style="{ color: 'var(--solidT)' }" />
+        <VxIcon :name="attachOpen ? 'x' : 'plus'" :size="20" />
       </VxGlass>
 
       <VxGlass class="vx-input-pill" :radius="24">
@@ -1568,14 +1569,19 @@ onBeforeUnmount(() => {
 
 .vx-plus-btn {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
+  color: var(--ink);
+}
+
+.vx-plus-btn.is-open {
+  color: var(--on);
 }
 
 .vx-input-pill {
   flex: 1;
   min-width: 0;
-  height: 48px;
+  height: 46px;
 }
 
 .vx-input-inner {
@@ -1613,11 +1619,12 @@ onBeforeUnmount(() => {
 
 .vx-send-pill {
   flex: none;
-  height: 34px;
+  height: 36px;
   padding: 0 14px;
-  border-radius: 17px;
-  background: var(--solid);
-  color: var(--solidT);
+  border-radius: 18px;
+  background: var(--btn);
+  color: var(--btnT);
+  border: 1px solid color-mix(in srgb, var(--on) 15%, transparent);
   font-size: 14px;
   font-weight: 600;
 }

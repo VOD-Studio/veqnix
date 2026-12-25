@@ -2,6 +2,7 @@ package com.lxq.monomer.web;
 
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
+import com.lxq.cloud.module.ai.service.AiModelConfigService;
 import com.lxq.cloud.module.email.utils.MailUtils;
 import com.lxq.cloud.module.email.utils.WeatherUtil;
 import com.lxq.common.core.exception.ServiceException;
@@ -9,6 +10,7 @@ import com.lxq.common.core.web.domain.AjaxResult;
 import com.lxq.common.log.annotation.Log;
 import com.lxq.common.log.enums.BusinessType;
 import com.lxq.common.security.annotation.RequiresPermissions;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,10 +23,10 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 后台「站点与集成配置」连通性测试端点（邮件发送测试 / 和风天气查询测试）。
+ * 后台「站点与集成配置」连通性测试与能力就绪度端点。
  */
 @RestController
-@RequestMapping("/system/integration/test")
+@RequestMapping("/system/integration")
 public class SiteIntegrationTestController
 {
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]{1,64}@[^\\s@]{1,190}\\.[^\\s@]{2,32}$");
@@ -32,11 +34,15 @@ public class SiteIntegrationTestController
 
     private final MailUtils mailUtils;
     private final WeatherUtil weatherUtil;
+    private final AiModelConfigService aiModelConfigService;
 
-    public SiteIntegrationTestController(MailUtils mailUtils, WeatherUtil weatherUtil)
+    public SiteIntegrationTestController(MailUtils mailUtils,
+                                         WeatherUtil weatherUtil,
+                                         AiModelConfigService aiModelConfigService)
     {
         this.mailUtils = mailUtils;
         this.weatherUtil = weatherUtil;
+        this.aiModelConfigService = aiModelConfigService;
     }
 
     public record MailTestRequest(String to)
@@ -47,9 +53,18 @@ public class SiteIntegrationTestController
     {
     }
 
+    /** 汇总「模型配置」中各项外部 API / 多模态能力的当前就绪状态，供「站点与集成配置 → 功能开关」展示。 */
+    @RequiresPermissions("system:integration:query")
+    @GetMapping("/capabilities")
+    public AjaxResult capabilities()
+    {
+        Map<String, Object> current = aiModelConfigService.current();
+        return AjaxResult.success(current.getOrDefault("extensions", Map.of()));
+    }
+
     @RequiresPermissions("system:integration:test")
     @Log(title = "站点与集成配置测试", businessType = BusinessType.OTHER, isSaveRequestData = false)
-    @PostMapping("/mail")
+    @PostMapping("/test/mail")
     public AjaxResult testMail(@RequestBody(required = false) MailTestRequest request)
     {
         String to = request == null || request.to() == null ? "" : request.to().trim();
@@ -77,7 +92,7 @@ public class SiteIntegrationTestController
 
     @RequiresPermissions("system:integration:test")
     @Log(title = "站点与集成配置测试", businessType = BusinessType.OTHER, isSaveRequestData = false)
-    @PostMapping("/weather")
+    @PostMapping("/test/weather")
     public AjaxResult testWeather(@RequestBody(required = false) WeatherTestRequest request)
     {
         String province = request == null || request.province() == null || request.province().isBlank()

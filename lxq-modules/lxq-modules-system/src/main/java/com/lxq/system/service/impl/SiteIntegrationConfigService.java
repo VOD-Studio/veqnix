@@ -45,13 +45,21 @@ public class SiteIntegrationConfigService implements SiteIntegrationConfigProvid
             SiteIntegrationKeys.GROUP_SITE,
             SiteIntegrationKeys.GROUP_MAIL,
             SiteIntegrationKeys.GROUP_WEATHER,
-            SiteIntegrationKeys.GROUP_GROUP_BOT
+            SiteIntegrationKeys.GROUP_GROUP_BOT,
+            SiteIntegrationKeys.GROUP_FEATURES
     );
     private static final Set<String> BOOLEAN_KEYS = Set.of(
             SiteIntegrationKeys.MAIL_SMTP_SSL,
             SiteIntegrationKeys.MAIL_SMTP_AUTH,
             SiteIntegrationKeys.MAIL_DEBUG_ENABLED,
-            SiteIntegrationKeys.MAIL_HR_ENABLED
+            SiteIntegrationKeys.MAIL_HR_ENABLED,
+            SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED,
+            SiteIntegrationKeys.FEATURE_WEATHER_ENABLED,
+            SiteIntegrationKeys.FEATURE_IMAGE_GEN_ENABLED,
+            SiteIntegrationKeys.FEATURE_VIDEO_GEN_ENABLED,
+            SiteIntegrationKeys.FEATURE_VOICE_TTS_ENABLED,
+            SiteIntegrationKeys.FEATURE_VOICE_TRANSCRIBE_ENABLED,
+            SiteIntegrationKeys.FEATURE_VIDEO_VISION_ENABLED
     );
     private static final Set<String> STRICT_HTTPS_EXTERNAL_KEYS = Set.of(
             SiteIntegrationKeys.WEATHER_HF_HOST,
@@ -163,7 +171,8 @@ public class SiteIntegrationConfigService implements SiteIntegrationConfigProvid
                 SiteIntegrationKeys.GROUP_SITE,
                 SiteIntegrationKeys.GROUP_MAIL,
                 SiteIntegrationKeys.GROUP_WEATHER,
-                SiteIntegrationKeys.GROUP_GROUP_BOT))
+                SiteIntegrationKeys.GROUP_GROUP_BOT,
+                SiteIntegrationKeys.GROUP_FEATURES))
         {
             groups.put(group, new LinkedHashMap<>());
         }

@@ -75,9 +75,9 @@ Stage 仅写本机临时目录 yunmenhu-stage，保留历史并拒绝重复编�
 
 ### 3.1 在 CI 中构建并发布
 
-[android.yml](../.github/workflows/android.yml) 独立于网站流水线。改动 `lxq-android/` 或 `release/android.json` 时，自动核对发布记录、运行单元测试和 lint，并构建测试版 APK（`android-debug` 制品，保留 7 天）。测试站点由仓库变量 `ANDROID_TEST_ORIGIN` 指定，留空时安装后只显示未配置提示。测试版每次使用不同的调试签名，覆盖安装前需先卸载旧的测试版。
+[ci-cd.yml](../.github/workflows/ci-cd.yml) 为统一全栈与 Android 流水线。改动 `lxq-android/` 或 `release/android.json` 时，自动核对发布记录、运行单元测试和 lint，并构建测试版 APK（`android-debug` 制品，保留 7 天）。测试站点由仓库变量 `ANDROID_TEST_ORIGIN` 指定，留空时安装后只显示未配置提示。测试版每次使用不同的调试签名，覆盖安装前需先卸载旧的测试版。
 
-正式签名包需手动触发：Actions → Android → Run workflow，选择 `main` 并勾选 `signed`；要同时上线再勾选 `publish`。首次使用前由密钥所有者在仓库 Settings → Environments 新建 `android-release`，可设置 Required reviewers，只允许 `main` 分支，再填写：
+正式签名与发布支持手动触发（Actions → CI / CD → Run workflow，在 `scenario` 中选择 `app-signed-only`、`app-release`、`app-hotfix`、`full-all`、`backend-and-app` 或 `frontend-and-app`），也可在推送至 `main` 的提交信息中附带 `[deploy:app]`、`[deploy:app-hotfix]`、`[deploy:all]` 等指令触发。首次使用前由密钥所有者在仓库 Settings → Environments 新建 `android-release`，可设置 Required reviewers，只允许 `main` 分支，再填写：
 
 | 类型 | 名称 | 内容 |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ adb shell am start -W -a android.intent.action.VIEW -d https://example.com/downl
 
 验收时不指定包名强制打开，观察系统解析结果。专用空回跳仅应唤起客户端并提示事务失效。下载页、网站首页、服务商回调保持浏览器打开。补测禁用关联、真实授权与取消，参照 [Android App Links 验证](https://developer.android.com/training/app-links/verify-applinks)。从第二台设备复核登录、两条 WS 的实时通信和重连、两条 SSE 的逐段输出、静态附件、私有附件权限、Kizuna 和扫码下载。核对服务器上的 `nginx -t`，确认下载 200/206、404、类型、长度、文件名、缓存、摘要和签名。缓存层不得改写 APK 或向登录页重定向。
 
-**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。流水线的 `publish` 作业就是独立的手工触发任务：凭据由 `android-release` 环境和仓库 Secrets 注入，在服务器上按同一顺序执行并归档指纹、摘要、版本和验证结果；网站流水线（ci-cd.yml）不会发布 APK。签名与发布见 [3.1](#31-在-ci-中构建并发布)。
+**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。统一流水线的 `android-publish` 作业仅在显式选择 `app-release` / `full-all` / `backend-and-app` / `frontend-and-app` 或携带对应提交指令时执行：凭据由 `android-release` 环境和仓库 Secrets 注入，在服务器上按同一顺序执行并归档指纹、摘要、版本和验证结果；普通的网站或热更新场景（`frontend-only` / `backend-only` / `backend-and-frontend` / `app-hotfix`）不会触碰 APK 发布。签名与发布见 [3.1](#31-在-ci-中构建并发布)。
 
 **恢复**　备份整个下载目录及隐藏的 .history，包含历史编号、证书和发布事务。中断后使用原文件恢复。若已分发的问题包需撤回，先暂停并清理边缘缓存，再恢复可用的历史版本。暂停移走当前版本、稳定文件和清单，已被浏览器缓存的副本无法远程删除。仅直接 Restore 不会撤下仍然公开的旧版本文件。回退后仍要求高于历史最高编号，已安装高版本的设备应发布更高 versionCode 的修复包。禁止指导用户卸载以绕过签名或降级保护。
 
