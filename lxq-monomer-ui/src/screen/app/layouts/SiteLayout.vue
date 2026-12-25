@@ -1,13 +1,13 @@
 <template>
   <div class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'is-keyboard': keyboard }" data-quiet-motion>
     <a href="#portal-main" class="site-layout__skip" @click.prevent="skipToContent">跳到主要内容</a>
-    <SiteHeader :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" />
+    <SiteHeader :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
     <main id="portal-main" ref="main" class="site-layout__main" tabindex="-1"
           :data-app-tab-direction="route.meta.appTabDirection" :data-app-tab-fallback="route.meta.appTabFallback">
       <router-view />
     </main>
     <SiteFooter v-if="!hideFooter" />
-    <SiteMusicPlayer v-if="musicConfig || sharedPlaybackRequested" :config="musicConfig"
+    <SiteMusicPlayer v-if="!appManaged && (musicConfig || sharedPlaybackRequested)" :config="musicConfig"
                      :suppressed="authPage || workspacePage || keyboard" @expanded="playerExpanded = $event" />
     <ProfileCardHost v-if="profileRequested" />
     <NotificationConflict v-if="alerts.showConflict" />
@@ -109,19 +109,21 @@ onBeforeMount(() => {
 })
 onMounted(async () => {
   cleanupShell = mountPortalShell({ skipReady: props.appManaged, preserveMeta: props.appManaged })
-  if (!props.appManaged) loadPublicSiteConfig()
-  try {
-    const config = await fetchMusicConfig()
-    if (!disposed && config?.enabled) musicConfig.value = config
-  } catch (error) {
-    console.error('[Music] 播放器配置加载失败', error)
+  if (!props.appManaged) {
+    loadPublicSiteConfig()
+    try {
+      const config = await fetchMusicConfig()
+      if (!disposed && config?.enabled) musicConfig.value = config
+    } catch (error) {
+      console.error('[Music] 播放器配置加载失败', error)
+    }
   }
 })
 onBeforeUnmount(() => {
   disposed = true
   cleanupShell?.()
-  // 播放核心是单例，离开门户时也要取消尚未返回的分享歌曲请求。
-  if (musicConfig.value || sharedPlaybackRequested.value) pauseSharedPlayback()
+  // 播放核心是单例，仅在独立旧布局离开门户时停止；App 托管态由 AppSiteLayout 统一管理音乐生命周期。
+  if (!props.appManaged && (musicConfig.value || sharedPlaybackRequested.value)) pauseSharedPlayback()
   profile.visible = false
   profile.trigger = null
   document.documentElement.classList.remove('portal-shell')

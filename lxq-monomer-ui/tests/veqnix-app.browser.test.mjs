@@ -128,15 +128,16 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   await assertClean('now')
   await maybeShot(page, '01-now-light')
 
-  // 2. 切换其余 4 个主标签：消息（交还旧 IM 工作区）/ 论坛 / 游戏 / 我的
+  // 2. 切换其余 4 个主标签：消息（交还旧 IM 工作区）/ 论坛 / 游戏 / 我的（全程共享同一枚悬浮小岛底栏）
   await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '消息' }).click()
   await page.locator('.im-workspace[data-mode="full"]').waitFor({ timeout: 15000 })
-  assert.equal(await page.locator('.site-header__dock a').count(), 5, '旧布局消息页应保留 5 个底部入口')
+  assert.equal(await page.locator('.vx-tabbar-wrap .vx-tab-btn').count(), 5, '消息页应共享 5 枚统一液态玻璃底栏')
+  assert.equal(await page.locator('.site-header__dock').count(), 0, '消息页不应渲染旧版底栏')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, '横向溢出: 消息')
   await maybeShot(page, '02-inbox-light')
 
-  // 从旧布局底栏切回新壳层论坛/游戏/我的
-  await page.locator('.site-header__dock a[href="/forum"]').click()
+  // 从统一底栏切回新壳层论坛/游戏/我的
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '论坛' }).click()
   await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
   await assertClean('论坛')
   await maybeShot(page, '03-forum-light')
@@ -281,7 +282,7 @@ test('veqnix APP 进入群聊后清除未读并上报已读，离开后重新累
   await waitReads(2)
 
   await page.locator('.chat-window__back').click()
-  await page.locator('.site-header__dock a[href="/"]').click()
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '此刻' }).click()
   await page.locator('.vx-tabbar-wrap').waitFor()
   assert.equal(await page.locator('.vx-tab-badge').count(), 0)
   chatSocket.send(JSON.stringify({ type: 'group_message', data: message(902, '离开后收到') }))
@@ -1197,6 +1198,233 @@ test('veqnix APP 机会刊/订阅/云音乐修复与筛选流程、简历原生�
   assert.ok(saves.includes('saveBegin') && saves.includes('saveChunk') && saves.includes('saveEnd'), `简历下载应走原生文件保存, got: ${saves}`)
   await page.goto(run.baseUrl + '/assistant', { waitUntil: 'domcontentloaded' })
   await page.locator('.site-layout .assistant-page').first().waitFor({ timeout: 15000 })
+
+  assert.deepEqual(errors, [])
+})
+
+test('veqnix APP 视觉与交互回归：铃铛可见、音乐可收起隐藏、论坛/聊天底栏不互换、聊天室液态玻璃、相册滑动多选', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'no-preference',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const msg = JSON.parse(raw)
+        const reply = { id: msg.id, type: msg.type, ok: true }
+        if (msg.type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready'] })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+    const origPlay = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      return origPlay.apply(this).catch(() => {})
+    }
+  })
+
+  const wav = Buffer.alloc(44 + 8000)
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40)
+
+  await context.route('**/screen-api/api/music/recommend/new-songs**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: [{
+        id: '888', title: '成全', artists: [{ id: 'a1', name: '江辰' }],
+        album: { id: 'al1', name: '单曲', cover: '/statics/motion-fixture-cover.svg' },
+        playable: true, access: 'free', durationMs: 78000
+      }]
+    }
+  }))
+  await context.route('**/screen-api/api/music/player/tracks/888**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: {
+        id: '888', title: '成全', artists: [{ id: 'a1', name: '江辰' }],
+        album: { id: 'al1', name: '单曲', cover: '/statics/motion-fixture-cover.svg' },
+        playable: true, access: 'free', durationMs: 78000,
+        stream: '/api/music/stream/888?sign=ok'
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/music/player/tracks/888/lyrics**', (r) => r.fulfill({ json: { code: 200, data: { lines: [] } } }))
+  await context.route('**/screen-api/api/music/stream/888**', (r) => r.fulfill({ body: wav, contentType: 'audio/wav' }))
+
+  const group = { groupId: 28, groupName: '永无止境', memberCount: 13, myRole: 3, unreadCount: 0, lastMessageId: 501, lastMessageTime: '2026-12-25 16:23:00.000', announcementPreview: '周六 7:40 北山站 B 口集合' }
+  const msgs = [
+    { msgId: 500, groupId: 28, senderId: 701, msgType: 1, status: 1, content: '下午风大，多带件外套', mentionList: [], sendTime: '2026-12-25 16:20:00.000' },
+    { msgId: 501, groupId: 28, senderId: 501, msgType: 1, status: 1, content: '不用了，我给你加了', mentionList: [], sendTime: '2026-12-25 16:22:00.000' }
+  ]
+  await context.route('**/api/im/groups/conversations**', (r) => r.fulfill({ json: { code: 200, data: [group] } }))
+  await context.route('**/api/im/groups/28/messages**', (r) => r.fulfill({ json: { code: 200, data: { records: msgs, pageNum: 1, hasMore: false } } }))
+  await context.route('**/api/im/groups/28/read', (r) => r.fulfill({ json: { code: 200, data: {} } }))
+  await context.routeWebSocket('**/ws/chat', (socket) => {
+    socket.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
+  })
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 论坛页通知铃铛图标完整渲染且清晰可见
+  await page.goto(run.baseUrl + '/forum', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
+  const bellInfo = await page.locator('.vx-bell-btn').evaluate((el) => {
+    const svg = el.querySelector('svg')
+    const paths = svg ? svg.querySelectorAll('path').length : 0
+    const rect = svg ? svg.getBoundingClientRect() : null
+    return { paths, width: rect?.width || 0, height: rect?.height || 0 }
+  })
+  assert.ok(bellInfo.paths >= 1 && bellInfo.width >= 16 && bellInfo.height >= 16, `铃铛图标应完整渲染, got: ${JSON.stringify(bellInfo)}`)
+
+  // 2. 论坛 <-> 消息 切换保持同一个底栏 DOM 节点与完全一致的 5 项顺序，且滑块产生位移
+  const forumState = await page.evaluate(() => {
+    const wrap = document.querySelector('.vx-tabbar-wrap')
+    window.__persistentTabbar = wrap
+    const labels = [...wrap.querySelectorAll('.vx-tab-label')].map((el) => el.textContent.trim())
+    const lensTransform = wrap.querySelector('.vx-tabbar-lens')?.style.transform || ''
+    return { labels, lensTransform }
+  })
+  assert.deepEqual(forumState.labels, ['此刻', '消息', '论坛', '游戏', '我的'])
+
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '消息' }).click()
+  await page.locator('.im-workspace[data-mode="full"]').waitFor({ timeout: 15000 })
+  const chatState = await page.evaluate(() => {
+    const wrap = document.querySelector('.vx-tabbar-wrap')
+    const labels = [...wrap.querySelectorAll('.vx-tab-label')].map((el) => el.textContent.trim())
+    const lensTransform = wrap.querySelector('.vx-tabbar-lens')?.style.transform || ''
+    const legacyDocks = document.querySelectorAll('.site-header__dock').length
+    return { sameNode: wrap === window.__persistentTabbar, labels, lensTransform, legacyDocks }
+  })
+  assert.equal(chatState.sameNode, true, '切到消息页时底栏必须是同一个常驻节点，不应重建')
+  assert.deepEqual(chatState.labels, ['此刻', '消息', '论坛', '游戏', '我的'], '底栏顺序不应互换')
+  assert.equal(chatState.legacyDocks, 0, '消息页不应渲染旧版底栏')
+  assert.notEqual(chatState.lensTransform, forumState.lensTransform, '切到消息页后液态玻璃透镜滑块应发生位移')
+
+  // 3. 聊天室液态玻璃顶栏 / 悬浮公告 / 双件套玻璃输入栏 / 气泡与无横向溢出
+  await page.locator('.chat-sidebar').getByText('永无止境').last().click()
+  await page.locator('.chat-window').getByText('不用了，我给你加了').waitFor({ timeout: 15000 })
+  const chatGlass = await page.evaluate(() => {
+    const titlePill = document.querySelector('.chat-window__title-pill')
+    const actionsPill = document.querySelector('.chat-window__header-actions')
+    const inputBox = document.querySelector('.chat-window__input-box')
+    const textarea = document.querySelector('.chat-window__input-box textarea')
+    const voiceBtn = document.querySelector('.chat-window__voice-toggle')
+    const getBlur = (el) => el ? (getComputedStyle(el).backdropFilter || getComputedStyle(el).webkitBackdropFilter || '') : ''
+    return {
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+      titleBlur: getBlur(titlePill),
+      actionsBlur: getBlur(actionsPill),
+      inputBlur: getBlur(inputBox),
+      voiceBlur: getBlur(voiceBtn),
+      placeholder: textarea?.getAttribute('placeholder'),
+      fontSize: textarea ? parseFloat(getComputedStyle(textarea).fontSize) : 0
+    }
+  })
+  assert.equal(chatGlass.overflow, false, '聊天室不应横向溢出')
+  assert.match(chatGlass.titleBlur, /blur/, `聊天室标题胶囊应有液态玻璃模糊, got: ${chatGlass.titleBlur}`)
+  assert.match(chatGlass.actionsBlur, /blur/, `聊天室右侧操作胶囊应有液态玻璃模糊, got: ${chatGlass.actionsBlur}`)
+  assert.match(chatGlass.inputBlur, /blur/, `聊天室输入胶囊应有液态玻璃模糊, got: ${chatGlass.inputBlur}`)
+  assert.match(chatGlass.voiceBlur, /blur/, `聊天室语音按钮应有液态玻璃模糊, got: ${chatGlass.voiceBlur}`)
+  assert.equal(chatGlass.placeholder, '发消息')
+  assert.ok(chatGlass.fontSize >= 16, `输入框字号应 >= 16px, got: ${chatGlass.fontSize}`)
+  await maybeShot(page, '90-chat-room-light')
+
+  // 打开液态玻璃工具抽屉并截图校验
+  await page.locator('.chat-window__more').click()
+  await page.locator('.chat-window__tools').waitFor({ state: 'visible', timeout: 10000 })
+  await page.waitForTimeout(260)
+  await maybeShot(page, '91-chat-room-tools-light')
+  await page.locator('.chat-window__more').click()
+
+  // 切换深色模式验证深色液态玻璃聊天室
+  await page.evaluate(() => {
+    localStorage.setItem('veqnix-theme:v1', JSON.stringify({ seed: '#1E6FE8', mode: 'dark', solidGlass: false }))
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('.chat-window').getByText('不用了，我给你加了').waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, '深色聊天室不应横向溢出')
+  await maybeShot(page, '92-chat-room-dark')
+  // 切回浅色模式
+  await page.evaluate(() => {
+    localStorage.setItem('veqnix-theme:v1', JSON.stringify({ seed: '#1E6FE8', mode: 'light', solidGlass: false }))
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('.chat-window').getByText('不用了，我给你加了').waitFor({ timeout: 15000 })
+
+  // 4. Web 相册兜底面板支持横滑多选与反向取消
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.locator('input[accept="image/*,video/*"]').setInputFiles([
+    { name: 'a.png', mimeType: 'image/png', buffer: png },
+    { name: 'b.png', mimeType: 'image/png', buffer: png },
+    { name: 'c.png', mimeType: 'image/png', buffer: png },
+    { name: 'd.png', mimeType: 'image/png', buffer: png }
+  ])
+  const albumDialog = page.getByRole('dialog', { name: '选择照片和视频' })
+  await albumDialog.waitFor({ timeout: 10000 })
+  // 先点选取消全部（picked 默认全选导入的文件），再从第 1 格横滑到第 3 格测试滑动多选
+  const marks = albumDialog.locator('.album__tile .album__mark')
+  for (let i = 0; i < 4; i++) await marks.nth(i).click()
+  assert.equal(await albumDialog.locator('.album__mark[aria-pressed="true"]').count(), 0)
+  const tileBoxes = await albumDialog.locator('.album__tile').evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }))
+  await page.mouse.move(tileBoxes[0].x, tileBoxes[0].y)
+  await page.mouse.down()
+  await page.mouse.move(tileBoxes[1].x, tileBoxes[1].y, { steps: 6 })
+  await page.mouse.move(tileBoxes[2].x, tileBoxes[2].y, { steps: 6 })
+  assert.equal(await albumDialog.locator('.album__mark[aria-pressed="true"]').count(), 3, '横滑 0->2 应连续选中 3 项')
+  // 回滑到第 2 格应可反悔退选第 3 格
+  await page.mouse.move(tileBoxes[1].x, tileBoxes[1].y, { steps: 6 })
+  await page.mouse.up()
+  assert.equal(await albumDialog.locator('.album__mark[aria-pressed="true"]').count(), 2, '回滑到 1 应反悔保留 2 项')
+  assert.equal(await albumDialog.locator('.album__preview').count(), 0, '滑动松手不应误触打开大图预览')
+  await albumDialog.getByRole('button', { name: '返回' }).click()
+
+  // 5. 迷你音乐播放器支持收起为侧边小圆钮，暂停时可彻底隐藏
+  await page.locator('.chat-window__back').click()
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '此刻' }).click()
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-hs-grid a', { hasText: '云音乐' }).click()
+  const track = page.locator('.vx-track-row', { hasText: '成全' }).first()
+  await track.waitFor({ timeout: 15000 })
+  await track.locator('.vx-track-main').click()
+  await page.waitForURL(/\/music\?player=1/, { timeout: 10000 })
+  // 通过顶栏返回按钮离开播放器和云音乐回到首页，再切到论坛页保持音乐播放态
+  await page.getByRole('button', { name: '返回' }).first().click()
+  await page.locator('.vx-music-page').waitFor({ timeout: 10000 })
+  await page.getByRole('button', { name: '返回' }).first().click()
+  await page.locator('.vx-now-page').waitFor({ timeout: 10000 })
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '论坛' }).click()
+  await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-mini-dock .vx-mini-bar').waitFor({ timeout: 15000 })
+  await maybeShot(page, '93-forum-miniplayer-bar')
+  // 若正在播放，点收起变为侧边悬浮小唱片；若已自动暂停，先点播放再验证收起态
+  const playBtn = page.locator('.vx-mini-dock .vx-mini-hit').first()
+  if ((await playBtn.getAttribute('aria-label')) === '播放') await playBtn.click()
+  await page.locator('.vx-mini-dock .is-dismiss').click()
+  await page.locator('.vx-mini-orb-wrap .vx-mini-orb').waitFor({ timeout: 10000 })
+  await page.locator('.vx-mini-dock .vx-mini-bar').waitFor({ state: 'detached', timeout: 5000 })
+  await maybeShot(page, '94-forum-miniplayer-orb')
+  assert.equal(await page.locator('.vx-mini-dock .vx-mini-bar').count(), 0, '收起后底部横条应消失')
+  // 点击悬浮球展开回横条
+  await page.locator('.vx-mini-orb-wrap .vx-mini-orb').click()
+  await page.locator('.vx-mini-dock .vx-mini-bar').waitFor({ timeout: 10000 })
+  // 暂停后再点隐藏彻底关闭播放器
+  if ((await playBtn.getAttribute('aria-label')) === '暂停') await playBtn.click()
+  await page.locator('.vx-mini-dock .is-dismiss[aria-label="隐藏播放器"]').click()
+  await page.locator('.vx-mini-dock').waitFor({ state: 'detached', timeout: 10000 })
+  assert.equal(await page.locator('.vx-mini-orb-wrap').count(), 0, '隐藏后侧边悬浮球也不应残留')
 
   assert.deepEqual(errors, [])
 })

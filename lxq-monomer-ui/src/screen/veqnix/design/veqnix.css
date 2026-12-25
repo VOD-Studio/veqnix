@@ -1,6 +1,6 @@
-/* veqnix APP 专属设计系统样式 —— 严格限定在 html[data-veqnix-app] 下，绝不影响 PC 端 */
+/* veqnix APP 专属设计系统样式 —— 严格限定在 App 壳层/桥接态下，绝不影响 PC 端 */
 
-html[data-veqnix-app] {
+html:is([data-veqnix-app], [data-veqnix-legacy]) {
   --vx-font: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
   --vx-mono: ui-monospace, 'SF Mono', 'HarmonyOS Sans Mono', Consolas, monospace;
   --vx-ease-lens: cubic-bezier(.3, 1.35, .45, 1);
@@ -20,6 +20,9 @@ html[data-veqnix-app] {
   --onbrand: var(--solidT);
   --vx-safe-top: env(safe-area-inset-top, 0px);
   --vx-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-veqnix-app] {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--vx-font);
@@ -50,7 +53,10 @@ html[data-veqnix-app] body {
   font-size: 16px;
   line-height: 24px;
   -webkit-font-smoothing: antialiased;
-  isolation: isolate;
+}
+
+.vx-shell.is-managed {
+  background: transparent;
 }
 
 .vx-shell *, .vx-shell *::before, .vx-shell *::after {
@@ -565,9 +571,13 @@ html[data-veqnix-app] .feedback-stack .feedback-copy {
 /* 减弱动态 */
 @media (prefers-reduced-motion: reduce) {
   .vx-shell .mv,
+  .vx-tabbar-wrap .mv,
+  .vx-tabbar-wrap.mv,
+  .vx-mini-dock .mv,
   .vx-shell .vx-tap,
   .vx-shell .vx-btn-solid,
   .vx-shell .vx-btn-soft,
+  .vx-shell .vx-btn-danger,
   .vx-shell .vx-skel {
     transition: none !important;
     animation: none !important;

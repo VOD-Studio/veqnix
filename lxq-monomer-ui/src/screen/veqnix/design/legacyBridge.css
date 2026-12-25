@@ -132,3 +132,1073 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
 .vx-legacy-scope {
   display: contents;
 }
+
+/* ============================================================================
+ * veqnix APP 旧布局（重点：消息列表与聊天室）液态玻璃视觉与交互层
+ * 严格限定在 html.portal-shell[data-app-input][data-veqnix-legacy] 手机端，
+ * 绝不影响 PC 桌面端或非 App 移动网页；优先级高于异步加载的 ark-tokens / android-pages。
+ * ============================================================================ */
+@media (max-width: 767px) {
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) {
+    --ark-sans: var(--vx-font, 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', system-ui, sans-serif);
+    --ark-mono: var(--vx-mono, ui-monospace, 'SF Mono', Consolas, monospace);
+
+    --page: var(--bg);
+    --hero: var(--bg);
+    --card-elevated: var(--card);
+    --tile: var(--fill);
+    --sheet: var(--card);
+    --menu: var(--card);
+    --glass: var(--gs);
+    --dock-glass: var(--gs);
+    --dock-fallback: var(--card);
+
+    --brand: var(--solid);
+    --onbrand: var(--solidT);
+    --brand-soft: var(--btn);
+    --brand-hover: var(--a2);
+    --glass-primary: var(--solid);
+    --glass-primary-shadow: 0 6px 18px -4px color-mix(in srgb, var(--solid) 44%, transparent);
+
+    --ink2: var(--sub);
+    --ink3: var(--sub);
+    --divider: color-mix(in srgb, var(--ink) 8%, transparent);
+    --line: color-mix(in srgb, var(--ink) 8%, transparent);
+    --track: var(--fill);
+    --seg-track: var(--fill);
+    --press: color-mix(in srgb, var(--ink) 6%, transparent);
+    --err-ink: var(--err);
+
+    --ark-sky: transparent;
+    --glass-card-bg: var(--card);
+    --glass-card-border: color-mix(in srgb, var(--ink) 6%, transparent);
+    --glass-card-shadow: var(--vx-sh-card);
+    --glass-float-bg: var(--gs);
+    --glass-float-shadow: var(--gsh);
+    --glass-float-filter: blur(16px) saturate(1.7);
+    --ark-glass-btn-bg: var(--gthin);
+    --ark-glass-btn-shadow: var(--gsh);
+    --shadow-card: var(--vx-sh-card);
+    --app-card-shadow: var(--vx-sh-card);
+    --shadow-menu: var(--gsh);
+
+    --bubble-other-bg: var(--card);
+    --bubble-other-ink: var(--ink);
+    --bubble-mine-bg: var(--own);
+    --bubble-mine-ink: var(--ink);
+    --pin-glass: var(--gs);
+
+    --portal-sans: var(--vx-font);
+    --portal-serif: var(--vx-font);
+    --portal-mono: var(--vx-mono);
+    --portal-bg: var(--bg);
+    --portal-surface: var(--card);
+    --portal-soft: var(--fill);
+    --portal-text: var(--ink);
+    --portal-muted: var(--sub);
+    --portal-placeholder: var(--sub);
+    --portal-accent: var(--on);
+    --portal-accent-soft: var(--btn);
+    --portal-accent-on: var(--solidT);
+    --portal-primary: var(--solid);
+    --portal-primary-hover: var(--a2);
+    --portal-on-primary: var(--solidT);
+    --portal-border: color-mix(in srgb, var(--ink) 10%, transparent);
+    --portal-hairline: color-mix(in srgb, var(--ink) 7%, transparent);
+    --portal-danger: var(--err);
+    --portal-success: var(--ok);
+    background: var(--bg);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) :is(.screen-scope, .portal-overlay, .im-overlay) {
+    --screen-font-sans: var(--vx-font);
+    --screen-font-serif: var(--vx-font);
+    --screen-font-calligraphy: var(--vx-font);
+    --screen-font-numeric: var(--vx-mono);
+    --screen-bg-page: var(--bg);
+    --screen-bg-card: var(--card);
+    --screen-bg-solid: var(--card);
+    --screen-bg-soft: var(--fill);
+    --screen-bg-subtle: var(--fill);
+    --screen-bg-wash: var(--fill);
+    --screen-bg-header: var(--gs);
+    --screen-bg-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+    --screen-bg-active: var(--btn);
+    --screen-text-primary: var(--ink);
+    --screen-text-regular: var(--ink);
+    --screen-text-strong: var(--ink);
+    --screen-text-secondary: var(--sub);
+    --screen-text-tertiary: var(--sub);
+    --screen-text-muted: var(--sub);
+    --screen-text-placeholder: var(--sub);
+    --screen-text-on-primary: var(--solidT);
+    --screen-border-base: color-mix(in srgb, var(--ink) 10%, transparent);
+    --screen-border-color: color-mix(in srgb, var(--ink) 10%, transparent);
+    --screen-border-light: color-mix(in srgb, var(--ink) 7%, transparent);
+    --screen-border-color-light: color-mix(in srgb, var(--ink) 7%, transparent);
+    --screen-border-hairline: color-mix(in srgb, var(--ink) 7%, transparent);
+    --screen-border-focus: var(--solid);
+    --screen-color-primary: var(--solid);
+    --screen-color-primary-hover: var(--a2);
+    --screen-color-primary-soft: var(--btn);
+    --screen-color-accent: var(--on);
+    --screen-color-accent-soft: var(--btn);
+    --screen-color-cinnabar: var(--on);
+    --screen-color-cinnabar-soft: var(--btn);
+    --screen-color-danger: var(--err);
+    --screen-color-success: var(--ok);
+    --screen-shadow-card: var(--vx-sh-card);
+    --screen-shadow-subtle: var(--vx-sh-card);
+    --screen-shadow-elevated: var(--gsh);
+    font-family: var(--vx-font);
+  }
+
+  /* Toast 同样遵循 veqnix 配色与位置 */
+  html.portal-shell[data-app-input][data-veqnix-legacy] .feedback-stack {
+    top: auto !important;
+    bottom: var(--vx-toast-bottom, calc(98px + var(--vx-safe-bottom))) !important;
+    z-index: 900 !important;
+    font-family: var(--vx-font) !important;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy] .feedback-stack .feedback-card {
+    background: var(--card) !important;
+    color: var(--ink) !important;
+    border: 0 !important;
+    border-radius: 22px !important;
+    box-shadow: var(--gsh) !important;
+  }
+
+  /* 透出共享 VxWashBg，并禁用旧壳层底部遮罩（避免盖住共享 VxTabBar / VxMiniPlayer） */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope .site-header::after {
+    display: none;
+  }
+
+  /* 消息列表底部预留液态玻璃小岛底栏安全高度，避免滑到底部或点选末行被底栏拦截 */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope.site-layout--dock:has(.chat-page:not(.is-floating)) {
+    --portal-dock-space: 88px;
+    padding-bottom: 0;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page:not(.is-floating, .is-chat-open) {
+    height: calc(var(--chat-height) - var(--portal-dock-space, 88px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page {
+    background: transparent;
+    font-family: var(--vx-font);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page .app-avatar {
+    box-shadow: 0 3px 10px rgba(var(--sh), .14);
+  }
+
+  /* ---------- 1. 消息列表（对齐 AppInbox + 论坛/此刻统一视觉） ---------- */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar {
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header {
+    min-height: 58px;
+    padding: 10px 12px 6px 18px;
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
+    font-family: var(--vx-font);
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
+    gap: 5px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    color: var(--ink);
+    background: var(--gthin);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool:active {
+    transform: scale(.93);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__search {
+    min-height: 44px;
+    margin: 4px 16px 8px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--card);
+    box-shadow: var(--vx-sh-card);
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__search:focus-within {
+    outline: 0;
+    border: 0;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--solid) 28%, transparent), var(--vx-sh-card);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs {
+    --sliding-selected-background: var(--btn);
+    --sliding-selected-radius: 22px;
+    --sliding-selected-shadow: none;
+    --sliding-highlight-background: transparent;
+    min-height: 44px;
+    margin: 2px 16px 8px;
+    padding: 0;
+    gap: 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs button {
+    flex: 0 0 auto;
+    min-width: 52px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--sub);
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs button.is-active {
+    color: var(--btnT);
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content {
+    margin: 0;
+    padding: 4px 0 12px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry {
+    margin: 0 12px 2px;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry.is-pinned:not(.is-active) {
+    margin: 4px 16px 8px;
+    background: var(--card);
+    box-shadow: var(--vx-sh-card);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item, .contact-item) {
+    min-height: 74px;
+    padding: 0 14px;
+    gap: 13px;
+    border-radius: 22px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item__copy, .contact-item__copy) {
+    padding-block: 14px;
+    border-bottom: 0;
+    background: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .contact-row::after {
+    display: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__top strong {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom small {
+    font-size: 14px;
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__meta time {
+    font-family: var(--vx-font);
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 11px;
+    background: var(--badge);
+    color: var(--badgeT);
+    font-family: var(--vx-font);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom b.is-muted {
+    background: var(--fill);
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__pin {
+    color: var(--on);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters {
+    margin: 0 16px 6px;
+    padding: 0;
+    gap: 6px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 22px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button[aria-pressed='true'] {
+    background: var(--btn);
+    color: var(--btnT);
+  }
+
+  /* ---------- 2. 聊天室悬浮液态玻璃顶栏（对齐 AppGroup / AppGroupDark） ---------- */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating).has-conversation {
+    position: relative;
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 14;
+    min-height: 62px;
+    padding: 8px 12px;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    outline: 0;
+    pointer-events: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__channel-trace {
+    display: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 104px;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(var(--bg) 38%, rgba(var(--bg0), 0));
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header > :is(button, .chat-window__title-pill, .chat-window__header-actions) {
+    pointer-events: auto;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    color: var(--ink);
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 46px;
+    padding: 0 12px 0 6px;
+    border-radius: 23px;
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.chat-window__peer-avatar, .chat-window__direct-avatar) {
+    width: 34px;
+    height: 44px;
+    flex: 0 0 auto;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.app-avatar, .group-avatar) {
+    width: 32px !important;
+    height: 32px !important;
+    box-shadow: 0 2px 6px rgba(var(--sh), .14);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 0;
+    cursor: pointer;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity strong {
+    font-size: 15.5px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity-meta {
+    margin-top: 1px;
+    font-size: 11.5px;
+    line-height: 15px;
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__peer-titles {
+    display: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 46px;
+    padding: 0 3px;
+    border-radius: 23px;
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
+    width: 36px;
+    height: 44px;
+    border: 0;
+    border-radius: 18px;
+    color: var(--ink);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button):active {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    transform: scale(.92);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__music-btn.is-playing {
+    color: var(--on);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__connection:not(.is-connected) {
+    margin-inline: 2px;
+    padding: 5px;
+    background: transparent;
+  }
+
+  /* ---------- 3. 悬浮液态玻璃群公告 & 群置顶条 ---------- */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar {
+    position: absolute;
+    top: 64px;
+    left: 12px;
+    right: 12px;
+    z-index: 13;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 22px;
+    color: var(--ink);
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+    font-size: 13px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar.is-unread {
+    box-shadow: var(--gsh), inset 0 0 0 1.5px color-mix(in srgb, var(--solid) 38%, transparent);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar {
+    z-index: 12;
+    margin-inline: 12px;
+    padding-top: 64px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .group-pin-bar {
+    padding-top: 116px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle {
+    min-height: 44px;
+    margin-top: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 22px;
+    color: var(--ink);
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+    font-size: 13px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle[aria-expanded='true'] {
+    border-radius: 22px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__list {
+    margin-top: 6px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  /* ---------- 4. 消息流与液态圆润气泡（完整保留自选 [data-bubble-theme]） ---------- */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__messages {
+    grid-area: 1 / 1 / 3 / 2;
+    padding: 74px 0 26px;
+    scroll-padding-top: 82px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .chat-window__messages,
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-pin-bar) .chat-window__messages {
+    padding-top: 122px;
+    scroll-padding-top: 130px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar):has(.group-pin-bar) .chat-window__messages {
+    padding-top: 174px;
+    scroll-padding-top: 182px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__history-area button.chat-window__latest {
+    bottom: 14px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    color: var(--on);
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__time {
+    color: var(--sub);
+    font-family: var(--vx-font);
+    font-variant-numeric: tabular-nums;
+    font-size: 12.5px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__sender {
+    color: var(--sub);
+    font-size: 12px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row:not(.is-mine) .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+    background: var(--card);
+    color: var(--ink);
+    border: 0;
+    border-radius: 20px 20px 20px 6px;
+    box-shadow: var(--vx-sh-card);
+    padding: 10px 15px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row.is-mine .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+    background: var(--own);
+    color: var(--ink);
+    border: 0;
+    border-radius: 20px 20px 6px 20px;
+    box-shadow: var(--vx-sh-card);
+    padding: 10px 15px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted {
+    background: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    border-left: 3px solid var(--on);
+    border-radius: 12px;
+    padding: 6px 10px;
+    color: var(--sub);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted b {
+    color: var(--on);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) {
+    border: 0;
+    border-radius: 20px;
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: var(--vx-sh-card);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row.is-mine .message-row__voice:not([data-bubble-theme]) {
+    background: var(--own);
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .app-icon {
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .message-row__voice-bar {
+    background: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__imagewrap:not(.is-sticker) .message-row__image {
+    border-radius: 20px;
+    box-shadow: var(--vx-sh-card);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reactions {
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reaction {
+    min-height: 30px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 15px;
+    color: var(--ink);
+    background: var(--card);
+    box-shadow: var(--vx-sh-card);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reaction[aria-pressed='true'] {
+    color: var(--btnT);
+    background: var(--btn);
+  }
+
+  /* ---------- 5. 悬浮双件套液态玻璃输入栏 + 工具/表情玻璃抽屉 ---------- */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
+    position: relative;
+    z-index: 12;
+    margin-top: 0;
+    padding: 2px 10px calc(4px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    background: transparent;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(74px + env(safe-area-inset-bottom, 0px));
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(rgba(var(--bg0), 0), rgba(var(--bg0), .84) 44%, var(--bg) 100%);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input,
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input:focus-within {
+    padding: 0;
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    color: var(--ink);
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+    transition: transform .16s ease, background .2s ease, color .2s ease;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle[aria-pressed='true'] {
+    background: var(--btn);
+    color: var(--btnT);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle:active {
+    transform: scale(.92);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 46px;
+    padding: 1px 1px 1px 14px;
+    gap: 2px;
+    align-items: flex-end;
+    border: 0;
+    border-radius: 23px;
+    background: var(--gs);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+    transition: box-shadow .2s ease;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box:focus-within {
+    box-shadow: var(--gsh), 0 0 0 2px color-mix(in srgb, var(--solid) 32%, transparent);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea {
+    min-height: 44px;
+    max-height: min(108px, 24dvh);
+    margin: 0;
+    padding: 11px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 22px;
+    caret-color: var(--solid);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea::placeholder {
+    color: var(--sub);
+    opacity: 1;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk {
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    border-radius: 22px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-holding {
+    background: var(--solid);
+    color: var(--solidT);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-cancel {
+    background: var(--err);
+    color: #fff;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn[aria-expanded='true'] {
+    color: var(--on);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--solid);
+    color: var(--solidT);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--solid) 38%, transparent);
+    transition: transform .2s var(--vx-ease-switch), opacity .16s ease;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more svg {
+    transition: transform .34s var(--vx-ease-switch);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more:active {
+    transform: scale(.92);
+    color: var(--solidT);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send {
+    height: 44px;
+    padding: 0 2px 0 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send span {
+    min-width: 50px;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 18px;
+    background: var(--solid);
+    color: var(--solidT);
+    font-size: 14.5px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--solid) 34%, transparent);
+  }
+
+  /* 液态玻璃工具抽屉 / 表情面板 / 引用条 / 录音条 / 菜单 */
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools {
+    margin-top: 10px;
+    padding: 14px 10px 12px;
+    gap: 12px 6px;
+    border: 0;
+    border-radius: 28px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button {
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button svg {
+    padding: 14px;
+    border-radius: 18px;
+    background: var(--btn);
+    color: var(--btnT);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .48);
+    transition: transform .16s ease, background .16s ease;
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button:active svg {
+    transform: scale(.92);
+    background: var(--solid);
+    color: var(--solidT);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji {
+    margin-top: 10px;
+    border: 0;
+    border-radius: 28px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__quote-bar, .chat-window__staging, .chat-window__attachments, .chat-window__voice-preview, .chat-window__recording) {
+    margin: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--gthick);
+    box-shadow: var(--vx-sh-card);
+    -webkit-backdrop-filter: blur(14px) saturate(1.7);
+    backdrop-filter: blur(14px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__quote-bar {
+    border-left: 3px solid var(--on);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__collab, .chat-window__mention) {
+    border: 0;
+    border-radius: 22px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-panel:not(.is-cancel) :is(.chat-window__hold-cancel, .chat-window__hold-card) {
+    border: 0;
+    border-radius: 22px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) :is(.message-menu, .conversation-menu) {
+    padding: 6px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--gthick);
+    box-shadow: var(--gsh);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7);
+    backdrop-filter: blur(18px) saturate(1.7);
+  }
+
+  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) :is(.message-menu, .conversation-menu) button {
+    border-radius: 14px;
+  }
+
+  /* 320px~359px 极窄屏适配：保障零横向溢出且全按钮满足 44px 触控热区 */
+  @media (max-width: 359px) {
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header {
+      padding: 8px 6px 6px 12px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
+      font-size: 22px;
+      line-height: 30px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
+      gap: 2px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
+      padding: 6px 8px;
+      gap: 6px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
+      width: 44px;
+      height: 44px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
+      height: 44px;
+      padding: 0 8px 0 5px;
+      gap: 6px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
+      height: 44px;
+      padding: 0 2px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
+      width: 32px;
+      height: 44px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
+      padding-inline: 8px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
+      gap: 6px;
+    }
+
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
+      flex-basis: 44px;
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  /* 减少透明度 / 低端机实色玻璃降级 */
+  html.portal-shell[data-app-input][data-veqnix-legacy][data-veqnix-solid-glass]:not([data-game-shell]) :is(
+    .chat-sidebar__tool,
+    .chat-window__back,
+    .chat-window__title-pill,
+    .chat-window__header-actions,
+    .group-announcement-bar,
+    .group-pin-bar__toggle,
+    .group-pin-bar__list,
+    .chat-window__latest,
+    .chat-window__voice-toggle,
+    .chat-window__input-box,
+    .chat-window__tools,
+    .chat-window__emoji,
+    .chat-window__quote-bar,
+    .chat-window__staging,
+    .chat-window__attachments,
+    .chat-window__voice-preview,
+    .chat-window__recording,
+    .chat-window__collab,
+    .chat-window__mention,
+    .chat-window__hold-cancel,
+    .chat-window__hold-card,
+    .message-menu,
+    .conversation-menu
+  ) {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) :is(
+      .chat-sidebar__tool,
+      .chat-window__back,
+      .chat-window__title-pill,
+      .chat-window__header-actions,
+      .group-announcement-bar,
+      .group-pin-bar__toggle,
+      .group-pin-bar__list,
+      .chat-window__latest,
+      .chat-window__voice-toggle,
+      .chat-window__input-box,
+      .chat-window__tools,
+      .chat-window__emoji,
+      .chat-window__quote-bar,
+      .chat-window__staging,
+      .chat-window__attachments,
+      .chat-window__voice-preview,
+      .chat-window__recording,
+      .chat-window__collab,
+      .chat-window__mention,
+      .chat-window__hold-cancel,
+      .chat-window__hold-card,
+      .message-menu,
+      .conversation-menu
+    ) {
+      background: var(--card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}

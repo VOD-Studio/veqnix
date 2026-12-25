@@ -1,10 +1,10 @@
 <template>
-  <div class="vx-shell" :class="{ 'is-dark': vxTheme.isDark, 'is-keyboard': keyboard }">
+  <div class="vx-shell" :class="{ 'is-dark': vxTheme.isDark, 'is-keyboard': keyboard, 'is-managed': appManaged }">
     <!-- 供旧原生启动兜底探测 #app[data-v-app] .site-layout 命中，零视觉副作用 -->
     <span class="site-layout vx-native-sentinel" hidden aria-hidden="true"></span>
 
-    <!-- 流动晕染背景：五款牌桌页关闭 -->
-    <VxWashBg :disabled="isGameTable" />
+    <!-- 流动晕染背景：托管模式下由 AppSiteLayout 统一常驻提供，独立挂载时自行渲染 -->
+    <VxWashBg v-if="!appManaged" :disabled="isGameTable" />
 
     <!-- 主内容滚动视图（聊天室/游戏牌桌/播放器自带全屏容器，其他页走统一滚动画布） -->
     <main
@@ -35,15 +35,16 @@
       <VxSearchPage @close="closeSearch" />
     </div>
 
-    <!-- 跨页悬浮迷你播放条（认证页、全屏播放器、牌桌、键盘与搜索态隐藏） -->
+    <!-- 跨页悬浮迷你播放条与全局悬浮底栏：托管模式下由 AppSiteLayout 跨壳层持久化承载 -->
     <VxMiniPlayer
+      v-if="!appManaged"
       :suppressed="suppressMiniPlayer"
       :above-tab-bar="showTabBar"
+      :tab-collapsed="tabCollapsed"
     />
 
-    <!-- 全局悬浮小岛标签栏（仅 5 个根标签页挂载，键盘或搜索时仅隐藏不销毁） -->
     <VxTabBar
-      v-if="activeTabIndex >= 0"
+      v-if="!appManaged && activeTabIndex >= 0"
       v-show="showTabBar"
       :items="tabItems"
       :active-index="activeTabIndex"
@@ -97,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, h, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import './design/veqnix.css'
@@ -389,9 +390,10 @@ const tabItems = computed(() => [
 ])
 
 // 滚动状态：使用 rAF 合并，不将 scrollTop 透传到页面组件，滚动过渐隐区后零响应式写入
+const tabBarControl = inject('vx-tabbar-control', null)
 const scrollerRef = ref(null)
 const edgeFade = ref(0)
-const tabCollapsed = ref(false)
+const tabCollapsed = tabBarControl?.collapsed || ref(false)
 const tabOffsets = [0, 0, 0, 0, 0]
 let currentScrollY = 0
 let turningPoint = 0
@@ -409,6 +411,7 @@ function computeFade(y) {
 
 function lockScrollMorph(ms = 240) {
   lockedUntil = performance.now() + ms
+  tabBarControl?.lockMorph?.(ms)
 }
 
 function flushScroll() {
@@ -424,7 +427,7 @@ function flushScroll() {
   }
 
   if (activeTabIndex.value >= 0) tabOffsets[activeTabIndex.value] = y
-  if (performance.now() < lockedUntil) {
+  if (performance.now() < lockedUntil || tabBarControl?.isMorphLocked?.()) {
     turningPoint = y
     return
   }
@@ -440,6 +443,10 @@ function flushScroll() {
   if (tabCollapsed.value !== nextCollapsed) {
     tabCollapsed.value = nextCollapsed
   }
+}
+
+if (tabBarControl?.scrollTopSeq) {
+  watch(tabBarControl.scrollTopSeq, () => scrollToTop())
 }
 
 function onScroll() {
@@ -599,8 +606,8 @@ function scheduleTabPrefetch() {
 
 onMounted(() => {
   vxTheme.applyToDocument()
-  vxPlayer.initPublicConfig()
   if (!props.appManaged) {
+    vxPlayer.initPublicConfig()
     loadPublicSiteConfig()
     nativeRequest('ready').catch(() => {})
   }
@@ -614,8 +621,10 @@ onBeforeUnmount(() => {
     else window.clearTimeout(idlePrefetchHandle)
   }
   vxTheme.setForceDark(false)
-  vxPlayer.pause()
-  document.documentElement.style.removeProperty('--vx-toast-bottom')
+  if (!props.appManaged) {
+    vxPlayer.pause()
+    document.documentElement.style.removeProperty('--vx-toast-bottom')
+  }
   vxTheme.clearFromDocument({ keepMode: props.appManaged })
 })
 </script>
@@ -623,7 +632,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .vx-fullscreen-host {
   position: relative;
-  z-index: 1;
   width: 100%;
   height: 100%;
 }

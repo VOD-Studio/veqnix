@@ -42,8 +42,8 @@ const badge = computed(() => {
 
 .vx-bell-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 3px;
+  right: 3px;
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
@@ -55,5 +55,6 @@ const badge = computed(() => {
   line-height: 17px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1.5px var(--card);
 }
 </style>

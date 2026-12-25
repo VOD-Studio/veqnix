@@ -21,8 +21,10 @@ import android.util.LruCache
 import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Only checked content URIs leave this private activity, and only on Send. */
@@ -71,7 +74,7 @@ class ChatAlbumActivity : ComponentActivity() {
         }
     }
     private lateinit var sheet: LinearLayout
-    private lateinit var grid: GridView
+    private lateinit var grid: AlbumGridView
     private lateinit var title: TextView
     private lateinit var notice: TextView
     private lateinit var send: TextView
@@ -188,7 +191,7 @@ class ChatAlbumActivity : ComponentActivity() {
         }.apply { tag = "expand" }, dp(48), -1)
         sheet.addView(header, -1, dp(54))
         stage = FrameLayout(this)
-        grid = GridView(this).apply {
+        grid = AlbumGridView().apply {
             numColumns = 4; horizontalSpacing = dp(2); verticalSpacing = dp(2); isVerticalScrollBarEnabled = false
             adapter = Tiles()
         }
@@ -302,6 +305,7 @@ class ChatAlbumActivity : ComponentActivity() {
         }
     }
     private fun chooseFolder(name: String) {
+        if (::grid.isInitialized) grid.stopDragSelect()
         folder = name
         visible = when (name) {
             "最近项目" -> library.toList()
@@ -312,14 +316,14 @@ class ChatAlbumActivity : ComponentActivity() {
         if (focus == null) title.text = getString(R.string.album_title, name)
         notice.setText(R.string.album_empty)
         notice.isVisible = visible.isEmpty() && focus == null
-        grid.setSelection(0); update()
+        grid.setSelection(0); update(reloadAdapter = true)
     }
-    private fun update() {
+    private fun update(reloadAdapter: Boolean = false) {
         val n = selected.size
         val photos = selected.values.count { !it.video }
         mode.isVisible = n >= 2
         byType.isVisible = merge.isChecked && photos in 1 until n
-        fileSize.text = if (n == 0) "原文件" else {
+        fileSize.text = if (n == 0) "长按或横滑可多选" else {
             val total = if (selected.values.any { it.bytes <= 0 }) "大小未知"
                 else android.text.format.Formatter.formatShortFileSize(this, selected.values.sumOf { it.bytes })
             "原文件($total)"
@@ -328,7 +332,15 @@ class ChatAlbumActivity : ComponentActivity() {
         send.isEnabled = n > 0; send.alpha = if (n > 0) 1f else .36f
         preview.text = if (focus != null) "返回" else if (n > 0) "预览($n)" else "预览"
         preview.isEnabled = n > 0 || focus != null; preview.alpha = if (preview.isEnabled) 1f else .4f
-        (grid.adapter as Tiles).notifyDataSetChanged()
+        if (reloadAdapter) (grid.adapter as Tiles).notifyDataSetChanged()
+        else refreshVisibleSelection()
+    }
+    private fun refreshVisibleSelection() {
+        for (i in 0 until grid.childCount) {
+            val tile = grid.getChildAt(i) as? Tile ?: continue
+            val item = visible.getOrNull(tile.boundPosition) ?: continue
+            tile.bindSelection(item)
+        }
     }
     private fun toggle(item: Media): Boolean {
         if (selected.remove(item.uri) == null) {
@@ -410,13 +422,312 @@ class ChatAlbumActivity : ComponentActivity() {
             }
         }
     }
+    /** 支持横滑或长按拖拽多选（双向可反悔区间 + 边缘自动滚动），不干扰正常竖向浏览与点按预览。 */
+    private inner class AlbumGridView : GridView(this@ChatAlbumActivity) {
+        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        private val edgeZone = dp(60).toFloat()
+        private val maxScrollStep = dp(18)
+        private val minScrollStep = dp(3)
+        private val gapNudge = dp(4)
+        private var activePointerId = MotionEvent.INVALID_POINTER_ID
+        private var downX = 0f
+        private var downY = 0f
+        private var lastX = 0f
+        private var lastY = 0f
+        private var downPos = AdapterView.INVALID_POSITION
+        private var gestureDecided = false
+        private var dragSelecting = false
+        private var anchorPos = AdapterView.INVALID_POSITION
+        private var lastDragPos = AdapterView.INVALID_POSITION
+        private var selectingMode = true
+        private var limitNotified = false
+        private var baseSelection = linkedMapOf<Uri, Media>()
+        private var autoScrollSpeed = 0
+        private var autoScrollScheduled = false
+
+        private val longPressTask = Runnable {
+            if (!gestureDecided && !dragSelecting && downPos in visible.indices && focus == null) {
+                gestureDecided = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                beginDragSelect(downPos)
+            }
+        }
+
+        private val autoScrollTask = object : Runnable {
+            override fun run() {
+                autoScrollScheduled = false
+                if (!dragSelecting || autoScrollSpeed == 0) return
+                scrollListBy(autoScrollSpeed)
+                val pos = positionAt(lastX, lastY)
+                if (pos != AdapterView.INVALID_POSITION) applyDragTo(pos)
+                scheduleAutoScroll()
+            }
+        }
+
+        private fun scheduleAutoScroll() {
+            if (!dragSelecting || autoScrollSpeed == 0 || autoScrollScheduled) return
+            autoScrollScheduled = true
+            postOnAnimation(autoScrollTask)
+        }
+
+        private fun stopAutoScroll() {
+            autoScrollSpeed = 0
+            if (autoScrollScheduled) {
+                removeCallbacks(autoScrollTask)
+                autoScrollScheduled = false
+            }
+        }
+
+        fun stopDragSelect() {
+            removeCallbacks(longPressTask)
+            stopAutoScroll()
+            if (dragSelecting) {
+                dragSelecting = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            activePointerId = MotionEvent.INVALID_POINTER_ID
+            downPos = AdapterView.INVALID_POSITION
+            anchorPos = AdapterView.INVALID_POSITION
+            lastDragPos = AdapterView.INVALID_POSITION
+            gestureDecided = false
+        }
+
+        private fun positionAt(x: Float, y: Float): Int {
+            if (width <= 0 || height <= 0) return AdapterView.INVALID_POSITION
+            val minX = paddingLeft
+            val maxX = (width - paddingRight - 1).coerceAtLeast(minX)
+            val minY = paddingTop
+            val maxY = (height - paddingBottom - 1).coerceAtLeast(minY)
+            val cx = x.roundToInt().coerceIn(minX, maxX)
+            val cy = y.roundToInt().coerceIn(minY, maxY)
+            var pos = pointToPosition(cx, cy)
+            if (pos != AdapterView.INVALID_POSITION) return pos
+            val probes = arrayOf(
+                (cx + gapNudge).coerceIn(minX, maxX) to cy,
+                (cx - gapNudge).coerceIn(minX, maxX) to cy,
+                cx to (cy + gapNudge).coerceIn(minY, maxY),
+                cx to (cy - gapNudge).coerceIn(minY, maxY)
+            )
+            for ((px, py) in probes) {
+                pos = pointToPosition(px, py)
+                if (pos != AdapterView.INVALID_POSITION) return pos
+            }
+            return AdapterView.INVALID_POSITION
+        }
+
+        private fun beginDragSelect(startPos: Int) {
+            if (startPos !in visible.indices) return
+            dragSelecting = true
+            anchorPos = startPos
+            lastDragPos = AdapterView.INVALID_POSITION
+            limitNotified = false
+            baseSelection = LinkedHashMap(selected)
+            selectingMode = !baseSelection.containsKey(visible[startPos].uri)
+            parent?.requestDisallowInterceptTouchEvent(true)
+            applyDragTo(startPos)
+        }
+
+        private fun applyDragTo(targetPos: Int) {
+            if (targetPos !in visible.indices || targetPos == lastDragPos || anchorPos !in visible.indices) return
+            val prevPos = lastDragPos
+            lastDragPos = targetPos
+            selected.clear()
+            selected.putAll(baseSelection)
+            val range = if (targetPos >= anchorPos) anchorPos..targetPos else anchorPos downTo targetPos
+            for (i in range) {
+                val item = visible[i]
+                if (selectingMode) {
+                    if (!selected.containsKey(item.uri)) {
+                        if (selected.size < 9) {
+                            selected[item.uri] = item
+                        } else if (!limitNotified) {
+                            limitNotified = true
+                            toast("一次最多选择 9 项")
+                        }
+                    }
+                } else {
+                    selected.remove(item.uri)
+                }
+            }
+            update(reloadAdapter = false)
+            if (prevPos != AdapterView.INVALID_POSITION) {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+
+        private fun updateEdgeAutoScroll(y: Float) {
+            autoScrollSpeed = when {
+                !dragSelecting || height <= 0 -> 0
+                y < edgeZone -> {
+                    val ratio = ((edgeZone - y) / edgeZone).coerceIn(0f, 1f)
+                    -(ratio * maxScrollStep).roundToInt().coerceAtLeast(minScrollStep)
+                }
+                y > height - edgeZone -> {
+                    val ratio = ((y - (height - edgeZone)) / edgeZone).coerceIn(0f, 1f)
+                    (ratio * maxScrollStep).roundToInt().coerceAtLeast(minScrollStep)
+                }
+                else -> 0
+            }
+            if (autoScrollSpeed != 0) scheduleAutoScroll() else stopAutoScroll()
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (focus != null || visible.isEmpty()) return super.onInterceptTouchEvent(ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    stopDragSelect()
+                    activePointerId = ev.getPointerId(0)
+                    downX = ev.x; downY = ev.y
+                    lastX = ev.x; lastY = ev.y
+                    downPos = positionAt(ev.x, ev.y)
+                    if (downPos != AdapterView.INVALID_POSITION) {
+                        postDelayed(longPressTask, 260L)
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    removeCallbacks(longPressTask)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    if (idx < 0) return super.onInterceptTouchEvent(ev)
+                    val x = ev.getX(idx)
+                    val y = ev.getY(idx)
+                    lastX = x; lastY = y
+                    if (dragSelecting) {
+                        val pos = positionAt(x, y)
+                        if (pos != AdapterView.INVALID_POSITION) applyDragTo(pos)
+                        updateEdgeAutoScroll(y)
+                        return true
+                    }
+                    if (!gestureDecided) {
+                        val dx = abs(x - downX)
+                        val dy = abs(y - downY)
+                        if (dx > touchSlop || dy > touchSlop) {
+                            removeCallbacks(longPressTask)
+                            if (downPos != AdapterView.INVALID_POSITION && dx > touchSlop && dx > dy * 1.15f) {
+                                gestureDecided = true
+                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                beginDragSelect(downPos)
+                                val pos = positionAt(x, y)
+                                if (pos != AdapterView.INVALID_POSITION) applyDragTo(pos)
+                                updateEdgeAutoScroll(y)
+                                return true
+                            } else if (dy > touchSlop) {
+                                gestureDecided = true
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val wasDrag = dragSelecting
+                    stopDragSelect()
+                    if (wasDrag) return true
+                }
+            }
+            return super.onInterceptTouchEvent(ev)
+        }
+
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            if (!dragSelecting) return super.onTouchEvent(ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    if (idx >= 0) {
+                        lastX = ev.getX(idx)
+                        lastY = ev.getY(idx)
+                        val pos = positionAt(lastX, lastY)
+                        if (pos != AdapterView.INVALID_POSITION) applyDragTo(pos)
+                        updateEdgeAutoScroll(lastY)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if (ev.getPointerId(ev.actionIndex) == activePointerId) {
+                        stopDragSelect()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    stopDragSelect()
+                    return true
+                }
+            }
+            return true
+        }
+
+        override fun onDetachedFromWindow() {
+            stopDragSelect()
+            super.onDetachedFromWindow()
+        }
+    }
+
     // GridView 会预先测量第一格，再利用其 LayoutParams 把它挂到可点击的视图树。
+    // 复用子视图避免滑动多选与勾选时反复删建视图导致缩略图闪烁。
     private inner class Tile : FrameLayout(this@ChatAlbumActivity) {
+        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        private val videoLabel = label("", 12).apply {
+            setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, Color.BLACK)
+            isVisible = false
+        }
+        private val orderLabel = label("", 16).apply {
+            setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, Color.BLACK)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val badge = ImageView(context).apply { setColorFilter(onAccent) }
+        private val checkHit = FrameLayout(context).apply {
+            addView(badge, LayoutParams(dp(23), dp(23), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(8); marginEnd = dp(8)
+            })
+            isFocusable = true
+            setOnClickListener { visible.getOrNull(boundPosition)?.let { toggle(it) } }
+        }
+        var boundPosition = -1
+        private var boundUri: Uri? = null
+        private var lastChecked: Boolean? = null
+
         init {
             layoutParams = AbsListView.LayoutParams(-1, -2)
             setBackgroundColor(if (dark) 0xff34363a.toInt() else 0xffe3e7ec.toInt())
-            addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP })
+            addView(image, LayoutParams(-1, -1))
+            addView(videoLabel, LayoutParams(dp(64), dp(28), Gravity.BOTTOM or Gravity.START))
+            addView(orderLabel, LayoutParams(dp(34), dp(38), Gravity.TOP or Gravity.START))
+            addView(checkHit, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END))
+            image.setOnClickListener {
+                if (boundPosition in visible.indices) show(visible, boundPosition)
+            }
         }
+
+        fun bindMedia(position: Int, item: Media) {
+            boundPosition = position
+            if (boundUri != item.uri) {
+                boundUri = item.uri
+                load(image, item, false)
+            }
+            image.contentDescription = "预览${if (item.video) "视频" else "图片"} ${position + 1}"
+            if (item.video) {
+                val s = item.duration / 1000
+                videoLabel.text = if (s == 0L) "▶ 视频" else "▶ %d:%02d".format(s / 60, s % 60)
+                videoLabel.isVisible = true
+            } else {
+                videoLabel.isVisible = false
+            }
+            bindSelection(item)
+        }
+
+        fun bindSelection(item: Media) {
+            val n = selected.keys.indexOf(item.uri) + 1
+            val checked = n > 0
+            orderLabel.text = if (checked) "$n" else ""
+            checkHit.contentDescription = if (checked) "取消选择第 $n 项" else "选择${if (item.video) "视频" else "图片"}"
+            if (lastChecked != checked) {
+                lastChecked = checked
+                image.foreground = if (checked) 0x66000000.toDrawable() else null
+                badge.background = if (checked) shape(accent, 14) else shape(0x33000000, 14).apply { setStroke(dp(1), Color.WHITE) }
+                badge.setImageResource(if (checked) R.drawable.album_checked else 0)
+            }
+        }
+
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY))
         }
@@ -428,20 +739,8 @@ class ChatAlbumActivity : ComponentActivity() {
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val tile = convertView as? Tile ?: Tile()
-            val item = getItem(position)
-            while (tile.childCount > 1) tile.removeViewAt(1)
-            val image = tile.getChildAt(0) as ImageView
-            load(image, item, false)
-            image.foreground = if (item.uri in selected) 0x77000000.toDrawable() else null
-            image.contentDescription = "预览${if (item.video) "视频" else "图片"} ${position + 1}"
-            image.setOnClickListener { show(visible, position) }
-            if (item.video) {
-                val s = item.duration / 1000
-                tile.addView(label(if (s == 0L) "▶ 视频" else "▶ %d:%02d".format(s / 60, s % 60), 12).apply {
-                    setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, Color.BLACK)
-                }, FrameLayout.LayoutParams(dp(64), dp(28), Gravity.BOTTOM or Gravity.START))
-            }
-            check(tile, item); return tile
+            tile.bindMedia(position, getItem(position))
+            return tile
         }
     }
     private fun closePreview() {
@@ -452,6 +751,7 @@ class ChatAlbumActivity : ComponentActivity() {
     }
     private fun show(items: List<Media>, index: Int) {
         if (index !in items.indices) return
+        if (::grid.isInitialized) grid.stopDragSelect()
         closePreview()
         val item = items[index]; focus = item; previewList = items
         grid.isVisible = false; notice.isVisible = false; add.isVisible = false
@@ -492,5 +792,8 @@ class ChatAlbumActivity : ComponentActivity() {
         }
         resize(); update()
     }
-    override fun onDestroy() { playing?.stopPlayback(); io.shutdownNow(); cache.evictAll(); super.onDestroy() }
+    override fun onDestroy() {
+        if (::grid.isInitialized) grid.stopDragSelect()
+        playing?.stopPlayback(); io.shutdownNow(); cache.evictAll(); super.onDestroy()
+    }
 }
