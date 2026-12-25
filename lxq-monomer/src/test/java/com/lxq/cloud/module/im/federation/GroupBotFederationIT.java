@@ -141,7 +141,7 @@ class GroupBotFederationIT
             {
                 ObjectNode item = (ObjectNode)data.path("items").path(0);
                 String id = item.path("media_id").asText()+"@"+domain;
-                item.put("media_id",id).put("url","/local/v1/media/"+id+"?exp=2000000000&sig=abcdefghijklmnopqrstuvw");
+                item.put("media_id",id).put("url","/local/v1/media/"+id+"?"+SIGNED);
             }
             event.set("content",data);
             if (row.get("txn_id") != null)
@@ -158,10 +158,21 @@ class GroupBotFederationIT
         @Override public void close() { app.close(); }
     }
 
+    /** Kizuna 0.1.4 起，签名地址带有类型和文件名。 */
+    private static final String SIGNED="exp=2000000000&sig=abcdefghijklmnopqrstuvw&kind=file&name=%E6%B5%8B%E8%AF%95+%2B1.js";
+
     @BeforeEach void setup() throws Exception
     {
         proxy=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         proxy.createContext("/local/v1/media/", exchange -> {
+            // 边车按原文校验签名参数，转交时改动一个字符都会被拒绝。
+            String query=exchange.getRequestURI().getRawQuery();
+            if (query!=null && !SIGNED.equals(query))
+            {
+                exchange.sendResponseHeaders(403,-1);
+                exchange.close();
+                return;
+            }
             String address=exchange.getRequestURI().getPath().substring("/local/v1/media/".length());
             var file=(address.endsWith("@peer.test") ? peer : home).store.downloadMedia(address.split("@")[0]);
             byte[] bytes=file.resource().getContentAsByteArray();
@@ -291,6 +302,34 @@ class GroupBotFederationIT
         // 正式消息已经到了，迟到的草稿不再推送。
         home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",3));
         verify(realtime,times(2)).publishGroupEvent(eq(home.user),argThat(e->"federation_draft".equals(e.getAction())));
+    }
+
+    @Test void fallbackMediaIsRestored() throws Exception
+    {
+        java.nio.file.Files.createDirectories(root.resolve("home.test/public"));
+        java.nio.file.Files.write(root.resolve("home.test/public/photo.png"),
+                new org.springframework.core.io.ClassPathResource("stickers/1f44c.png").getContentAsByteArray());
+        home.send(2,json.writeValueAsString(Map.of("url","/file/statics/photo.png")));
+        long id=home.relay(peer,ImFederationStore.MEDIA);
+        String shown=peer.db.queryForObject("SELECT content FROM im_group_message WHERE id=?",String.class,id);
+        assertEquals(2,peer.view(id).getMsgType());
+
+        // 复原成导入失败时的样子，再补取。
+        String broken="UPDATE im_group_message m JOIN im_federation_message f ON f.message_id=m.id SET m.msg_type=1,m.content=f.fallback_text,m.send_time=?,m.del_flag=? WHERE m.id=?";
+        var recent=java.time.LocalDateTime.now();
+        peer.db.update(broken,recent,"0",id);
+        assertEquals(1,peer.view(id).getMsgType());
+        assertTrue(peer.store.restoreFallbackMedia()>=1);
+        assertEquals(2,peer.view(id).getMsgType());
+        assertEquals(shown,peer.db.queryForObject("SELECT content FROM im_group_message WHERE id=?",String.class,id));
+
+        // 已撤回和地址已过期的消息不动。
+        peer.db.update(broken,recent,"2",id);
+        peer.store.restoreFallbackMedia();
+        assertEquals(1,peer.db.queryForObject("SELECT msg_type FROM im_group_message WHERE id=?",Integer.class,id));
+        peer.db.update(broken,recent.minusDays(2),"0",id);
+        peer.store.restoreFallbackMedia();
+        assertEquals(1,peer.db.queryForObject("SELECT msg_type FROM im_group_message WHERE id=?",Integer.class,id));
     }
 
     @Test void sharedTools() throws Exception

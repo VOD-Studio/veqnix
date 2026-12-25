@@ -2300,6 +2300,37 @@ public class ImFederationStore
         return encoded(mapper, content);
     }
 
+    private record FallbackMedia(long messageId, String type, JsonNode payload) {}
+
+    /**
+     * 重新导入只存下回退文字的跨站媒体。边车签发的地址一天内有效，更早的消息不再尝试。
+     *
+     * @return 恢复的条数
+     */
+    int restoreFallbackMedia()
+    {
+        List<FallbackMedia> pending = jdbc.query("""
+                SELECT f.message_id, f.event_type, f.payload
+                  FROM im_federation_message f JOIN im_group_message m ON m.id = f.message_id
+                 WHERE f.event_type IN (?,?) AND m.msg_type = 1 AND m.del_flag = '0' AND m.sender_id >= ?
+                   AND m.content = f.fallback_text AND m.send_time > ?
+                 ORDER BY f.message_id DESC LIMIT 500
+                """, (r, i) -> new FallbackMedia(r.getLong(1), r.getString(2), parsed(r.getString(3))),
+                MEDIA, STICKER, SHADOW_USER_START, LocalDateTime.now().minusDays(1));
+        int restored = 0;
+        for (FallbackMedia item : pending)
+        {
+            ImportedMedia imported = importMessageMedia(item.type(), item.payload());
+            // 下载期间可能被撤回或编辑，只改仍是回退文字的消息。
+            if (imported != null) restored += jdbc.update("""
+                    UPDATE im_group_message m JOIN im_federation_message f ON f.message_id = m.id
+                       SET m.msg_type = ?, m.content = ?
+                     WHERE m.id = ? AND m.msg_type = 1 AND m.del_flag = '0' AND m.content = f.fallback_text
+                    """, imported.messageType(), imported.content(), item.messageId());
+        }
+        return restored;
+    }
+
     private ImportedMedia importMessageMedia(String type, JsonNode payload)
     {
         if (MEDIA.equals(type) && payload.path("items").size() == 1)

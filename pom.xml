@@ -6,13 +6,13 @@
 
     <groupId>com.lxq</groupId>
     <artifactId>lxq</artifactId>
-    <version>1.21.0</version>
+    <version>1.21.1</version>
 
     <name>lxq</name>
     <description>LXQ 云门户单体应用系统</description>
 
     <properties>
-        <lxq.version>1.21.0</lxq.version>
+        <lxq.version>1.21.1</lxq.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>17</java.version>
