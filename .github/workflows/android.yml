@@ -1,7 +1,14 @@
 name: Android
 
-# 与网站流水线相互独立：改动 Android 工程时自动测试并构建，正式签名包只能在 main 上手动触发。
-# 本流水线不发布 APK，签名产物仍由 scripts/publish-android.ps1 核验后发布。
+# 与网站流水线相互独立。网站流水线（ci-cd.yml）不会发布 APK，发布只能在这里手动触发。
+# - push / pull_request（main）：改动 Android 工程、发布记录或本工作流时，核对发布记录、运行单元测试和 lint，
+#   构建测试版 APK（android-debug 制品，保留 7 天），并用一次性密钥走一遍正式打包流程（产物不上传）。
+# - workflow_dispatch（仅 main）：
+#     signed=true   在 android-release 环境用正式密钥构建签名包，存为 android-release 制品（保留 14 天）。
+#     publish=true  紧随其后把签名包发布到生产 data/downloads：复核证书/包名/版本 → 生成发布记录 →
+#                   上传到生产机暂存目录 → 以 deploy/lxq-dt/publish-android.sh 原子切换 → 用 verify-android-download.mjs 线上验收。
+#                   版本号必须高于线上当前版本，否则发布作业会被脚本拒绝，线上不受影响。
+
 on:
   push:
     branches:
@@ -23,6 +30,11 @@ on:
     inputs:
       signed:
         description: "测试通过后构建正式签名 APK（需先配置 android-release 环境）"
+        required: false
+        type: boolean
+        default: false
+      publish:
+        description: "签名构建通过后发布到生产环境（需同时勾选签名；版本号必须高于线上当前版本）"
         required: false
         type: boolean
         default: false
@@ -132,11 +144,24 @@ jobs:
           done
           exit "$missing"
 
-      # SDK 的 SHA-256 由 app/build.gradle 核对。
+      # 官方下载是 zip（含 demo），取其中的 *lite.jar；SDK 的 SHA-256 由 app/build.gradle 核对。
       - name: Download QQ SDK
         env:
           QQ_SDK_URL: ${{ vars.ANDROID_QQ_SDK_URL }}
-        run: curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$RUNNER_TEMP/qq-sdk.jar" "$QQ_SDK_URL"
+        run: |
+          set -euo pipefail
+          download="$RUNNER_TEMP/qq-sdk.download"
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$download" "$QQ_SDK_URL"
+          lite_entry=$(unzip -Z1 "$download" 2>/dev/null | grep -E '[^/]*lite[^/]*\.jar$' | head -n 1 || true)
+          if [[ -n "$lite_entry" ]]; then
+            unzip -oq "$download" "$lite_entry" -d "$RUNNER_TEMP/qq-sdk"
+            jar="$RUNNER_TEMP/qq-sdk/$lite_entry"
+          else
+            jar=$download
+          fi
+          [[ -n "$jar" && -s "$jar" ]] || { echo "::error::QQ SDK 下载包内未找到 lite.jar"; exit 1; }
+          cp -- "$jar" "$RUNNER_TEMP/qq-sdk.jar"
+          sha256sum "$RUNNER_TEMP/qq-sdk.jar"
 
       - name: Build and verify signed APK
         env:
@@ -162,3 +187,175 @@ jobs:
           path: lxq-android/dist
           retention-days: 14
           if-no-files-found: error
+
+  publish:
+    name: Publish to Production
+    needs: signed
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: android-release
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # apksigner.jar 需要 Java；发布记录与线上验收脚本需要 Node。
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      - name: Download signed APK
+        uses: actions/download-artifact@v6
+        with:
+          name: android-release
+          path: release-artifacts
+
+      # 不信任构建日志：重新核验证书、包名、版本、可调试标记，并生成与 publish-android.ps1 同格式的发布记录。
+      - name: Re-verify signed APK and build release record
+        env:
+          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+          SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          cd release-artifacts
+          sha256sum -c --strict SHA256SUMS
+          [[ $(ls yunmenhu-android-v*.apk | wc -l) -eq 1 ]] || { echo "::error::制品中应只有一个版本文件"; exit 1; }
+          apk=$(ls yunmenhu-android-v*.apk)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          publish="$RUNNER_TEMP/publish"
+          mkdir -p "$publish"
+          cp -- "$apk" "$publish/$apk"
+          node "$GITHUB_WORKSPACE/scripts/android-release-record.mjs" --apk "$publish/$apk" --site "$SITE_ORIGIN" \
+            --cert "$EXPECTED_CERT" --build-tools "$tools" --out "$publish/record.json"
+          (cd "$publish" && sha256sum "$apk" record.json > SHA256SUMS)
+          cp -- "$GITHUB_WORKSPACE/deploy/lxq-dt/publish-android.sh" "$publish/publish-android.sh"
+          cat "$publish/record.json"
+
+      - name: Upload and publish on the production host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_EXPECTED_HOSTNAME: ${{ secrets.DEPLOY_EXPECTED_HOSTNAME }}
+          DOWNLOADS_ROOT: /opt/lxq-dt/data/downloads
+          SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for req in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!req:-}" ]]; then
+              echo "::error::缺少生产部署 Secret: $req"
+              exit 1
+            fi
+          done
+          port="${DEPLOY_PORT:-22}"
+          [[ "$port" =~ ^[0-9]{1,5}$ ]] || { echo "::error::DEPLOY_PORT 无效"; exit 1; }
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/id_deploy"
+          chmod 600 "$ssh_dir/id_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/known_hosts"
+
+          ssh_opts=(
+            -i "$ssh_dir/id_deploy"
+            -p "$port"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=30
+            -o ServerAliveCountMax=6
+          )
+          scp_opts=(
+            -i "$ssh_dir/id_deploy"
+            -P "$port"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+          )
+
+          remote_dir=$(ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'mktemp -d "${TMPDIR:-/tmp}/lxq-apk-stage.XXXXXXXX"')
+          [[ "$remote_dir" =~ ^/[A-Za-z0-9._/-]+$ ]] || {
+            echo "::error::远程暂存目录路径无效: $remote_dir"
+            exit 1
+          }
+          echo "远程暂存目录: $remote_dir"
+
+          cleanup_remote() {
+            ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "rm -rf -- '$remote_dir'" || true
+          }
+          trap 'cleanup_remote; rm -rf -- "$ssh_dir"' EXIT
+
+          scp "${scp_opts[@]}" "$RUNNER_TEMP"/publish/* "${DEPLOY_USER}@${DEPLOY_HOST}:${remote_dir}/"
+
+          # 与 deploy.sh 相同的接入方式：主机名核对、暂存目录摘要校验，再按需用 sudo 执行发布脚本。
+          ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "bash -s -- $(printf '%q ' "$remote_dir" "$DOWNLOADS_ROOT" "${SITE_ORIGIN%/}" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_PUBLISH_EOF'
+          set -euo pipefail
+          work_dir=$1
+          root=$2
+          site=$3
+          expected_host=${4:-}
+
+          if [[ -n "$expected_host" && "$(hostname -s)" != "$expected_host" ]]; then
+            echo "!! 主机名不匹配：当前 $(hostname -s)，期望 $expected_host" >&2
+            exit 1
+          fi
+
+          cd "$work_dir"
+          sha256sum --check --strict --quiet SHA256SUMS
+
+          sudo_cmd=()
+          if [[ $EUID -ne 0 ]]; then
+            sudo_cmd=(sudo -n)
+          fi
+
+          "${sudo_cmd[@]}" bash "$work_dir/publish-android.sh" \
+            --staging "$work_dir" --root "$root" --site "$site"
+          REMOTE_PUBLISH_EOF
+
+      - name: Verify public download
+        env:
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          node scripts/verify-android-download.mjs "$VITE_SITE_ORIGIN"
+
+      - name: Summary
+        if: always()
+        env:
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          {
+            echo "### 云门户 Android 发布"
+            if [[ -f "$RUNNER_TEMP/publish/record.json" ]]; then
+              echo "- 版本：$(jq -r '.versionName + "（" + (.versionCode | tostring) + "）"' "$RUNNER_TEMP/publish/record.json")"
+              echo "- 大小：$(jq -r .size "$RUNNER_TEMP/publish/record.json") 字节"
+              echo "- SHA-256：\`$(jq -r .sha256 "$RUNNER_TEMP/publish/record.json")\`"
+              echo "- 证书：\`$(jq -r .certificateSha256 "$RUNNER_TEMP/publish/record.json")\`"
+              echo "- 清单：${VITE_SITE_ORIGIN:-}/downloads/latest.json"
+            else
+              echo "- 未生成发布记录（签名或复核失败）"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

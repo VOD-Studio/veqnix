@@ -1,4 +1,7 @@
-const site = (import.meta.env?.VITE_SITE_ORIGIN || 'https://example.com').replace(/\/+$/, '')
+const site = (import.meta.env?.VITE_SITE_ORIGIN
+  // 纯 Node 下运行 scripts/verify-android-download.mjs 时没有 import.meta.env，退回到同名环境变量；浏览器里不求值。
+  || (typeof process !== 'undefined' && process.env?.VITE_SITE_ORIGIN)
+  || 'https://example.com').replace(/\/+$/, '')
 const page = site + '/download'
 const apk = site + '/downloads/yunmenhu-android-latest.apk'
 export const appDownload = Object.freeze({

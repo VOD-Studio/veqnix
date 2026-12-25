@@ -12,7 +12,7 @@
 | [native.js](../lxq-monomer-ui/src/screen/shared/native.js)、nativeFiles、permission.js 和 router | UA 仅控制展示。协议 1 握手逐项判断能力，返回事件只消费一次。App 阻止工作台、下载推广、接口和上传文件作为门户顶层页面。旧网页检查挂载，旧 APK 缺能力时回到安全网页行为或提示升级。 |
 | [授权与会话](云门户App登录与会话验收.md) | SocialAuthController、SocialLoginService、RedisService、TokenService、appAuth、auth store 和 token/request。保留网页回调，增加独立 App 事务、一次性交接和续期头，无新表。 |
 | [发布配置](../lxq-monomer-ui/src/screen/shared/config/appDownload.js)、DownloadEntry、DownloadCard、PortalDownload | 匿名 /download 与弹窗共用最新清单、固定和稳定文件 HEAD 校验。二维码默认指向 `${VITE_SITE_ORIGIN}/download`，构建时 VITE_APP_QR_TARGET=apk 仅改变二维码。二维码本地生成，未发布禁用安装和直链复制。 |
-| [App 记录](../release/android.json)、[发布脚本](../scripts/publish-android.ps1)、[关联脚本](../scripts/new-android-links.ps1)、[验收脚本](../scripts/verify-android-download.mjs) | 与网站版本独立。android-artifact.ps1 共用包名、可调试标志、SDK、签名和摘要检查。 |
+| [App 记录](../release/android.json)、[发布脚本](../scripts/publish-android.ps1)、[服务端发布脚本](../deploy/lxq-dt/publish-android.sh)、[记录生成](../scripts/android-release-record.mjs)、[关联脚本](../scripts/new-android-links.ps1)、[验收脚本](../scripts/verify-android-download.mjs) | 与网站版本独立。本机发布用 android-artifact.ps1，流水线发布在服务器上按同样规则校验；两者共用包名、可调试标志、SDK、签名和摘要检查。 |
 | [部署目录](../deploy/lxq-dt/) | one-click.sh 和 deploy.sh 创建目录，compose.yml 给 Web 只读挂载，nginx-default.conf 精确托管关联、回跳和下载。nginx-kizuna.locations 和网页发布清理范围保持原样。 |
 
 门户从远程 HTTPS 加载，普通 Vue 业务改动随站点发布。修改 Manifest、原生桥、系统权限、兼容门槛、图标或升级逻辑需重新发包。API 24 是系统下限，已知内核版本下限为 111，另做 AndroidX 来源限制和实际 Web API 探测。旧内核缺少模块、视口或消息能力时只转译 JS 无法补齐安全条件。保留 API 24 以允许装有新内核的旧设备使用，111 边界待实测。不能用系统版本推算内核。失败页支持重试、系统或厂商更新提示及外部浏览器。API 26 起渲染进程退出只允许安全页面路径重建一次，API 24/25 依赖启动超时和下次启动。
@@ -73,11 +73,11 @@ $publish = '.\scripts\publish-android.ps1'
 
 Stage 仅写本机临时目录 yunmenhu-stage，保留历史并拒绝重复编号。关联工作文件指向上述已有 JSON 的本地副本，首次无旧文件时使用空目录下的 assetlinks.json。脚本保留其他应用声明，拒绝测试和正式混用；同包不同签名先核实轮换。仅供结构说明的 [模板](../deploy/lxq-dt/assetlinks.template.json) 含占位符，严禁直接挂载。Debug 另用 `-DebugPackage`、测试证书、Debug APK 和 assetlinks.debug.json，核对后仅在测试站以 assetlinks.json 提供。域名使用受信 HTTPS 标准端口，匿名 200 JSON，不重定向，缺文件真实 404。
 
-### 3.1 在 CI 中构建
+### 3.1 在 CI 中构建并发布
 
 [android.yml](../.github/workflows/android.yml) 独立于网站流水线。改动 `lxq-android/` 或 `release/android.json` 时，自动核对发布记录、运行单元测试和 lint，并构建测试版 APK（`android-debug` 制品，保留 7 天）。测试站点由仓库变量 `ANDROID_TEST_ORIGIN` 指定，留空时安装后只显示未配置提示。测试版每次使用不同的调试签名，覆盖安装前需先卸载旧的测试版。
 
-正式签名包需手动触发：Actions → Android → Run workflow，选择 `main` 并勾选签名选项。首次使用前由密钥所有者在仓库 Settings → Environments 新建 `android-release`，设置 Required reviewers，只允许 `main` 分支，再填写：
+正式签名包需手动触发：Actions → Android → Run workflow，选择 `main` 并勾选 `signed`；要同时上线再勾选 `publish`。首次使用前由密钥所有者在仓库 Settings → Environments 新建 `android-release`，可设置 Required reviewers，只允许 `main` 分支，再填写：
 
 | 类型 | 名称 | 内容 |
 | --- | --- | --- |
@@ -85,12 +85,16 @@ Stage 仅写本机临时目录 yunmenhu-stage，保留历史并拒绝重复编�
 | Secret | `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` | 与 signing.properties 对应 |
 | Variable | `ANDROID_CERT_SHA256` | 已核实的签名证书 SHA-256，不从待发布文件反推 |
 | Variable | `ANDROID_QQ_APP_ID` | 与后端 `SOCIAL_QQ_ANDROID_CLIENT_ID` 一致 |
-| Variable | `ANDROID_QQ_SDK_URL` | QQ 互联 Android 3.5.20 官方 lite.jar 的 HTTPS 下载地址，构建时核对 SHA-256 |
+| Variable | `ANDROID_QQ_SDK_URL` | QQ 互联 Android 3.5.20 官方 SDK 下载包的 HTTPS 地址（zip 内含 lite.jar，或直接的 jar），构建时核对 SHA-256。官方包：`https://tangram-1251316161.file.myqcloud.com/files/20261124/3e6a2af1515c450a0fc74d3813564db8.zip` |
 | Variable | `VITE_SITE_ORIGIN` | 正式站点源，与网站构建共用 |
 
-缺少任何一项都会停止构建，避免产出缺少 QQ 登录或指向错误站点的正式包。通过包名、版本、证书和可调试标记检查后，安装包与 `SHA256SUMS` 存为 `android-release` 制品，保留 14 天。仓库公开时，登录 GitHub 的用户均可下载制品。CI 签名包不含备用推送，需要时在签名机构建。下载后按第 4 节用 `publish-android.ps1` 核验和发布。
+缺少任何一项都会停止构建，避免产出缺少 QQ 登录或指向错误站点的正式包。通过包名、版本、证书和可调试标记检查后，安装包与 `SHA256SUMS` 存为 `android-release` 制品，保留 14 天。仓库公开时，登录 GitHub 的用户均可下载制品。CI 签名包不含备用推送，需要时在签名机构建。
 
-## 4. 挂载、手工发布和验证
+勾选 `publish` 后，同一次运行会继续执行「Publish to Production」作业：不信任构建日志，重新核验制品的证书、包名、版本和可调试标记，按 `release/android.json` 生成与 `publish-android.ps1` 同格式的发布记录，把安装包、记录和摘要上传到生产机临时目录，经 SSH 执行 [publish-android.sh](../deploy/lxq-dt/publish-android.sh) 完成第 4 节的排它锁、前置校验、pending.json 和原子切换，最后在运行器上执行 `node scripts/verify-android-download.mjs https://你的域名` 做线上验收。版本号不高于线上、证书不一致、历史异常或存在未完成事务时，脚本在改动任何文件前退出。发布使用仓库 Secrets 中的 `DEPLOY_*`（与网站部署相同）。发布脚本的自测 `deploy/lxq-dt/tests/publish-android.sh` 随网站流水线的 scripts-and-sql 作业运行。
+
+## 4. 挂载、发布和验证
+
+流水线发布见 [3.1](#31-在-ci-中构建-并发布)。本节描述手工发布的等价流程：本机签名后用 `publish-android.ps1` 写入映射的下载目录，或经 SSH 执行同一份服务端脚本 `publish-android.sh`（`--check` 只校验不改动）。
 
 首次在正式 Linux 部署主机使用与该版本匹配的 deploy.sh 或 one-click.sh 初始化，已有站点按 [Docker 部署手册](../deploy/lxq-dt/README.md) 部署兼容后端和网页并重建 Web 服务。原站点默认根目录 /opt/lxq-dt。服务端 `data/downloads` 和 `data/app-links` 分别只读挂载至 Web 容器 /srv/lxq/downloads 和 /srv/lxq/links。主机上授予发布者写权限和 Web 用户读取权限，限制其他写入。用同目录临时文件和原子重命名替换核准的 assetlinks.json。站点发布及网页回滚只操作 nginx/html。回滚到缺少新挂载的旧 Compose 会暂时失去下载和关联访问，先保留兼容 Web 配置。
 
@@ -114,7 +118,7 @@ adb shell am start -W -a android.intent.action.VIEW -d https://example.com/downl
 
 验收时不指定包名强制打开，观察系统解析结果。专用空回跳仅应唤起客户端并提示事务失效。下载页、网站首页、服务商回调保持浏览器打开。补测禁用关联、真实授权与取消，参照 [Android App Links 验证](https://developer.android.com/training/app-links/verify-applinks)。从第二台设备复核登录、两条 WS 的实时通信和重连、两条 SSE 的逐段输出、静态附件、私有附件权限、Kizuna 和扫码下载。核对服务器上的 `nginx -t`，确认下载 200/206、404、类型、长度、文件名、缓存、摘要和签名。缓存层不得改写 APK 或向登录页重定向。
 
-**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。可选 CI 使用独立的手工获批任务，限定签名机和发布机，凭据由密钥库注入，沿用上述检查并归档指纹、摘要、版本和验证结果，不能让网站流水线自动发布 APK。签名构建见 [3.1](#31-在-ci-中构建)，它只产出安装包，发布仍按本节执行。
+**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。流水线的 `publish` 作业就是独立的手工触发任务：凭据由 `android-release` 环境和仓库 Secrets 注入，在服务器上按同一顺序执行并归档指纹、摘要、版本和验证结果；网站流水线（ci-cd.yml）不会发布 APK。签名与发布见 [3.1](#31-在-ci-中构建-并发布)。
 
 **恢复**　备份整个下载目录及隐藏的 .history，包含历史编号、证书和发布事务。中断后使用原文件恢复。若已分发的问题包需撤回，先暂停并清理边缘缓存，再恢复可用的历史版本。暂停移走当前版本、稳定文件和清单，已被浏览器缓存的副本无法远程删除。仅直接 Restore 不会撤下仍然公开的旧版本文件。回退后仍要求高于历史最高编号，已安装高版本的设备应发布更高 versionCode 的修复包。禁止指导用户卸载以绕过签名或降级保护。
 
