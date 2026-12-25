@@ -49,6 +49,10 @@ public class ImGroupMessageVO
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Long federationSeq;
 
+    /** 其他站点发送时的事务 ID，用来替换同一条消息的草稿。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String federationTxnId;
+
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
     private boolean edited;
 

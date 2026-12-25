@@ -88,6 +88,7 @@ public class ImFederationStore
     private static final Pattern GALLERY_MEDIA_ID = Pattern.compile(
             "(lxq-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-([2-9])");
     private static final Logger log = LoggerFactory.getLogger(ImFederationStore.class);
+    private static final long MAX_DRAFT_TTL_MS = 60000;
     private static final String MESSAGE_COLUMNS = """
             SELECT f.*, m.sender_id, m.msg_type, m.send_time, s.federation_id AS sender_federation_id
               FROM im_federation_message f
@@ -172,6 +173,11 @@ public class ImFederationStore
         if (room == null || room.archived()) return;
         String address = requiredText(request, "sender_federation_id");
         String kind = requiredText(request, "kind");
+        if ("draft".equals(kind))
+        {
+            applyDraft(groupId, address, request);
+            return;
+        }
         if (!List.of("typing", "presence").contains(kind) || !request.path("active").isBoolean())
             throw ImFederationFailure.invalid("联邦瞬态状态无效");
         Shadow shadow = shadowByAddress(address);
@@ -184,6 +190,27 @@ public class ImFederationStore
             recordRemotePresence(groupId, shadow.userId(), active, ttl);
         }
         publishEphemeral(groupId, shadow.userId(), kind, active, ttl);
+    }
+
+    /** 草稿只推给在线成员，不落库。正式消息先到时，迟到的草稿直接丢弃。 */
+    private void applyDraft(long groupId, String address, JsonNode request)
+    {
+        String txn = requiredText(request, "txn_id");
+        long rev = request.path("rev").asLong();
+        if (rev < 1 || txn.length() > 128) throw ImFederationFailure.invalid("联邦草稿无效");
+        Shadow shadow = shadowByAddress(address);
+        if (shadow == null || !isActiveMember(groupId, shadow.userId())) return;
+        if (first("SELECT 1 FROM im_federation_message WHERE group_id=? AND remote_txn_id=? LIMIT 1",
+                (r, i) -> true, groupId, txn) != null) return;
+        boolean active = !request.path("cancelled").asBoolean(false);
+        ImGroupEventVO event = new ImGroupEventVO();
+        event.setGroupId(groupId);
+        event.setAction("federation_draft");
+        event.setMemberUserId(shadow.userId());
+        event.setActive(active);
+        event.setTtlMs(Math.min(MAX_DRAFT_TTL_MS, Math.max(1000, request.path("ttl_ms").asLong(MAX_DRAFT_TTL_MS))));
+        event.setDraft(new ImGroupEventVO.Draft(txn, rev, active ? shorten(request.path("body").asText(""), 2000) : ""));
+        localMembers(groupId).forEach(id -> realtime.publishGroupEvent(id, event));
     }
 
     private void recordRemotePresence(long groupId, long shadowUserId, boolean active, long ttl)
@@ -275,7 +302,7 @@ public class ImFederationStore
     private record Message(long messageId, long groupId, long senderId, String federationId, Long seq,
                            String txn, String type, JsonNode content, String fallback, String replyTo,
                            String senderFederationId, boolean redacted, boolean edited, long editSeq, String createdAt,
-                           boolean rejected) {}
+                           boolean rejected, String remoteTxn) {}
 
     public Room findRoom(Long groupId)
     {
@@ -290,6 +317,7 @@ public class ImFederationStore
         {
             view.setFederationId(message.federationId());
             view.setFederationSeq(message.seq());
+            view.setFederationTxnId(message.remoteTxn());
             view.setFederationStatus(message.seq() != null ? "confirmed" : message.rejected() ? "rejected" : "pending");
             view.setEdited(message.edited() && !message.redacted());
             if (!message.redacted() && message.seq() != null) view.setReactions(reactions(message.messageId()));
@@ -2110,6 +2138,9 @@ public class ImFederationStore
         String text = TEXT.equals(type) ? shorten(payload.path("body").asText(fallback), 2000) : fallback;
         if (text.isBlank()) text = fallback;
 
+        String remoteTxn = request.path("txn_id").asText("");
+        if (remoteTxn.isEmpty() || remoteTxn.length() > 128 || !isShadowId(senderId)) remoteTxn = null;
+
         ImGroupMessage message = new ImGroupMessage();
         message.setGroupId(groupId);
         message.setSenderId(senderId);
@@ -2214,9 +2245,9 @@ public class ImFederationStore
             polls.bind(importedPoll.voteId(), message.getId());
         }
         jdbc.update("""
-                INSERT INTO im_federation_message (message_id,group_id,federation_id,seq,event_type,payload,fallback_text,reply_to)
-                VALUES (?,?,?,?,?,?,?,?)
-                """, message.getId(), room.groupId(), address, seq, type, encoded(payload), fallback, replyTo);
+                INSERT INTO im_federation_message (message_id,group_id,federation_id,seq,event_type,payload,fallback_text,reply_to,remote_txn_id)
+                VALUES (?,?,?,?,?,?,?,?,?)
+                """, message.getId(), room.groupId(), address, seq, type, encoded(payload), fallback, replyTo, remoteTxn);
         if (!internal) publishMessage(message, true);
         return messageResponse(required(messageById(groupId, message.getId()), "消息映射不存在"));
     }
@@ -2770,7 +2801,7 @@ public class ImFederationStore
                 r.getString("event_type"), parsed(r.getString("payload")), r.getString("fallback_text"),
                 r.getString("reply_to"), r.getString("sender_federation_id"), r.getInt("msg_type") == 4,
                 r.getBoolean("edited"), r.getLong("edit_seq"), timestamp(r, "send_time"),
-                r.getString("reject_code") != null);
+                r.getString("reject_code") != null, r.getString("remote_txn_id"));
     }
 
     private Shadow shadowByAddress(String address)

@@ -50,7 +50,7 @@ public class ImFederationAdapterController
         return Map.of("adapter_version", "v1", "capabilities", List.of("core.text", "core.media",
                         "core.media.file", "core.media.voice", "core.reply", "core.redact",
                         "core.read", "core.dm", "core.edit", "ext.sticker", "ext.reaction", "ext.pat",
-                        "core.governance", "core.ephemeral", "ext.poll"),
+                        "core.governance", "core.ephemeral", "core.draft", "ext.poll"),
                 "supports_push", false);
     }
 

@@ -261,6 +261,38 @@ class GroupBotFederationIT
         assertEquals(true,own.get("is_bot"));
     }
 
+    @Test void draftIsReplacedByTheFinalMessage() throws Exception
+    {
+        String address=peer.user+"@peer.test";
+        var realtime=home.app.getBean(ImRealtimePublisher.class);
+        var draft=json.createObjectNode().put("kind","draft").put("sender_federation_id",address).put("active",true)
+                .put("ttl_ms",600000).put("txn_id","reply-1").put("rev",1).put("body","可以，");
+        home.store.applyEphemeral(home.group,draft);
+        var sent=org.mockito.ArgumentCaptor.forClass(com.lxq.cloud.module.im.group.vo.ImGroupEventVO.class);
+        verify(realtime).publishGroupEvent(eq(home.user),sent.capture());
+        var event=sent.getValue();
+        assertEquals("federation_draft",event.getAction());
+        assertEquals(shadow,event.getMemberUserId());
+        assertEquals(60000,event.getTtlMs());
+        assertEquals("可以，",event.getDraft().content());
+        assertEquals(1,event.getDraft().rev());
+
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",2).put("active",false).put("cancelled",true));
+        verify(realtime,times(2)).publishGroupEvent(eq(home.user),sent.capture());
+        assertEquals(false,sent.getValue().getActive());
+        assertThrows(ImFederationFailure.class,()->home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",0)));
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("sender_federation_id","stranger@peer.test"));
+
+        var message=json.createObjectNode().put("seq",++seq).put("federation_id","D"+homeId+"@home.test").put("txn_id","reply-1")
+                .put("event_type",ImFederationStore.TEXT).put("sender_federation_id",address).put("fallback_text","可以，它耐阴");
+        message.putObject("content").put("body","可以，它耐阴");
+        long id=Long.parseLong(home.store.writeMessage(home.group,message).get("local_message_id").toString());
+        assertEquals("reply-1",home.view(id).getFederationTxnId());
+        // 正式消息已经到了，迟到的草稿不再推送。
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",3));
+        verify(realtime,times(2)).publishGroupEvent(eq(home.user),argThat(e->"federation_draft".equals(e.getAction())));
+    }
+
     @Test void sharedTools() throws Exception
     {
         var ctx = new ImGroupBotCapability.BotActionContext(home.group,"群",home.user,"群主",1,123L,null,true);
