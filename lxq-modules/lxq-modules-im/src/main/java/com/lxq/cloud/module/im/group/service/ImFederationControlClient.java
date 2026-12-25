@@ -1,8 +1,13 @@
 package com.lxq.cloud.module.im.group.service;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.common.core.exception.ServiceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -13,12 +18,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 /** 站点向受信任的本机 Kizuna 管理监听提交操作。 */
 @Component
 public class ImFederationControlClient
 {
+    private static final Logger log = LoggerFactory.getLogger(ImFederationControlClient.class);
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
@@ -81,6 +88,26 @@ public class ImFederationControlClient
                 .path("local_room_id").asLong();
         if (groupId <= 0) throw new ServiceException("暂时无法打开跨站私聊，请稍后再试");
         return groupId;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BotCommand(String name, List<String> aliases, String description, String source,
+                             @JsonAlias("requires_mention") boolean requiresMention) {}
+
+    /** 其他站点机器人在本群接受的命令，由边车向对端查询。对端不支持或暂时不可用时返回空列表。 */
+    public List<BotCommand> botCommands(Long groupId, String address)
+    {
+        if (!available()) return List.of();
+        try
+        {
+            JsonNode items = call("/local/v1/rooms/" + groupId + "/members/" + address + "/commands", null).path("items");
+            return items.isArray() ? json.convertValue(items, new TypeReference<List<BotCommand>>() {}) : List.of();
+        }
+        catch (ServiceException | IllegalArgumentException exception)
+        {
+            log.debug("未取得 {} 的命令：{}", address, exception.getMessage());
+            return List.of();
+        }
     }
 
     private void roomOperation(Long groupId, Long actorId, String operation)

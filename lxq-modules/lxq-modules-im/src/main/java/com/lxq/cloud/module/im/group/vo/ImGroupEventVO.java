@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.group.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -99,6 +100,13 @@ public class ImGroupEventVO
     private Boolean active;
 
     private Long ttlMs;
+
+    /** 其他站点正在生成的消息（federation_draft）。正式消息带相同的 federationTxnId。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Draft draft;
+
+    /** 草稿正文是到目前为止的全文，rev 递增，旧版本应丢弃。 */
+    public record Draft(String txnId, long rev, String content) {}
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime time;

@@ -3,6 +3,7 @@
     ref="rootEl"
     class="message-row"
     :class="{ 'is-mine': mine, 'is-revoked': isRevoked, 'is-bot': isBotMessage }"
+    :aria-busy="message.draft ? true : undefined"
     :data-chat-row="rowKey || undefined"
     :data-animate-in="animateIn && !isPatRow && !isRevoked && !isGroupNotice ? '' : undefined"
     :data-msg-id="message.msgId || null"
@@ -398,7 +399,7 @@
         </a>
         <span v-if="mine && federationLocal"
               class="message-row__status chat-feedback">{{ federationLocal }}</span>
-        <span v-if="mine && (showReceipt || statusMessage.pending || statusMessage.failed || federationPending || (federationConfirmed && !groupReadSummary))"
+        <span v-if="mine && (showReceipt || statusMessage.pending || statusMessage.failed || federationPending || federationRejected || (federationConfirmed && !groupReadSummary))"
               class="message-row__status chat-feedback" :class="`is-${statusClass}`"
               :data-tone="statusClass === 'read' ? 'active' : statusClass === 'failed' ? 'error' : undefined">
           {{ statusText }}
@@ -498,6 +499,7 @@ import { useVoicePlaybackStore } from '@/screen/app/store/voicePlayback'
 import { MOMENT_AVATAR_NAME } from '@/screen/shared/motion/viewTransition/scopes'
 import { vShared } from '@/screen/shared/motion/viewTransition/sharedElement'
 import { copyText } from '@/utils/clipboard'
+import { isJustArrived, useStreamedText } from '@/screen/features/im/streamedText'
 import { authApi } from '@/screen/shared/api/request'
 
 const remarkStore = useRemarkStore()
@@ -983,13 +985,23 @@ const rawTextBody = computed(() => (Number(props.message.msgType) === 5
   : Number(props.message.msgType) === 1
     ? String(props.message.content || '')
     : ''))
-const catalogMusicShare = computed(() => Number(props.message.msgType) === 1 ? readCatalogMusicShare(rawTextBody.value) : null)
+// 机器人的回复逐字写出：草稿跟随更新，刚到达的整条回复从头写，历史消息直接显示。
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const { shown: shownTextBody, writing: isWriting } = useStreamedText({
+  text: () => rawTextBody.value,
+  live: () => Boolean(props.message.draft),
+  fromStart: isBotMessage.value && (Boolean(props.message.draft) || isJustArrived(props.message)),
+  reducedMotion: prefersReducedMotion
+})
+/** 没写完的正文里可能有半截网址，写完再解析卡片。 */
+const isUnfinished = computed(() => Boolean(props.message.draft) || isWriting.value)
+const catalogMusicShare = computed(() => Number(props.message.msgType) === 1 && !isUnfinished.value ? readCatalogMusicShare(rawTextBody.value) : null)
 
-const mentionSegments = computed(() => splitMentionText(rawTextBody.value))
+const mentionSegments = computed(() => splitMentionText(shownTextBody.value))
 
 /** 正文富文本切片：先拆 @提及，再将普通文字段中的 http(s) 链接转为可点击超链接。 */
 const richTextSegments = computed(() => {
-  const base = mentionSegments.value || [{ text: rawTextBody.value }]
+  const base = mentionSegments.value || [{ text: shownTextBody.value }]
   const result = []
   base.forEach((seg) => {
     if (seg.mention) {
@@ -1004,7 +1016,7 @@ const richTextSegments = computed(() => {
 const primaryLinkUrl = computed(() => {
   if (catalogMusicShare.value) return catalogMusicShare.value.url
   const type = Number(props.message.msgType)
-  if (type !== 1 && type !== 5) return ''
+  if ((type !== 1 && type !== 5) || isUnfinished.value) return ''
   const urls = extractUrls(rawTextBody.value)
   return urls.find((url) => resolveMusicShare(url)) || urls[0] || ''
 })
@@ -1099,6 +1111,7 @@ const formattedTime = computed(() => formatMessageTime(props.message.sendTime))
 const hoverTime = computed(() => formatMessageTime(subject.value.sendTime, true))
 
 const federationPending = computed(() => statusMessage.value.federationStatus === 'pending')
+const federationRejected = computed(() => statusMessage.value.federationStatus === 'rejected')
 const federationConfirmed = computed(() => statusMessage.value.federationStatus === 'confirmed')
 const federationLocal = computed(() => {
   const list = stackMessages.value
@@ -1119,12 +1132,13 @@ const statusText = computed(() => {
   if (msg.pending) return msg.uploading ? '上传中' : '等待送达'
   if (msg.failed) return msg.retryError || '发送失败'
   if (federationPending.value) return '等待归属站确认'
+  if (federationRejected.value) return '归属站拒绝了这条消息，其他人看不到'
   if (federationConfirmed.value) return '跨站已确认'
   if (Number(msg.status) >= 2) return '已读'
   if (Number(msg.status) >= 1) return '已送达'
   return '未读'
 })
-const statusClass = computed(() => statusMessage.value.failed ? 'failed' : Number(statusMessage.value.status) >= 2 ? 'read' : 'normal')
+const statusClass = computed(() => statusMessage.value.failed || federationRejected.value ? 'failed' : Number(statusMessage.value.status) >= 2 ? 'read' : 'normal')
 // 单图失败由图上遮罩的"重发"处理；叠图里遮罩只盖当前这张，所以状态行额外给"全部重试"
 const canRetryInline = computed(() => Boolean(stackItems.value) || statusMessage.value.gallerySize > 1
   || [1, 3, 5, FILE_MESSAGE_TYPE].includes(Number(statusMessage.value.msgType)))
@@ -1347,7 +1361,7 @@ let suppressPressClick = false
 
 /** 撤回窗口：本人消息且发送未超 2 分钟（服务端最终裁决） */
 function canRevokeMessage(msg) {
-  return props.mine && Boolean(msg.msgId) && !props.archived && msg.federationStatus !== 'pending'
+  return props.mine && Boolean(msg.msgId) && !props.archived && !['pending', 'rejected'].includes(msg.federationStatus)
     && menuOpenedAt.value - parseTime(msg.sendTime)?.getTime() <= REVOKE_WINDOW_MS
 }
 const canRevoke = computed(() => canRevokeMessage(subject.value))
@@ -1367,7 +1381,7 @@ const messageMenuActions = computed(() => {
   }
   const type = Number(subject.value.msgType)
   const actions = []
-  if (!props.archived && subject.value.msgId && subject.value.federationStatus !== 'pending'
+  if (!props.archived && subject.value.msgId && !['pending', 'rejected'].includes(subject.value.federationStatus)
       && [1, 2, 3, 5, 6, 7, FILE_MESSAGE_TYPE, 10, 11].includes(type)) actions.push({ key: 'quote', label: '引用' })
   // 任务、投票的管理操作仍由卡片详情处理。
   if (type === 10 || type === 11) return actions

@@ -88,7 +88,7 @@ class GroupBotFederationIT
             app.register(Tx.class, ImDbConfig.class,ImGroupService.class,ImGroupBotService.class,
                     ImMessageContentValidator.class,ImGroupMessageService.class,ImGroupPinService.class,
                     ImGroupTaskService.class,ImGroupBotResponder.class,ImGroupBotCapabilityRegistry.class,
-                    ImGroupBotAttachmentReader.class,ImBotFederatedVideoReader.class,
+                    ImGroupBotAttachmentReader.class,ImBotFederatedMediaReader.class,
                     ImFederationStore.class,ImFederationMedia.class,ImAttachmentService.class,
                     ImFederationPreferenceService.class,ImFederationCollaboration.class,
                     ListGroupCollabCapability.class,CreateGroupTaskCapability.class,FinishGroupTaskCapability.class,
@@ -119,6 +119,14 @@ class GroupBotFederationIT
             r.setMsgType(type);
             r.setContent(body);
             return chat.send(user,r).getMsgId();
+        }
+
+        com.lxq.cloud.module.im.group.vo.ImGroupMessageVO view(long id)
+        {
+            var view=com.lxq.cloud.module.im.group.vo.ImGroupMessageVO.from(
+                    app.getBean(ImGroupMessageMapper.class).selectById(id));
+            store.decorateMessage(view);
+            return view;
         }
 
         long relay(Site dest, String type) throws Exception
@@ -186,6 +194,103 @@ class GroupBotFederationIT
         assertNotEquals(file.attachmentId(),attachment);
         assertArrayEquals(data, peer.files.download(peer.user, attachment).content().getContentAsByteArray());
         assertThrows(ServiceException.class, () -> peer.files.download(home.user, attachment));
+    }
+
+    @Test void rejectedMessageAndMovedOwner() throws Exception
+    {
+        long id=peer.send(1,"太长的消息");
+        String txn=peer.db.queryForObject("SELECT txn_id FROM im_federation_message WHERE message_id=?",String.class,id);
+        var body=json.createObjectNode().put("txn_id",txn).put("code","CONTENT_TOO_LARGE").put("message","too large");
+        assertEquals("pending",peer.view(id).getFederationStatus());
+        peer.store.rejectMessage(peer.group,body);
+        peer.store.rejectMessage(peer.group,body);
+        assertEquals("rejected",peer.view(id).getFederationStatus());
+        // 编辑、撤回等事件的事务没有对应消息，同样按已处理返回。
+        peer.store.rejectMessage(peer.group,body.deepCopy().put("txn_id","lxq-redact-1"));
+        // 已确认的消息不会因为迟到的拒绝变成失败。
+        long confirmed=peer.send(1,"正常消息");
+        peer.relay(home,ImFederationStore.TEXT);
+        String confirmedTxn=peer.db.queryForObject("SELECT txn_id FROM im_federation_message WHERE message_id=?",String.class,confirmed);
+        peer.store.rejectMessage(peer.group,body.deepCopy().put("txn_id",confirmedTxn));
+        assertEquals("confirmed",peer.view(confirmed).getFederationStatus());
+
+        var mirror=json.createObjectNode().put("federation_room_id","g"+homeId+"@home.test").put("owner_domain","third.test")
+                .put("name","跨站测试").put("kind","group");
+        assertEquals("third.test",peer.store.upsertMirror(mirror).get("owner_domain"));
+        assertEquals("third.test",peer.store.findRoom(peer.group).ownerDomain());
+        assertThrows(ImFederationFailure.class,()->peer.store.upsertMirror(mirror.deepCopy().put("owner_domain","peer.test")));
+    }
+
+    @Test void remoteBotIsMarkedAndAdmitted() throws Exception
+    {
+        String address="mofu@peer.test";
+        var profile=json.createObjectNode().put("federation_id",address).put("display_name","Mofu");
+        assertEquals(false,home.store.upsertShadow(profile).get("is_bot"));
+        profile.put("is_bot",true);
+        assertEquals(true,home.store.upsertShadow(profile).get("is_bot"));
+        home.db.update("UPDATE im_federation_shadow_user SET is_bot=FALSE WHERE federation_id=?",address);
+
+        // 资料还没同步时，入群事件也会带上标识。
+        var join=json.createObjectNode().put("action","join").put("role","member").put("is_bot",true)
+                .put("actor_federation_id",home.user+"@home.test").put("seq",++seq);
+        home.store.applyMemberChange(home.group,address,join);
+        long bot=Long.parseLong(home.store.shadow(address).get("local_user_id").toString());
+        var member=home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==bot).findFirst().orElseThrow();
+        assertTrue(member.isBot());
+        assertTrue(member.isOnline());
+        assertFalse(home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==shadow).findFirst().orElseThrow().isBot());
+
+        var message=json.createObjectNode().put("seq",++seq).put("federation_id","M"+homeId+"@home.test")
+                .put("event_type",ImFederationStore.TEXT).put("sender_federation_id",address).put("fallback_text","@云小助 你好");
+        message.putObject("content").put("body","@云小助 你好");
+        long id=Long.parseLong(home.store.writeMessage(home.group,message).get("local_message_id").toString());
+        assertTrue(home.view(id).isSenderBot());
+        // 两个机器人不会互相回答。
+        verify(home.model,after(1500).never()).generateReply(any(),any());
+
+        // 房间默认不接纳机器人，邀请前先放行，且只发一次。
+        assertEquals(true,((Map<?,?>)home.store.getRoom(home.group).get("access")).get("bot_admission"));
+        assertFalse(peer.store.getRoom(peer.group).containsKey("access"));
+        home.store.invite(home.group,home.user,"other-bot@peer.test","invite-1");
+        home.store.invite(home.group,home.user,"another@peer.test","invite-2");
+        assertEquals(List.of("kizuna.room.access","kizuna.room.invite","kizuna.room.invite"),home.db.queryForList("""
+                SELECT event_type FROM im_federation_outbox
+                 WHERE group_id=? AND event_type IN ('kizuna.room.access','kizuna.room.invite') ORDER BY cursor_id
+                """,String.class,home.group));
+        var own=home.store.botProfile("lxq-bot-g"+homeId);
+        assertEquals(true,own.get("is_bot"));
+    }
+
+    @Test void draftIsReplacedByTheFinalMessage() throws Exception
+    {
+        String address=peer.user+"@peer.test";
+        var realtime=home.app.getBean(ImRealtimePublisher.class);
+        var draft=json.createObjectNode().put("kind","draft").put("sender_federation_id",address).put("active",true)
+                .put("ttl_ms",600000).put("txn_id","reply-1").put("rev",1).put("body","可以，");
+        home.store.applyEphemeral(home.group,draft);
+        var sent=org.mockito.ArgumentCaptor.forClass(com.lxq.cloud.module.im.group.vo.ImGroupEventVO.class);
+        verify(realtime).publishGroupEvent(eq(home.user),sent.capture());
+        var event=sent.getValue();
+        assertEquals("federation_draft",event.getAction());
+        assertEquals(shadow,event.getMemberUserId());
+        assertEquals(60000,event.getTtlMs());
+        assertEquals("可以，",event.getDraft().content());
+        assertEquals(1,event.getDraft().rev());
+
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",2).put("active",false).put("cancelled",true));
+        verify(realtime,times(2)).publishGroupEvent(eq(home.user),sent.capture());
+        assertEquals(false,sent.getValue().getActive());
+        assertThrows(ImFederationFailure.class,()->home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",0)));
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("sender_federation_id","stranger@peer.test"));
+
+        var message=json.createObjectNode().put("seq",++seq).put("federation_id","D"+homeId+"@home.test").put("txn_id","reply-1")
+                .put("event_type",ImFederationStore.TEXT).put("sender_federation_id",address).put("fallback_text","可以，它耐阴");
+        message.putObject("content").put("body","可以，它耐阴");
+        long id=Long.parseLong(home.store.writeMessage(home.group,message).get("local_message_id").toString());
+        assertEquals("reply-1",home.view(id).getFederationTxnId());
+        // 正式消息已经到了，迟到的草稿不再推送。
+        home.store.applyEphemeral(home.group,draft.deepCopy().put("rev",3));
+        verify(realtime,times(2)).publishGroupEvent(eq(home.user),argThat(e->"federation_draft".equals(e.getAction())));
     }
 
     @Test void sharedTools() throws Exception

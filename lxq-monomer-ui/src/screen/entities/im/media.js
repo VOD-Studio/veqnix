@@ -305,7 +305,8 @@ export function buildMessageRows(messages) {
     const message = messages[index]
     const batch = batchOf(message)
     if (!batch) {
-      const key = message.clientMsgId
+      // 其他站点机器人的草稿和正式消息共用一个键，替换时气泡不重建。
+      const key = message.federationTxnId ? `txn:${message.senderId}:${message.federationTxnId}` : message.clientMsgId
         ? `client:${message.senderId}:${message.clientMsgId}`
         : `message:${message.msgId ?? index}`
       rows.push({ key, index, message, stack: null })

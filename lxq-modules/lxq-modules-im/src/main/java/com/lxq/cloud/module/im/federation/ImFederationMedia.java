@@ -59,10 +59,11 @@ class ImFederationMedia
     private static final String STATIC_PREFIX = "/file/statics/";
     private static final String PROXY_PREFIX = "/local/v1/media/";
     static final String VIDEO_PREFIX = "/file/statics/kizuna-video/";
+    static final String AUDIO_PREFIX = "/file/statics/kizuna-audio/";
     private static final Pattern MEDIA_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}@[a-z0-9][a-z0-9.:-]{0,252}");
     private static final Pattern SIGNATURE = Pattern.compile("exp=[0-9]{1,19}&sig=[A-Za-z0-9_-]{20,128}");
     private static final Pattern STICKER = Pattern.compile("stickers/[A-Za-z0-9_-]+\\.png");
-    private static final Pattern VIDEO_TOKEN = Pattern.compile("[A-Za-z0-9_-]{4,480}\\.[A-Za-z0-9_-]{43}");
+    private static final Pattern LINK_TOKEN = Pattern.compile("[A-Za-z0-9_-]{4,480}\\.[A-Za-z0-9_-]{43}");
 
     private final Path files;
     private final ApplicationEventPublisher events;
@@ -87,7 +88,23 @@ class ImFederationMedia
         boolean audio() { return mimeType.startsWith("audio/"); }
     }
     record Download(String mimeType, Resource resource) {}
-    record VideoLink(String id, String mimeType) {}
+    /** 签名链接指向的远端媒体，播放时才向边车取。 */
+    record MediaLink(String id, String mimeType)
+    {
+        int maxBytes() { return isAudioMime(mimeType) ? MAX_AUDIO_BYTES : MAX_VIDEO_BYTES; }
+
+        /** 转写和看视频的服务按扩展名识别格式。 */
+        String fileName()
+        {
+            return "media." + switch (mimeType)
+            {
+                case "audio/mpeg" -> "mp3";
+                case "audio/mp4" -> "m4a";
+                case "video/quicktime" -> "mov";
+                default -> mimeType.substring(mimeType.indexOf('/') + 1);
+            };
+        }
+    }
     record Imported(String url, int width, int height, String mimeType)
     {
         boolean video() { return mimeType.startsWith("video/"); }
@@ -179,17 +196,28 @@ class ImFederationMedia
     Imported importMedia(JsonNode item, Duration timeout)
     {
         String mimeType = item.path("mime_type").asText("");
-        return isVideoMime(mimeType) ? createVideoLink(item, mimeType)
+        return isVideoMime(mimeType) ? createLink(item, VIDEO_PREFIX, mimeType, MAX_VIDEO_BYTES)
                 : isAudioMime(mimeType) ? importAudio(item, timeout) : importImage(item, timeout);
     }
 
-    /** 只接受与对端声明一致的音频，保存到与图片相同的边车缓存目录。 */
+    /**
+     * 只接受与对端声明一致的音频，保存到与图片相同的边车缓存目录。
+     * 限时内没取完或边车暂时取不到时，改用播放时再取的签名链接。
+     */
     Imported importAudio(JsonNode item, Duration timeout)
     {
         String mediaId = item.path("media_id").asText("");
         String signature = proxySignature(mediaId, item.path("url").asText(""));
-        return signature == null ? null : importFromProxy(mediaId, signature, timeout, MAX_AUDIO_BYTES,
-                item.path("mime_type").asText("").strip().toLowerCase(Locale.ROOT));
+        String mimeType = item.path("mime_type").asText("").strip().toLowerCase(Locale.ROOT);
+        if (signature == null || !isAudioMime(mimeType)) return null;
+        try
+        {
+            return fetchFromProxy(mediaId, signature, timeout, MAX_AUDIO_BYTES, mimeType);
+        }
+        catch (IOException | ExecutionException | TimeoutException exception)
+        {
+            return createLink(item, AUDIO_PREFIX, mimeType, MAX_AUDIO_BYTES);
+        }
     }
 
     String importAvatar(String url)
@@ -255,7 +283,7 @@ class ImFederationMedia
             return storage.importGroupFile(owner, name, mime, size, target -> {
                 try
                 {
-                    return download(request, target, (int) size, timeout, mime) ? Files.size(target) : -1;
+                    return download(request, target, (int) size, timeout, mime) == 200 ? Files.size(target) : -1;
                 }
                 catch (InterruptedException ex) { Thread.currentThread().interrupt(); return -1; }
                 catch (ExecutionException | TimeoutException ex) { return -1; }
@@ -264,33 +292,34 @@ class ImFederationMedia
         catch (IllegalArgumentException | ServiceException ex) { return null; }
     }
 
-    private Imported createVideoLink(JsonNode item, String mimeType)
+    private Imported createLink(JsonNode item, String prefix, String mimeType, int limit)
     {
         String id = item.path("media_id").asText("");
         long size = item.path("size").asLong(0);
         if (controlOrigin.isBlank() || controlSecret.isBlank() || !validMediaId(id)
-                || proxySignature(id, item.path("url").asText("")) == null || size < 0 || size > MAX_VIDEO_BYTES)
+                || proxySignature(id, item.path("url").asText("")) == null || size < 0 || size > limit)
             return null;
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         String payload = encoder.encodeToString((id + "\n" + mimeType).getBytes(StandardCharsets.UTF_8));
-        String token = payload + "." + encoder.encodeToString(videoSignature(payload));
-        return new Imported(VIDEO_PREFIX + token, 0, 0, mimeType);
+        String token = payload + "." + encoder.encodeToString(linkSignature(payload));
+        return new Imported(prefix + token, 0, 0, mimeType);
     }
 
-    VideoLink videoLink(String token)
+    MediaLink mediaLink(String token)
     {
-        if (controlOrigin.isBlank() || controlSecret.isBlank() || !VIDEO_TOKEN.matcher(token).matches()) return null;
+        if (controlOrigin.isBlank() || controlSecret.isBlank() || !LINK_TOKEN.matcher(token).matches()) return null;
         int dot = token.indexOf('.');
         String payload = token.substring(0, dot);
         Base64.Decoder decoder = Base64.getUrlDecoder();
         byte[] supplied = decoder.decode(token.substring(dot + 1));
-        if (!MessageDigest.isEqual(videoSignature(payload), supplied)) return null;
+        if (!MessageDigest.isEqual(linkSignature(payload), supplied)) return null;
         String[] parts = new String(decoder.decode(payload), StandardCharsets.UTF_8).split("\n", -1);
-        if (parts.length != 2 || !validMediaId(parts[0]) || !isVideoMime(parts[1])) return null;
-        return new VideoLink(parts[0], parts[1]);
+        if (parts.length != 2 || !validMediaId(parts[0])
+                || !(isVideoMime(parts[1]) || isAudioMime(parts[1]))) return null;
+        return new MediaLink(parts[0], parts[1]);
     }
 
-    private byte[] videoSignature(String payload)
+    private byte[] linkSignature(String payload)
     {
         try
         {
@@ -301,14 +330,14 @@ class ImFederationMedia
         }
         catch (GeneralSecurityException exception)
         {
-            throw new IllegalStateException("无法签名联邦视频链接", exception);
+            throw new IllegalStateException("无法签名联邦媒体链接", exception);
         }
     }
 
-    HttpResponse<InputStream> openVideo(VideoLink video, boolean head, String range)
+    HttpResponse<InputStream> openLink(MediaLink link, boolean head, String range)
             throws IOException, InterruptedException
     {
-        HttpRequest.Builder request = HttpRequest.newBuilder(proxyUri(video.id(), null))
+        HttpRequest.Builder request = HttpRequest.newBuilder(proxyUri(link.id(), null))
                 .header("Authorization", "Bearer " + controlSecret)
                 .method(head ? "HEAD" : "GET", HttpRequest.BodyPublishers.noBody())
                 .timeout(Duration.ofMinutes(2));
@@ -336,11 +365,23 @@ class ImFederationMedia
 
     private Imported importFromProxy(String mediaId, String query, Duration timeout)
     {
-        return importFromProxy(mediaId, query, timeout, MAX_BYTES, null);
+        try
+        {
+            return fetchFromProxy(mediaId, query, timeout, MAX_BYTES, null);
+        }
+        catch (IOException | ExecutionException | TimeoutException exception)
+        {
+            return null;
+        }
     }
 
-    /** audio 是对端声明的音频类型，为空时导入图片。视频不落盘，由播放入口按需回源。 */
-    private Imported importFromProxy(String mediaId, String query, Duration timeout, int limit, String audio)
+    /**
+     * audio 是对端声明的音频类型，为空时导入图片。视频不落盘，由播放入口按需回源。
+     *
+     * @return 边车明确拒绝或内容不符时为空；超时和暂时取不到时抛出异常
+     */
+    private Imported fetchFromProxy(String mediaId, String query, Duration timeout, int limit, String audio)
+            throws IOException, ExecutionException, TimeoutException
     {
         if (controlOrigin.isBlank() || !validMediaId(mediaId)
                 || timeout.isZero() || timeout.isNegative()) return null;
@@ -353,7 +394,9 @@ class ImFederationMedia
             Path temporary = Files.createTempFile(directory, ".media-", ".tmp");
             try
             {
-                if (!download(request.build(), temporary, limit, timeout)) return null;
+                int status = download(request.build(), temporary, limit, timeout, null);
+                if (status == 408 || status == 429 || status >= 500) throw new IOException("联邦媒体暂时取不到");
+                if (status != 200) return null;
                 Image image = inspect(new FileSystemResource(temporary), audio);
                 if (image == null || image.video() || (audio == null ? image.audio() : !audio.equals(image.mimeType()))) return null;
                 String name = cacheName(temporary) + "." + image.extension();
@@ -384,19 +427,13 @@ class ImFederationMedia
             Thread.currentThread().interrupt();
             return null;
         }
-        catch (IOException | IllegalArgumentException | ExecutionException | TimeoutException exception)
+        catch (IllegalArgumentException exception)
         {
             return null;
         }
     }
 
-    private boolean download(HttpRequest request, Path target, int limit, Duration timeout)
-            throws IOException, InterruptedException, ExecutionException, TimeoutException
-    {
-        return download(request, target, limit, timeout, null);
-    }
-
-    private boolean download(HttpRequest request, Path target, int limit, Duration timeout, String mime)
+    private int download(HttpRequest request, Path target, int limit, Duration timeout, String mime)
             throws IOException, InterruptedException, ExecutionException, TimeoutException
     {
         try (FileChannel output = FileChannel.open(target, StandardOpenOption.WRITE))
@@ -409,7 +446,7 @@ class ImFederationMedia
                     : HttpResponse.BodySubscribers.discarding());
             try
             {
-                return response.get(timeout.toNanos(), TimeUnit.NANOSECONDS).statusCode() == 200;
+                return response.get(timeout.toNanos(), TimeUnit.NANOSECONDS).statusCode();
             }
             finally
             {

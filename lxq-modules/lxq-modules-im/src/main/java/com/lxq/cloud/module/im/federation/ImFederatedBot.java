@@ -34,6 +34,7 @@ record ImFederatedBot(String roomAddress, String name, String avatar)
         data.put("local_user_id", localId(roomAddress));
         data.put("display_name", name);
         data.put("is_shadow", false);
+        data.put("is_bot", true);
         data.put("can_login", false);
         data.put("privacy", Map.of("allow_federated_dm", false, "share_read_receipts", false, "share_presence", false));
         if (avatar != null && media.inspect(avatar) != null) data.put("avatar_media_id", avatarId());

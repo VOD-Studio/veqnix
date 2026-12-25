@@ -50,6 +50,8 @@ import com.lxq.cloud.module.im.service.ImMessageContentValidator;
 import com.lxq.cloud.module.im.service.ImMediaQuote;
 import com.lxq.common.core.exception.ServiceException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -85,6 +87,8 @@ public class ImFederationStore
     private static final Pattern EVENT_ADDRESS = Pattern.compile("[A-Za-z0-9]{1,64}@[a-z0-9][a-z0-9.:-]{0,252}");
     private static final Pattern GALLERY_MEDIA_ID = Pattern.compile(
             "(lxq-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-([2-9])");
+    private static final Logger log = LoggerFactory.getLogger(ImFederationStore.class);
+    private static final long MAX_DRAFT_TTL_MS = 60000;
     private static final String MESSAGE_COLUMNS = """
             SELECT f.*, m.sender_id, m.msg_type, m.send_time, s.federation_id AS sender_federation_id
               FROM im_federation_message f
@@ -169,6 +173,11 @@ public class ImFederationStore
         if (room == null || room.archived()) return;
         String address = requiredText(request, "sender_federation_id");
         String kind = requiredText(request, "kind");
+        if ("draft".equals(kind))
+        {
+            applyDraft(groupId, address, request);
+            return;
+        }
         if (!List.of("typing", "presence").contains(kind) || !request.path("active").isBoolean())
             throw ImFederationFailure.invalid("联邦瞬态状态无效");
         Shadow shadow = shadowByAddress(address);
@@ -181,6 +190,27 @@ public class ImFederationStore
             recordRemotePresence(groupId, shadow.userId(), active, ttl);
         }
         publishEphemeral(groupId, shadow.userId(), kind, active, ttl);
+    }
+
+    /** 草稿只推给在线成员，不落库。正式消息先到时，迟到的草稿直接丢弃。 */
+    private void applyDraft(long groupId, String address, JsonNode request)
+    {
+        String txn = requiredText(request, "txn_id");
+        long rev = request.path("rev").asLong();
+        if (rev < 1 || txn.length() > 128) throw ImFederationFailure.invalid("联邦草稿无效");
+        Shadow shadow = shadowByAddress(address);
+        if (shadow == null || !isActiveMember(groupId, shadow.userId())) return;
+        if (first("SELECT 1 FROM im_federation_message WHERE group_id=? AND remote_txn_id=? LIMIT 1",
+                (r, i) -> true, groupId, txn) != null) return;
+        boolean active = !request.path("cancelled").asBoolean(false);
+        ImGroupEventVO event = new ImGroupEventVO();
+        event.setGroupId(groupId);
+        event.setAction("federation_draft");
+        event.setMemberUserId(shadow.userId());
+        event.setActive(active);
+        event.setTtlMs(Math.min(MAX_DRAFT_TTL_MS, Math.max(1000, request.path("ttl_ms").asLong(MAX_DRAFT_TTL_MS))));
+        event.setDraft(new ImGroupEventVO.Draft(txn, rev, active ? shorten(request.path("body").asText(""), 2000) : ""));
+        localMembers(groupId).forEach(id -> realtime.publishGroupEvent(id, event));
     }
 
     private void recordRemotePresence(long groupId, long shadowUserId, boolean active, long ttl)
@@ -267,11 +297,12 @@ public class ImFederationStore
     }
 
     private record Shadow(long userId, String address, String name, String avatar, String avatarMediaId, String bio,
-                          boolean anonymized, String updatedAt) {}
+                          boolean anonymized, String updatedAt, boolean bot) {}
 
     private record Message(long messageId, long groupId, long senderId, String federationId, Long seq,
                            String txn, String type, JsonNode content, String fallback, String replyTo,
-                           String senderFederationId, boolean redacted, boolean edited, long editSeq, String createdAt) {}
+                           String senderFederationId, boolean redacted, boolean edited, long editSeq, String createdAt,
+                           boolean rejected, String remoteTxn) {}
 
     public Room findRoom(Long groupId)
     {
@@ -286,7 +317,8 @@ public class ImFederationStore
         {
             view.setFederationId(message.federationId());
             view.setFederationSeq(message.seq());
-            view.setFederationStatus(message.seq() == null ? "pending" : "confirmed");
+            view.setFederationTxnId(message.remoteTxn());
+            view.setFederationStatus(message.seq() != null ? "confirmed" : message.rejected() ? "rejected" : "pending");
             view.setEdited(message.edited() && !message.redacted());
             if (!message.redacted() && message.seq() != null) view.setReactions(reactions(message.messageId()));
         }
@@ -304,7 +336,8 @@ public class ImFederationStore
                 view.setSenderFederationId(sender.address());
                 view.setSenderDisplayName(sender.name());
                 view.setSenderAvatar(sender.avatar());
-                if (sender.address().startsWith(ImFederatedBot.PREFIX))
+                if (sender.bot()) view.setSenderBot(true);
+                else if (sender.address().startsWith(ImFederatedBot.PREFIX))
                 {
                     Room room = findRoom(view.getGroupId());
                     view.setSenderBot(room != null && room.isBotAddress(sender.address()));
@@ -350,6 +383,7 @@ public class ImFederationStore
         if (shadow != null)
         {
             view.setFederationId(shadow.address());
+            view.setBot(shadow.bot());
             view.setNickName(shadow.name());
             if (view.getRemark() == null || view.getRemark().isBlank())
             {
@@ -1342,8 +1376,23 @@ public class ImFederationStore
         append(room, ImGroupBotService.BOT_USER_ID, "kizuna.user.profile", null, payload, "[群机器人资料已更新]");
     }
 
+    private static final Map<String, Object> BOT_ACCESS = Map.of("join_rule", "invite", "listed", false, "bot_admission", true);
+    private static final String BOT_ACCESS_TXN = "lxq-bot-admission-v1";
+
+    /**
+     * 边车升级前建立的房间默认不接纳机器人，邀请或加入前先放行，每群一次。
+     * 不在启动时统一发送：尚未升级的对端会把这个事件当作聊天文字显示。
+     */
+    private void admitBots(Room room)
+    {
+        String type = "kizuna.room.access";
+        if (!room.isOwner() || room.isDirect() || outboxTxn(room.groupId(), type, BOT_ACCESS_TXN) != null) return;
+        append(room, groups.selectById(room.groupId()).getOwnerId(), type, BOT_ACCESS_TXN, BOT_ACCESS, "[本群允许邀请机器人]");
+    }
+
     private void appendBotMembership(Room room, boolean joining)
     {
+        if (joining) admitBots(room);
         append(room, ImGroupBotService.BOT_USER_ID, joining ? "kizuna.member.join" : "kizuna.member.leave", null,
                 Map.of("target_local_user_id", ImFederatedBot.localId(room.federationRoomId()), "role", "member"),
                 joining ? "[群机器人已加入]" : "[群机器人已退出]");
@@ -1524,6 +1573,7 @@ public class ImFederationStore
         }
         validateAddress(targetFederationId, USER_ADDRESS);
         if (domain.equals(addressDomain(targetFederationId))) throw ImFederationFailure.invalid("请从群成员列表添加本站用户");
+        admitBots(room);
         return appendInvite(room, actorId, targetFederationId, txnId);
     }
 
@@ -1688,7 +1738,7 @@ public class ImFederationStore
         String owner = requiredText(request, "owner_domain");
         String name = shorten(requiredText(request, "name"), 30);
         validateAddress(address, EVENT_ADDRESS);
-        if (!owner.equals(addressDomain(address)) || domain.equals(owner)) throw ImFederationFailure.invalid("镜像群归属域名无效");
+        if (domain.equals(owner) || domain.equals(addressDomain(address))) throw ImFederationFailure.invalid("镜像群归属域名无效");
         String kind = requiredText(request, "kind");
         if (!List.of("group", "direct").contains(kind)) throw ImFederationFailure.unsupported();
 
@@ -1710,6 +1760,9 @@ public class ImFederationStore
             room = required(findRoomByAddress(address), "镜像群不存在");
         }
         if (!kind.equals(room.kind())) throw ImFederationFailure.conflict("联邦房间类型已确定");
+        // 群主转让到其他站点后，房间地址不变而归属站改变。
+        if (!room.isOwner() && !owner.equals(room.ownerDomain()))
+            jdbc.update("UPDATE im_federation_room SET owner_domain=? WHERE group_id=? AND role='mirror'", owner, room.groupId());
         return mirror(required(findRoomByAddress(address), "镜像群不存在").groupId());
     }
 
@@ -1758,14 +1811,16 @@ public class ImFederationStore
         if (!USER_ADDRESS.matcher(mediaId).matches() || !addressDomain(mediaId).equals(addressDomain(address))) mediaId = "";
         ShadowAvatar avatar = resolveShadowAvatar(previous, mediaId, avatarUrl);
         jdbc.update("""
-                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio) VALUES (?,?,?,?,?)
+                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio, is_bot) VALUES (?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE display_name=IF(anonymized, display_name, VALUES(display_name)),
                   avatar_url=IF(anonymized, avatar_url, VALUES(avatar_url)),
-                  avatar_media_id=IF(anonymized, avatar_media_id, VALUES(avatar_media_id)), bio=IF(anonymized, bio, VALUES(bio))
+                  avatar_media_id=IF(anonymized, avatar_media_id, VALUES(avatar_media_id)), bio=IF(anonymized, bio, VALUES(bio)),
+                  is_bot=VALUES(is_bot)
                 """, address, name, avatar.url(), avatar.mediaId(),
-                shorten(request.path("bio").asText(""), 500));
+                shorten(request.path("bio").asText(""), 500), request.path("is_bot").asBoolean(false));
         Shadow shadow = required(shadowByAddress(address), "影子身份不存在");
-        if (previous != null && (!previous.name().equals(shadow.name()) || !previous.avatar().equals(shadow.avatar())))
+        if (previous != null && (!previous.name().equals(shadow.name()) || !previous.avatar().equals(shadow.avatar())
+                || previous.bot() != shadow.bot()))
             publishIdentity(shadow);
         return shadowResponse(shadow);
     }
@@ -1842,7 +1897,7 @@ public class ImFederationStore
             if (initial != null ? initial : activeBot(room) != null)
             {
                 rows.add(Map.of("local_user_id", ImFederatedBot.localId(room.federationRoomId()),
-                        "is_shadow", false, "role", "member", "active", true, "muted", false));
+                        "is_shadow", false, "is_bot", true, "role", "member", "active", true, "muted", false));
             }
         }
         return Map.of("items", rows);
@@ -1872,6 +1927,8 @@ public class ImFederationStore
         else if ("join".equals(action))
         {
             int role = roleValue(request.path("role").asText("member"));
+            if (isShadowId(userId) && request.path("is_bot").asBoolean(false))
+                jdbc.update("UPDATE im_federation_shadow_user SET is_bot=TRUE WHERE user_id=? AND anonymized=FALSE", userId);
             if (room.isDirect() && previous == null) checkDirectMember(room, group, userId, address);
             if (previous == null || !"0".equals(previous.getStatus()))
             {
@@ -2081,6 +2138,9 @@ public class ImFederationStore
         String text = TEXT.equals(type) ? shorten(payload.path("body").asText(fallback), 2000) : fallback;
         if (text.isBlank()) text = fallback;
 
+        String remoteTxn = request.path("txn_id").asText("");
+        if (remoteTxn.isEmpty() || remoteTxn.length() > 128 || !isShadowId(senderId)) remoteTxn = null;
+
         ImGroupMessage message = new ImGroupMessage();
         message.setGroupId(groupId);
         message.setSenderId(senderId);
@@ -2185,9 +2245,9 @@ public class ImFederationStore
             polls.bind(importedPoll.voteId(), message.getId());
         }
         jdbc.update("""
-                INSERT INTO im_federation_message (message_id,group_id,federation_id,seq,event_type,payload,fallback_text,reply_to)
-                VALUES (?,?,?,?,?,?,?,?)
-                """, message.getId(), room.groupId(), address, seq, type, encoded(payload), fallback, replyTo);
+                INSERT INTO im_federation_message (message_id,group_id,federation_id,seq,event_type,payload,fallback_text,reply_to,remote_txn_id)
+                VALUES (?,?,?,?,?,?,?,?,?)
+                """, message.getId(), room.groupId(), address, seq, type, encoded(payload), fallback, replyTo, remoteTxn);
         if (!internal) publishMessage(message, true);
         return messageResponse(required(messageById(groupId, message.getId()), "消息映射不存在"));
     }
@@ -2500,6 +2560,29 @@ public class ImFederationStore
         return messageResponse(required(messageById(groupId, previous.messageId()), "消息映射不存在"));
     }
 
+    /** 归属站永久拒绝后不会再有回声。编辑、撤回等事件没有对应的待确认消息，忽略即可。 */
+    @Transactional(transactionManager = "imTransactionManager")
+    void rejectMessage(long groupId, JsonNode request)
+    {
+        lockGroup(groupId);
+        activeOrArchivedRoom(groupId);
+        String txn = requiredText(request, "txn_id");
+        String code = shorten(requiredText(request, "code"), 64);
+        int updated = jdbc.update("""
+                UPDATE im_federation_message SET reject_code=?
+                 WHERE group_id=? AND txn_id=? AND seq IS NULL AND reject_code IS NULL
+                """, code, groupId, txn);
+        if (updated == 0) return;
+        log.warn("归属站拒绝了群 {} 的消息，错误码 {}", groupId, code);
+        Message rejected = first(MESSAGE_COLUMNS + " WHERE f.group_id=? AND f.txn_id=?", this::message, groupId, txn);
+        ImGroupMessage message = rejected == null ? null : messages.selectById(rejected.messageId());
+        if (message == null || ImGroupBotService.isBotUserId(message.getSenderId())) return;
+        ImGroupMessageVO view = ImGroupMessageVO.from(message);
+        decorateMessage(view);
+        // 未确认的消息只有发送者看得到，拒绝结果也只通知发送者。
+        events.publishEvent(new ImGroupMessageCreatedEvent(view, List.of(message.getSenderId())));
+    }
+
     @Transactional(transactionManager = "imTransactionManager")
     Map<String, Object> redactMessage(long groupId, String address, JsonNode request)
     {
@@ -2717,7 +2800,8 @@ public class ImFederationStore
                 r.getString("federation_id"), r.getObject("seq", Long.class), r.getString("txn_id"),
                 r.getString("event_type"), parsed(r.getString("payload")), r.getString("fallback_text"),
                 r.getString("reply_to"), r.getString("sender_federation_id"), r.getInt("msg_type") == 4,
-                r.getBoolean("edited"), r.getLong("edit_seq"), timestamp(r, "send_time"));
+                r.getBoolean("edited"), r.getLong("edit_seq"), timestamp(r, "send_time"),
+                r.getString("reject_code") != null, r.getString("remote_txn_id"));
     }
 
     private Shadow shadowByAddress(String address)
@@ -2734,7 +2818,7 @@ public class ImFederationStore
     {
         return new Shadow(r.getLong("user_id"), r.getString("federation_id"), r.getString("display_name"),
                 r.getString("avatar_url"), r.getString("avatar_media_id"), r.getString("bio"),
-                r.getBoolean("anonymized"), timestamp(r, "updated_at"));
+                r.getBoolean("anonymized"), timestamp(r, "updated_at"), r.getBoolean("is_bot"));
     }
 
     private static Room room(ResultSet r, int index) throws SQLException
@@ -2759,9 +2843,11 @@ public class ImFederationStore
 
     private static Map<String, Object> roomResponse(String name, Room room)
     {
-        return Map.of("local_room_id", room.groupId().toString(), "federation_room_id", room.federationRoomId(),
-                "owner_domain", room.ownerDomain(), "name", name, "kind", room.kind(), "role", room.role(),
-                "federated", !room.archived(), "read_only", room.isReadOnly());
+        Map<String, Object> result = new LinkedHashMap<>(Map.of("local_room_id", room.groupId().toString(),
+                "federation_room_id", room.federationRoomId(), "owner_domain", room.ownerDomain(), "name", name,
+                "kind", room.kind(), "role", room.role(), "federated", !room.archived(), "read_only", room.isReadOnly()));
+        if (room.isOwner() && !room.isDirect()) result.put("access", BOT_ACCESS);
+        return result;
     }
 
     private static Map<String, Object> mirrorResponse(String name, Room room, String updated)
@@ -2774,7 +2860,7 @@ public class ImFederationStore
     {
         return Map.of("local_user_id", Long.toString(s.userId()), "federation_id", s.address(),
                 "display_name", s.name(), "avatar_url", s.avatar(), "avatar_media_id", s.avatarMediaId(), "bio", s.bio(), "can_login", false,
-                "anonymized", s.anonymized(), "updated_at", s.updatedAt());
+                "anonymized", s.anonymized(), "is_bot", s.bot(), "updated_at", s.updatedAt());
     }
 
     private static Map<String, Object> memberResponse(long userId, String address, ImGroupMember member)

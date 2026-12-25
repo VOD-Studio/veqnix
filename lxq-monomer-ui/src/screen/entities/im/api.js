@@ -177,6 +177,7 @@ export const enableImGroupFederation = (groupId) => authApi.post(`/api/im/groups
 export const disableImGroupFederation = (groupId) => authApi.post(`/api/im/groups/${groupId}/federation/disable`)
 export const inviteImFederationMember = (groupId, address, requestId) =>
   authApi.post(`/api/im/groups/${groupId}/federation/invitations`, { address, requestId })
+export const fetchImGroupBotCommands = (groupId) => authApi.get(`/api/im/groups/${groupId}/federation/bot-commands`)
 export const fetchImFederationMe = () => authApi.get('/api/im/federation/me')
 export const updateImFederationPreferences = (patch) => authApi.put('/api/im/federation/preferences', patch)
 export const revokeImFederationInvitation = (groupId, invitationId) =>

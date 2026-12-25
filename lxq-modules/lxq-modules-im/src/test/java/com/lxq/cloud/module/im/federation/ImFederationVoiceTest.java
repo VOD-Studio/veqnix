@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -18,6 +20,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -131,13 +136,91 @@ class ImFederationVoiceTest
 
             // 保存后的语音可供转写与群机器人读取。
             var reader = new com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader(
-                    null, mapper, files.toString(), new ImBotFederatedVideoReader(media));
+                    null, mapper, files.toString(), new ImBotFederatedMediaReader(media));
             var message = new com.lxq.cloud.module.im.group.vo.ImGroupMessageVO();
             message.setMsgType(3);
             message.setContent(mapper.writeValueAsString(Map.of("url", imported.url())));
             var clip = reader.clip(message);
             assertNotNull(clip);
             assertEquals("audio/wav", clip.mimeType());
+            assertArrayEquals(sample, clip.bytes());
+        }
+        finally
+        {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void keepsSlowOrTemporarilyUnavailableAudioPlayableThroughASignedLink() throws Exception
+    {
+        byte[] sample = wav(200_000);
+        String id = "song@sender.example";
+        var ready = new CountDownLatch(1);
+        var status = new AtomicInteger(200);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(Executors.newCachedThreadPool());
+        server.createContext("/local/v1/media/" + id, exchange -> {
+            if (status.get() != 200) exchange.sendResponseHeaders(status.get(), -1);
+            else
+            {
+                exchange.getResponseHeaders().set("Content-Type", "audio/wav");
+                exchange.sendResponseHeaders(200, sample.length);
+                try (var body = exchange.getResponseBody())
+                {
+                    body.write(sample, 0, 1000);
+                    body.flush();
+                    ready.await();
+                    body.write(sample, 1000, sample.length - 1000);
+                }
+                catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+            }
+            exchange.close();
+        });
+        server.start();
+        try
+        {
+            var media = new ImFederationMedia(files.toString(), "http://127.0.0.1:" + server.getAddress().getPort(), "test-key",
+                    event -> {});
+            var mapper = new ObjectMapper();
+            ObjectNode item = item(mapper, id, "audio/wav");
+            item.put("size", sample.length);
+
+            // 限时内没取完：保留为语音，不落盘。
+            var slow = media.importAudio(item, Duration.ofMillis(300));
+            assertNotNull(slow);
+            assertTrue(slow.audio());
+            assertTrue(slow.url().startsWith(ImFederationMedia.AUDIO_PREFIX), slow.url());
+            try (var stored = Files.list(files.resolve("kizuna"))) { assertEquals(0, stored.count()); }
+
+            // 边车取不到远端时同样留到播放时再取，明确不存在的才放弃。
+            status.set(502);
+            assertEquals(slow, media.importAudio(item, Duration.ofSeconds(3)));
+            status.set(404);
+            assertNull(media.importAudio(item, Duration.ofSeconds(3)));
+            item.put("size", ImFederationMedia.MAX_AUDIO_BYTES + 1);
+            status.set(502);
+            assertNull(media.importAudio(item, Duration.ofSeconds(3)));
+
+            status.set(200);
+            ready.countDown();
+            var response = new MockHttpServletResponse();
+            new ImFederationPlaybackController(media).play(slow.url().substring(ImFederationMedia.AUDIO_PREFIX.length()),
+                    new MockHttpServletRequest("GET", slow.url()), response);
+            assertEquals(200, response.getStatus());
+            assertEquals("audio/wav", response.getContentType());
+            assertArrayEquals(sample, response.getContentAsByteArray());
+
+            // 转写与群机器人也能读取。
+            var reader = new com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader(
+                    null, mapper, files.toString(), new ImBotFederatedMediaReader(media));
+            var message = new com.lxq.cloud.module.im.group.vo.ImGroupMessageVO();
+            message.setMsgType(3);
+            message.setFederationStatus("confirmed");
+            message.setContent(mapper.writeValueAsString(Map.of("url", slow.url())));
+            var clip = reader.clip(message);
+            assertNotNull(clip);
+            assertEquals("media.wav", clip.name());
             assertArrayEquals(sample, clip.bytes());
         }
         finally

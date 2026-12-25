@@ -125,6 +125,8 @@ const groupTaskDetailRequests = new Map()
  * 按人 4s 无续报自动过期（不落库、无 ack、无补推）。 */
 const typingTimers = new Map()
 const federationPresenceTimers = new Map()
+/** 其他站点机器人草稿的过期定时器（会话键|成员|事务 → timer） */
+const draftTimers = new Map()
 let typingReportedKey = ''
 let typingReportedAt = 0
 const TYPING_REPORT_INTERVAL = 2500
@@ -647,6 +649,8 @@ export const useImStore = defineStore('im', {
     messageHasMoreByConversation: {},
     /** 正在输入的成员（会话键 → { 成员ID → true }；typing 帧 / federation_typing 群事件置位，按人 4s 自动过期，该成员消息到达即清） */
     typingByConversation: {},
+    /** 其他站点机器人正在生成的回复（会话键 → { 成员|事务 → 消息形状的草稿 }），正式消息到达或过期即清 */
+    draftsByConversation: {},
     currentConversationId: null,
     readingConversationId: null,
     chatVisible: false,
@@ -695,6 +699,9 @@ export const useImStore = defineStore('im', {
       return state.currentConversationId
         ? (state.messagesByConversation[state.currentConversationId] || [])
         : []
+    },
+    currentDrafts(state) {
+      return Object.values(state.draftsByConversation[state.currentConversationId] || {})
     },
     groupDisplayName: (state) => (groupId, userId, fallback) =>
       groupNameById(state.groupMembers[groupId], useRemarkStore(), userId, fallback),
@@ -804,6 +811,8 @@ export const useImStore = defineStore('im', {
       typingTimers.clear()
       federationPresenceTimers.forEach((timer) => window.clearTimeout(timer))
       federationPresenceTimers.clear()
+      draftTimers.forEach((timer) => window.clearTimeout(timer))
+      draftTimers.clear()
       this.$reset()
     },
     async initialize() {
@@ -1137,6 +1146,9 @@ export const useImStore = defineStore('im', {
       if (sameId(this.currentConversationId, key)) this.loadMessages(key, true, true).catch(() => {})
     },
     mergeConversationMessages(conversationId, incoming, existing = this.messagesByConversation[conversationId] || [], prepend = false) {
+      incoming.forEach((message) => {
+        if (message.federationTxnId) this.dropDraft(String(conversationId), `${message.senderId}|${message.federationTxnId}`)
+      })
       const merged = mergeMessages(existing, incoming)
       // 只裁剪已落库的记录，保留上传中、失败及待确认消息。
       const confirmed = merged.filter(item => item.msgId && !item.failed && !item.pending)
@@ -1592,6 +1604,48 @@ export const useImStore = defineStore('im', {
       }
       const { [key]: _dropped, ...rest } = this.typingByConversation
       this.typingByConversation = rest
+    },
+    /** 其他站点机器人的草稿（federation_draft 群事件）：正文是全文，按 rev 只保留最新的一版。 */
+    applyFederatedDraft(groupId, data) {
+      const key = `g${groupId}`
+      const { txnId, rev, content } = data.draft || {}
+      if (!txnId || !data.memberUserId) return
+      const draft = `${data.memberUserId}|${txnId}`
+      if (!data.active) {
+        this.dropDraft(key, draft)
+        return
+      }
+      const previous = this.draftsByConversation[key]?.[draft]
+      if (previous && Number(rev) <= previous.rev) return
+      if (this.messagesByConversation[key]?.some((item) => item.federationTxnId === txnId && sameId(item.senderId, data.memberUserId))) return
+      if (!content) return
+      this.clearTyping(key, data.memberUserId)
+      const member = this.groupMembers[groupId]?.find((item) => sameId(item.userId, data.memberUserId))
+      this.draftsByConversation = {
+        ...this.draftsByConversation,
+        [key]: {
+          ...this.draftsByConversation[key],
+          [draft]: {
+            draft: true, rev: Number(rev), conversationId: key, chatType: 'group', groupId: data.groupId,
+            clientMsgId: `draft:${txnId}`, federationTxnId: txnId, senderId: data.memberUserId, senderBot: true,
+            senderFederationId: member?.federationId, msgType: 1, content, mentionList: [],
+            sendTime: previous?.sendTime || new Date().toISOString()
+          }
+        }
+      }
+      const timerKey = `${key}|${draft}`
+      window.clearTimeout(draftTimers.get(timerKey))
+      draftTimers.set(timerKey, window.setTimeout(() => this.dropDraft(key, draft),
+        Math.max(1000, Math.min(60_000, Number(data.ttlMs) || 60_000))))
+    },
+    dropDraft(key, draft) {
+      const timerKey = `${key}|${draft}`
+      window.clearTimeout(draftTimers.get(timerKey))
+      draftTimers.delete(timerKey)
+      const { [draft]: dropped, ...others } = this.draftsByConversation[key] || {}
+      if (!dropped) return
+      const { [key]: _previous, ...rest } = this.draftsByConversation
+      this.draftsByConversation = Object.keys(others).length ? { ...rest, [key]: others } : rest
     },
     /** 发送目标：单聊 { receiverId }，群聊 { groupId }（WS 载荷与乐观消息共用）。 */
     buildTarget(conversation) {
@@ -2185,6 +2239,7 @@ export const useImStore = defineStore('im', {
       delete this.groupPinsLoaded[id]
       delete this.groupMembers[id]
       this.clearCollabForGroup(id)
+      Object.keys(this.draftsByConversation[key] || {}).forEach((draft) => this.dropDraft(key, draft))
       this.applyConversationHidden(key)
       this.groupContacts = this.groupContacts.filter((item) => !sameId(item.conversationId, key))
       if (this.loadingGroupContacts) this.loadGroupContacts().catch(() => {})
@@ -2544,6 +2599,7 @@ export const useImStore = defineStore('im', {
         return
       }
       const isNew = !identity || !seenMessageIds.has(identity)
+      if (isNew && incoming && confirmed.senderBot) confirmed.arrivedAt = Date.now()
       rememberMessage(identity)
       if (isNew && Number(message.msgType) !== 4) pendingConversationDeletes.delete(String(conversationId))
       // 对方消息到达即消该成员的"正在输入"提示（消息就是输入的终点；群里其他人还在输入的不受影响）
@@ -2694,6 +2750,10 @@ export const useImStore = defineStore('im', {
           if (data.active) this.markTyping(`g${groupId}`, data.memberUserId, Math.min(ttl, 8000))
           else this.clearTyping(`g${groupId}`, data.memberUserId)
         }
+        return
+      }
+      if (data.action === 'federation_draft') {
+        if (!departedGroups.has(groupId)) this.applyFederatedDraft(groupId, data)
         return
       }
       if (data.action === 'federation_changed') {
