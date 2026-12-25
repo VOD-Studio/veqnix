@@ -20,7 +20,7 @@
     </div>
 
     <div v-else class="vx-player-stage">
-      <!-- 大封面 / 完整歌词切换 -->
+      <!-- 大封面 / 完整滚动歌词切换 -->
       <div v-if="!fullLyrics" class="vx-cover-wrap vx-tap" @click="player.lyrics.length && (fullLyrics = true)">
         <img
           v-if="player.currentTrack.cover"
@@ -35,60 +35,83 @@
       </div>
 
       <div v-else ref="fullLrcRef" class="vx-full-lyrics" @click="fullLyrics = false">
-        <p
+        <div
           v-for="(line, idx) in player.lyrics"
           :key="idx"
+          :ref="(el) => setLineRef(idx, el)"
           class="vx-full-lrc-line"
           :class="{ 'is-active': idx === player.activeLyricIndex }"
           @click.stop="player.seek(line.time)"
         >
-          {{ line.text }}
-        </p>
+          <p class="vx-full-lrc-main">{{ line.text }}</p>
+          <p v-if="line.translation" class="vx-full-lrc-trans">{{ line.translation }}</p>
+        </div>
       </div>
 
-      <!-- 歌名 + 歌手 + 收藏星标 -->
+      <!-- 歌名 + 歌手 + 收藏 -->
       <div class="vx-track-head">
         <div class="vx-track-meta">
-          <h1 class="vx-player-title">{{ player.currentTrack.name }}</h1>
+          <h1 class="vx-player-title">{{ player.currentTrack.title }}</h1>
           <p class="vx-callout vx-player-sub">
-            {{ player.currentTrack.artist || '云音乐' }}<template v-if="player.currentTrack.album"> · {{ player.currentTrack.album }}</template>
+            {{ player.currentTrack.artist || '云音乐' }}<template v-if="player.currentTrack.albumName"> · {{ player.currentTrack.albumName }}</template>
           </p>
         </div>
         <button
           type="button"
           class="vx-star-btn vx-tap"
           :class="{ 'is-liked': player.isCurrentLiked }"
-          aria-label="喜欢这首歌"
+          :aria-label="player.isCurrentLiked ? '取消喜欢' : '喜欢这首歌'"
           @click="player.toggleLike()"
         >
           <VxGlassIcon name="star" :size="36" />
         </button>
       </div>
 
-      <!-- 3 行实时歌词（AppPlayer 1:1 复刻） -->
+      <!-- 3 行实时歌词预览 -->
       <div v-if="!fullLyrics" class="vx-lrc-preview" @click="player.lyrics.length && (fullLyrics = true)">
         <template v-if="player.lyrics.length">
           <p class="vx-lrc-line vx-lrc-dim">{{ prevLyric }}</p>
           <p class="vx-lrc-line vx-lrc-cur">{{ currentLyric }}</p>
           <p class="vx-lrc-line vx-lrc-dim">{{ nextLyric }}</p>
         </template>
-        <p v-else class="vx-lrc-line vx-lrc-dim">{{ player.error || (player.loading ? '正在加载音频…' : '暂无滚动歌词') }}</p>
+        <p v-else class="vx-lrc-line vx-lrc-dim">
+          {{ player.error || (player.loading ? '正在加载音频…' : (player.instrumental ? '纯音乐，请欣赏' : '暂无滚动歌词')) }}
+        </p>
       </div>
 
-      <!-- 进度条 + 时间 -->
+      <!-- 可拖动 + 键盘可访问的进度条 -->
       <div class="vx-progress-wrap">
-        <div ref="barRef" class="vx-progress-track" @click="onSeekClick">
-          <div class="vx-progress-fill" :style="{ width: `${progressPct}%` }"></div>
+        <div
+          ref="barRef"
+          class="vx-progress-hit"
+          role="slider"
+          tabindex="0"
+          aria-label="播放进度"
+          :aria-valuemin="0"
+          :aria-valuemax="Math.round(player.duration || 0)"
+          :aria-valuenow="Math.round(displayTime)"
+          :aria-valuetext="`${formatTime(displayTime)}，共 ${formatTime(player.duration)}`"
+          @pointerdown="onScrubStart"
+          @pointermove="onScrubMove"
+          @pointerup="onScrubEnd"
+          @pointercancel="onScrubEnd"
+          @keydown="onScrubKey"
+        >
+          <div class="vx-progress-track">
+            <div class="vx-progress-fill" :style="{ width: `${progressPct}%` }">
+              <span class="vx-progress-thumb" aria-hidden="true"></span>
+            </div>
+          </div>
         </div>
         <div class="vx-progress-times">
-          <span class="vx-caption">{{ formatTime(player.currentTime) }}</span>
+          <span class="vx-caption">{{ formatTime(displayTime) }}</span>
           <span class="vx-caption">{{ formatTime(player.duration) }}</span>
         </div>
       </div>
 
       <!-- 5 钮播放控制栏 -->
       <div class="vx-controls">
-        <button type="button" class="vx-ctrl-btn vx-tap" :title="repeatTitle" @click="player.cycleRepeat()">
+        <button type="button" class="vx-ctrl-btn vx-tap" :title="repeatTitle" :aria-label="repeatTitle" @click="player.cycleRepeat()">
           <VxIcon name="repeat" :size="22" :style="{ color: player.repeatMode === 'list' ? 'var(--ink)' : 'var(--on)' }" />
         </button>
         <button type="button" class="vx-ctrl-btn vx-tap" aria-label="上一首" @click="player.prev()">
@@ -104,6 +127,17 @@
           <VxIcon name="list-music" :size="22" />
         </button>
       </div>
+
+      <!-- 音质与音量工具条（K2） -->
+      <div class="vx-tools-bar">
+        <button type="button" class="vx-tool-pill vx-tap" @click="toolsOpen = true">
+          <span>音质 · {{ QUALITY_LABELS[player.quality] || '标准' }}</span>
+        </button>
+        <button type="button" class="vx-tool-pill vx-tap" @click="toolsOpen = true">
+          <VxIcon name="volume" :size="16" />
+          <span>{{ Math.round(player.volume * 100) }}%</span>
+        </button>
+      </div>
     </div>
 
     <!-- 播放队列抽屉 -->
@@ -117,19 +151,57 @@
           :class="{ 'is-active': idx === player.currentIndex }"
           @click="player.playTrack(item, player.queue); queueOpen = false"
         >
-          <span class="vx-row-title vx-ellipsis">{{ item.name }}</span>
+          <span class="vx-row-title vx-ellipsis">{{ item.title }}</span>
           <span class="vx-caption vx-ellipsis">{{ item.artist || '' }}</span>
         </button>
+      </div>
+    </VxSheet>
+
+    <!-- 音质（四档）与音量设置抽屉 -->
+    <VxSheet :open="toolsOpen" title="音质与音量" @close="toolsOpen = false">
+      <div class="vx-tools-sheet">
+        <div class="vx-vol-row">
+          <span class="vx-row-title">音量</span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            aria-label="音量"
+            :value="player.volume"
+            class="vx-vol-slider"
+            @input="player.setVolume($event.target.value)"
+          />
+          <span class="vx-caption" style="width: 38px; text-align: right;">{{ Math.round(player.volume * 100) }}%</span>
+        </div>
+
+        <h3 class="vx-caption" style="margin: 12px 0 8px;">音质选择</h3>
+        <div class="vx-quality-grid" role="radiogroup" aria-label="音质">
+          <button
+            v-for="lvl in QUALITY_LEVELS"
+            :key="lvl"
+            type="button"
+            role="radio"
+            class="vx-quality-btn vx-tap"
+            :aria-checked="player.quality === lvl"
+            :class="{ 'is-active': player.quality === lvl }"
+            :disabled="isQualityDisabled(lvl)"
+            @click="player.setQuality(lvl)"
+          >
+            {{ QUALITY_LABELS[lvl] }}
+          </button>
+        </div>
       </div>
     </VxSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
-import { useVeqnixPlayerStore } from '../store/veqnixPlayer'
+import { copyText } from '@/utils/clipboard'
+import { QUALITY_LABELS, QUALITY_LEVELS, useVeqnixPlayerStore } from '../store/veqnixPlayer'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
@@ -143,11 +215,19 @@ const player = useVeqnixPlayerStore()
 
 const fullLyrics = ref(false)
 const queueOpen = ref(false)
+const toolsOpen = ref(false)
 const barRef = ref(null)
+const fullLrcRef = ref(null)
+const lineEls = new Map()
+
+const scrubbing = ref(false)
+const scrubTime = ref(0)
+
+const displayTime = computed(() => (scrubbing.value ? scrubTime.value : player.currentTime))
 
 const progressPct = computed(() => {
   if (!player.duration) return 0
-  return Math.max(0, Math.min(100, (player.currentTime / player.duration) * 100))
+  return Math.max(0, Math.min(100, (displayTime.value / player.duration) * 100))
 })
 
 const prevLyric = computed(() => {
@@ -169,28 +249,71 @@ const repeatTitle = computed(() => {
   return '列表循环'
 })
 
+function setLineRef(idx, el) {
+  if (el) lineEls.set(idx, el)
+  else lineEls.delete(idx)
+}
+
+function scrollActiveLyric() {
+  if (!fullLyrics.value) return
+  const el = lineEls.get(player.activeLyricIndex)
+  if (!el) return
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+}
+
+watch(() => player.activeLyricIndex, () => nextTick(scrollActiveLyric))
+watch(fullLyrics, (open) => { if (open) nextTick(scrollActiveLyric) })
+
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function onSeekClick(e) {
-  if (!barRef.value || !player.duration) return
+function calcTimeFromEvent(e) {
+  if (!barRef.value || !player.duration) return 0
   const rect = barRef.value.getBoundingClientRect()
-  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-  player.seek(ratio * player.duration)
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)))
+  return ratio * player.duration
+}
+
+function onScrubStart(e) {
+  if (!player.duration) return
+  scrubbing.value = true
+  scrubTime.value = calcTimeFromEvent(e)
+  barRef.value?.setPointerCapture?.(e.pointerId)
+}
+
+function onScrubMove(e) {
+  if (!scrubbing.value) return
+  scrubTime.value = calcTimeFromEvent(e)
+}
+
+function onScrubEnd(e) {
+  if (!scrubbing.value) return
+  const target = calcTimeFromEvent(e)
+  scrubbing.value = false
+  player.seek(target)
+}
+
+function onScrubKey(e) {
+  if (!player.duration) return
+  if (e.key === 'ArrowRight') { e.preventDefault(); player.seek(player.currentTime + 1) }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); player.seek(player.currentTime - 1) }
+  else if (e.key === 'Home') { e.preventDefault(); player.seek(0) }
+  else if (e.key === 'End') { e.preventDefault(); player.seek(player.duration) }
+}
+
+function isQualityDisabled(lvl) {
+  return QUALITY_LEVELS.indexOf(lvl) > QUALITY_LEVELS.indexOf(player.qualityCap)
 }
 
 async function shareTrack() {
   const t = player.currentTrack
   if (!t) return
-  const text = `${t.name}${t.artist ? ` - ${t.artist}` : ''}`
-  try {
-    await navigator.clipboard.writeText(text)
-    feedback.success('已复制歌名，可去聊天里分享')
-  } catch {
-    feedback.info(text)
-  }
+  const text = `${t.title}${t.artist ? ` - ${t.artist}` : ''}`
+  if (await copyText(text)) feedback.success('已复制歌名，可去聊天里分享')
+  else feedback.info(text)
 }
 </script>
 
@@ -199,7 +322,7 @@ async function shareTrack() {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--vx-safe-top) + 64px) 24px calc(var(--vx-safe-bottom) + 28px);
+  padding: calc(var(--vx-safe-top) + 64px) 24px calc(var(--vx-safe-bottom) + 20px);
 }
 
 .vx-top-icon-btn {
@@ -223,16 +346,17 @@ async function shareTrack() {
   max-width: 420px;
   width: 100%;
   margin: 0 auto;
+  min-height: 0;
 }
 
 .vx-cover-wrap {
   display: flex;
   justify-content: center;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .vx-player-cover {
-  width: min(312px, 76vw);
+  width: min(296px, 72vw);
   aspect-ratio: 1;
   border-radius: 28px;
   object-fit: cover;
@@ -249,55 +373,53 @@ async function shareTrack() {
 
 .vx-full-lyrics {
   flex: 1;
-  max-height: 320px;
+  min-height: 200px;
+  max-height: 44dvh;
   overflow-y: auto;
-  padding: 12px 0;
+  padding: 20px 6px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scrollbar-width: none;
 }
+.vx-full-lyrics::-webkit-scrollbar { display: none; }
 
 .vx-full-lrc-line {
-  margin: 0;
-  font-size: 16px;
-  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
   color: var(--sub);
-  transition: color 0.2s ease, font-size 0.2s ease;
+  transition: color .2s ease, transform .2s ease;
 }
 
 .vx-full-lrc-line.is-active {
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 700;
   color: var(--ink);
+  font-weight: 700;
+  transform: scale(1.03);
 }
+
+.vx-full-lrc-main { margin: 0; font-size: 16px; line-height: 24px; }
+.vx-full-lrc-trans { margin: 2px 0 0; font-size: 13px; color: var(--sub); }
 
 .vx-track-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 10px;
 }
 
-.vx-track-meta {
-  min-width: 0;
-  flex: 1;
-}
-
+.vx-track-meta { flex: 1; min-width: 0; }
 .vx-player-title {
-  margin: 0 0 4px;
-  font-size: 24px;
-  line-height: 30px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .vx-player-sub {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--sub);
   white-space: nowrap;
   overflow: hidden;
@@ -310,67 +432,74 @@ async function shareTrack() {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.45;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  opacity: .75;
 }
-
-.vx-star-btn.is-liked {
-  opacity: 1;
-  transform: scale(1.06);
-}
+.vx-star-btn.is-liked { opacity: 1; }
 
 .vx-lrc-preview {
+  min-height: 76px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 14px 0;
-  min-height: 92px;
   justify-content: center;
+  gap: 4px;
+  text-align: center;
+  cursor: pointer;
 }
 
 .vx-lrc-line {
   margin: 0;
+  font-size: 14px;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.vx-lrc-dim {
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--sub);
-}
-
-.vx-lrc-cur {
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 700;
-  color: var(--ink);
-}
+.vx-lrc-dim { color: var(--sub); opacity: .75; }
+.vx-lrc-cur { color: var(--ink); font-size: 15px; font-weight: 700; }
 
 .vx-progress-wrap {
-  margin-top: 8px;
+  margin-top: 4px;
+}
+
+.vx-progress-hit {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
 }
 
 .vx-progress-track {
-  height: 5px;
+  position: relative;
+  width: 100%;
+  height: 6px;
   border-radius: 3px;
   background: var(--fill);
-  overflow: hidden;
-  cursor: pointer;
 }
 
 .vx-progress-fill {
+  position: relative;
   height: 100%;
   border-radius: 3px;
-  background: var(--brand);
-  transition: width 0.15s linear;
+  background: var(--seed);
+}
+
+.vx-progress-thumb {
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--solid);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
 }
 
 .vx-progress-times {
   display: flex;
   justify-content: space-between;
-  margin-top: 8px;
+  margin-top: -6px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -378,29 +507,50 @@ async function shareTrack() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .vx-ctrl-btn {
   width: 46px;
   height: 46px;
-  border-radius: 50%;
-  color: var(--ink);
+  border-radius: 23px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--ink);
 }
 
 .vx-play-hero {
   width: 68px;
   height: 68px;
-  border-radius: 50%;
-  background: var(--brand);
-  color: var(--onbrand);
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--brand) 36%, transparent);
+  border-radius: 34px;
+  background: var(--solid);
+  color: var(--solidT);
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: var(--vx-sh-float);
+}
+
+.vx-tools-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.vx-tool-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .vx-queue-list {
@@ -410,26 +560,61 @@ async function shareTrack() {
 }
 
 .vx-queue-row {
-  padding: 10px 12px;
-  border-radius: 16px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 14px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
 }
 
 .vx-queue-row.is-active {
-  background: var(--btn);
-}
-
-.vx-queue-row.is-active .vx-row-title {
+  background: var(--own);
   color: var(--on);
 }
 
-.vx-ellipsis {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.vx-tools-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vx-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.vx-vol-slider {
+  flex: 1;
+  accent-color: var(--seed);
+}
+
+.vx-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vx-quality-btn {
+  min-height: 44px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vx-quality-btn.is-active {
+  background: var(--own);
+  color: var(--on);
+}
+
+.vx-quality-btn:disabled {
+  opacity: .4;
 }
 </style>

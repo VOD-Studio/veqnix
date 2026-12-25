@@ -10,7 +10,7 @@ let run
 const output = process.env.LXQ_MOBILE_SCREENSHOTS
 const phone = { width: 360, height: 640 }
 const paths = ['/', '/forum', '/chat', '/game', '/me']
-const tabs = '.site-header__dock'
+const tabs = ':is(.site-header__dock, .vx-tabbar-wrap)'
 before(async () => {
   if (output) await mkdir(output, { recursive: true })
   run = await startBrowserTestServer('mobile-portal')

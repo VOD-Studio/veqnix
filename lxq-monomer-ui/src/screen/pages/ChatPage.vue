@@ -1069,6 +1069,9 @@ async function openDeepLink(conversationId) {
       return
     }
     await im.selectConversation(conversationId)
+    if (inApp && queryId(route.query.messageId)) {
+      await jumpToMessage(route.query.messageId, { quiet: true })
+    }
   } catch {
     if (request !== linkRequest || (account != null && account !== accountId.value)) return
     deepLinkError.value = '未能载入会话。返回列表后可再次打开。'
@@ -1082,6 +1085,8 @@ function syncRouteConversation(retainSelection = false) {
     if (!sameConversation(im.currentConversationId, deepLinkConversation.value)) {
       closeCompactPanel()
       return openDeepLink(deepLinkConversation.value)
+    } else if (inApp && queryId(route.query.messageId)) {
+      return jumpToMessage(route.query.messageId, { quiet: true })
     }
   } else if (deepLinkUser.value) {
     closeCompactPanel()
@@ -1096,6 +1101,16 @@ function syncRouteConversation(retainSelection = false) {
 watch([() => route.name, deepLinkConversation, deepLinkUser], ([name], [previousName]) => {
   if (name === 'PortalChat') syncRouteConversation(name !== previousName)
 })
+
+if (inApp) {
+  // App 从新壳层切入旧聊天页时，SiteLayout 异步加载期间 windowMode 曾短暂为 hidden，挂载完成切回 full 后补一次深链同步
+  watch(() => props.windowMode, (mode, previousMode) => {
+    if (mode === 'full' && previousMode === 'hidden' && routeReady && route.name === 'PortalChat'
+      && (deepLinkUser.value || deepLinkConversation.value) && !im.currentConversationId) {
+      syncRouteConversation()
+    }
+  })
+}
 
 // 被移出群聊或群解散时，store 会清除当前会话，同步清除对应的地址。
 watch(() => im.currentConversationId, (id, previous) => {

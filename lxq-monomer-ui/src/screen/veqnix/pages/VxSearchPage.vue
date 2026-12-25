@@ -2,7 +2,7 @@
   <div class="vx-page is-inner vx-search-page">
     <!-- 顶部返回 + 液态玻璃搜索框（严格复刻 AppSearch） -->
     <header class="vx-search-bar">
-      <VxGlass tag="button" type="button" class="vx-s-back vx-tap" :radius="23" aria-label="返回" @click="goBack('/')">
+      <VxGlass tag="button" type="button" class="vx-s-back vx-tap" :radius="23" aria-label="返回" @click="handleBack">
         <VxIcon name="chevron-left" :size="24" />
       </VxGlass>
       <VxGlass class="vx-s-pill" :radius="23">
@@ -61,26 +61,37 @@
       </div>
     </div>
 
-    <!-- 加载骨架 -->
-    <div v-else-if="loading" class="vx-search-loading">
+    <!-- 首次加载骨架（保留已有结果时不闪烁骨架） -->
+    <div v-else-if="loading && !hasAnyResult && !searchError" class="vx-search-loading">
       <div class="vx-skel" style="height: 164px; border-radius: 24px;"></div>
       <div class="vx-skel" style="height: 64px; border-radius: 20px;"></div>
       <div class="vx-skel" style="height: 64px; border-radius: 20px;"></div>
     </div>
 
+    <!-- 网络或服务错误态 -->
+    <VxStateView
+      v-else-if="searchError && !hasAnyResult"
+      icon="cloud"
+      :icon-size="140"
+      title="搜索暂时不可用"
+      :desc="searchError"
+      primary-label="重新搜索"
+      @primary="runSearch(false)"
+    />
+
     <!-- 没找到 -->
     <VxStateView
-      v-else-if="!hasAnyResult"
+      v-else-if="!loading && !hasAnyResult"
       icon="chat"
       :icon-size="140"
       title="没找到相关内容"
-      :desc="`换个词试试，或者去论坛发一帖问问大家`"
+      desc="换个词试试，或者去论坛发一帖问问大家"
       primary-label="去论坛看看"
       @primary="router.push('/forum')"
     />
 
-    <!-- 有结果 -->
-    <div v-else class="vx-results">
+    <!-- 有结果（后台刷新期间保持旧结果可见） -->
+    <div v-else class="vx-results" :class="{ 'is-refreshing': loading }">
       <!-- 帖子 -->
       <section v-if="showSection('posts') && results.posts.length" class="vx-res-sec">
         <div v-if="scope === 'all'" class="vx-sec-head"><h2>帖子</h2></div>
@@ -88,13 +99,20 @@
           v-for="(post, idx) in results.posts"
           :key="post.postId"
           type="button"
-          class="vx-post-hit vx-tap"
+          class="vx-post-hit vx-tap vx-contain-item"
           :class="{ 'is-hero': idx === 0 && postCover(post) }"
           @click="router.push(`/forum/${post.postId}`)"
         >
-          <img v-if="idx === 0 && postCover(post)" :src="postCover(post)" alt="" class="vx-post-hit-img" />
+          <img
+            v-if="idx === 0 && postCover(post)"
+            :src="postCover(post)"
+            alt=""
+            class="vx-post-hit-img"
+            loading="lazy"
+            decoding="async"
+          />
           <div class="vx-post-hit-title" v-html="highlight(post.title)"></div>
-          <div class="vx-caption">{{ post.authorNickName || post.authorName || '匿名' }}的帖子，{{ post.commentCount || 0 }} 条评论</div>
+          <div class="vx-caption">{{ postAuthorName(post) }}的帖子，{{ post.commentCount || 0 }} 条评论</div>
         </button>
       </section>
 
@@ -106,12 +124,12 @@
             v-for="u in results.people"
             :key="u.userId"
             type="button"
-            class="vx-hit-row vx-tap"
+            class="vx-hit-row vx-tap vx-contain-item"
             @click="router.push(`/moments/${u.userId}`)"
           >
             <VxAvatar :src="u.avatar" :name="u.nickName || u.userName" :size="44" />
             <div class="vx-hit-copy">
-              <div class="vx-row-title" v-html="highlight(u.remark || u.nickName || u.userName)"></div>
+              <div class="vx-row-title" v-html="highlight(u.remark || remarks.displayNameOf(u.userId, u.nickName || u.userName))"></div>
               <div class="vx-caption">{{ u.signature || u.userName }}</div>
             </div>
             <VxIcon name="chevron-right" :size="18" class="vx-sub-ic" />
@@ -119,24 +137,28 @@
         </div>
       </section>
 
-      <!-- 聊天里提到过（新合并的 /api/im/messages/search/global 接口！） -->
+      <!-- 聊天里提到过（/api/im/messages/search/global，对应 ImSearchHitVO） -->
       <section v-if="showSection('chats') && results.chats.length" class="vx-res-sec">
         <div class="vx-sec-head"><h2>聊天里提到过</h2></div>
         <div class="vx-chat-hits">
           <button
             v-for="hit in results.chats"
-            :key="`${hit.groupId ? 'g' : 'd'}-${hit.msgId}`"
+            :key="`${hit.groupId ? 'g' : 'd'}-${hit.msgId || hit.messageId}`"
             type="button"
-            class="vx-hit-row vx-tap"
+            class="vx-hit-row vx-tap vx-contain-item"
             @click="openChatHit(hit)"
           >
-            <VxAvatar :src="hit.conversationAvatar || hit.senderAvatar" :name="hit.conversationName || hit.senderNickName || '会话'" :size="44" />
+            <VxAvatar
+              :src="hit.conversationAvatar || hit.senderAvatar"
+              :name="hit.conversationName || hit.senderName || hit.senderNickName || '会话'"
+              :size="44"
+            />
             <div class="vx-hit-copy">
               <div class="vx-hit-top">
-                <span class="vx-row-title">{{ hit.conversationName || hit.senderNickName || '聊天' }}</span>
-                <span class="vx-caption">{{ shortTime(hit.createTime) }}</span>
+                <span class="vx-row-title">{{ hit.conversationName || hit.senderName || hit.senderNickName || '聊天' }}</span>
+                <span class="vx-caption">{{ shortTime(hit.sendTime || hit.createTime) }}</span>
               </div>
-              <div class="vx-callout vx-hit-snippet" v-html="highlight(hit.snippet || hit.content || '')"></div>
+              <div class="vx-callout vx-hit-snippet" v-html="highlight(formatChatSnippet(hit))"></div>
             </div>
           </button>
         </div>
@@ -149,16 +171,23 @@
           <div
             v-for="song in results.music"
             :key="song.id"
-            class="vx-card vx-song-hit vx-tap"
+            class="vx-card vx-song-hit vx-tap vx-contain-item"
             @click="openSong(song)"
           >
-            <img v-if="song.cover || song.picUrl" :src="song.cover || song.picUrl" alt="" class="vx-song-cover" />
+            <img
+              v-if="songCover(song)"
+              :src="songCover(song)"
+              alt=""
+              class="vx-song-cover"
+              loading="lazy"
+              decoding="async"
+            />
             <div v-else class="vx-song-cover vx-song-fallback">
               <VxGlassIcon name="music" :size="28" />
             </div>
             <div class="vx-hit-copy">
-              <div class="vx-row-title" v-html="highlight(song.name || song.title)"></div>
-              <div class="vx-caption">{{ song.artist || song.singer || '' }}</div>
+              <div class="vx-row-title" v-html="highlight(song.title || song.name)"></div>
+              <div class="vx-caption">{{ songArtists(song) }}</div>
             </div>
             <button type="button" class="vx-play-circle" aria-label="播放" @click.stop="playSong(song)">
               <VxIcon :name="vxPlayer.currentTrack?.id === song.id && vxPlayer.playing ? 'pause' : 'play'" :size="18" />
@@ -175,7 +204,7 @@
             v-for="job in results.jobs"
             :key="job.id"
             type="button"
-            class="vx-card vx-job-hit vx-tap"
+            class="vx-card vx-job-hit vx-tap vx-contain-item"
             @click="router.push(`/job/${job.id}`)"
           >
             <div class="vx-hit-copy">
@@ -190,15 +219,23 @@
   </div>
 </template>
 
+<script>
+const JOBS_CACHE_TTL = 120_000
+let cachedPositions = { ts: 0, list: null }
+</script>
+
 <script setup>
-import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useVeqnixPlayerStore } from '../store/veqnixPlayer'
 import { fetchImUsers } from '@/screen/entities/im/api'
 import { fetchForumPosts } from '@/screen/entities/forum/api'
+import { resolveMediaUrl } from '@/screen/entities/forum/media'
 import { searchMusic } from '@/screen/entities/music/api'
 import { fetchEnabledPositions } from '@/screen/entities/position/api'
+import { imageVariant } from '@/utils/imageVariant'
 import { searchGlobalImMessages } from '../api'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -206,17 +243,28 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 
-const RECENT_KEY = 'veqnix-recent-search:v1'
+const emit = defineEmits(['close'])
 const goBack = inject('vx-go-back', () => {})
+const closeSearch = inject('vx-close-search', null)
 const router = useRouter()
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 const vxPlayer = useVeqnixPlayerStore()
+
+function handleBack() {
+  if (closeSearch) closeSearch()
+  else {
+    emit('close')
+    goBack('/')
+  }
+}
 
 const inputRef = ref(null)
 const keyword = ref('')
 const scope = ref('all')
 const loading = ref(false)
-const recents = ref(loadRecents())
+const searchError = ref('')
+const recents = ref([])
 const results = reactive({ people: [], posts: [], chats: [], music: [], jobs: [] })
 
 const scopes = [
@@ -230,23 +278,32 @@ const scopes = [
 
 const trimmed = computed(() => keyword.value.trim())
 
+function recentKey() {
+  const uid = auth.userInfo?.userId
+  return `veqnix-recent-search:v1:${uid ? String(uid) : 'guest'}`
+}
+
 function loadRecents() {
   try {
-    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
+    const arr = JSON.parse(localStorage.getItem(recentKey()) || '[]')
     return Array.isArray(arr) ? arr.slice(0, 10) : []
   } catch { return [] }
 }
+
+watch(() => auth.userInfo?.userId, () => {
+  recents.value = loadRecents()
+}, { immediate: true })
 
 function saveRecent(w) {
   if (!w) return
   const next = [w, ...recents.value.filter((x) => x !== w)].slice(0, 10)
   recents.value = next
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+  try { localStorage.setItem(recentKey(), JSON.stringify(next)) } catch { /* ignore */ }
 }
 
 function clearRecents() {
   recents.value = []
-  try { localStorage.removeItem(RECENT_KEY) } catch { /* ignore */ }
+  try { localStorage.removeItem(recentKey()) } catch { /* ignore */ }
 }
 
 function pickRecent(w) {
@@ -256,6 +313,7 @@ function pickRecent(w) {
 
 function clearInput() {
   keyword.value = ''
+  searchError.value = ''
   inputRef.value?.focus()
 }
 
@@ -283,9 +341,44 @@ function highlight(text) {
   return safe.replace(new RegExp(`(${escapedKw})`, 'ig'), '<mark class="vx-hl">$1</mark>')
 }
 
+function postAuthorName(post) {
+  const base = post?.nickName || post?.userName || post?.authorNickName || post?.authorName || '站友'
+  return post?.userId ? remarks.displayNameOf(post.userId, base) : base
+}
+
 function postCover(post) {
-  const media = (post?.attachments || []).find((a) => a.kind === 'image' && a.url)
-  return media?.url || ''
+  const raw = (post?.attachments || []).find((a) => a.kind === 'image' && a.url)?.url || ''
+  if (!raw) return ''
+  const resolved = resolveMediaUrl(raw)
+  return imageVariant(resolved, 'm') || resolved
+}
+
+function songCover(song) {
+  return song?.album?.cover || song?.cover || song?.picUrl || ''
+}
+
+function songArtists(song) {
+  if (Array.isArray(song?.artists)) {
+    return song.artists.map((a) => (typeof a === 'string' ? a : a?.name)).filter(Boolean).join(' / ')
+  }
+  return song?.artist || song?.singer || ''
+}
+
+function formatChatSnippet(hit) {
+  const raw = hit?.matchedText || hit?.snippet || hit?.content || ''
+  if (typeof raw !== 'string') return ''
+  const text = raw.trim()
+  if (text.startsWith('{') && text.endsWith('}')) {
+    try {
+      const obj = JSON.parse(text)
+      if (obj.text) return String(obj.text)
+      if (obj.content) return String(obj.content)
+      if (obj.title) return String(obj.title)
+      if (obj.name || obj.fileName) return `[文件] ${obj.name || obj.fileName}`
+      if (obj.url) return '[媒体消息]'
+    } catch { /* fallback to raw text */ }
+  }
+  return text
 }
 
 function shortTime(val) {
@@ -301,31 +394,68 @@ function shortTime(val) {
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
+async function getPositionsCached() {
+  if (cachedPositions.list && Date.now() - cachedPositions.ts < JOBS_CACHE_TTL) {
+    return cachedPositions.list
+  }
+  const list = await fetchEnabledPositions(60)
+  const arr = Array.isArray(list) ? list : []
+  cachedPositions = { ts: Date.now(), list: arr }
+  return arr
+}
+
 let seq = 0
 let debounceTimer = 0
+let activeController = null
 
 async function runSearch(save = false) {
   const kw = trimmed.value
   if (!kw) return
   if (save) saveRecent(kw)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    searchError.value = '当前处于离线状态，联网后再试试'
+    loading.value = false
+    return
+  }
+
+  activeController?.abort()
+  activeController = new AbortController()
+  const { signal } = activeController
   const cur = ++seq
   loading.value = true
+  searchError.value = ''
+
   try {
     const low = kw.toLowerCase()
-    const [peopleRes, postsRes, chatsRes, musicRes, jobsRes] = await Promise.all([
-      auth.isLoggedIn ? fetchImUsers({ keyword: kw, pageSize: 6 }).catch(() => null) : null,
-      fetchForumPosts({ kw, pageNum: 1, pageSize: 6 }).catch(() => null),
-      auth.isLoggedIn ? searchGlobalImMessages(kw, { pageSize: 6 }).catch(() => null) : null,
-      auth.isLoggedIn ? searchMusic({ keyword: kw, type: 'song', limit: 6 }).catch(() => null) : null,
-      fetchEnabledPositions(60).catch(() => [])
-    ])
+    const tasks = [
+      auth.isLoggedIn ? fetchImUsers({ keyword: kw, pageSize: 6 }) : Promise.resolve(null),
+      fetchForumPosts({ kw, pageNum: 1, pageSize: 6 }, signal),
+      auth.isLoggedIn ? searchGlobalImMessages(kw, { pageSize: 6 }) : Promise.resolve(null),
+      auth.isLoggedIn ? searchMusic({ keyword: kw, type: 'song', limit: 6 }) : Promise.resolve(null),
+      getPositionsCached()
+    ]
+    const settled = await Promise.allSettled(tasks)
     if (cur !== seq) return
+
+    const activeTasks = auth.isLoggedIn ? settled : [settled[1], settled[4]]
+    const allFailed = activeTasks.every((s) => s.status === 'rejected')
+    if (allFailed) {
+      searchError.value = '网络开小差了，请检查连接后重试'
+      return
+    }
+
+    const peopleRes = settled[0].status === 'fulfilled' ? settled[0].value : null
+    const postsRes = settled[1].status === 'fulfilled' ? settled[1].value : null
+    const chatsRes = settled[2].status === 'fulfilled' ? settled[2].value : null
+    const musicRes = settled[3].status === 'fulfilled' ? settled[3].value : null
+    const jobsRes = settled[4].status === 'fulfilled' ? settled[4].value : []
+
     results.people = Array.isArray(peopleRes) ? peopleRes : (peopleRes?.records || peopleRes?.rows || [])
     results.posts = postsRes?.records || postsRes?.rows || (Array.isArray(postsRes) ? postsRes : [])
     results.chats = chatsRes?.items || chatsRes?.records || (Array.isArray(chatsRes) ? chatsRes : [])
     results.music = musicRes?.songs || (Array.isArray(musicRes) ? musicRes : [])
     results.jobs = (Array.isArray(jobsRes) ? jobsRes : []).filter((j) =>
-      [j.name, j.company, j.city, j.category, j.requiredSkills].some((f) => String(f || '').toLowerCase().includes(low))
+      [j.name, j.company, j.city, j.category, j.requiredSkills, j.requirements].some((f) => String(f || '').toLowerCase().includes(low))
     ).slice(0, 6)
   } finally {
     if (cur === seq) loading.value = false
@@ -335,6 +465,10 @@ async function runSearch(save = false) {
 watch(trimmed, (val) => {
   clearTimeout(debounceTimer)
   if (!val) {
+    seq++
+    activeController?.abort()
+    loading.value = false
+    searchError.value = ''
     results.people = []
     results.posts = []
     results.chats = []
@@ -346,9 +480,11 @@ watch(trimmed, (val) => {
 })
 
 function openChatHit(hit) {
-  if (hit.groupId) router.push({ path: '/chat', query: { groupId: String(hit.groupId) } })
-  else if (hit.conversationId) router.push({ path: '/chat', query: { conversationId: String(hit.conversationId) } })
-  else if (hit.peerUserId) router.push({ path: '/chat', query: { userId: String(hit.peerUserId) } })
+  const msgId = hit.msgId || hit.messageId
+  const extra = msgId ? { messageId: String(msgId) } : {}
+  if (hit.groupId) router.push({ path: '/chat', query: { groupId: String(hit.groupId), ...extra } })
+  else if (hit.conversationId) router.push({ path: '/chat', query: { conversationId: String(hit.conversationId), ...extra } })
+  else if (hit.peerUserId) router.push({ path: '/chat', query: { userId: String(hit.peerUserId), ...extra } })
 }
 
 function playSong(song) {
@@ -363,6 +499,11 @@ function openSong(song) {
 
 onMounted(() => {
   setTimeout(() => inputRef.value?.focus(), 60)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(debounceTimer)
+  activeController?.abort()
 })
 </script>
 
@@ -402,7 +543,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 6px 0 14px;
+  padding: 0 4px 0 14px;
 }
 
 .vx-s-ic {
@@ -420,8 +561,8 @@ onMounted(() => {
 }
 
 .vx-s-clear {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -451,6 +592,11 @@ onMounted(() => {
   flex-direction: column;
   gap: 14px;
   margin-top: 8px;
+}
+
+.vx-results.is-refreshing {
+  opacity: .72;
+  transition: opacity .16s ease;
 }
 
 .vx-res-sec {
@@ -551,9 +697,9 @@ onMounted(() => {
 
 .vx-play-circle {
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 21px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
   background: var(--btn);
   color: var(--btnT);
   display: flex;

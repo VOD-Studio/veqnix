@@ -3,8 +3,8 @@
     v-if="!disabled"
     ref="canvasRef"
     class="vx-wash"
-    width="30"
-    height="65"
+    width="90"
+    height="195"
     aria-hidden="true"
   />
 </template>
@@ -21,38 +21,24 @@ const props = defineProps({
 const theme = useVeqnixThemeStore()
 const canvasRef = ref(null)
 
-let rafId = 0
-let t = 6
-let last = 0
 let ctx = null
+let offCanvas = null
+let offCtx = null
 let imgData = null
-let cfg = null
-let mq = null
 
-function draw() {
-  if (!ctx || !imgData || !cfg) return
-  paintWash(imgData.data, 30, 65, t, cfg)
-  ctx.putImageData(imgData, 0, 0)
-}
-
-function step(now) {
-  rafId = requestAnimationFrame(step)
-  if (now - last < 48) return
-  t += Math.min(0.12, (now - last) / 1000)
-  last = now
-  draw()
-}
-
-function syncLoop() {
-  if (rafId) {
-    cancelAnimationFrame(rafId)
-    rafId = 0
-  }
-  const reduced = Boolean(mq?.matches)
-  if (!props.disabled && !reduced && !document.hidden && ctx) {
-    last = performance.now()
-    rafId = requestAnimationFrame(step)
-  }
+function drawStaticWash() {
+  if (props.disabled || !ctx || !offCtx || !imgData) return
+  const cfg = washConfig(theme.tokens.wash)
+  paintWash(imgData.data, 30, 65, 6, cfg)
+  offCtx.putImageData(imgData, 0, 0)
+  // 将模糊直接烘烤进 90×195 静态画布，彻底移除全屏 CSS blur、rAF 循环与无限动画
+  ctx.save()
+  ctx.clearRect(0, 0, 90, 195)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  if ('filter' in ctx) ctx.filter = 'blur(6px)'
+  ctx.drawImage(offCanvas, -6, -12, 102, 219)
+  ctx.restore()
 }
 
 function initCanvas() {
@@ -60,20 +46,26 @@ function initCanvas() {
   if (!el || !el.getContext) return
   ctx = el.getContext('2d')
   if (!ctx) return
-  imgData = ctx.createImageData(30, 65)
-  cfg = washConfig(theme.tokens.wash)
-  draw()
-  syncLoop()
+  if (!offCanvas) {
+    offCanvas = document.createElement('canvas')
+    offCanvas.width = 30
+    offCanvas.height = 65
+    offCtx = offCanvas.getContext('2d')
+    if (offCtx) imgData = offCtx.createImageData(30, 65)
+  }
+  drawStaticWash()
 }
 
-watch(() => theme.tokens.wash, (wash) => {
-  cfg = washConfig(wash)
-  draw()
+watch(() => theme.tokens.wash, () => {
+  if (!theme.washPaused) drawStaticWash()
+})
+
+watch(() => theme.washPaused, (paused) => {
+  if (!paused) drawStaticWash()
 })
 
 watch(() => props.disabled, (off) => {
   if (off) {
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0 }
     ctx = null
   } else {
     setTimeout(initCanvas, 0)
@@ -81,28 +73,23 @@ watch(() => props.disabled, (off) => {
 })
 
 onMounted(() => {
-  mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
   if (!props.disabled) initCanvas()
-  mq?.addEventListener?.('change', syncLoop)
-  document.addEventListener('visibilitychange', syncLoop)
 })
 
 onBeforeUnmount(() => {
-  if (rafId) cancelAnimationFrame(rafId)
-  mq?.removeEventListener?.('change', syncLoop)
-  document.removeEventListener('visibilitychange', syncLoop)
+  ctx = null
 })
 </script>
 
 <style scoped>
 .vx-wash {
   position: fixed;
-  left: -20px;
-  top: -20px;
-  width: calc(100vw + 40px);
-  height: calc(100vh + 88px);
-  filter: blur(14px);
+  left: -24px;
+  top: -24px;
+  width: calc(100vw + 48px);
+  height: calc(100vh + 96px);
   pointer-events: none;
   z-index: 0;
+  transform: translate3d(0, 0, 0);
 }
 </style>

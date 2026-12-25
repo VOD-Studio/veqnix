@@ -1,6 +1,13 @@
 <template>
-  <div class="vx-page is-form vx-login">
-    <!-- 顶部照片拼图 + 居中玻璃气泡图标（严格复刻 AppLogin） -->
+  <div class="vx-page is-form vx-login auth-frame__body">
+    <div class="vx-auth-top">
+      <router-link to="/" class="vx-auth-home site-header__brand vx-tap" aria-label="返回首页">
+        <VxIcon name="home" :size="18" />
+        <span>回到此刻</span>
+      </router-link>
+    </div>
+
+    <!-- 顶部照片拼图 + 居中玻璃气泡图标 -->
     <div class="vx-login-collage" aria-hidden="true">
       <div class="vx-tile t-main"></div>
       <div class="vx-tile t-tl"></div>
@@ -17,21 +24,25 @@
       <h1 class="vx-display">朋友都在这儿了</h1>
     </div>
 
-    <form class="vx-login-form" @submit.prevent="submit">
+    <form class="vx-login-form" novalidate :aria-busy="submitting" @submit.prevent="submit">
       <div class="vx-field">
         <VxIcon name="user" :size="20" class="vx-field-ic" />
         <input
+          id="login-username"
           v-model.trim="form.username"
           type="text"
           autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
           placeholder="账号、邮箱或手机号"
-          aria-label="账号、邮箱或手机号"
+          aria-label="登录账号、邮箱或手机号"
         />
       </div>
 
       <div class="vx-field">
         <VxIcon name="lock" :size="20" class="vx-field-ic" />
         <input
+          id="login-password"
           v-model="form.password"
           :type="showPwd ? 'text' : 'password'"
           autocomplete="current-password"
@@ -42,77 +53,102 @@
           type="button"
           class="vx-eye-btn"
           :aria-label="showPwd ? '隐藏密码' : '显示密码'"
+          :aria-pressed="showPwd"
           @click="showPwd = !showPwd"
         >
           <VxIcon name="eye" :size="20" />
         </button>
       </div>
 
-      <div v-if="captchaEnabled" class="vx-field vx-captcha-field">
+      <div v-if="captcha.enabled" class="vx-field vx-captcha-field">
         <input
+          id="login-code"
           v-model.trim="form.code"
           type="text"
           inputmode="numeric"
           autocomplete="off"
+          maxlength="4"
           placeholder="算一下右边的得数"
-          aria-label="算式验证码"
+          aria-label="验证码"
         />
         <button
           type="button"
           class="vx-captcha-box"
-          aria-label="刷新验证码"
+          :disabled="captcha.loading"
+          aria-label="点击刷新验证码"
           @click="loadCaptcha"
         >
-          <img v-if="captchaImg" :src="captchaImg" alt="验证码" />
-          <span v-else class="vx-caption">加载中</span>
+          <img v-if="captcha.img && !captcha.loading" :key="captcha.uuid" :src="captcha.img" alt="算式验证码" />
+          <span v-else class="vx-caption">{{ captcha.loading ? '加载中…' : '刷新验证码' }}</span>
         </button>
       </div>
 
+      <p v-if="captcha.error" class="vx-captcha-status" role="status">
+        <span>{{ captcha.error }}</span>
+        <button type="button" class="vx-btn-text vx-retry-inline" :disabled="captcha.loading" @click="loadCaptcha">重试</button>
+      </p>
+      <p v-else-if="!captcha.enabled && captcha.loading" class="vx-captcha-status" role="status">正在加载登录验证…</p>
+
       <p v-if="errorMsg" class="vx-field-err" role="alert">{{ errorMsg }}</p>
 
-      <button type="submit" class="vx-btn-solid vx-login-submit" :disabled="submitting">
+      <button
+        type="submit"
+        class="vx-btn-solid vx-login-submit login-form__submit"
+        :disabled="submitting || !captcha.ready || captcha.loading"
+      >
         {{ submitting ? '正在登录…' : '登录' }}
       </button>
     </form>
 
     <div class="vx-login-links">
-      <button type="button" class="vx-btn-text" @click="router.push('/register')">创建账号</button>
-      <button type="button" class="vx-btn-text" @click="router.push('/forgot-password')">忘记密码</button>
+      <router-link class="vx-btn-text vx-link-btn" to="/register">创建账号</router-link>
+      <router-link class="vx-btn-text vx-link-btn" to="/forgot-password">忘记密码？</router-link>
     </div>
 
-    <!-- 第三方登录：QQ 登录 + Google 登录（按确认要求不做微信登录与 AppBind） -->
-    <div v-if="showQq || showGoogle" class="vx-login-social">
-      <button
-        v-if="showQq"
-        type="button"
-        class="vx-btn-soft lg vx-social-btn"
-        :disabled="oauthWaiting"
-        @click="loginWithQq"
-      >
-        QQ 登录
-      </button>
-      <button
-        v-if="showGoogle"
-        type="button"
-        class="vx-btn-soft lg vx-social-btn"
-        :disabled="oauthWaiting"
-        @click="loginWithGoogle"
-      >
-        Google 登录
-      </button>
-    </div>
-    <div v-if="oauthWaiting" class="vx-oauth-wait">
-      <button type="button" class="vx-btn-text" @click="cancelOauth">取消授权</button>
-    </div>
+    <!-- 第三方登录（沿用 SocialSignIn / appAuth 逻辑：原生 QQ 优先，失败或未匹配时显示 QQ 网页登录回退） -->
+    <nav v-if="visibleProviders.length || oauthWaiting || socialNotice" class="vx-login-social social-sign-in" aria-label="其他登录方式">
+      <div v-if="visibleProviders.length" class="vx-social-row">
+        <button
+          v-for="p in visibleProviders"
+          :key="p.id"
+          type="button"
+          class="vx-btn-soft lg vx-social-btn"
+          :disabled="oauthWaiting"
+          @click="loginWithProvider(p)"
+        >
+          {{ p.demo ? `${p.name} 登录演示` : p.id === 'qq' ? 'QQ 网页登录' : `${p.name} 登录` }}
+        </button>
+      </div>
+
+      <div v-if="oauthWaiting" role="status" class="vx-oauth-wait">
+        <span class="vx-callout">
+          {{ currentProvider === 'qqandroid'
+            ? '请在手机 QQ 中确认授权'
+            : currentProvider === 'qq'
+              ? '在浏览器完成 QQ 授权后，点「返回云门户」'
+              : '请在系统浏览器完成授权' }}
+        </span>
+        <button type="button" class="vx-btn-soft sm" @click="cancelOauth">取消授权</button>
+      </div>
+
+      <p v-else-if="socialNotice" class="vx-field-err" role="alert">{{ socialNotice }}</p>
+    </nav>
+
+    <footer class="vx-legal-links" aria-label="法律条款">
+      <router-link :to="{ path: '/me', query: { tab: 'privacy' } }">隐私政策</router-link>
+      <span aria-hidden="true">·</span>
+      <router-link :to="{ path: '/me', query: { tab: 'terms' } }">用户服务协议</router-link>
+    </footer>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { getCaptcha, getSocialProviders, login, revokeSession } from '@/screen/entities/auth/api'
 import { completeSocialLogin, useAppAuthorization } from '@/screen/features/user-auth/appAuth'
+import { getToken } from '@/screen/shared/api/token'
 import { supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -123,98 +159,134 @@ const router = useRouter()
 const auth = useAuthStore()
 const { authorize, waiting: oauthWaiting, cancel: cancelOauth } = useAppAuthorization()
 
-const form = reactive({ username: '', password: '', code: '', uuid: '' })
+const form = reactive({ username: '', password: '', code: '' })
+const captcha = reactive({ enabled: false, uuid: '', img: '', loading: false, ready: false, error: '' })
 const showPwd = ref(false)
 const submitting = ref(false)
 const errorMsg = ref('')
-const captchaEnabled = ref(true)
-const captchaImg = ref('')
+const socialNotice = ref('')
+const currentProvider = ref('')
 const providers = ref([])
-const nativeQqSupported = ref(false)
+const showWebQq = ref(false)
 let disposed = false
 let attemptSeq = 0
 
-function providerId(p) {
-  return typeof p === 'string' ? p : (p?.id || p?.provider || p?.code || '')
+const visibleProviders = computed(() => (
+  showWebQq.value || !providers.value.some((p) => p.id === 'qqandroid')
+    ? providers.value
+    : providers.value.filter((p) => p.id !== 'qq')
+))
+
+function safeDestination() {
+  const target = route.query.redirect
+  return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') && !target.includes('\\')
+    ? target
+    : '/'
 }
 
-const showQq = computed(() => !providers.value.length || providers.value.some((p) => ['qq', 'qqandroid'].includes(providerId(p)) && p?.available !== false))
-const showGoogle = computed(() => !providers.value.length || providers.value.some((p) => providerId(p) === 'google' && p?.available !== false))
-const hasQqAndroid = computed(() => nativeQqSupported.value && providers.value.some((p) => providerId(p) === 'qqandroid' && p?.available !== false))
-
 async function loadCaptcha() {
+  if (captcha.loading) return
+  captcha.loading = true
+  captcha.ready = false
+  captcha.error = ''
+  captcha.img = ''
+  captcha.uuid = ''
+  form.code = ''
   try {
-    const res = await getCaptcha()
-    captchaEnabled.value = res?.captchaEnabled !== false
-    form.uuid = res?.uuid || ''
-    captchaImg.value = res?.img ? (res.img.startsWith('data:') ? res.img : `data:image/jpeg;base64,${res.img}`) : ''
+    const data = await getCaptcha()
+    if (typeof data?.captchaEnabled !== 'boolean') throw new Error('无法确认登录验证状态')
+    captcha.enabled = data.captchaEnabled
+    if (captcha.enabled && (!data.uuid || !data.img)) throw new Error('未获取到验证码')
+    captcha.uuid = data?.uuid || ''
+    captcha.img = data?.img ? (data.img.startsWith('data:') ? data.img : `data:image/jpeg;base64,${data.img}`) : ''
+    captcha.ready = true
   } catch {
-    captchaImg.value = ''
+    captcha.error = navigator.onLine ? '登录验证暂时无法加载。' : '当前离线，联网后可重新加载验证。'
+  } finally {
+    captcha.loading = false
   }
 }
 
 async function submit() {
+  if (submitting.value || !captcha.ready || captcha.loading) return
   errorMsg.value = ''
-  if (!form.username) { errorMsg.value = '先填一下账号或邮箱'; return }
-  if (!form.password) { errorMsg.value = '还没填密码'; return }
-  if (captchaEnabled.value && !form.code) { errorMsg.value = '算一下右边的得数'; return }
+  if (!form.username) { errorMsg.value = '请输入登录账号、邮箱或手机号'; return }
+  if (!form.password) { errorMsg.value = '请输入密码'; return }
+  if (captcha.enabled && !form.code) { errorMsg.value = '请输入验证码'; return }
+
   const seq = ++attemptSeq
+  const original = getToken()
   submitting.value = true
   try {
-    const res = await login(form.username, form.password, form.code, form.uuid)
-    if (disposed || seq !== attemptSeq) {
-      if (res?.access_token) revokeSession(res.access_token).catch(() => {})
+    const res = await login(form.username, form.password, form.code, captcha.uuid)
+    // 页面已离开、被更新尝试取代或用户已通过第三方登录：吊销迟到的密码会话，避免覆盖新账号
+    if (disposed || seq !== attemptSeq || getToken() !== original) {
+      if (res?.access_token && res.access_token !== getToken()) {
+        revokeSession(res.access_token).catch(() => {})
+      }
       return
     }
+    if (!res?.access_token) {
+      throw new Error('登录响应异常，请稍后重试')
+    }
     auth.setToken(res.access_token, res.expires_in)
-    await auth.fetchUser().catch(() => {})
-    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/'
-    await router.replace(redirect)
+    try { await auth.fetchUser() } catch { /* 权限信息稍后由各页面重试 */ }
+    if (!disposed && auth.token === res.access_token) {
+      await router.replace(safeDestination())
+    }
   } catch (err) {
-    if (disposed || seq !== attemptSeq) return
-    errorMsg.value = err?.message || '账号或密码不对，再试一次'
-    form.code = ''
-    if (captchaEnabled.value) loadCaptcha()
+    if (disposed || seq !== attemptSeq || getToken() !== original) return
+    errorMsg.value = err?.message || '登录失败，请检查账号密码'
+    if (captcha.enabled) loadCaptcha()
   } finally {
     if (seq === attemptSeq) submitting.value = false
   }
 }
 
-async function loginWithQq() {
+async function loginWithProvider(provider) {
+  if (oauthWaiting.value) return
+  socialNotice.value = ''
   errorMsg.value = ''
+  currentProvider.value = provider.id
+  const redirect = safeDestination()
   try {
-    const provider = hasQqAndroid.value ? 'qqandroid' : 'qq'
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    const data = await authorize(provider, 'login', { redirect })
-    await completeSocialLogin(auth, router, data, { provider, providerName: 'QQ', redirect })
+    const data = await authorize(provider.id, 'login', { redirect })
+    await completeSocialLogin(auth, router, data, { provider: provider.id, providerName: provider.name, redirect })
   } catch (err) {
-    if (err?.message) errorMsg.value = err.message
+    if (provider.id === 'qqandroid') showWebQq.value = true
+    socialNotice.value = err?.message || '授权失败，请重新尝试。'
   }
 }
 
-async function loginWithGoogle() {
-  errorMsg.value = ''
-  try {
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    const data = await authorize('google', 'login', { redirect })
-    await completeSocialLogin(auth, router, data, { provider: 'google', providerName: 'Google', redirect })
-  } catch (err) {
-    if (err?.message) errorMsg.value = err.message
-  }
-}
+const queryNotice = computed(() => {
+  if (route.query.registered === '1') return '账号已创建，请登录。'
+  if (route.query.reset === '1') return '密码已重置，请使用新密码登录。'
+  if (route.query.passwordChanged === '1') return '密码已更新，请重新登录。'
+  if (route.query.passwordRemoved === '1') return '密码登录已移除，请使用已绑定的第三方账号登录。'
+  return ''
+})
+
+watch(queryNotice, (msg) => {
+  if (msg) feedback.success(msg)
+}, { immediate: true })
 
 onBeforeUnmount(() => { disposed = true })
 
 onMounted(async () => {
-  if (route.query.passwordChanged === '1') {
-    feedback.success('密码改好了，用新密码登录')
-  }
   loadCaptcha()
-  nativeQqSupported.value = await supports('qqandroid').catch(() => false)
   try {
-    const list = await getSocialProviders()
-    if (Array.isArray(list)) providers.value = list
-  } catch { /* fallback to showing QQ & Google */ }
+    const data = await getSocialProviders()
+    if (Array.isArray(data)) {
+      const mobile = data.find((item) => item?.id === 'qqandroid' && item.available)
+      const native = mobile && await supports('qqandroid').catch(() => false)
+      const options = data.filter((p) => (
+        p?.available && p.name
+        && ['qq', 'google'].includes(p.id)
+        && typeof p.id === 'string' && /^[a-z0-9-]+$/.test(p.id)
+      ))
+      providers.value = native ? [{ ...mobile, name: 'QQ' }, ...options] : options
+    }
+  } catch { /* 提供方暂不可用时常规账号登录仍可用 */ }
 })
 </script>
 
@@ -226,10 +298,31 @@ onMounted(async () => {
   justify-content: center;
 }
 
+.vx-auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 6px;
+}
+
+.vx-auth-home {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--fill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .vx-login-collage {
   position: relative;
-  height: 210px;
-  margin: 4px 0 18px;
+  height: 196px;
+  margin: 2px 0 14px;
 }
 
 .vx-tile {
@@ -241,8 +334,8 @@ onMounted(async () => {
 .vx-tile.t-main {
   left: 50%;
   top: 6px;
-  width: 176px;
-  height: 180px;
+  width: 170px;
+  height: 172px;
   transform: translateX(-50%);
   border-radius: 26px;
   background: linear-gradient(155deg, var(--a1), var(--a2));
@@ -251,36 +344,36 @@ onMounted(async () => {
 
 .vx-tile.t-tl {
   left: 4px;
-  top: 22px;
-  width: 102px;
-  height: 92px;
+  top: 20px;
+  width: 96px;
+  height: 86px;
   transform: rotate(-7deg);
   background: linear-gradient(140deg, var(--f1), var(--btn));
 }
 
 .vx-tile.t-tr {
   right: 6px;
-  top: 14px;
-  width: 96px;
-  height: 90px;
+  top: 12px;
+  width: 92px;
+  height: 84px;
   transform: rotate(7deg);
   background: linear-gradient(145deg, var(--own), var(--f2));
 }
 
 .vx-tile.t-bl {
   left: 16px;
-  bottom: 6px;
-  width: 94px;
-  height: 80px;
+  bottom: 4px;
+  width: 90px;
+  height: 76px;
   transform: rotate(6deg);
   background: linear-gradient(145deg, var(--btn), var(--f1));
 }
 
 .vx-tile.t-br {
   right: 12px;
-  bottom: 4px;
-  width: 100px;
-  height: 86px;
+  bottom: 2px;
+  width: 94px;
+  height: 80px;
   transform: rotate(-5deg);
   background: linear-gradient(145deg, var(--f2), var(--a1));
 }
@@ -288,13 +381,13 @@ onMounted(async () => {
 .vx-login-icon {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 10px;
   transform: translateX(-50%);
   filter: drop-shadow(0 12px 24px rgba(var(--sh), .24));
 }
 
 .vx-login-head {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .vx-login-brand {
@@ -333,9 +426,9 @@ onMounted(async () => {
 
 .vx-captcha-box {
   flex: none;
-  height: 38px;
+  min-height: 44px;
   min-width: 102px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 14px;
   background: var(--fill);
   overflow: hidden;
@@ -345,37 +438,91 @@ onMounted(async () => {
 }
 
 .vx-captcha-box img {
-  height: 34px;
+  height: 36px;
   width: auto;
   display: block;
   border-radius: 10px;
 }
 
+.vx-captcha-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sub);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vx-retry-inline {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
 .vx-login-submit {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .vx-login-links {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   margin-top: 8px;
 }
 
+.vx-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
 .vx-login-social {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin-top: 14px;
 }
 
+.vx-social-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .vx-social-btn {
-  width: 100%;
+  flex: 1 1 130px;
 }
 
 .vx-oauth-wait {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--sub);
+}
+
+.vx-legal-links {
+  margin-top: 18px;
+  padding-bottom: 8px;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 8px;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.vx-legal-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 </style>

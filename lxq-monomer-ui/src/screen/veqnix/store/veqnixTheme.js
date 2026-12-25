@@ -4,19 +4,54 @@ import { makeTheme, VEQNIX_PRESETS } from '../design/theme'
 import { inApp, nativeRequest } from '@/screen/shared/native'
 
 export const VEQNIX_THEME_KEY = 'veqnix-theme:v1'
+const LEGACY_APPEARANCE_KEY = 'lxq-portal-appearance:v1'
+const LEGACY_AMBIENT_KEY = 'lxq-ambient-paused'
 const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 
+function isLowEndDevice() {
+  if (typeof navigator === 'undefined') return false
+  const mem = Number(navigator.deviceMemory || 0)
+  const cores = Number(navigator.hardwareConcurrency || 0)
+  if (mem > 0 && mem <= 4) return true
+  if (cores > 0 && cores <= 4 && /Android/i.test(navigator.userAgent || '')) return true
+  return false
+}
+
 function readSaved() {
+  let raw = null
   try {
-    const raw = JSON.parse(localStorage.getItem(VEQNIX_THEME_KEY) || '{}')
-    return {
-      seed: /^#[0-9a-f]{6}$/i.test(raw.seed || '') ? raw.seed.toUpperCase() : '#1E6FE8',
-      mode: ['light', 'dark', 'system'].includes(raw.mode) ? raw.mode : 'system',
-      solidGlass: Boolean(raw.solidGlass)
-    }
-  } catch {
-    return { seed: '#1E6FE8', mode: 'system', solidGlass: false }
+    const str = localStorage.getItem(VEQNIX_THEME_KEY)
+    if (str) raw = JSON.parse(str)
+  } catch { /* ignore storage errors */ }
+
+  let mode = 'system'
+  if (raw && ['light', 'dark', 'system'].includes(raw.mode)) {
+    mode = raw.mode
+  } else {
+    // 一次性从旧门户偏好迁移明暗模式（只读不回写旧键）
+    try {
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_APPEARANCE_KEY) || 'null')
+      if (legacy?.theme === 'tech') mode = 'dark'
+      else if (['light', 'dark', 'system'].includes(legacy?.appearance)) mode = legacy.appearance
+    } catch { /* ignore */ }
   }
+
+  let ambientPaused = false
+  if (raw && typeof raw.ambientPaused === 'boolean') {
+    ambientPaused = raw.ambientPaused
+  } else {
+    try {
+      ambientPaused = localStorage.getItem(LEGACY_AMBIENT_KEY) === '1'
+    } catch { /* ignore */ }
+  }
+
+  const solidGlass = raw && typeof raw.solidGlass === 'boolean'
+    ? raw.solidGlass
+    : isLowEndDevice()
+
+  const seed = /^#[0-9a-f]{6}$/i.test(raw?.seed || '') ? raw.seed.toUpperCase() : '#1E6FE8'
+
+  return { seed, mode, solidGlass, ambientPaused }
 }
 
 function saveState(state) {
@@ -30,9 +65,15 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   const seed = ref(initial.seed)
   const mode = ref(initial.mode)
   const solidGlass = ref(initial.solidGlass)
+  const ambientPaused = ref(initial.ambientPaused)
+  const washPaused = ref(false)
   const forceDark = ref(false) // 狼人杀夜晚牌桌固定深色（SPEC / SCREENS）
   const mq = globalThis.window?.matchMedia?.(SYSTEM_DARK_QUERY)
   const systemDark = ref(Boolean(mq?.matches))
+
+  const appliedKeys = new Set()
+  let previousThemeColor = null
+  let createdMeta = false
 
   const isDark = computed(() => {
     if (forceDark.value) return true
@@ -50,20 +91,37 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     return found ? found.name : seed.value
   })
 
-  function applyToDocument() {
-    if (!inApp || typeof document === 'undefined') return
-    const root = document.documentElement
-    const t = tokens.value
-    root.dataset.veqnixApp = '1'
-    root.dataset.veqnixMode = isDark.value ? 'dark' : 'light'
+  function persist() {
+    saveState({
+      seed: seed.value,
+      mode: mode.value,
+      solidGlass: solidGlass.value,
+      ambientPaused: ambientPaused.value
+    })
+  }
+
+  function applyTokensToRoot(root, t, dark) {
+    root.dataset.veqnixMode = dark ? 'dark' : 'light'
+    root.dataset.appearance = mode.value
+    root.dataset.resolvedAppearance = dark ? 'dark' : 'light'
     if (solidGlass.value) root.dataset.veqnixSolidGlass = '1'
     else delete root.dataset.veqnixSolidGlass
 
     for (const key in t) {
       if (key === 'wash' || key === 'adj') continue
-      root.style.setProperty(`--${key}`, t[key])
+      const prop = `--${key}`
+      root.style.setProperty(prop, t[key])
+      appliedKeys.add(prop)
     }
-    root.style.colorScheme = isDark.value ? 'dark' : 'light'
+    root.style.colorScheme = dark ? 'dark' : 'light'
+  }
+
+  function applyToDocument({ notifyNative = true, markShell = true } = {}) {
+    if (!inApp || typeof document === 'undefined') return
+    const root = document.documentElement
+    const t = tokens.value
+    if (markShell) root.dataset.veqnixApp = '1'
+    applyTokensToRoot(root, t, isDark.value)
 
     // 同步原生状态栏/导航栏底色与图标明暗
     const bg = t.bg
@@ -72,29 +130,84 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
       meta = document.createElement('meta')
       meta.name = 'theme-color'
       document.head.append(meta)
+      createdMeta = true
+    } else if (previousThemeColor === null) {
+      previousThemeColor = meta.content
     }
     meta.content = bg
-    nativeRequest('theme', { color: bg, dark: isDark.value }).catch(() => {})
+    if (notifyNative) {
+      nativeRequest('theme', { color: bg, dark: isDark.value }).catch(() => {})
+    }
   }
 
-  function setSeed(nextSeed, persist = true) {
+  /**
+   * 仅更新 CSS 变量（调色盘拖动中使用），不频繁通知原生、不触发持久化。
+   */
+  function previewSeed(nextSeed) {
     if (!/^#[0-9a-f]{6}$/i.test(nextSeed || '')) return
     seed.value = nextSeed.toUpperCase()
-    if (persist) saveState({ seed: seed.value, mode: mode.value, solidGlass: solidGlass.value })
-    applyToDocument()
+    if (!inApp || typeof document === 'undefined') return
+    applyTokensToRoot(document.documentElement, tokens.value, isDark.value)
+  }
+
+  /**
+   * 壳层卸载时清理写入到 html 上的所有内联变量与属性，避免污染顶层路由（/resume/share 等）。
+   */
+  function clearFromDocument({ keepMode = false } = {}) {
+    if (typeof document === 'undefined') return
+    if (keepMode) return
+    const root = document.documentElement
+    delete root.dataset.veqnixApp
+    delete root.dataset.veqnixSolidGlass
+    delete root.dataset.veqnixMode
+    delete root.dataset.resolvedAppearance
+    delete root.dataset.appearance
+    for (const prop of appliedKeys) {
+      root.style.removeProperty(prop)
+    }
+    appliedKeys.clear()
+    root.style.removeProperty('--lxq-boot-bg')
+    root.style.removeProperty('--lxq-boot-fg')
+    root.style.removeProperty('color-scheme')
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) {
+      if (createdMeta) {
+        meta.remove()
+        createdMeta = false
+      } else if (previousThemeColor !== null) {
+        meta.content = previousThemeColor
+      }
+    }
+    previousThemeColor = null
+  }
+
+  function setSeed(nextSeed, persistFlag = true) {
+    if (!/^#[0-9a-f]{6}$/i.test(nextSeed || '')) return
+    seed.value = nextSeed.toUpperCase()
+    if (persistFlag) persist()
+    applyToDocument({ notifyNative: persistFlag })
   }
 
   function setMode(nextMode) {
     if (!['light', 'dark', 'system'].includes(nextMode)) return
     mode.value = nextMode
-    saveState({ seed: seed.value, mode: mode.value, solidGlass: solidGlass.value })
+    persist()
     applyToDocument()
   }
 
   function setSolidGlass(val) {
     solidGlass.value = Boolean(val)
-    saveState({ seed: seed.value, mode: mode.value, solidGlass: solidGlass.value })
+    persist()
     applyToDocument()
+  }
+
+  function setAmbientPaused(val) {
+    ambientPaused.value = Boolean(val)
+    persist()
+  }
+
+  function setWashPaused(val) {
+    washPaused.value = Boolean(val)
   }
 
   function setForceDark(val) {
@@ -115,8 +228,9 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   })
 
   return {
-    seed, mode, solidGlass, forceDark, isDark,
+    seed, mode, solidGlass, ambientPaused, washPaused, forceDark, isDark,
     tokens, lightTokens, darkTokens, presetName,
-    applyToDocument, setSeed, setMode, setSolidGlass, setForceDark
+    applyToDocument, previewSeed, clearFromDocument,
+    setSeed, setMode, setSolidGlass, setAmbientPaused, setWashPaused, setForceDark
   }
 })

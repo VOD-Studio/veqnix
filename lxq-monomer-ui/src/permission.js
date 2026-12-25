@@ -27,7 +27,8 @@ router.beforeEach(async (to) => {
   if (isAdminArea(to.path)) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
   } else {
-    document.title = to.meta.title ? `${to.meta.title} · 云门户` : '云门户'
+    const brand = inApp ? 'veqnix' : '云门户'
+    document.title = to.meta.title ? `${to.meta.title} · ${brand}` : brand
   }
 
   // Cookie（Admin-Token）与门户侧 auth store 双向同步：门户登录/ssoToken 接管写 cookie、

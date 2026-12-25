@@ -1,12 +1,22 @@
 <template>
-  <Transition name="vx-sheet-fade">
-    <div v-if="open" class="vx-sheet-backdrop" @click.self="close">
-      <VxGlass class="vx-sheet-panel mv" kind="thick" :radius="36" role="dialog" aria-modal="true" :aria-label="title">
+  <Transition name="vx-sheet-fade" @before-leave="onBeforeLeave">
+    <div v-if="open" class="vx-sheet-backdrop" @click.self="requestClose('backdrop')">
+      <VxGlass
+        ref="panelRef"
+        class="vx-sheet-panel mv"
+        kind="thick"
+        :radius="36"
+        :role="open ? 'dialog' : undefined"
+        :aria-modal="open ? 'true' : undefined"
+        :aria-label="title || '弹层'"
+        tabindex="-1"
+        @keydown.esc.stop.prevent="requestClose('escape')"
+      >
         <div class="vx-sheet-inner">
           <div class="vx-sheet-grab" aria-hidden="true"></div>
           <header v-if="title" class="vx-sheet-head">
             <h2>{{ title }}</h2>
-            <button type="button" class="vx-sheet-close" aria-label="关闭" @click="close">
+            <button type="button" class="vx-sheet-close" aria-label="关闭" @click="requestClose('button')">
               <VxIcon name="x" :size="20" />
             </button>
           </header>
@@ -20,32 +30,58 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import VxGlass from './VxGlass.vue'
 import VxIcon from './VxIcon.vue'
+import { useBackLayer } from '../composables/useBackLayer'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
-  title: { type: String, default: '' }
+  title: { type: String, default: '' },
+  beforeClose: { type: Function, default: null }
 })
 const emit = defineEmits(['close'])
 
-function close() {
+const panelRef = ref(null)
+let prevFocus = null
+
+function requestClose(reason = 'back') {
+  if (props.beforeClose) {
+    const res = props.beforeClose(reason)
+    if (res === false) return
+    if (res && typeof res.then === 'function') {
+      res.then((allow) => { if (allow !== false) emit('close') })
+      return
+    }
+  }
   emit('close')
 }
 
-function onBack(e) {
-  if (!props.open) return
-  e.preventDefault()
-  close()
+function onBeforeLeave(el) {
+  const panel = el?.querySelector?.('[role="dialog"]')
+  if (panel) {
+    panel.removeAttribute('role')
+    panel.setAttribute('aria-hidden', 'true')
+  }
 }
 
-watch(() => props.open, (v) => {
-  if (v) window.addEventListener('yunmenhu:back', onBack)
-  else window.removeEventListener('yunmenhu:back', onBack)
+useBackLayer(() => props.open, () => requestClose('back'))
+
+watch(() => props.open, async (v) => {
+  if (v) {
+    prevFocus = document.activeElement
+    await nextTick()
+    const el = panelRef.value?.$el || panelRef.value
+    if (el && typeof el.focus === 'function') el.focus({ preventScroll: true })
+  } else if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+    prevFocus.focus({ preventScroll: true })
+    prevFocus = null
+  }
 }, { immediate: true })
 
-onBeforeUnmount(() => window.removeEventListener('yunmenhu:back', onBack))
+onBeforeUnmount(() => {
+  prevFocus = null
+})
 </script>
 
 <style scoped>
@@ -63,6 +99,7 @@ onBeforeUnmount(() => window.removeEventListener('yunmenhu:back', onBack))
 .vx-sheet-panel {
   width: min(100%, 420px);
   max-height: 82dvh;
+  outline: none;
 }
 
 .vx-sheet-inner {
@@ -100,14 +137,15 @@ onBeforeUnmount(() => window.removeEventListener('yunmenhu:back', onBack))
 }
 
 .vx-sheet-close {
-  width: 36px;
-  height: 36px;
-  border-radius: 18px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
   background: var(--fill);
   color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: none;
 }
 
 .vx-sheet-body {
@@ -122,7 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('yunmenhu:back', onBack))
 }
 .vx-sheet-fade-enter-active .vx-sheet-panel,
 .vx-sheet-fade-leave-active .vx-sheet-panel {
-  transition: transform .42s var(--vx-ease-sheet), opacity .24s ease;
+  transition: transform .36s var(--vx-ease-sheet), opacity .24s ease;
 }
 .vx-sheet-fade-enter-from,
 .vx-sheet-fade-leave-to {

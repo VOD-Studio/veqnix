@@ -7,36 +7,38 @@
     </div>
   </div>
   <router-view v-else />
-  <ChatWorkspace v-if="!inApp && chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
+  <ChatWorkspace v-if="chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
   <SiteMotionScene v-if="!inApp" />
   <FeedbackHost />
   <ImNotifyHost v-if="desktopAlerts" />
-  <ReleaseNotesHost v-if="!inApp" />
+  <ReleaseNotesHost />
   <!-- 全站悬浮 2D 卡通 AI 助手：所有登录页面常驻靠边悬浮，可自由拖动，与智能问数共用持久化会话 -->
-  <FloatingAiAssistant v-if="!inApp && auth.token" :key="'ai-' + sessionRevision" />
+  <FloatingAiAssistant v-if="(!inApp || isLegacyAppRoute) && auth.token" :key="'ai-' + sessionRevision" />
 </template>
 
 <script setup>
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
 import { localeContextKey } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRouter } from 'vue-router'
+import { isLegacyAppRouteName } from '@/screen/veqnix/legacyRoutes'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'
 import { useGameStore } from '@/screen/app/store/game'
 import { useNotifyStore } from '@/screen/app/store/notify'
 import { desktopAlerts, resetIncomingNotifications } from '@/screen/features/im/notify'
-import ImNotifyHost from '@/screen/features/im/ImNotifyHost.vue'
-import ReleaseNotesHost from '@/screen/features/release/ReleaseNotesHost.vue'
-import SiteMotionScene from '@/screen/widgets/SiteMotionScene.vue'
 import FeedbackHost from '@/components/FeedbackHost.vue'
 import feedback from '@/utils/feedback'
 import { getToken } from '@/screen/shared/api/token'
 import { inApp } from '@/screen/shared/native'
 import { setupViewportAnimationPause } from '@/screen/shared/utils/viewportAnimationPause'
+
+const ImNotifyHost = defineAsyncComponent(() => import('@/screen/features/im/ImNotifyHost.vue'))
+const ReleaseNotesHost = defineAsyncComponent(() => import('@/screen/features/release/ReleaseNotesHost.vue'))
+const SiteMotionScene = defineAsyncComponent(() => import('@/screen/widgets/SiteMotionScene.vue'))
 
 // 门户和招聘工作台可在管理后台组件库加载之前独立打开。
 provide(localeContextKey, shallowRef(zhCn))
@@ -79,7 +81,7 @@ let stopWatchingInitialRoute
 const router = useRouter()
 const initialRouteState = ref('loading')
 const initialRouteMessages = {
-  loading: '正在连接云门户…',
+  loading: inApp ? '正在连接 veqnix…' : '正在连接云门户…',
   slow: '连接耗时较长，仍在等待页面响应。',
   failed: '页面暂时无法打开。'
 }
@@ -104,6 +106,7 @@ const FloatingAiAssistant = defineAsyncComponent(() => import('@/screen/widgets/
 const sessionRevision = ref(0)
 const chatRequested = ref(false)
 const chatOutlet = shallowRef(null)
+const isLegacyAppRoute = computed(() => inApp && isLegacyAppRouteName(router.currentRoute.value.name))
 provide('portal-chat-outlet', chatOutlet)
 
 watch([() => auth.token, () => router.currentRoute.value.name], ([token, name], [previousToken] = []) => {

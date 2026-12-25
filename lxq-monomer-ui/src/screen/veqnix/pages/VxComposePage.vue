@@ -14,7 +14,7 @@
           :disabled="!canSubmit || submitting"
           @click="submit"
         >
-          {{ submitting ? '发布中…' : (editId ? '保存' : '发布') }}
+          {{ submitting ? (uploading ? '上传中…' : '发布中…') : (editId ? '保存' : '发布') }}
         </button>
       </template>
     </VxTopBar>
@@ -24,36 +24,73 @@
       <div class="vx-skel" style="height: 160px; border-radius: 20px; margin-top: 18px;"></div>
     </div>
 
+    <!-- F18：编辑帖子加载失败时禁用提交并给重试/返回 -->
+    <VxStateView
+      v-else-if="editLoadError"
+      icon="file"
+      :icon-size="140"
+      title="加载帖子失败"
+      :desc="editLoadError"
+      primary-label="重新加载"
+      secondary-label="返回论坛"
+      @primary="loadEditPost"
+      @secondary="router.replace('/forum')"
+    />
+
     <div v-else class="vx-compose-body">
-      <input
-        v-model="title"
-        type="text"
-        maxlength="120"
-        placeholder="起个标题"
-        class="vx-compose-title"
-      />
+      <div class="vx-title-wrap">
+        <input
+          v-model="title"
+          type="text"
+          maxlength="150"
+          placeholder="起个标题"
+          aria-label="帖子标题"
+          class="vx-compose-title"
+        />
+        <span class="vx-caption vx-char-count">{{ title.length }}/150</span>
+      </div>
 
       <textarea
         ref="bodyRef"
         v-model="content"
         rows="6"
-        placeholder="写点想聊的..."
+        maxlength="10000"
+        placeholder="写点想聊的…（支持 ## 标题分段）"
+        aria-label="帖子正文"
         class="vx-compose-text"
       />
+      <div class="vx-compose-meta-row">
+        <span class="vx-caption">正文与图片/视频至少填写一项</span>
+        <span class="vx-caption">{{ content.length }}/10000</span>
+      </div>
 
-      <!-- 已选媒体横滑卡片（带上传圆环进度 1:1 复刻 AppCompose） -->
-      <div v-if="mediaItems.length" class="vx-media-strip">
+      <!-- 已选媒体（F8/G7：提交时串行上传、失败保留重试、图片可预览、视频显示文件名和大小） -->
+      <div v-if="media.staged.value.length" class="vx-media-strip">
         <div
-          v-for="(item, idx) in mediaItems"
-          :key="item.localId"
+          v-for="(item, idx) in media.staged.value"
+          :key="item.id"
           class="vx-media-card"
-          @click="promoteCover(idx)"
+          :class="{ 'is-video': item.kind === 'video' }"
+          @click="item.kind === 'image' && openImagePreview(idx)"
         >
-          <video v-if="item.kind === 'video' && item.preview" :src="item.preview" muted playsinline class="vx-media-el" />
+          <div v-if="item.kind === 'video'" class="vx-video-tile">
+            <VxIcon name="video" :size="28" />
+            <span class="vx-video-name">{{ item.file?.name || item.name || '视频附件' }}</span>
+            <span class="vx-caption">{{ formatBytes(item.file?.size || item.size || 0) }}</span>
+          </div>
           <img v-else-if="item.preview" :src="item.preview" alt="" class="vx-media-el" />
 
-          <!-- 上传进度圆环 -->
-          <div v-if="item.uploading" class="vx-upload-mask">
+          <button
+            v-if="item.kind === 'image' && idx > 0"
+            type="button"
+            class="vx-cover-badge"
+            @click.stop="promoteCover(idx)"
+          >
+            设为封面
+          </button>
+          <span v-else-if="item.kind === 'image' && idx === 0" class="vx-cover-badge is-first">封面</span>
+
+          <div v-if="uploading && !item.url && item.progress < 100" class="vx-upload-mask">
             <svg viewBox="0 0 64 64" class="vx-ring">
               <circle cx="32" cy="32" r="26" class="vx-ring-track" />
               <circle
@@ -72,30 +109,27 @@
             type="button"
             class="vx-media-rm vx-tap"
             aria-label="移除"
-            @click.stop="removeMedia(idx)"
+            :disabled="submitting"
+            @click.stop="media.removeItem(item.id)"
           >
             <VxIcon name="x" :size="15" />
           </button>
         </div>
       </div>
 
-      <p v-if="mediaItems.length > 1" class="vx-caption vx-media-tip">
-        点一下任意图片可换到第一张当封面
-      </p>
-
       <div v-if="emojiOpen" class="vx-compose-emojis">
-        <button v-for="e in emojis" :key="e" type="button" class="vx-emoji-chip vx-tap" @click="insertText(e)">{{ e }}</button>
+        <button v-for="e in emojis" :key="e" type="button" class="vx-emoji-chip vx-tap" @click="insertAtCursor(e)">{{ e }}</button>
       </div>
     </div>
 
-    <!-- 底部悬浮液态玻璃工具条（图片 / 视频 / 表情 / 提到） -->
+    <!-- 底部悬浮工具条 -->
     <div class="vx-compose-dock">
       <VxGlass kind="thick" :radius="28" class="vx-compose-toolbar">
-        <button type="button" class="vx-tool-item vx-tap" @click="imageInputRef?.click()">
+        <button type="button" class="vx-tool-item vx-tap" :disabled="submitting" @click="imageInputRef?.click()">
           <VxIcon name="image" :size="20" />
           <span>图片</span>
         </button>
-        <button type="button" class="vx-tool-item vx-tap" @click="videoInputRef?.click()">
+        <button type="button" class="vx-tool-item vx-tap" :disabled="submitting" @click="videoInputRef?.click()">
           <VxIcon name="video" :size="20" />
           <span>视频</span>
         </button>
@@ -103,27 +137,41 @@
           <VxIcon name="smile" :size="20" />
           <span>表情</span>
         </button>
-        <button type="button" class="vx-tool-item vx-tap" @click="insertText('@')">
+        <button type="button" class="vx-tool-item vx-tap" @click="insertAtCursor('@')">
           <VxIcon name="at-sign" :size="20" />
           <span>提到</span>
         </button>
       </VxGlass>
     </div>
 
-    <input ref="imageInputRef" type="file" accept="image/*" multiple hidden @change="onFilesPicked($event, 'image')" />
-    <input ref="videoInputRef" type="file" accept="video/*" hidden @change="onFilesPicked($event, 'video')" />
+    <input ref="imageInputRef" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden @change="onFilesPicked" />
+    <input ref="videoInputRef" type="file" accept="video/mp4,video/webm" hidden @change="onFilesPicked" />
+
+    <VxLegacy>
+      <ImageLightbox
+        :visible="previewState.open"
+        :urls="previewState.urls"
+        :current="previewState.index"
+        @close="previewState.open = false"
+        @update:current="previewState.index = $event"
+      />
+    </VxLegacy>
   </div>
 </template>
 
 <script setup>
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createForumPost, fetchForumPost, updateForumPost, uploadForumFile } from '@/screen/entities/forum/api'
-import { resolveMediaUrl } from '@/screen/entities/forum/media'
+import { useStagedMedia } from '@/screen/features/forum/useStagedMedia'
+import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import feedback from '@/utils/feedback'
+import { useBackLayer, useLeaveGuard } from '../composables/useBackLayer'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxIcon from '../components/VxIcon.vue'
+import VxStateView from '../components/VxStateView.vue'
+import VxLegacy from '../components/VxLegacy.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -133,85 +181,120 @@ const goBack = inject('vx-go-back', () => router.replace('/forum'))
 
 const editId = computed(() => route.query.edit ? String(route.query.edit) : '')
 const loadingEdit = ref(false)
+const editLoadError = ref('')
 const title = ref('')
 const content = ref('')
-const mediaItems = ref([])
+const initialSnapshot = ref({ title: '', content: '', urls: '' })
 const submitting = ref(false)
+const uploading = ref(false)
+const savedSuccessfully = ref(false)
 const emojiOpen = ref(false)
 const bodyRef = ref(null)
 const imageInputRef = ref(null)
 const videoInputRef = ref(null)
-let seq = 0
+const previewState = reactive({ open: false, urls: [], index: 0 })
 
 const emojis = ['😀', '😂', '🥹', '🌿', '☕️', '🌃', '✨', '🔥', '👍', '🎉', '🐱', '🎵']
 
-const hasUploading = computed(() => mediaItems.value.some((m) => m.uploading))
-const canSubmit = computed(() => Boolean(title.value.trim()) && !hasUploading.value)
+const media = useStagedMedia({
+  maxImages: 9,
+  allowVideo: true,
+  onError: (err) => feedback.warning(err?.message || '文件不符合要求')
+})
 
-function insertText(str) {
-  content.value = `${content.value}${str}`
-  bodyRef.value?.focus()
+const hasBodyOrMedia = computed(() => Boolean(content.value.trim() || media.staged.value.length))
+const canSubmit = computed(() => Boolean(!editLoadError.value && title.value.trim() && hasBodyOrMedia.value))
+
+const isDirty = computed(() => {
+  if (savedSuccessfully.value || editLoadError.value) return false
+  const curUrls = media.staged.value.map((m) => m.url || m.id).join(',')
+  return (
+    title.value.trim() !== initialSnapshot.value.title ||
+    content.value.trim() !== initialSnapshot.value.content ||
+    curUrls !== initialSnapshot.value.urls
+  )
+})
+
+// F10: 表情盘打开时按返回键只关表情盘
+useBackLayer(emojiOpen, () => { emojiOpen.value = false })
+
+// F2 P0: 有未提交内容时，按返回键或左上角关闭均先弹确认
+useLeaveGuard(() => isDirty.value, {
+  title: '放弃编辑？',
+  desc: '离开后未发布的内容与已选媒体将会丢失。',
+  confirmLabel: '放弃并离开',
+  cancelLabel: '继续编辑',
+  onConfirm: () => {
+    media.clear()
+  }
+})
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0)
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`
+  return `${n} B`
+}
+
+// F16: 在光标位置插入文本
+function insertAtCursor(str) {
+  const el = bodyRef.value
+  if (el && typeof el.selectionStart === 'number') {
+    const start = el.selectionStart
+    const end = el.selectionEnd ?? start
+    content.value = content.value.slice(0, start) + str + content.value.slice(end)
+    nextTick(() => {
+      const pos = start + str.length
+      el.focus()
+      el.setSelectionRange(pos, pos)
+    })
+  } else {
+    content.value = `${content.value}${str}`
+    bodyRef.value?.focus()
+  }
 }
 
 function promoteCover(idx) {
-  if (idx <= 0 || mediaItems.value[idx]?.uploading) return
-  const [picked] = mediaItems.value.splice(idx, 1)
-  mediaItems.value.unshift(picked)
+  if (idx <= 0 || submitting.value) return
+  const [picked] = media.staged.value.splice(idx, 1)
+  media.staged.value.unshift(picked)
   feedback.info('已设为封面图')
 }
 
-function removeMedia(idx) {
-  const [removed] = mediaItems.value.splice(idx, 1)
-  if (removed?.objectUrl) URL.revokeObjectURL(removed.objectUrl)
+function openImagePreview(idx) {
+  const imgs = media.staged.value.filter((m) => m.kind === 'image' && m.preview)
+  const target = media.staged.value[idx]
+  const imgIdx = imgs.findIndex((m) => m.id === target?.id)
+  if (!imgs.length) return
+  previewState.urls = imgs.map((m) => m.preview)
+  previewState.index = Math.max(0, imgIdx)
+  previewState.open = true
 }
 
-async function onFilesPicked(e, kind) {
-  const files = Array.from(e.target.files || [])
+function onFilesPicked(e) {
+  const files = e.target.files
+  if (files?.length) media.addFiles(files)
   e.target.value = ''
-  if (!files.length) return
-  for (const file of files.slice(0, 9 - mediaItems.value.length)) {
-    const objectUrl = URL.createObjectURL(file)
-    const entry = {
-      localId: `m-${++seq}`,
-      kind,
-      name: file.name,
-      size: file.size,
-      preview: objectUrl,
-      objectUrl,
-      url: '',
-      uploading: true,
-      progress: 8
-    }
-    mediaItems.value.push(entry)
-    uploadOne(entry, file)
-  }
-}
-
-async function uploadOne(entry, file) {
-  try {
-    const res = await uploadForumFile(file, (evt) => {
-      if (evt.total) {
-        entry.progress = Math.min(99, Math.max(8, Math.round((evt.loaded / evt.total) * 100)))
-      }
-    })
-    entry.url = res?.url || ''
-    entry.name = res?.name || file.name
-    entry.progress = 100
-    entry.uploading = false
-  } catch (err) {
-    mediaItems.value = mediaItems.value.filter((m) => m.localId !== entry.localId)
-    if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl)
-    feedback.error(err?.message || '上传失败')
-  }
 }
 
 async function submit() {
-  if (!canSubmit.value || submitting.value) return
+  if (submitting.value || editLoadError.value) return
+  if (!title.value.trim()) {
+    feedback.warning('请先填写标题')
+    return
+  }
+  if (!hasBodyOrMedia.value) {
+    feedback.warning('正文与图片/视频至少填写一项')
+    return
+  }
   submitting.value = true
   try {
-    const attachments = mediaItems.value
-      .filter((m) => m.url)
-      .map((m) => ({ kind: m.kind, url: m.url, name: m.name, size: m.size || 0 }))
+    let attachments = []
+    if (media.staged.value.length) {
+      uploading.value = true
+      attachments = await media.uploadAll((file, onProgress) => uploadForumFile(file, onProgress))
+      uploading.value = false
+    }
     const payload = {
       title: title.value.trim(),
       content: content.value.trim(),
@@ -220,39 +303,50 @@ async function submit() {
     const saved = editId.value
       ? await updateForumPost(editId.value, payload)
       : await createForumPost(payload)
+    savedSuccessfully.value = true
+    media.clear()
     feedback.success(editId.value ? '已保存修改' : '发布成功')
     const targetId = saved?.postId || editId.value
     if (targetId) router.replace(`/forum/${targetId}`)
     else router.replace('/forum')
   } catch (err) {
-    feedback.error(err?.message || '发布失败')
+    // 上传失败时保留 media.staged 中的全部项目，用户可直接重试
+    feedback.error(err?.message || '发布失败，请重试')
   } finally {
+    uploading.value = false
     submitting.value = false
   }
 }
 
-onMounted(async () => {
+async function loadEditPost() {
   if (!editId.value) return
   loadingEdit.value = true
+  editLoadError.value = ''
   try {
     const post = await fetchForumPost(editId.value)
-    title.value = post?.title || ''
-    content.value = post?.content || ''
-    mediaItems.value = (post?.attachments || []).map((a) => ({
-      localId: `m-${++seq}`,
-      kind: a.kind || 'image',
-      name: a.name || '',
-      size: a.size || 0,
-      url: a.url,
-      preview: resolveMediaUrl(a.url),
-      uploading: false,
-      progress: 100
-    }))
+    if (!post) throw new Error('未找到该帖子')
+    title.value = post.title || ''
+    content.value = post.content || ''
+    media.clear()
+    media.seedExisting(post.attachments || [])
+    initialSnapshot.value = {
+      title: title.value.trim(),
+      content: content.value.trim(),
+      urls: media.staged.value.map((m) => m.url || m.id).join(',')
+    }
   } catch (err) {
-    feedback.error(err?.message || '加载帖子失败')
+    editLoadError.value = err?.message || '加载帖子失败，请重试'
   } finally {
     loadingEdit.value = false
   }
+}
+
+onMounted(() => {
+  if (editId.value) loadEditPost()
+})
+
+onBeforeUnmount(() => {
+  media.clear()
 })
 </script>
 
@@ -268,6 +362,7 @@ onMounted(async () => {
 }
 
 .vx-publish-btn {
+  min-width: 64px;
   height: 44px;
   padding: 0 22px;
   border-radius: 22px;
@@ -286,14 +381,26 @@ onMounted(async () => {
   padding-top: 10px;
 }
 
+.vx-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .vx-compose-title {
-  width: 100%;
-  font-size: 26px;
-  line-height: 36px;
+  flex: 1;
+  min-width: 0;
+  font-size: 24px;
+  line-height: 34px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
-  margin-bottom: 14px;
+}
+
+.vx-char-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .vx-compose-title::placeholder {
@@ -308,12 +415,19 @@ onMounted(async () => {
   line-height: 27px;
   color: var(--ink);
   resize: none;
-  margin-bottom: 20px;
+  margin-bottom: 8px;
 }
 
 .vx-compose-text::placeholder {
   color: var(--sub);
   opacity: 0.7;
+}
+
+.vx-compose-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
 }
 
 .vx-media-strip {
@@ -329,11 +443,34 @@ onMounted(async () => {
 .vx-media-card {
   position: relative;
   flex: none;
-  width: 168px;
-  height: 204px;
-  border-radius: 22px;
+  width: 156px;
+  height: 188px;
+  border-radius: 20px;
   overflow: hidden;
   background: var(--fill);
+}
+
+.vx-video-tile {
+  width: 100%;
+  height: 100%;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.vx-video-name {
+  font-size: 13px;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .vx-media-el {
@@ -343,10 +480,30 @@ onMounted(async () => {
   display: block;
 }
 
+.vx-cover-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .62);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vx-cover-badge.is-first {
+  background: var(--solid);
+  color: var(--solidT);
+  display: inline-flex;
+  align-items: center;
+}
+
 .vx-upload-mask {
   position: absolute;
   inset: 0;
-  background: rgba(15, 22, 34, 0.36);
+  background: rgba(15, 22, 34, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -382,21 +539,16 @@ onMounted(async () => {
 
 .vx-media-rm {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   color: #11161f;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.vx-media-tip {
-  margin: 4px 0 0;
-  color: var(--sub);
 }
 
 .vx-compose-emojis {
@@ -410,7 +562,7 @@ onMounted(async () => {
 }
 
 .vx-emoji-chip {
-  height: 40px;
+  height: 44px;
   font-size: 22px;
 }
 

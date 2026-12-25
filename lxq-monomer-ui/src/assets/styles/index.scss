@@ -13,7 +13,7 @@ body {
   font-family: Helvetica Neue, Helvetica, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Arial, sans-serif;
 }
 
-label {
+html:not([data-veqnix-app]) label {
   font-weight: 700;
 }
 

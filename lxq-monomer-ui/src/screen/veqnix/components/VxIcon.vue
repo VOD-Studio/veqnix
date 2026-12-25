@@ -12,9 +12,25 @@
   </svg>
 </template>
 
+<script>
+import { shallowRef } from 'vue'
+import { CORE_ACTION_ICONS } from '../design/icons-core'
+
+const extraActionIcons = shallowRef(null)
+let extraPromise = null
+
+function ensureExtraActionIcons() {
+  if (extraActionIcons.value || extraPromise) return
+  extraPromise = import('../design/icons-action-extra').then((mod) => {
+    extraActionIcons.value = mod.EXTRA_ACTION_ICONS
+  }).catch(() => {
+    extraPromise = null
+  })
+}
+</script>
+
 <script setup>
 import { computed } from 'vue'
-import { ACTION_ICONS } from '../design/icons-data'
 
 const props = defineProps({
   name: { type: String, required: true },
@@ -22,7 +38,12 @@ const props = defineProps({
 })
 
 const variant = computed(() => {
-  const entry = ACTION_ICONS[props.name]
+  let entry = CORE_ACTION_ICONS[props.name]
+  if (!entry) {
+    const extra = extraActionIcons.value
+    if (extra) entry = extra[props.name]
+    else ensureExtraActionIcons()
+  }
   if (!entry) return null
   const n = Number(props.size) || 20
   // SPEC §8.3: 选最近档位 (16 / 20 / 24) 保持 1.6dp 一致线宽

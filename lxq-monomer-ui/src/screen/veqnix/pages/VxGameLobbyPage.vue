@@ -1,21 +1,33 @@
 <template>
   <div class="vx-page vx-lobby-page">
-    <VxTopBar mode="detail" title="开房间" :edge-fade="edgeFade">
+    <VxTopBar mode="detail" title="开房间" :edge-fade="edgeFade" @back="goBack('/game')">
       <template #actions>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="按房号加入" @click="joinNoOpen = true">
           <VxIcon name="hash" :size="20" />
         </VxGlass>
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push(`/game/${selectedType}/history`)">
+          <VxIcon name="history" :size="20" />
+        </VxGlass>
       </template>
     </VxTopBar>
 
-    <!-- 当前选中的游戏主图标与标题（AppLobby 1:1 复刻） -->
+    <!-- 当前选中的游戏主图标、标题与规则简介 -->
     <div class="vx-lobby-hero">
-      <VxGlassIcon :name="activeGame.icon" :size="112" />
+      <VxGlassIcon :name="activeGame.icon" :size="104" />
       <h1 class="vx-lobby-name">{{ activeGame.name }}</h1>
-      <p class="vx-caption">{{ activeGame.players }}</p>
+      <p class="vx-caption">{{ activeGame.players }} · {{ gameMeta?.tagline || '' }}</p>
     </div>
 
-    <!-- 5 款游戏横排切换器 -->
+    <!-- ?invite= 深链定位组件 -->
+    <VxLegacy v-if="route.query.invite">
+      <GameInviteLink
+        :invite-id="route.query.invite"
+        :load-invites="loadInvitesForLink"
+        @resolved="onInviteResolved"
+      />
+    </VxLegacy>
+
+    <!-- 5 款游戏横排切换器（同步 URL） -->
     <div class="vx-game-switcher" role="tablist" aria-label="选择游戏">
       <button
         v-for="g in GAMES"
@@ -23,6 +35,7 @@
         type="button"
         role="tab"
         :aria-selected="selectedType === g.type"
+        :aria-label="g.name"
         class="vx-gs-btn vx-tap"
         :class="{ 'is-active': selectedType === g.type }"
         @click="selectGame(g.type)"
@@ -31,21 +44,21 @@
       </button>
     </div>
 
-    <!-- 规则设置卡（打几局 / 谁能进 / 局内选项） -->
+    <!-- 规则设置卡 -->
     <div class="vx-card vx-rule-card">
-      <!-- 麻将 & 斗地主：打几局（feat/game-match-rounds） -->
+      <!-- 麻将 & 斗地主：打几局（含只打 1 局） -->
       <div v-if="selectedType === 'mahjong' || selectedType === 'ddz'" class="vx-rule-row">
         <span class="vx-row-title">打几局</span>
         <div class="vx-seg-pills">
           <button
-            v-for="r in [4, 8, 16]"
+            v-for="r in [1, 4, 8, 16]"
             :key="r"
             type="button"
             class="vx-seg-pill"
             :class="{ 'is-active': rounds === r }"
             @click="rounds = r"
           >
-            {{ r }} 局
+            {{ r === 1 ? '单局' : `${r} 局` }}
           </button>
         </div>
       </div>
@@ -59,24 +72,127 @@
         </div>
       </div>
 
-      <!-- 麻将字牌开关 -->
-      <div v-if="selectedType === 'mahjong'" class="vx-rule-row">
-        <span class="vx-row-title">牌库</span>
-        <div class="vx-seg-pills">
-          <button type="button" class="vx-seg-pill" :class="{ 'is-active': !includeHonors }" @click="includeHonors = false">112 张</button>
-          <button type="button" class="vx-seg-pill" :class="{ 'is-active': includeHonors }" @click="includeHonors = true">136 张</button>
+      <!-- 麻将完整规则（牌库 / 吃牌 / 点炮胡 / 带红中点炮 / 底分 / 杠分 / 番数表） -->
+      <template v-if="selectedType === 'mahjong'">
+        <div class="vx-rule-row">
+          <span class="vx-row-title">牌库</span>
+          <div class="vx-seg-pills">
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': !mjRule.includeHonors }" @click="mjRule.includeHonors = false">112 张</button>
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': mjRule.includeHonors }" @click="mjRule.includeHonors = true">136 张</button>
+          </div>
         </div>
-      </div>
+        <details class="vx-rule-details">
+          <summary>吃胡规则、计分与番数表</summary>
+          <div class="vx-sub-rules">
+            <div class="vx-rule-row">
+              <span>允许吃牌</span>
+              <VxSwitch v-model="mjRule.enableChi" label="允许吃牌" />
+            </div>
+            <div class="vx-rule-row">
+              <span>允许点炮胡</span>
+              <VxSwitch v-model="mjRule.allowDiscardHu" label="允许点炮胡" @change="!$event && (mjRule.allowDiscardHuWithZhong = false)" />
+            </div>
+            <div v-if="mjRule.allowDiscardHu" class="vx-rule-row">
+              <span>手里有红中也能点炮胡</span>
+              <VxSwitch v-model="mjRule.allowDiscardHuWithZhong" label="手里有红中也能点炮胡" />
+            </div>
+            <div class="vx-rule-row">
+              <span>底分</span>
+              <input v-model.number="mjRule.baseScore" type="number" min="1" max="100" class="vx-num-input" aria-label="底分" />
+            </div>
+            <div class="vx-rule-row">
+              <span>启用杠分</span>
+              <VxSwitch v-model="mjRule.enableKongScore" label="启用杠分" />
+            </div>
+            <div v-if="mjRule.enableKongScore" class="vx-rule-row">
+              <span>每副杠分</span>
+              <input v-model.number="mjRule.kongScore" type="number" min="0" max="100" class="vx-num-input" aria-label="每副杠分" />
+            </div>
+            <div class="vx-fan-list">
+              <div v-for="fan in FAN_ROWS" :key="fan.code" class="vx-fan-row vx-caption">
+                <span>{{ fan.label }} · {{ fan.desc }}</span>
+                <strong>{{ mjRule.fanTable[fan.code] }} 番</strong>
+              </div>
+            </div>
+          </div>
+        </details>
+      </template>
 
-      <!-- 牛马杀人数 -->
-      <div v-if="selectedType === 'nms'" class="vx-rule-row">
-        <span class="vx-row-title">几个人玩</span>
-        <div class="vx-seg-pills">
-          <button v-for="n in [4, 6, 8]" :key="n" type="button" class="vx-seg-pill" :class="{ 'is-active': nmsPlayers === n }" @click="nmsPlayers = n">{{ n }} 人</button>
+      <!-- 狼人杀完整规则（6-12 人 / 角色 / 狼数 / 时限） -->
+      <template v-if="selectedType === 'werewolf'">
+        <div class="vx-rule-row is-col">
+          <span class="vx-row-title">人数（{{ wfRule.playerCount }} 人 = {{ wfRule.wolfCount }} 狼 + {{ wfGodCount }} 神 + {{ wfVillagerCount }} 民）</span>
+          <div class="vx-chips">
+            <button
+              v-for="n in [6, 7, 8, 9, 10, 11, 12]"
+              :key="n"
+              type="button"
+              class="vx-chip is-card"
+              :class="{ 'is-active': wfRule.playerCount === n }"
+              @click="applyWerewolfPreset(n)"
+            >
+              {{ n }} 人
+            </button>
+          </div>
         </div>
-      </div>
+        <details class="vx-rule-details">
+          <summary>角色、狼数与行动时限</summary>
+          <div class="vx-sub-rules">
+            <div class="vx-rule-row">
+              <span>预言家</span>
+              <VxSwitch v-model="wfRule.seer" label="预言家" />
+            </div>
+            <div class="vx-rule-row">
+              <span>女巫</span>
+              <VxSwitch v-model="wfRule.witch" label="女巫" />
+            </div>
+            <div v-if="wfRule.witch" class="vx-rule-row">
+              <span>女巫可以自救</span>
+              <VxSwitch v-model="wfRule.witchSelfSave" label="女巫可以自救" />
+            </div>
+            <div class="vx-rule-row">
+              <span>猎人</span>
+              <VxSwitch v-model="wfRule.hunter" label="猎人" />
+            </div>
+            <div class="vx-rule-row">
+              <span>守卫</span>
+              <VxSwitch v-model="wfRule.guard" label="守卫" />
+            </div>
+            <div class="vx-rule-row">
+              <span>狼人数</span>
+              <input v-model.number="wfRule.wolfCount" type="number" min="1" :max="wfMaxWolves" class="vx-num-input" aria-label="狼人数" />
+            </div>
+            <div class="vx-rule-row">
+              <span>夜晚 / 发言 / 投票（秒）</span>
+              <div class="vx-timers">
+                <input v-model.number="wfRule.nightSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="夜晚秒数" />
+                <input v-model.number="wfRule.speechSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="发言秒数" />
+                <input v-model.number="wfRule.voteSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="投票秒数" />
+              </div>
+            </div>
+          </div>
+        </details>
+      </template>
 
-      <!-- 谁能进（feat/game-room-access） -->
+      <!-- 牛马杀人数（4/5/6/7/8 人）与机器人难度 -->
+      <template v-if="selectedType === 'nms'">
+        <div class="vx-rule-row is-col">
+          <span class="vx-row-title">几个人玩</span>
+          <div class="vx-seg-pills">
+            <button v-for="n in [4, 5, 6, 7, 8]" :key="n" type="button" class="vx-seg-pill" :class="{ 'is-active': nmsPlayers === n }" @click="nmsPlayers = n">{{ n }} 人</button>
+          </div>
+        </div>
+        <div class="vx-rule-row">
+          <span class="vx-row-title">机器人难度</span>
+          <div class="vx-seg-pills">
+            <button v-for="lvl in BOT_LEVELS" :key="lvl.value" type="button" class="vx-seg-pill" :class="{ 'is-active': nmsBotLevel === lvl.value }" @click="nmsBotLevel = lvl.value">
+              {{ lvl.label }}
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 谁能进 -->
       <div v-if="selectedType !== 'gomoku'" class="vx-rule-row">
         <span class="vx-row-title">谁能进</span>
         <div class="vx-seg-pills">
@@ -89,24 +205,40 @@
       <!-- 单人快玩（机器人补满） -->
       <div v-if="['mahjong', 'werewolf', 'nms'].includes(selectedType)" class="vx-rule-row">
         <span class="vx-row-title">机器人补位立即开</span>
-        <VxSwitch v-model="withBots" />
+        <VxSwitch v-model="withBots" label="机器人补位立即开" />
       </div>
+
+      <p v-if="gameMeta?.description" class="vx-caption vx-rule-desc">{{ gameMeta.description }}</p>
     </div>
 
-    <!-- 叫上谁（好友横滑点选） -->
-    <section v-if="friends.length" class="vx-invite-sec">
-      <h2 class="vx-section-title">叫上谁</h2>
-      <div class="vx-friends-strip">
+    <!-- 叫上谁（支持全站搜索选人 OpponentPicker + 快捷常用好友） -->
+    <section class="vx-invite-sec">
+      <div class="vx-sec-head" style="margin-top: 0;">
+        <h2>叫上谁{{ pickedUsers.length ? `（已选 ${pickedUsers.length}/${maxInviteCount}）` : '' }}</h2>
+        <button type="button" @click="pickerOpen = true">搜索更多好友 <VxIcon name="chevron-right" :size="16" /></button>
+      </div>
+      <div v-if="pickedUsers.length" class="vx-picked-chips">
+        <button
+          v-for="u in pickedUsers"
+          :key="u.userId"
+          type="button"
+          class="vx-chip is-active"
+          @click="removePicked(u.userId)"
+        >
+          {{ u.displayName }} ×
+        </button>
+      </div>
+      <div v-if="friends.length" class="vx-friends-strip">
         <button
           v-for="u in friends"
           :key="u.userId"
           type="button"
           class="vx-friend-pick vx-tap"
-          @click="toggleFriend(u.userId)"
+          @click="toggleFriend(u)"
         >
           <div class="vx-fp-av">
             <VxAvatar :src="u.avatar" :name="u.displayName" :size="54" />
-            <span v-if="pickedFriends.includes(u.userId)" class="vx-fp-ck">
+            <span v-if="isPicked(u.userId)" class="vx-fp-ck">
               <VxIcon name="check" :size="13" />
             </span>
           </div>
@@ -131,7 +263,7 @@
             <span class="vx-caption">邀请你玩{{ activeGame.name }}</span>
           </div>
           <button type="button" class="vx-btn-soft sm" @click="rejectInvite(inv)">婉拒</button>
-          <button type="button" class="vx-btn-solid sm-cta" @click="acceptInvite(inv)">入座</button>
+          <button type="button" class="vx-btn-solid sm" @click="acceptInvite(inv)">入座</button>
         </div>
       </div>
     </section>
@@ -142,7 +274,7 @@
       <div class="vx-room-list">
         <button
           v-for="r in mergedRooms"
-          :key="r.roomId || r.id"
+          :key="`${selectedType}-${r.roomId || r.id}`"
           type="button"
           class="vx-card vx-room-card vx-tap"
           @click="enterOrJoin(r)"
@@ -151,7 +283,7 @@
           <div class="vx-rc-copy">
             <strong class="vx-row-title">房号 {{ r.roomNo || r.roomId || r.id }}</strong>
             <span class="vx-caption">
-              {{ r._mine ? '你的对局，点此继续' : (r.ruleSummary || `${r.seatedCount || 1} 人在等`) }}
+              {{ r._mine ? '你的对局，点此继续' : (r.ruleSummary || `${seatedOf(r)} 人在等`) }}
             </span>
           </div>
           <span class="vx-btn-soft sm">{{ r._mine ? '回到桌边' : '加入' }}</span>
@@ -165,8 +297,9 @@
         <input
           v-model.trim="roomNoInput"
           type="text"
-          maxlength="20"
-          placeholder="输入 6 位房间号"
+          maxlength="24"
+          placeholder="输入房间号（字母或数字）"
+          aria-label="房间号"
           class="vx-field"
         />
         <button type="submit" class="vx-btn-solid" style="width: 100%;" :disabled="!roomNoInput || joiningNo">
@@ -174,13 +307,38 @@
         </button>
       </form>
     </VxSheet>
+
+    <!-- 深链邀请确认弹层 -->
+    <VxSheet :open="Boolean(resolvedInvite)" :title="`接受${activeGame.name}邀请？`" @close="resolvedInvite = null">
+      <p v-if="resolvedInvite" class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
+        {{ resolvedInvite.inviterNickName || '好友' }} 邀请你加入{{ activeGame.name }}房间，是否立即入座？
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="vx-btn-solid" style="width: 100%;" @click="confirmResolvedInvite">立即入座</button>
+        <button type="button" class="vx-btn-soft lg" style="width: 100%;" @click="declineResolvedInvite">婉拒邀请</button>
+      </div>
+    </VxSheet>
+
+    <!-- 全站搜索选人组件 -->
+    <VxLegacy>
+      <OpponentPicker
+        :visible="pickerOpen"
+        :game-name="activeGame.name"
+        :multiple="selectedType !== 'gomoku'"
+        :max-count="maxInviteCount"
+        submit-text="确定选择"
+        @close="pickerOpen = false"
+        @picked="onPickedFromModal"
+      />
+    </VxLegacy>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useGameStore } from '@/screen/app/store/game'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { fetchImUsers } from '@/screen/entities/im/api'
@@ -188,21 +346,24 @@ import {
   acceptGameInvite, createGameRoom, fetchActiveGameRooms, fetchPendingInvites, inviteGame, rejectGameInvite
 } from '@/screen/entities/game/api'
 import {
-  acceptMahjongInvite, createMahjongRoom, fetchMahjongActiveRooms, fetchMahjongOpenRooms,
-  fetchMahjongPendingInvites, inviteMahjong, joinMahjongByNo, joinMahjongRoom, rejectMahjongInvite
+  acceptMahjongInvite, createMahjongRoom, fetchMahjongActiveRooms, fetchMahjongDefaultRule,
+  fetchMahjongOpenRooms, fetchMahjongPendingInvites, inviteMahjong, joinMahjongByNo, joinMahjongRoom, rejectMahjongInvite
 } from '@/screen/entities/game/mahjong'
 import {
   acceptDdzInvite, fetchDdzActiveRooms, fetchDdzOpenRooms, fetchDdzPendingInvites,
   inviteDdz, joinDdzRoom, rejectDdzInvite
 } from '@/screen/entities/game/ddz'
 import {
-  acceptWerewolfInvite, createWerewolfRoom, fetchWerewolfActiveRooms, fetchWerewolfOpenRooms,
-  fetchWerewolfPendingInvites, inviteWerewolf, joinWerewolfByNo, joinWerewolfRoom, rejectWerewolfInvite
+  acceptWerewolfInvite, createWerewolfRoom, fetchWerewolfActiveRooms, fetchWerewolfDefaultRule,
+  fetchWerewolfOpenRooms, fetchWerewolfPendingInvites, inviteWerewolf, joinWerewolfByNo, joinWerewolfRoom, rejectWerewolfInvite
 } from '@/screen/entities/game/werewolf'
 import {
   acceptNmsInvite, createNmsRoom, fetchNmsActiveRooms, fetchNmsOpenRooms,
   fetchNmsPendingInvites, inviteNms, joinNmsRoom, rejectNmsInvite
 } from '@/screen/entities/game/nms'
+import { gameRegistry } from '@/screen/features/game/gameRegistry'
+import GameInviteLink from '@/screen/features/game/GameInviteLink.vue'
+import OpponentPicker from '@/screen/features/game/OpponentPicker.vue'
 import { createDdzRoomExt, joinDdzByNo, joinNmsByNo } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
@@ -212,12 +373,15 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSwitch from '../components/VxSwitch.vue'
 import VxSheet from '../components/VxSheet.vue'
+import VxLegacy from '../components/VxLegacy.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const route = useRoute()
 const router = useRouter()
+const goBack = inject('vx-go-back', () => router.replace('/game'))
 const auth = useAuthStore()
+const game = useGameStore()
 const im = useImStore()
 const remarks = useRemarkStore()
 
@@ -228,6 +392,31 @@ const GAMES = [
   { type: 'werewolf', name: '狼人杀', players: '6–12 人', icon: 'wolf', routeName: 'PortalWerewolfHall', path: '/game/werewolf' },
   { type: 'nms', name: '牛马杀', players: '4–8 人', icon: 'ox', routeName: 'PortalNmsHall', path: '/game/nms' }
 ]
+
+const FAN_ROWS = [
+  { code: 'PING_HU', label: '平胡', desc: '4 面子 + 1 将' },
+  { code: 'PENG_PENG', label: '碰碰胡', desc: '全刻子 + 将' },
+  { code: 'QI_DUI', label: '七对', desc: '7 对子' },
+  { code: 'QING_YI_SE', label: '清一色', desc: '同花色叠加' },
+  { code: 'GANG_SHANG_KAI', label: '杠上开花', desc: '杠后补牌胡' },
+  { code: 'HAI_DI_LAO_YUE', label: '海底捞月', desc: '最后一张胡' }
+]
+
+const BOT_LEVELS = [
+  { value: 'SIMPLE', label: '简单' },
+  { value: 'NORMAL', label: '普通' },
+  { value: 'HARD', label: '困难' }
+]
+
+const WF_PRESETS = {
+  6: { wolfCount: 2, seer: true, witch: true, hunter: false, guard: false },
+  7: { wolfCount: 2, seer: true, witch: true, hunter: true, guard: false },
+  8: { wolfCount: 3, seer: true, witch: true, hunter: true, guard: false },
+  9: { wolfCount: 3, seer: true, witch: true, hunter: true, guard: false },
+  10: { wolfCount: 3, seer: true, witch: true, hunter: true, guard: true },
+  11: { wolfCount: 4, seer: true, witch: true, hunter: true, guard: true },
+  12: { wolfCount: 4, seer: true, witch: true, hunter: true, guard: true }
+}
 
 function detectTypeFromRoute() {
   const n = String(route.name || '')
@@ -240,24 +429,78 @@ function detectTypeFromRoute() {
 
 const selectedType = ref(detectTypeFromRoute())
 const activeGame = computed(() => GAMES.find((g) => g.type === selectedType.value) || GAMES[0])
+const gameMeta = computed(() => gameRegistry[selectedType.value] || null)
 
-const rounds = ref(8)
+const rounds = ref(1)
 const accessMode = ref('FRIEND')
-const includeHonors = ref(false)
 const ddzPlayers = ref(3)
 const nmsPlayers = ref(6)
+const nmsBotLevel = ref('NORMAL')
 const withBots = ref(false)
 
+const mjRule = reactive({
+  includeHonors: false,
+  enableChi: false,
+  allowDiscardHu: false,
+  allowDiscardHuWithZhong: false,
+  baseScore: 1,
+  enableKongScore: false,
+  kongScore: 1,
+  fanTable: { PING_HU: 1, PENG_PENG: 2, QING_YI_SE: 4, QI_DUI: 4, GANG_SHANG_KAI: 2, HAI_DI_LAO_YUE: 2 }
+})
+
+const wfRule = reactive({
+  playerCount: 9,
+  wolfCount: 3,
+  seer: true,
+  witch: true,
+  hunter: true,
+  guard: false,
+  witchSelfSave: true,
+  nightSeconds: 25,
+  speechSeconds: 30,
+  voteSeconds: 20
+})
+
+const wfGodCount = computed(() => [wfRule.seer, wfRule.witch, wfRule.hunter, wfRule.guard].filter(Boolean).length)
+const wfMaxWolves = computed(() => Math.max(1, Math.floor((wfRule.playerCount - 1) / 2)))
+const wfVillagerCount = computed(() => Math.max(0, wfRule.playerCount - wfRule.wolfCount - wfGodCount.value))
+
+function applyWerewolfPreset(count) {
+  wfRule.playerCount = count
+  const preset = WF_PRESETS[count]
+  if (preset) Object.assign(wfRule, preset)
+}
+
+const maxInviteCount = computed(() => {
+  if (selectedType.value === 'gomoku') return 1
+  if (selectedType.value === 'ddz') return ddzPlayers.value - 1
+  if (selectedType.value === 'mahjong') return 3
+  if (selectedType.value === 'werewolf') return wfRule.playerCount - 1
+  if (selectedType.value === 'nms') return nmsPlayers.value - 1
+  return 3
+})
+
 const friends = ref([])
-const pickedFriends = ref([])
+const pickedUsers = ref([])
+const pickerOpen = ref(false)
 const invites = ref([])
 const activeRooms = ref([])
 const openRooms = ref([])
 const creating = ref(false)
+const resolvedInvite = ref(null)
 
 const joinNoOpen = ref(false)
 const roomNoInput = ref('')
 const joiningNo = ref(false)
+
+let dataGen = 0
+let removeFrameListener = () => {}
+
+function seatedOf(room) {
+  if (Array.isArray(room?.seats)) return room.seats.filter((s) => s && (s.userId || s.nickName || s.bot)).length
+  return Number(room?.seatedCount || room?.playerCount || 1)
+}
 
 const mergedRooms = computed(() => {
   const seen = new Set()
@@ -277,19 +520,54 @@ const mergedRooms = computed(() => {
 const createBtnLabel = computed(() => {
   if (creating.value) return '正在开房…'
   if (withBots.value && ['mahjong', 'werewolf', 'nms'].includes(selectedType.value)) return '马上单人开一局'
-  if (pickedFriends.value.length > 0) return `开房，叫上 ${pickedFriends.value.length} 人`
+  if (pickedUsers.value.length > 0) return `开房，叫上 ${pickedUsers.value.length} 人`
   return '开房间'
 })
 
-function selectGame(type) {
-  selectedType.value = type
-  pickedFriends.value = []
+function isPicked(uid) {
+  return pickedUsers.value.some((u) => String(u.userId) === String(uid))
 }
 
-function toggleFriend(uid) {
-  const idx = pickedFriends.value.indexOf(uid)
-  if (idx >= 0) pickedFriends.value.splice(idx, 1)
-  else pickedFriends.value.push(uid)
+function toggleFriend(u) {
+  const idx = pickedUsers.value.findIndex((x) => String(x.userId) === String(u.userId))
+  if (idx >= 0) {
+    pickedUsers.value.splice(idx, 1)
+    return
+  }
+  if (pickedUsers.value.length >= maxInviteCount.value) {
+    if (maxInviteCount.value === 1) {
+      pickedUsers.value = [u]
+      return
+    }
+    feedback.warning(`最多选择 ${maxInviteCount.value} 位玩家`)
+    return
+  }
+  pickedUsers.value.push(u)
+}
+
+function removePicked(uid) {
+  pickedUsers.value = pickedUsers.value.filter((u) => String(u.userId) !== String(uid))
+}
+
+function onPickedFromModal(selection) {
+  pickerOpen.value = false
+  const list = Array.isArray(selection) ? selection : (selection ? [selection] : [])
+  const next = list.map((u) => ({
+    userId: u.userId,
+    displayName: u.remark || remarks.displayNameOf(u.userId, u.nickName || u.userName) || '好友',
+    avatar: u.avatar || ''
+  }))
+  pickedUsers.value = next.slice(0, maxInviteCount.value)
+}
+
+function selectGame(type) {
+  if (selectedType.value === type) return
+  selectedType.value = type
+  pickedUsers.value = []
+  const target = GAMES.find((g) => g.type === type)
+  if (target && route.path !== target.path) {
+    router.replace(target.path)
+  }
 }
 
 function goRoom(type, roomId) {
@@ -301,30 +579,53 @@ async function createRoom() {
   creating.value = true
   try {
     const t = selectedType.value
+    const extraRounds = rounds.value > 1 ? { rounds: rounds.value } : {}
     let res
     if (t === 'mahjong') {
       res = await createMahjongRoom({
-        rule: { includeHonors: includeHonors.value ? 1 : 0 },
+        rule: {
+          includeHonors: mjRule.includeHonors,
+          enableChi: mjRule.enableChi,
+          onlySelfDraw: !mjRule.allowDiscardHu,
+          allowDiscardHuWithZhong: mjRule.allowDiscardHu && mjRule.allowDiscardHuWithZhong,
+          baseScore: mjRule.baseScore,
+          enableKongScore: mjRule.enableKongScore,
+          kongScore: mjRule.kongScore,
+          fanTable: mjRule.fanTable
+        },
         withBots: withBots.value,
         accessMode: accessMode.value,
-        rounds: rounds.value
+        ...extraRounds
       })
     } else if (t === 'ddz') {
       res = await createDdzRoomExt({
         playerMode: ddzPlayers.value,
         accessMode: accessMode.value,
-        rounds: rounds.value
+        ...extraRounds
       })
     } else if (t === 'gomoku') {
       res = await createGameRoom('gomoku')
     } else if (t === 'werewolf') {
       res = await createWerewolfRoom({
+        rule: {
+          playerCount: wfRule.playerCount,
+          wolfCount: wfRule.wolfCount,
+          seer: wfRule.seer,
+          witch: wfRule.witch,
+          hunter: wfRule.hunter,
+          guard: wfRule.guard,
+          witchSelfSave: wfRule.witchSelfSave,
+          nightSeconds: wfRule.nightSeconds,
+          speechSeconds: wfRule.speechSeconds,
+          voteSeconds: wfRule.voteSeconds
+        },
         withBots: withBots.value,
         accessMode: accessMode.value
       })
     } else if (t === 'nms') {
       res = await createNmsRoom({
         playerMode: nmsPlayers.value,
+        botLevel: nmsBotLevel.value,
         withBots: withBots.value,
         accessMode: accessMode.value
       })
@@ -332,8 +633,7 @@ async function createRoom() {
     const roomId = res?.roomId || res?.id
     if (!roomId) throw new Error('未能创建房间')
 
-    // 顺手邀请勾选的好友
-    if (pickedFriends.value.length && !withBots.value) {
+    if (pickedUsers.value.length && !withBots.value) {
       const inviteFn = {
         mahjong: inviteMahjong,
         ddz: inviteDdz,
@@ -341,8 +641,8 @@ async function createRoom() {
         werewolf: inviteWerewolf,
         nms: inviteNms
       }[t]
-      const list = t === 'gomoku' ? pickedFriends.value.slice(0, 1) : pickedFriends.value
-      await Promise.allSettled(list.map((uid) => inviteFn(roomId, uid)))
+      const list = pickedUsers.value.slice(0, maxInviteCount.value)
+      await Promise.allSettled(list.map((u) => inviteFn(roomId, u.userId)))
     }
     goRoom(t, roomId)
   } catch (err) {
@@ -353,17 +653,18 @@ async function createRoom() {
 }
 
 async function enterOrJoin(r) {
+  const t = selectedType.value
   const roomId = r.roomId || r.id
-  if (r._mine) return goRoom(selectedType.value, roomId)
+  if (r._mine) return goRoom(t, roomId)
   try {
     const joinFn = {
       mahjong: joinMahjongRoom,
       ddz: joinDdzRoom,
       werewolf: joinWerewolfRoom,
       nms: joinNmsRoom
-    }[selectedType.value]
+    }[t]
     if (joinFn) await joinFn(roomId)
-    goRoom(selectedType.value, roomId)
+    goRoom(t, roomId)
   } catch (err) {
     feedback.error(err?.message || '加入失败')
   }
@@ -396,15 +697,16 @@ async function submitJoinByNo() {
 
 async function acceptInvite(inv) {
   try {
+    const t = selectedType.value
     const fn = {
       mahjong: acceptMahjongInvite,
       ddz: acceptDdzInvite,
       gomoku: acceptGameInvite,
       werewolf: acceptWerewolfInvite,
       nms: acceptNmsInvite
-    }[selectedType.value]
+    }[t]
     const state = await fn(inv.id)
-    goRoom(selectedType.value, state?.roomId || inv.roomId)
+    goRoom(t, state?.roomId || inv.roomId)
   } catch (err) {
     feedback.error(err?.message || '加入失败')
   }
@@ -426,8 +728,73 @@ async function rejectInvite(inv) {
   }
 }
 
+function loadInvitesForLink() {
+  const fn = {
+    mahjong: fetchMahjongPendingInvites,
+    ddz: fetchDdzPendingInvites,
+    gomoku: fetchPendingInvites,
+    werewolf: fetchWerewolfPendingInvites,
+    nms: fetchNmsPendingInvites
+  }[selectedType.value]
+  return fn().then((list) => {
+    invites.value = Array.isArray(list) ? list : []
+    return invites.value
+  })
+}
+
+function onInviteResolved(inv) {
+  resolvedInvite.value = inv || null
+}
+
+async function confirmResolvedInvite() {
+  if (!resolvedInvite.value) return
+  const target = resolvedInvite.value
+  resolvedInvite.value = null
+  await acceptInvite(target)
+}
+
+async function declineResolvedInvite() {
+  if (!resolvedInvite.value) return
+  const target = resolvedInvite.value
+  resolvedInvite.value = null
+  await rejectInvite(target)
+}
+
+async function loadDefaultRules(type, gen) {
+  try {
+    if (type === 'mahjong') {
+      const rule = await fetchMahjongDefaultRule()
+      if (gen !== dataGen || !rule) return
+      mjRule.includeHonors = !!rule.includeHonors
+      mjRule.baseScore = rule.baseScore ?? 1
+      mjRule.enableKongScore = !!rule.enableKongScore
+      mjRule.kongScore = rule.kongScore ?? 1
+      if (rule.fanTable) mjRule.fanTable = { ...mjRule.fanTable, ...rule.fanTable }
+    } else if (type === 'werewolf') {
+      const rule = await fetchWerewolfDefaultRule()
+      if (gen !== dataGen || !rule?.playerCount) return
+      applyWerewolfPreset(rule.playerCount)
+      wfRule.wolfCount = rule.wolfCount ?? wfRule.wolfCount
+      wfRule.seer = !!rule.seer
+      wfRule.witch = !!rule.witch
+      wfRule.hunter = !!rule.hunter
+      wfRule.guard = !!rule.guard
+      wfRule.witchSelfSave = rule.witchSelfSave !== false
+      wfRule.nightSeconds = rule.nightSeconds ?? 25
+      wfRule.speechSeconds = rule.speechSeconds ?? 30
+      wfRule.voteSeconds = rule.voteSeconds ?? 20
+    }
+  } catch { /* fallback defaults */ }
+}
+
 async function loadGameData() {
   const t = selectedType.value
+  const gen = ++dataGen
+  // 切换游戏立即清旧列表，避免点到上一游戏的房间
+  activeRooms.value = []
+  openRooms.value = []
+  invites.value = []
+
   const loaders = {
     mahjong: [fetchMahjongActiveRooms, fetchMahjongOpenRooms, fetchMahjongPendingInvites],
     ddz: [fetchDdzActiveRooms, fetchDdzOpenRooms, fetchDdzPendingInvites],
@@ -435,7 +802,10 @@ async function loadGameData() {
     werewolf: [fetchWerewolfActiveRooms, fetchWerewolfOpenRooms, fetchWerewolfPendingInvites],
     nms: [fetchNmsActiveRooms, fetchNmsOpenRooms, fetchNmsPendingInvites]
   }[t]
+
+  loadDefaultRules(t, gen)
   const [actRes, openRes, invRes] = await Promise.allSettled(loaders.map((fn) => fn()))
+  if (gen !== dataGen) return
   activeRooms.value = actRes.status === 'fulfilled' && Array.isArray(actRes.value) ? actRes.value : []
   openRooms.value = openRes.status === 'fulfilled' && Array.isArray(openRes.value) ? openRes.value : []
   invites.value = invRes.status === 'fulfilled' && Array.isArray(invRes.value) ? invRes.value : []
@@ -469,10 +839,37 @@ async function loadFriends() {
   friends.value = [...map.values()].slice(0, 12)
 }
 
+watch(() => route.name, () => {
+  const next = detectTypeFromRoute()
+  if (next !== selectedType.value) selectedType.value = next
+})
+
 watch(selectedType, () => loadGameData())
+
 onMounted(() => {
   loadFriends()
   loadGameData()
+  // 订阅实时对战帧：新邀请实时刷新、我房间开局自动入座
+  removeFrameListener = game.addFrameListener((type, data) => {
+    const cur = selectedType.value
+    if (type === 'game.invite' || type === `${cur}.invite`) {
+      loadGameData()
+      return
+    }
+    if (type === 'game.start' && cur === 'gomoku' && data?.roomId) {
+      goRoom('gomoku', data.roomId)
+      return
+    }
+    if (type === `${cur}.state` && data?.roomId && data.mySeat != null && data.mySeat >= 0
+      && ['BIDDING', 'PLAYING'].includes(data.status)) {
+      goRoom(cur, data.roomId)
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  dataGen++
+  removeFrameListener()
 })
 </script>
 
@@ -503,7 +900,7 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  margin: 20px 0 22px;
+  margin: 18px 0 20px;
 }
 
 .vx-gs-btn {
@@ -523,7 +920,7 @@ onMounted(() => {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .vx-rule-row {
@@ -533,17 +930,24 @@ onMounted(() => {
   gap: 12px;
 }
 
+.vx-rule-row.is-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
 .vx-seg-pills {
   display: inline-flex;
   padding: 3px;
   border-radius: 18px;
   background: var(--fill);
   gap: 2px;
+  flex-wrap: wrap;
 }
 
 .vx-seg-pill {
-  height: 34px;
-  padding: 0 13px;
+  min-height: 38px;
+  padding: 0 12px;
   border-radius: 15px;
   font-size: 13px;
   font-weight: 600;
@@ -557,8 +961,79 @@ onMounted(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
+.vx-rule-details {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  padding-top: 10px;
+}
+
+.vx-rule-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on);
+  cursor: pointer;
+}
+
+.vx-sub-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.vx-num-input {
+  width: 72px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 16px;
+  text-align: center;
+}
+
+.vx-num-input.sm {
+  width: 58px;
+  padding: 0 6px;
+}
+
+.vx-timers {
+  display: flex;
+  gap: 6px;
+}
+
+.vx-fan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+
+.vx-fan-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vx-rule-desc {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
 .vx-invite-sec {
-  margin-top: 24px;
+  margin-top: 22px;
+}
+
+.vx-picked-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .vx-friends-strip {
@@ -601,7 +1076,7 @@ onMounted(() => {
 
 .vx-create-btn {
   width: 100%;
-  margin-top: 24px;
+  margin-top: 22px;
 }
 
 .vx-rooms-sec {
@@ -629,13 +1104,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.sm-cta {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  font-size: 13px;
 }
 
 .vx-join-form {

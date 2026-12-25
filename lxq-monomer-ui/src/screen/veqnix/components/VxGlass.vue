@@ -1,7 +1,7 @@
 <template>
   <component :is="tag" class="vx-glass" :style="wrapStyle" v-bind="$attrs">
+    <span class="vx-gC" aria-hidden="true" :style="{ borderRadius: radiusCss }"></span>
     <span class="vx-gE" aria-hidden="true" :style="{ borderRadius: radiusCss }"></span>
-    <span class="vx-gC" aria-hidden="true" :style="{ borderRadius: innerRadiusCss }"></span>
     <span class="vx-gS" :class="kindClass" aria-hidden="true" :style="{ borderRadius: radiusCss }"></span>
     <span class="vx-glass-body" :style="{ borderRadius: radiusCss }">
       <slot />
@@ -22,7 +22,6 @@ const props = defineProps({
 
 const rNum = computed(() => (typeof props.radius === 'number' ? props.radius : parseFloat(props.radius) || 23))
 const radiusCss = computed(() => `${rNum.value}px`)
-const innerRadiusCss = computed(() => `${Math.max(4, rNum.value - 5)}px`)
 const kindClass = computed(() => (props.kind === 'regular' ? '' : props.kind))
 const wrapStyle = computed(() => ({ borderRadius: radiusCss.value }))
 </script>

@@ -2,13 +2,28 @@ import { createWebHistory, createRouter } from 'vue-router'
 /* 门户布局（screen 切片） */
 import { inviteUser } from '@/screen/features/im/qqInvite'
 import { inApp } from '@/screen/shared/native'
-import SiteLayout from '@/screen/app/layouts/SiteLayout.vue'
+import { isLegacyAppRouteName } from '@/screen/veqnix/legacyRoutes'
 import { gameRoutes } from '@/screen/features/game/gameRegistry'
 import { installViewTransitions } from '@/screen/shared/motion/viewTransition'
 import { installPortalRouteProgress } from '@/screen/shared/utils/portalRouteProgress'
 import { setToken, setExpiresIn } from '@/utils/auth'
 
 export const Layout = () => import('@/layout/index.vue')
+
+// App 内由 VeqnixAppShell 承接的路由使用空占位组件，防止 vue-router 导航时下载从不渲染的旧页面分包；
+// 交还给旧实现的路由（LEGACY_APP_ROUTES）与非 App 端保持原懒加载不变。
+const VxRouteStub = { name: 'VxRouteStub', render: () => null }
+const PortalLayout = inApp
+  ? () => import('@/screen/app/layouts/AppSiteLayout.vue')
+  : () => import('@/screen/app/layouts/SiteLayout.vue')
+
+function adaptPortalRoutes(routes) {
+  if (!inApp) return routes
+  return routes.map((r) => {
+    if (!r.component || isLegacyAppRouteName(r.name)) return r
+    return { ...r, component: VxRouteStub }
+  })
+}
 
 /**
  * lxq-monomer-ui 统一路由（由 lxq-cloud-ui 管理端与 lxq-cloud-screen-ui 门户合并）：
@@ -40,9 +55,9 @@ export const constantRoutes = [
   // ===== 云门户（screen 切片，登录后默认落地） =====
   {
     path: '/',
-    component: SiteLayout,
+    component: PortalLayout,
     hidden: true,   // 门户路由不进后台侧栏（后台侧栏数据源含 constantRoutes）
-    children: [
+    children: adaptPortalRoutes([
       { path: '', name: 'Home', component: () => import('@/screen/pages/candidate/HomePage.vue'), meta: { title: '发现' } },
       { path: 'download', name: 'PortalDownload', component: () => import('@/screen/pages/PortalDownload.vue'), meta: { title: '下载云门户' } },
       { path: 'jobs', name: 'PositionList', component: () => import('@/screen/pages/candidate/PositionList.vue'), meta: { title: '机会刊' } },
@@ -79,7 +94,7 @@ export const constantRoutes = [
       { path: 'music', name: 'PortalMusic', component: () => import('@/screen/pages/music/MusicPage.vue'), meta: { title: '云音乐', requiresAuth: true } },
       // 门户游戏中心（2026-09-14 五子棋）：路由段由 gameRegistry 驱动，新增游戏无需改本文件
       ...gameRoutes
-    ]
+    ])
   },
   // ===== 简历公开分享页（匿名可访，支持密码保护） =====
   {
@@ -296,7 +311,8 @@ const router = createRouter({
 
 // 门户路由使用自有 token 化能量条；/admin 保留原管理端 NProgress，不挂本节点。
 installPortalRouteProgress(router)
-installViewTransitions(router)
+// App 内由 VeqnixAppShell 提供轻量转场，不启用旧视图快照转场
+if (!inApp) installViewTransitions(router)
 
 if (inApp) {
   window.addEventListener('yunmenhu:qqInviteOpen', event => {

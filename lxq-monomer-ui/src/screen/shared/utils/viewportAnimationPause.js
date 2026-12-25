@@ -336,6 +336,7 @@ function observeTechMotion(root) {
   }
 
   function onPointerMove(event) {
+    if (document.hidden) return
     const target = event.target instanceof Element ? event.target.closest('.fx-idle-interactive') : null
     if (!target || !root.contains(target)) return
     if (target !== pointerTarget) {
@@ -347,7 +348,7 @@ function observeTechMotion(root) {
     if (pointerFrame) return
     pointerFrame = requestAnimationFrame(() => {
       pointerFrame = 0
-      if (!pointerTarget || !pointerBounds) return
+      if (document.hidden || !pointerTarget || !pointerBounds) return
       const x = Math.max(0, Math.min(100, ((pointerX - pointerBounds.left) / Math.max(pointerBounds.width, 1)) * 100))
       const y = Math.max(0, Math.min(100, ((pointerY - pointerBounds.top) / Math.max(pointerBounds.height, 1)) * 100))
       pointerTarget.style.setProperty('--mx', `${x.toFixed(1)}%`)
@@ -359,6 +360,16 @@ function observeTechMotion(root) {
     if (!pointerTarget || (event.relatedTarget instanceof Node && pointerTarget.contains(event.relatedTarget))) return
     pointerTarget = null
     pointerBounds = null
+  }
+
+  function schedulePendingScan() {
+    if (scanFrame || document.hidden || !pendingNodes.size) return
+    scanFrame = requestAnimationFrame(() => {
+      scanFrame = 0
+      if (document.hidden) return
+      pendingNodes.forEach((node) => scan(node))
+      pendingNodes.clear()
+    })
   }
 
   const mutationObserver = new MutationObserver((records) => {
@@ -378,16 +389,23 @@ function observeTechMotion(root) {
         pruneTimer = window.setTimeout(pruneDetached, PRUNE_INTERVAL)
       }
     })
-    if (scanFrame || !pendingNodes.size) return
-    scanFrame = requestAnimationFrame(() => {
-      scanFrame = 0
-      pendingNodes.forEach((node) => scan(node))
-      pendingNodes.clear()
-    })
+    schedulePendingScan()
   })
 
   function onVisibilityChange() {
     root.classList.toggle('is-fx-page-hidden', document.hidden)
+    if (document.hidden) {
+      if (scanFrame) {
+        cancelAnimationFrame(scanFrame)
+        scanFrame = 0
+      }
+      if (pointerFrame) {
+        cancelAnimationFrame(pointerFrame)
+        pointerFrame = 0
+      }
+      return
+    }
+    schedulePendingScan()
   }
 
   scan()

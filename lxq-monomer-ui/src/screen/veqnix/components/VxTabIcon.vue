@@ -14,7 +14,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { TAB_ICONS } from '../design/icons-data'
+import { TAB_ICONS } from '../design/icons-core'
 
 const props = defineProps({
   name: { type: String, required: true },

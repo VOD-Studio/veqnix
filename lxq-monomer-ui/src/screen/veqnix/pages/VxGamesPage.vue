@@ -5,7 +5,8 @@
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="输入房间号加入" @click="joinSheetOpen = true">
           <VxIcon name="hash" :size="20" />
         </VxGlass>
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push('/game/mahjong/history')">
+        <VxNotifyBell />
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push(`/game/${lbGame}/history`)">
           <VxIcon name="history" :size="20" />
         </VxGlass>
       </template>
@@ -13,7 +14,7 @@
 
     <h1 class="vx-title vx-tab-title">游戏</h1>
 
-    <!-- 主角牌桌（1:1 复刻 AppGames 三缺一牌桌视觉） -->
+    <!-- 主角牌桌 -->
     <section class="vx-game-hero">
       <div class="vx-table-stage">
         <div class="vx-table-board">
@@ -47,10 +48,11 @@
       </button>
     </section>
 
-    <!-- 换个玩法：2×2 卡片网格 -->
+    <!-- 换个玩法：5 款游戏目录 + 真实对局数 + 规则简介 -->
     <section>
       <div class="vx-sec-head">
         <h2>换个玩法</h2>
+        <button type="button" @click="demoSheetOpen = true">新手演示 <VxIcon name="chevron-right" :size="16" /></button>
       </div>
       <div class="vx-game-grid">
         <button
@@ -59,10 +61,15 @@
           type="button"
           class="vx-card vx-game-card vx-tap"
           :class="{ 'is-disabled': !g.enabled }"
+          :aria-disabled="!g.enabled ? 'true' : undefined"
           @click="openLobby(g)"
         >
           <div class="vx-gc-title">{{ g.name }}</div>
           <div class="vx-caption">{{ g.players }}</div>
+          <div v-if="g.enabled && statsByGame[g.code]?.totalGames" class="vx-caption vx-gc-played">
+            已打 {{ statsByGame[g.code].totalGames }} 局
+          </div>
+          <div v-else-if="!g.enabled" class="vx-caption vx-gc-played">暂未开放</div>
           <div class="vx-gc-icon">
             <VxGlassIcon :name="g.icon" :size="56" />
           </div>
@@ -74,25 +81,27 @@
     <section v-if="openRooms.length">
       <div class="vx-sec-head">
         <h2>等人的房间</h2>
-        <button type="button" @click="router.push('/game/mahjong')">开房间 <VxIcon name="chevron-right" :size="16" /></button>
+        <button type="button" @click="router.push(`/game/${lbGame}`)">开房间 <VxIcon name="chevron-right" :size="16" /></button>
       </div>
       <div class="vx-room-list">
-        <div v-for="room in openRooms" :key="`${room.game}-${room.roomId}`" class="vx-card vx-open-room">
+        <div v-for="room in openRooms" :key="`${room.game}-${room.roomId}`" class="vx-card vx-open-room vx-contain-item">
           <VxGlassIcon :name="room.icon" :size="40" />
           <div class="vx-or-copy">
-            <div class="vx-row-title">{{ room.gameName }} · {{ room.playerCount }}/{{ room.maxPlayers }} 人</div>
-            <div class="vx-caption">{{ room.ownerNickName || '朋友' }}开房 · 房号 {{ room.roomNo }}</div>
+            <div class="vx-row-title">{{ room.gameName }} · {{ seatedCountOf(room) }}/{{ room.maxPlayers }} 人</div>
+            <div class="vx-caption">{{ hostNameOf(room) }}开房 · 房号 {{ room.roomNo || room.roomId }}</div>
           </div>
           <button type="button" class="vx-btn-soft sm" @click="joinOpenRoom(room)">加入</button>
         </div>
       </div>
     </section>
 
-    <!-- 本周榜（对接新合入的 period=week 接口） -->
+    <!-- 排行榜（按所选游戏 + 三种排序 + 我的战绩 + 战绩入口跟随所选游戏） -->
     <section>
       <div class="vx-sec-head">
-        <h2>本周榜</h2>
-        <button type="button" @click="router.push('/game/mahjong/history')">我的战绩 <VxIcon name="chevron-right" :size="16" /></button>
+        <h2>排行榜</h2>
+        <button type="button" class="vx-history-link" @click="router.push(`/game/${lbGame}/history`)">
+          {{ activeLbGameName }}战绩 <VxIcon name="chevron-right" :size="16" />
+        </button>
       </div>
       <div class="vx-chips vx-lb-chips">
         <button
@@ -106,21 +115,45 @@
           {{ g.name }}
         </button>
       </div>
+
+      <div class="vx-rank-sorts" role="tablist" aria-label="排行榜排序方式">
+        <button
+          v-for="s in RANK_SORTS"
+          :key="s.value"
+          type="button"
+          role="tab"
+          class="vx-rank-sort-btn"
+          :aria-selected="lbSort === s.value"
+          :class="{ 'is-active': lbSort === s.value }"
+          @click="lbSort = s.value"
+        >
+          {{ s.label }}
+        </button>
+      </div>
+
       <div class="vx-group-card vx-lb-card">
         <div v-if="lbLoading" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
           <div v-for="i in 3" :key="i" class="vx-skel" style="height: 44px;"></div>
         </div>
-        <div v-else-if="!leaderboard.length" class="vx-lb-empty vx-caption">本周还没有上榜战绩，开一局占个头名</div>
+        <div v-else-if="!leaderboard.length" class="vx-lb-empty vx-caption">还没有上榜战绩，开一局占个头名</div>
         <div v-else class="vx-lb-list">
-          <div v-for="(row, idx) in leaderboard.slice(0, 6)" :key="row.userId || idx" class="vx-lb-row">
+          <div v-for="(row, idx) in leaderboard.slice(0, 10)" :key="row.userId || idx" class="vx-lb-row">
             <span class="vx-lb-rank" :class="{ 'is-top': idx < 3 }">{{ idx + 1 }}</span>
-            <VxAvatar :src="row.avatar" :name="row.nickName || row.username" :size="36" />
+            <button type="button" class="vx-tap" aria-label="查看资料" @click="row.userId && openProfileCard(row.userId, $event)">
+              <VxAvatar :src="row.avatar" :name="displayName(row)" :size="36" />
+            </button>
             <div class="vx-lb-copy">
-              <div class="vx-row-title">{{ row.nickName || row.username }}</div>
+              <div class="vx-row-title">{{ displayName(row) }}</div>
               <div class="vx-caption">{{ row.totalGames || 0 }} 局 · {{ row.winGames || 0 }} 胜</div>
             </div>
-            <span class="vx-lb-rate">{{ formatRate(row.winRate) }}</span>
+            <span class="vx-lb-rate">{{ formatRankVal(row) }}</span>
           </div>
+        </div>
+        <div v-if="currentMyStats" class="vx-lb-mine">
+          <span class="vx-caption">我的{{ activeLbGameName }}战绩</span>
+          <strong class="vx-callout">
+            {{ currentMyStats.totalGames || 0 }} 局 · {{ currentMyStats.winGames || 0 }} 胜 · {{ formatRate(currentMyStats.winRate) }}
+          </strong>
         </div>
       </div>
     </section>
@@ -142,25 +175,43 @@
         </div>
         <div class="vx-field" style="margin-top: 12px;">
           <VxIcon name="hash" :size="20" style="color: var(--sub);" />
-          <input v-model.trim="roomNoInput" type="text" placeholder="输入 6 位房间号" aria-label="房间号" />
+          <input v-model.trim="roomNoInput" type="text" maxlength="24" placeholder="输入房间号（字母或数字）" aria-label="房间号" />
         </div>
         <button type="button" class="vx-btn-solid" style="width: 100%; margin-top: 16px;" :disabled="!roomNoInput || joiningByNo" @click="submitJoinByNo">
           {{ joiningByNo ? '正在进房…' : '加入房间' }}
         </button>
       </div>
     </VxSheet>
+
+    <!-- 新手演示与玩法说明面板 -->
+    <VxSheet :open="demoSheetOpen" title="玩法简介与五子棋演示" @close="demoSheetOpen = false">
+      <div class="vx-demo-sheet">
+        <VxLegacy>
+          <GomokuDemo />
+        </VxLegacy>
+        <div class="vx-demo-rules">
+          <div v-for="g in CATALOG" :key="g.code" class="vx-demo-item">
+            <div class="vx-row-title">{{ g.name }} · {{ g.players }}</div>
+            <p class="vx-caption" style="margin: 2px 0 0;">{{ gameRegistry[g.code]?.description || g.tagline }}</p>
+          </div>
+        </div>
+      </div>
+    </VxSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
-import { fetchGameTypes } from '@/screen/entities/game/api'
-import { fetchMahjongOpenRooms, joinMahjongByNo, joinMahjongRoom } from '@/screen/entities/game/mahjong'
-import { fetchDdzOpenRooms, joinDdzRoom } from '@/screen/entities/game/ddz'
-import { fetchWerewolfOpenRooms, joinWerewolfByNo, joinWerewolfRoom } from '@/screen/entities/game/werewolf'
-import { fetchNmsOpenRooms, joinNmsRoom } from '@/screen/entities/game/nms'
+import { useRemarkStore } from '@/screen/app/store/remark'
+import { fetchGameTypes, fetchGomokuMyStats } from '@/screen/entities/game/api'
+import { fetchMahjongMyStats, fetchMahjongOpenRooms, joinMahjongByNo, joinMahjongRoom } from '@/screen/entities/game/mahjong'
+import { fetchDdzMyStats, fetchDdzOpenRooms, joinDdzRoom } from '@/screen/entities/game/ddz'
+import { fetchWerewolfMyStats, fetchWerewolfOpenRooms, joinWerewolfByNo, joinWerewolfRoom } from '@/screen/entities/game/werewolf'
+import { fetchNmsMyStats, fetchNmsOpenRooms, joinNmsRoom } from '@/screen/entities/game/nms'
+import { gameRegistry } from '@/screen/features/game/gameRegistry'
+import { openProfileCard } from '@/screen/features/im/profileCard'
 import { fetchGameLeaderboardPeriod, joinDdzByNo, joinNmsByNo } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
@@ -169,11 +220,16 @@ import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSheet from '../components/VxSheet.vue'
+import VxLegacy from '../components/VxLegacy.vue'
+import VxNotifyBell from '../components/VxNotifyBell.vue'
+
+const GomokuDemo = defineAsyncComponent(() => import('@/screen/features/game/GomokuDemo.vue'))
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const router = useRouter()
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 
 const CATALOG = [
   { code: 'mahjong', name: '红中麻将', players: '4 人', icon: 'tile' },
@@ -183,35 +239,71 @@ const CATALOG = [
   { code: 'nms', name: '牛马杀', players: '4 到 8 人', icon: 'ox' }
 ]
 
+const RANK_SORTS = [
+  { value: 'winRate', label: '胜率榜' },
+  { value: 'winGames', label: '胜场榜' },
+  { value: 'totalGames', label: '勤局榜' }
+]
+
 const enabledSet = ref(new Set(CATALOG.map((g) => g.code)))
 const openRooms = ref([])
+const statsByGame = reactive({})
 const joiningHero = ref(false)
 
 const lbGame = ref('mahjong')
+const lbSort = ref('winRate')
 const lbLoading = ref(false)
 const leaderboard = ref([])
+let lbSeq = 0
 
 const joinSheetOpen = ref(false)
+const demoSheetOpen = ref(false)
 const joinGame = ref('mahjong')
 const roomNoInput = ref('')
 const joiningByNo = ref(false)
 
 const joinableGames = CATALOG.filter((g) => g.code !== 'gomoku')
 const allGames = computed(() => CATALOG.map((g) => ({ ...g, enabled: enabledSet.value.has(g.code) })))
+const activeLbGameName = computed(() => CATALOG.find((g) => g.code === lbGame.value)?.name || '红中麻将')
+const currentMyStats = computed(() => statsByGame[lbGame.value] || null)
+
+function seatedListOf(room) {
+  return (room?.seats || []).filter((s) => s && (s.userId || s.nickName || s.bot))
+}
+
+function seatedCountOf(room) {
+  const list = seatedListOf(room)
+  if (list.length) return list.length
+  return Number(room?.seatedCount || room?.playerCount || 1)
+}
+
+function hostNameOf(room) {
+  const seats = seatedListOf(room)
+  const owner = seats.find((s) => s.owner) || seats[0]
+  if (owner) return remarks.displayNameOf(owner.userId, owner.nickName || owner.username) || owner.nickName || '朋友'
+  return room?.ownerNickName || '朋友'
+}
+
+function displayName(row) {
+  const base = row?.nickName || row?.username || '玩家'
+  return row?.userId ? remarks.displayNameOf(row.userId, base) : base
+}
 
 const heroRoom = computed(() => openRooms.value.find((r) => r.game === 'mahjong') || openRooms.value[0] || null)
-const heroSeats = computed(() => {
-  const s = heroRoom.value?.seats || []
-  return s.filter((x) => x.userId || x.nickName).map((x) => ({ name: x.nickName || '牌友', avatar: x.avatar || '' }))
-})
+const heroSeats = computed(() => seatedListOf(heroRoom.value).map((x) => ({
+  name: remarks.displayNameOf(x.userId, x.nickName || x.username) || '牌友',
+  avatar: x.avatar || ''
+})))
 const heroTitle = computed(() => {
   if (!heroRoom.value) return '红中麻将，来开一桌'
-  const need = Math.max(1, (heroRoom.value.maxPlayers || 4) - (heroRoom.value.playerCount || 1))
-  return `${heroRoom.value.gameName}，${need === 1 ? '三缺一' : `差 ${need} 人`}`
+  const seated = seatedCountOf(heroRoom.value)
+  const maxP = heroRoom.value.maxPlayers || 4
+  const need = Math.max(1, maxP - seated)
+  return `${heroRoom.value.gameName}，${maxP === 4 && need === 1 ? '三缺一' : `差 ${need} 人`}`
 })
 const heroSub = computed(() => {
   if (!heroRoom.value) return '叫上朋友一起打，也可以加机器人开局'
-  return `${heroRoom.value.ownerNickName || '朋友'}开的房间，房号 ${heroRoom.value.roomNo}`
+  return `${hostNameOf(heroRoom.value)}开的房间，房号 ${heroRoom.value.roomNo || heroRoom.value.roomId}`
 })
 const heroCta = computed(() => (heroRoom.value ? '坐下开打' : '开一桌'))
 
@@ -220,9 +312,15 @@ function formatRate(v) {
   return `${n > 1 ? Math.round(n) : Math.round(n * 100)}%`
 }
 
+function formatRankVal(row) {
+  if (lbSort.value === 'winGames') return `${row.winGames || 0} 胜`
+  if (lbSort.value === 'totalGames') return `${row.totalGames || 0} 局`
+  return formatRate(row.winRate)
+}
+
 async function enterHeroTable() {
   if (!auth.isLoggedIn) { router.push({ name: 'UserLogin', query: { redirect: '/game' } }); return }
-  if (!heroRoom.value) { router.push('/game/mahjong'); return }
+  if (!heroRoom.value) { router.push(`/game/${lbGame.value}`); return }
   joiningHero.value = true
   try {
     await joinOpenRoom(heroRoom.value)
@@ -270,39 +368,52 @@ async function submitJoinByNo() {
 
 async function loadLeaderboard() {
   if (!auth.isLoggedIn) { leaderboard.value = []; return }
+  const seq = ++lbSeq
   lbLoading.value = true
   try {
-    const res = await fetchGameLeaderboardPeriod(lbGame.value, { period: 'week', limit: 6 })
+    const res = await fetchGameLeaderboardPeriod(lbGame.value, { sortBy: lbSort.value, period: 'week', limit: 10 })
+    if (seq !== lbSeq) return
     leaderboard.value = Array.isArray(res) ? res : []
   } catch {
+    if (seq !== lbSeq) return
     leaderboard.value = []
   } finally {
-    lbLoading.value = false
+    if (seq === lbSeq) lbLoading.value = false
   }
 }
 
 onMounted(async () => {
   if (!auth.isLoggedIn) return
-  const [types, mj, ddz, wf, nms] = await Promise.all([
+  const [types, mj, ddz, wf, nms, sMj, sDdz, sGo, sWf, sNms] = await Promise.all([
     fetchGameTypes().catch(() => null),
     fetchMahjongOpenRooms().catch(() => []),
     fetchDdzOpenRooms().catch(() => []),
     fetchWerewolfOpenRooms().catch(() => []),
-    fetchNmsOpenRooms().catch(() => [])
+    fetchNmsOpenRooms().catch(() => []),
+    fetchMahjongMyStats().catch(() => null),
+    fetchDdzMyStats().catch(() => null),
+    fetchGomokuMyStats().catch(() => null),
+    fetchWerewolfMyStats().catch(() => null),
+    fetchNmsMyStats().catch(() => null)
   ])
   if (Array.isArray(types) && types.length) {
     enabledSet.value = new Set(types.map((t) => t.typeCode || t.code))
   }
+  if (sMj) statsByGame.mahjong = sMj
+  if (sDdz) statsByGame.ddz = sDdz
+  if (sGo) statsByGame.gomoku = sGo
+  if (sWf) statsByGame.werewolf = sWf
+  if (sNms) statsByGame.nms = sNms
   openRooms.value = [
     ...(mj || []).map((r) => ({ ...r, game: 'mahjong', gameName: '红中麻将', icon: 'tile', maxPlayers: 4 })),
     ...(ddz || []).map((r) => ({ ...r, game: 'ddz', gameName: '斗地主', icon: 'cards', maxPlayers: r.playerMode || 3 })),
-    ...(wf || []).map((r) => ({ ...r, game: 'werewolf', gameName: '狼人杀', icon: 'wolf', maxPlayers: r.maxPlayers || 9 })),
+    ...(wf || []).map((r) => ({ ...r, game: 'werewolf', gameName: '狼人杀', icon: 'wolf', maxPlayers: r.rule?.playerCount || r.maxPlayers || 9 })),
     ...(nms || []).map((r) => ({ ...r, game: 'nms', gameName: '牛马杀', icon: 'ox', maxPlayers: r.playerMode || 4 }))
   ]
   loadLeaderboard()
 })
 
-watch(lbGame, loadLeaderboard)
+watch([lbGame, lbSort], loadLeaderboard)
 </script>
 
 <style scoped>
@@ -432,6 +543,11 @@ watch(lbGame, loadLeaderboard)
   margin-bottom: 2px;
 }
 
+.vx-gc-played {
+  margin-top: auto;
+  font-weight: 500;
+}
+
 .vx-gc-icon {
   position: absolute;
   right: 12px;
@@ -458,6 +574,27 @@ watch(lbGame, loadLeaderboard)
 
 .vx-lb-chips {
   margin-bottom: 10px;
+}
+
+.vx-rank-sorts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.vx-rank-sort-btn {
+  min-height: 44px;
+  border-radius: 16px;
+  background: var(--fill);
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vx-rank-sort-btn.is-active {
+  background: var(--btn);
+  color: var(--btnT);
 }
 
 .vx-lb-card {
@@ -495,9 +632,36 @@ watch(lbGame, loadLeaderboard)
 }
 
 .vx-lb-rate {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--on);
   font-variant-numeric: tabular-nums;
+}
+
+.vx-lb-mine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.vx-demo-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vx-demo-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vx-demo-item {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--fill);
 }
 </style>

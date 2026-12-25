@@ -1,6 +1,5 @@
 <template>
-  <VeqnixAppShell v-if="inApp" />
-  <div v-else class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'is-keyboard': keyboard }" data-quiet-motion>
+  <div class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'is-keyboard': keyboard }" data-quiet-motion>
     <a href="#portal-main" class="site-layout__skip" @click.prevent="skipToContent">跳到主要内容</a>
     <SiteHeader :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" />
     <main id="portal-main" ref="main" class="site-layout__main" tabindex="-1"
@@ -38,14 +37,17 @@ import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import SiteHeader from '@/screen/widgets/SiteHeader.vue'
 import SiteFooter from '@/screen/widgets/SiteFooter.vue'
 
-const VeqnixAppShell = defineAsyncComponent(() => import('@/screen/veqnix/VeqnixAppShell.vue'))
+const props = defineProps({
+  appManaged: { type: Boolean, default: false }
+})
+
 const SiteMusicPlayer = defineAsyncComponent(() => import('@/screen/features/music-player/SiteMusicPlayer.vue'))
 const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
 
 const route = useRoute()
 const auth = useAuthStore()
 const im = useImStore()
-if (!inApp) useMobileNotifications(auth, im)
+if (!props.appManaged) useMobileNotifications(auth, im)
 const { keyboard } = usePortalViewport()
 const playerExpanded = ref(false)
 const remarks = useRemarkStore()
@@ -73,10 +75,12 @@ watch(() => route.path, () => {
   profile.trigger = null
 })
 
-watch(() => auth.userInfo?.userId, (userId) => {
-  if (userId) remarks.load(userId).catch(() => {})
-  else remarks.reset()
-}, { immediate: true })
+if (!props.appManaged) {
+  watch(() => auth.userInfo?.userId, (userId) => {
+    if (userId) remarks.load(userId).catch(() => {})
+    else remarks.reset()
+  }, { immediate: true })
+}
 
 const authPage = computed(() => [
   'UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'
@@ -101,12 +105,11 @@ function skipToContent() {
 
 // 子页面首次量尺寸前就使用门户配色，避免先套用旧版主题再过渡到门户样式。
 onBeforeMount(() => {
-  if (!inApp) document.documentElement.classList.add('portal-shell')
+  document.documentElement.classList.add('portal-shell')
 })
 onMounted(async () => {
-  if (inApp) return
-  cleanupShell = mountPortalShell()
-  loadPublicSiteConfig()
+  cleanupShell = mountPortalShell({ skipReady: props.appManaged, preserveMeta: props.appManaged })
+  if (!props.appManaged) loadPublicSiteConfig()
   try {
     const config = await fetchMusicConfig()
     if (!disposed && config?.enabled) musicConfig.value = config
@@ -116,7 +119,6 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   disposed = true
-  if (inApp) return
   cleanupShell?.()
   // 播放核心是单例，离开门户时也要取消尚未返回的分享歌曲请求。
   if (musicConfig.value || sharedPlaybackRequested.value) pauseSharedPlayback()

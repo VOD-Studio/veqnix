@@ -61,7 +61,7 @@ function handleBack() {
   if (instance?.vnode?.props?.onBack) {
     emit('back')
   } else if (injectedGoBack) {
-    injectedGoBack('/')
+    injectedGoBack()
   } else {
     emit('back')
   }

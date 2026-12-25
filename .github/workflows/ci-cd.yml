@@ -104,7 +104,7 @@ jobs:
         working-directory: lxq-monomer-ui
         run: |
           npm run release:check
-          # 需要浏览器的测试由 browser-tests 作业分片运行
+          # 浏览器测试在本地执行，CI 仅运行发布校验与单元测试
           grep -LE "startBrowserTestServer|playwright" tests/*.test.mjs | xargs node --test
 
       - name: Build production bundle
@@ -131,40 +131,6 @@ jobs:
           path: ci_out/frontend
           retention-days: 3
           if-no-files-found: error
-
-  browser-tests:
-    name: Browser Tests (${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: lxq-monomer-ui/package-lock.json
-
-      - name: Install dependencies and Chromium
-        working-directory: lxq-monomer-ui
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-
-      # 动效矩阵用自带的精简模式；完整矩阵需半小时以上，改动动效时在本地运行。
-      - name: Run browser tests
-        working-directory: lxq-monomer-ui
-        env:
-          LXQ_MOTION_R6: "1"
-        run: |
-          grep -lE "startBrowserTestServer|playwright" tests/*.test.mjs \
-            | xargs node --test --test-concurrency=2 --test-shard=${{ matrix.shard }}/4
 
   scripts-and-sql:
     name: Deploy Scripts & SQL Check

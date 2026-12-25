@@ -1,11 +1,11 @@
 <template>
   <div class="vx-page is-inner vx-theme-page">
-    <VxTopBar title="外观设置" back-label="返回" :edge-fade="edgeFade" @back="goBack('/me')" />
+    <VxTopBar title="外观设置" back-label="返回我的" :edge-fade="edgeFade" @back="goBack('/me')" />
 
     <!-- 实时外观小预览（1:1 复刻 AppTheme.html） -->
     <div class="vx-theme-preview">
       <div class="vx-preview-in">
-        <VxAvatar :name="auth.displayName || '知夏'" :src="auth.userInfo?.avatar || ''" :size="30" />
+        <VxAvatar :name="auth.displayName || '友'" :src="auth.userInfo?.avatar || ''" :size="30" />
         <div class="vx-preview-bubble is-other">今晚在群里聊吗？</div>
       </div>
       <div class="vx-preview-out">
@@ -129,25 +129,38 @@
       </div>
     </section>
 
-    <!-- 减少透明度开关（ANDROID.md §2） -->
+    <!-- 减少透明度与背景动效开关（ANDROID.md §2） -->
     <section class="vx-theme-sec">
-      <div class="vx-group-card vx-solid-row">
-        <div>
-          <div class="vx-row-title">减少透明效果</div>
-          <div class="vx-caption">把悬浮玻璃换成实色，低配机型更省电</div>
+      <div class="vx-group-card">
+        <div class="vx-solid-row">
+          <div>
+            <div class="vx-row-title">减少透明效果</div>
+            <div class="vx-caption">把悬浮玻璃换成实色，低配机型更省电</div>
+          </div>
+          <VxSwitch
+            :model-value="vxTheme.solidGlass"
+            label="减少透明效果"
+            @update:model-value="vxTheme.setSolidGlass"
+          />
         </div>
-        <VxSwitch
-          :model-value="vxTheme.solidGlass"
-          label="减少透明效果"
-          @update:model-value="vxTheme.setSolidGlass"
-        />
+        <div class="vx-solid-row is-sep">
+          <div>
+            <div class="vx-row-title">暂停背景动效</div>
+            <div class="vx-caption">关闭顶部晕染慢漂移，画面保持静止</div>
+          </div>
+          <VxSwitch
+            :model-value="vxTheme.ambientPaused"
+            label="暂停背景动效"
+            @update:model-value="vxTheme.setAmbientPaused"
+          />
+        </div>
       </div>
     </section>
   </div>
 </template>
 
 <script setup>
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useVeqnixThemeStore } from '../store/veqnixTheme'
 import { hexToHsl, hslToHex, VEQNIX_PRESETS } from '../design/theme'
@@ -166,6 +179,9 @@ const vxTheme = useVeqnixThemeStore()
 const padRef = ref(null)
 const hexInput = ref(vxTheme.seed)
 let dragging = false
+let cachedRect = null
+let dragRaf = 0
+let pendingColor = ''
 
 watch(() => vxTheme.seed, (v) => {
   if (!dragging) hexInput.value = v
@@ -203,32 +219,53 @@ function pickPreset(s) {
 }
 
 function colorAtEvent(e) {
-  const rect = padRef.value.getBoundingClientRect()
+  const rect = cachedRect || padRef.value.getBoundingClientRect()
   const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
   const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
   return hslToHex(x * 359, 0.86, 0.94 - y * 0.82)
 }
 
+function flushDragColor() {
+  dragRaf = 0
+  if (!pendingColor) return
+  const c = pendingColor
+  pendingColor = ''
+  hexInput.value = c
+  vxTheme.previewSeed(c)
+}
+
 function onPadDown(e) {
   dragging = true
+  cachedRect = padRef.value?.getBoundingClientRect() || null
+  vxTheme.setWashPaused(true)
   try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   const c = colorAtEvent(e)
   hexInput.value = c
-  vxTheme.setSeed(c, false)
+  vxTheme.previewSeed(c)
 }
 
 function onPadMove(e) {
   if (!dragging) return
-  const c = colorAtEvent(e)
-  hexInput.value = c
-  vxTheme.setSeed(c, false)
+  pendingColor = colorAtEvent(e)
+  if (!dragRaf) dragRaf = window.requestAnimationFrame(flushDragColor)
 }
 
 function onPadUp() {
   if (!dragging) return
   dragging = false
+  cachedRect = null
+  if (dragRaf) {
+    window.cancelAnimationFrame(dragRaf)
+    flushDragColor()
+  }
+  vxTheme.setWashPaused(false)
   vxTheme.setSeed(vxTheme.seed, true)
 }
+
+onBeforeUnmount(() => {
+  if (dragRaf) window.cancelAnimationFrame(dragRaf)
+  vxTheme.setWashPaused(false)
+})
 
 function onPadKey(e) {
   const map = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, 0.04], ArrowDown: [0, -0.04] }
@@ -531,5 +568,9 @@ function syncHexInput() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.vx-solid-row.is-sep {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
 </style>

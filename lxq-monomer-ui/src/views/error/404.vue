@@ -1,5 +1,5 @@
 <template>
-  <div class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech }">
+  <div class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech, 'vx-legacy-vars vx-http404-app': inApp }">
     <div class="wscn-http404">
       <div class="pic-404">
         <img class="pic-404__parent" src="@/assets/404_images/404.png" alt="404">
@@ -26,10 +26,26 @@
 </template>
 
 <script setup>
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp, nativeRequest } from '@/screen/shared/native'
+import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
+import '@/screen/veqnix/design/legacyBridge.css'
+
 const portalTheme = useThemeStore()
+const vxTheme = inApp ? useVeqnixThemeStore() : null
 let message = computed(() => {
   return '找不到网页！'
+})
+
+onMounted(() => {
+  if (inApp) {
+    vxTheme?.applyToDocument({ markShell: false, notifyNative: true })
+    nativeRequest('ready').catch(() => {})
+  }
+})
+onBeforeUnmount(() => {
+  if (inApp) vxTheme?.clearFromDocument()
 })
 </script>
 
@@ -37,6 +53,15 @@ let message = computed(() => {
 .wscn-http404-container{
   width: min(1200px, 100%);
   margin: clamp(28px, 16vh, 180px) auto;
+  color: var(--portal-text, var(--ink, #222));
+}
+.wscn-http404-container.vx-http404-app {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: clamp(28px, 12vh, 120px) 16px 40px;
+  background: var(--bg, #f4f7fa);
+  color: var(--ink, #151a22);
 }
 .wscn-http404 {
   position: relative;
@@ -174,7 +199,7 @@ let message = computed(() => {
     &__headline {
       font-size: 20px;
       line-height: 24px;
-      color: var(--el-text-color-primary, #222);
+      color: var(--portal-text, var(--ink, var(--el-text-color-primary, #222)));
       font-weight: bold;
       opacity: 0;
       margin-bottom: 10px;
@@ -186,7 +211,7 @@ let message = computed(() => {
     &__info {
       font-size: 13px;
       line-height: 21px;
-      color: var(--el-text-color-secondary, grey);
+      color: var(--portal-muted, var(--sub, var(--el-text-color-secondary, grey)));
       opacity: 0;
       margin-bottom: 30px;
       animation-name: slideUp;
