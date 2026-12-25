@@ -108,7 +108,7 @@ onBeforeMount(() => {
   document.documentElement.classList.add('portal-shell')
 })
 onMounted(async () => {
-  cleanupShell = mountPortalShell()
+  cleanupShell = mountPortalShell({ skipReady: props.appManaged, preserveMeta: props.appManaged })
   if (!props.appManaged) loadPublicSiteConfig()
   try {
     const config = await fetchMusicConfig()

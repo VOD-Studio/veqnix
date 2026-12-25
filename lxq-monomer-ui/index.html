@@ -33,7 +33,14 @@
           } catch (e) {}
         }
         var vxDark = vxMode === 'dark' || (vxMode === 'system' && systemDark);
-        root.setAttribute('data-veqnix-app', '1');
+        var isLegacyPath = /^\/(?:chat|assistant|my-resumes|flow\/|game\/[^/]+\/(?:room|history))(?:\/|$)/.test(location.pathname || '');
+        if (isLegacyPath) {
+          root.setAttribute('data-veqnix-legacy', '1');
+          root.setAttribute('data-portal-theme', 'porcelain');
+          root.setAttribute('data-appearance', vxMode);
+        } else {
+          root.setAttribute('data-veqnix-app', '1');
+        }
         root.setAttribute('data-veqnix-mode', vxDark ? 'dark' : 'light');
         root.setAttribute('data-resolved-appearance', vxDark ? 'dark' : 'light');
         if (vx.solidGlass) root.setAttribute('data-veqnix-solid-glass', '1');

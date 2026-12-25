@@ -117,10 +117,20 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   await assertClean('now')
   await maybeShot(page, '01-now-light')
 
-  // 2. 切换其余 4 个主标签：消息 / 论坛 / 游戏 / 我的
+  // 2. 切换其余 4 个主标签：消息（交还旧 IM 工作区）/ 论坛 / 游戏 / 我的
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '消息' }).click()
+  await page.locator('.im-workspace[data-mode="full"]').waitFor({ timeout: 15000 })
+  assert.equal(await page.locator('.site-header__dock a').count(), 5, '旧布局消息页应保留 5 个底部入口')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, '横向溢出: 消息')
+  await maybeShot(page, '02-inbox-light')
+
+  // 从旧布局底栏切回新壳层论坛/游戏/我的
+  await page.locator('.site-header__dock a[href="/forum"]').click()
+  await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
+  await assertClean('论坛')
+  await maybeShot(page, '03-forum-light')
+
   for (const [label, selector, shot] of [
-    ['消息', '.vx-inbox-page', '02-inbox-light'],
-    ['论坛', '.vx-forum-page', '03-forum-light'],
     ['游戏', '.vx-games-page', '04-games-light'],
     ['我的', '.vx-me-page', '05-me-light']
   ]) {
@@ -152,16 +162,13 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   await page.locator('.vx-mode-btn', { hasText: '浅色' }).click()
   await page.locator('.vx-preset-btn').first().click()
 
-  // 4. 遍历关键业务二级页（确认无崩溃、无横向溢出、顶栏返回键可用）
+  // 4. 遍历保留在新壳层的业务二级页（确认无崩溃、无横向溢出、顶栏返回键可用）
   const innerRoutes = [
     ['/jobs', '.vx-jobs-page', '08-jobs'],
     ['/progress', '.vx-apply-page', '09-progress'],
-    ['/my-resumes', '.vx-resume-page', '10-resume'],
     ['/music', '.vx-music-page', '11-music'],
     ['/subscribe', '.vx-sub-page', '12-subscribe'],
-    ['/assistant', '.vx-helper-page', '13-helper'],
     ['/game/mahjong', '.vx-lobby-page', '14-lobby'],
-    ['/game/mahjong/history', '.vx-record-page', '15-record'],
     ['/me?tab=profile', '.vx-profile-page', '16-profile'],
     ['/me?tab=notice', '.vx-notice-page', '17-notice'],
     ['/me?tab=settings', '.vx-settings-page', '18-settings'],
@@ -175,6 +182,33 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
     await assertClean(url)
     if (shot) await maybeShot(page, shot)
   }
+
+  // 4b. 遍历交还给旧实现的路由（聊天/简历/智能助手/游戏战绩），确认无报错并可切回新壳层
+  const legacyRoutes = [
+    ['/my-resumes', '.site-layout .empty-state, .site-layout .resume-list'],
+    ['/assistant', '.site-layout .assistant-page'],
+    ['/game/mahjong/history', '.site-layout .game-archive'],
+    ['/game/ddz/history', '.site-layout .game-archive'],
+    ['/game/gomoku/history', '.site-layout .game-archive'],
+    ['/game/nms/history', '.site-layout .game-archive'],
+    ['/game/werewolf/history', '.site-layout .game-archive']
+  ]
+  for (const [url, selector] of legacyRoutes) {
+    await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
+    await page.locator(selector).first().waitFor({ timeout: 15000 })
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy), '1', `缺少 data-veqnix-legacy: ${url}`)
+    assert.equal(await page.locator('.vx-shell').count(), 0, `旧路由不应挂载新壳层: ${url}`)
+  }
+
+  // 切回新壳层后应清除旧主题属性并恢复 data-veqnix-app
+  await page.goto(run.baseUrl + '/me?tab=security', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-security-page').waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => ({
+    app: document.documentElement.dataset.veqnixApp,
+    legacy: document.documentElement.dataset.veqnixLegacy,
+    portalTheme: document.documentElement.dataset.portalTheme,
+    gameShell: document.documentElement.dataset.gameShell
+  })).then((r) => JSON.stringify(r)), JSON.stringify({ app: '1' }))
 
   // 5. 账户安全页确认不含微信绑定入口，包含 QQ、Google 与登录设备
   const secText = await page.locator('.vx-security-page').textContent().catch(() => '')

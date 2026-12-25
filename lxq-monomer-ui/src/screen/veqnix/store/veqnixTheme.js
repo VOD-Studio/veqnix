@@ -154,17 +154,16 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
    */
   function clearFromDocument({ keepMode = false } = {}) {
     if (typeof document === 'undefined') return
+    if (keepMode) return
     const root = document.documentElement
     delete root.dataset.veqnixApp
     delete root.dataset.veqnixSolidGlass
-    if (!keepMode) {
-      delete root.dataset.veqnixMode
-      for (const prop of appliedKeys) {
-        root.style.removeProperty(prop)
-      }
-      appliedKeys.clear()
-      root.style.removeProperty('color-scheme')
+    delete root.dataset.veqnixMode
+    for (const prop of appliedKeys) {
+      root.style.removeProperty(prop)
     }
+    appliedKeys.clear()
+    root.style.removeProperty('color-scheme')
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
       if (createdMeta) {

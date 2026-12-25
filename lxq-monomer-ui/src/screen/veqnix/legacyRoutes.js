@@ -2,10 +2,25 @@ import { inApp } from '@/screen/shared/native'
 
 /**
  * 在 App（YunmenhuApp UA）内交还给旧门户布局与旧页面实现的路由名集合。
- * 提示词 1 先建好分流基础设施（初始为空集，用于验证壳层懒加载隔离）；
- * 提示词 2 起写入需要交还的重度业务路由。
+ * 覆盖重度业务领域：聊天（全部形态）、智能助手、五款游戏牌桌与战绩、筛选流程、我的简历。
+ * 其余页面继续由 VeqnixAppShell + Vx* 页面承接。
  */
-export const LEGACY_APP_ROUTES = new Set([])
+export const LEGACY_APP_ROUTES = new Set([
+  'PortalChat',
+  'AiAssistant',
+  'PortalGameRoom',
+  'PortalDdzRoom',
+  'PortalMahjongRoom',
+  'PortalNmsRoom',
+  'PortalWerewolfRoom',
+  'PortalGameHistory',
+  'PortalDdzHistory',
+  'PortalMahjongHistory',
+  'PortalNmsHistory',
+  'PortalWerewolfHistory',
+  'ScreeningFlow',
+  'MyResumes'
+])
 
 export function isLegacyAppRouteName(name) {
   return Boolean(name && LEGACY_APP_ROUTES.has(String(name)))

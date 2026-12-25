@@ -102,7 +102,7 @@ export async function checkUpdate() {
 }
 
 // 只在门户布局挂载期间设置浏览器主题色，离开时还原其他工作台的状态。
-export function mountPortalShell() {
+export function mountPortalShell({ skipReady = false, preserveMeta = false } = {}) {
   const root = document.documentElement
   const existing = document.querySelector('meta[name="theme-color"]')
   const meta = existing || document.createElement('meta')
@@ -119,11 +119,15 @@ export function mountPortalShell() {
     if (host) nativeRequest('theme', { color, dark: game || root.dataset.resolvedAppearance === 'dark' }).catch(() => {})
   }
   const observer = new MutationObserver(updateTheme)
-  observer.observe(root, { attributeFilter: ['data-portal-theme', 'data-resolved-appearance', 'data-game-shell'] })
+  observer.observe(root, { attributeFilter: ['data-portal-theme', 'data-resolved-appearance', 'data-game-shell', 'data-veqnix-mode'] })
   updateTheme()
-  if (host) nativeRequest('ready').catch(() => {})
+  if (host && !skipReady) nativeRequest('ready').catch(() => {})
   return () => {
     observer.disconnect()
+    if (preserveMeta) {
+      delete root.dataset.gameShell
+      return
+    }
     if (root.dataset.gameShell) {
       delete root.dataset.gameShell
       updateTheme()

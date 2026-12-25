@@ -7,7 +7,7 @@
     </div>
   </div>
   <router-view v-else />
-  <ChatWorkspace v-if="!inApp && chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
+  <ChatWorkspace v-if="chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
   <SiteMotionScene v-if="!inApp" />
   <FeedbackHost />
   <ImNotifyHost v-if="desktopAlerts" />

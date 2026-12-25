@@ -52,11 +52,13 @@ for (const width of [320, 412]) {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixMode), 'dark')
     }
 
-    // 切换 5 个根标签页
+    // 切换 5 个根标签页（消息走交还给旧实现的 IM 工作区，其余 4 个走 veqnix 新壳层）
     await dock.locator('.vx-tab-btn', { hasText: '消息' }).tap()
-    await check('.vx-inbox-page')
+    await page.locator('.im-workspace[data-mode="full"]').waitFor({ timeout: 15000 })
+    assert.equal(await page.locator('.site-header__dock a').count(), 5)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'chat')
 
-    await dock.locator('.vx-tab-btn', { hasText: '论坛' }).tap()
+    await page.locator('.site-header__dock a[href="/forum"]').tap()
     await check('.vx-forum-page')
 
     await dock.locator('.vx-tab-btn', { hasText: '游戏' }).tap()
