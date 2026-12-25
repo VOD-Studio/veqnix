@@ -233,7 +233,10 @@
                 <h2>AI 与外部扩展功能开关</h2>
                 <span>按需开启或关闭各项能力；关闭后立即对群机器人、聊天语音转写与天气订阅生效。API 密钥与端点请在「模型配置」中管理。</span>
               </div>
-              <el-button type="primary" plain @click="goModelConfig">前往模型配置</el-button>
+              <div class="panel-head-actions">
+                <el-button type="primary" plain @click="goGlobalBot">前往全局机器人</el-button>
+                <el-button type="primary" plain @click="goModelConfig">前往模型配置</el-button>
+              </div>
             </div>
 
             <div class="feature-grid">
@@ -334,6 +337,90 @@ const FEATURE_ITEMS = computed(() => {
   const media = cap.mediaActive || {}
   return [
     {
+      key: 'feature.global_bot.enabled',
+      title: '全局机器人总开关',
+      desc: '总控全站全局机器人（私聊 + 群聊）；关闭后暂停全部机器人自动回复。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.global_bot.private_chat.enabled',
+      title: '全局机器人 1v1 私聊',
+      desc: '控制用户直接给全局机器人发私聊消息时是否自动回复。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.global_bot.group_chat.enabled',
+      title: '全局机器人群聊响应',
+      desc: '控制全局机器人在全站群聊中是否响应 @提及。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.global_bot.auto_friend.enabled',
+      title: '全员默认好友与欢迎会话',
+      desc: '为全站用户自动建立全局机器人默认私聊会话并发送欢迎语。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.global_bot.style_memory.enabled',
+      title: '用户性格与说话风格学习',
+      desc: '持续从私聊与群聊发言中记忆每位用户的性格与说话习惯。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.global_bot.style_mirror.enabled',
+      title: '「以彼之道还施彼身」风格模仿',
+      desc: '回复时自动按照对应用户的说话风格与语气对话。',
+      ready: true,
+      statusText: '内置能力'
+    },
+    {
+      key: 'feature.group_bot.collab.enabled',
+      title: '群协作能力（投票/任务/公告/置顶）',
+      desc: '控制机器人是否协助群成员创建与管理投票、任务、公告和置顶。',
+      ready: true,
+      statusText: '群机器人'
+    },
+    {
+      key: 'feature.group_bot.admin.enabled',
+      title: '群管理辅助（改名/禁言/移出/邀请）',
+      desc: '控制管理员是否能通过机器人确认流执行群管理操作。',
+      ready: true,
+      statusText: '群机器人'
+    },
+    {
+      key: 'feature.group_bot.game.enabled',
+      title: '代开游戏房间',
+      desc: '控制机器人是否允许在私聊与群聊中代开五子棋/斗地主/牛马杀/麻将/狼人杀房间。',
+      ready: true,
+      statusText: '群机器人'
+    },
+    {
+      key: 'feature.group_bot.activity.enabled',
+      title: '群自动行为（欢迎/审核/接话/定时）',
+      desc: '总控入群欢迎语、违规提醒、主动接话及每日小结与提醒任务。',
+      ready: true,
+      statusText: '群机器人'
+    },
+    {
+      key: 'feature.group_bot.personal_query.enabled',
+      title: '个人偏好与跨会话私密查询',
+      desc: '控制群设置内的个人回复偏好及跨会话私密检索分析面板。',
+      ready: true,
+      statusText: '群机器人'
+    },
+    {
+      key: 'feature.group_bot.public_tools.enabled',
+      title: '公共资料检索（知识库/论坛/岗位）',
+      desc: '控制机器人是否可检索平台公开知识库、公开论坛帖子与公开在招岗位。',
+      ready: true,
+      statusText: '全站工具'
+    },
+    {
       key: 'feature.web_search.enabled',
       title: '联网搜索与实时新闻',
       desc: '控制群机器人是否允许通过 Tavily / DeepSeek Search 检索网页信息与实时新闻。',
@@ -413,6 +500,11 @@ async function loadConfig() {
   } finally {
     loading.value = false
   }
+}
+
+function goGlobalBot() {
+  const matched = router.getRoutes().find((r) => r.path?.endsWith('/ai/bot') || r.name === 'AiGlobalBot')
+  router.push(matched ? matched.path : '/admin/ai/bot')
 }
 
 function goModelConfig() {

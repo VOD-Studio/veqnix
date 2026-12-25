@@ -128,9 +128,9 @@
       <div class="vx-group-card vx-gi-menu">
         <div class="vx-gi-row">
           <VxGlassIcon name="bot" :size="36" />
-          <div style="flex: 1;">
-            <div class="vx-row-title">群机器人</div>
-            <div class="vx-caption">在群里 @它 就能帮忙总结或查事</div>
+          <div style="flex: 1; cursor: pointer;" @click="openGlobalBotChat">
+            <div class="vx-row-title">{{ botName || '云小助' }}（全局机器人）</div>
+            <div class="vx-caption">在群里 @它 即可协作，点此可发起 1v1 私聊</div>
           </div>
           <VxSwitch :model-value="botEnabled" label="群机器人" @update:model-value="toggleBot" />
         </div>
@@ -256,6 +256,8 @@ const members = ref([])
 const announcementText = ref('')
 const announceDraft = ref('')
 const botEnabled = ref(false)
+const botName = ref('云小助')
+const globalBotUserId = ref(null)
 const muted = ref(false)
 const pinned = ref(false)
 
@@ -292,8 +294,13 @@ const activeTasks = computed(() => {
 
 const inviteCandidates = computed(() => {
   const inGroup = new Set(members.value.map((m) => String(m.userId)))
-  return invitePool.value.filter((u) => !inGroup.has(String(u.userId)))
+  return invitePool.value.filter((u) => !u.bot && !inGroup.has(String(u.userId)))
 })
+
+function openGlobalBotChat() {
+  if (!globalBotUserId.value) return
+  router.push({ path: '/chat', query: { user: String(globalBotUserId.value) } })
+}
 
 function memberLabel(m) {
   return m.groupNickname || remarks.displayNameOf(m.userId, m.nickName || m.userName) || '成员'
@@ -473,6 +480,8 @@ onMounted(async () => {
   announcementText.value = ann?.content || conv?.announcementPreview || ''
   announceDraft.value = announcementText.value
   botEnabled.value = Boolean(bot?.enabled)
+  if (bot?.botName) botName.value = bot.botName
+  if (bot?.globalBotUserId) globalBotUserId.value = bot.globalBotUserId
 })
 </script>
 

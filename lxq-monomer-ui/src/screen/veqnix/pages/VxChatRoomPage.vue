@@ -10,7 +10,7 @@
         <div class="vx-cr-pill-inner">
           <VxAvatar v-if="!isGroup" :src="peerAvatar" :name="roomTitle" :size="30" />
           <div class="vx-cr-pill-copy">
-            <div class="vx-cr-pill-name">{{ roomTitle }}</div>
+            <div class="vx-cr-pill-name">{{ roomTitle }}<span v-if="!isGroup && currentConv?.peerBot" class="vx-cr-bot-tag">AI</span></div>
             <div v-if="roomSubtitle" class="vx-cr-pill-sub">{{ roomSubtitle }}</div>
           </div>
         </div>
@@ -451,6 +451,9 @@ const roomSubtitle = computed(() => {
     const total = mems.length || c.memberCount || 0
     const onCount = mems.filter((m) => m.online).length
     return onCount ? `${total} 人，${onCount} 人在线` : (total ? `${total} 人` : '')
+  }
+  if (!isGroup.value && c.peerBot) {
+    return c.online ? '在线 · 全站 AI 伙伴' : '全局机器人已暂停'
   }
   return c.online ? '在线' : ''
 })
@@ -1058,7 +1061,21 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 165px;
+  max-width: 175px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vx-cr-bot-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btnT);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .vx-cr-pill-sub {

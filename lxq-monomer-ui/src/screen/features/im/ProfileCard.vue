@@ -16,14 +16,15 @@
                   :title="isSelf ? '查看头像原图，可在预览中更换' : '查看头像原图'"
                   :aria-label="isSelf ? '查看头像原图并可更换头像' : '查看头像原图'"
                   :disabled="avatarUploading" @click="openAvatarPreview">
-            <AvatarPendant v-shared="{ name: MOMENT_AVATAR_NAME, id: profile.userId, instance: avatarInstance }"
+            <BotPortrait v-if="profile.bot && !profile.avatar" :name="displayName" :size="inApp ? 76 : 62" />
+            <AvatarPendant v-else v-shared="{ name: MOMENT_AVATAR_NAME, id: profile.userId, instance: avatarInstance }"
                            :name="displayName" :src="profile.avatar" :size="inApp ? 76 : 62" :frame="appearance?.avatarFrameId" />
             <span v-if="isSelf" class="profile-card__avatar-badge" aria-hidden="true">
               <AppIcon :name="avatarUploading ? 'refresh' : 'camera'" :size="12" :class="{ 'is-spinning': avatarUploading }" />
             </span>
           </button>
           <div class="profile-card__title">
-            <strong>{{ displayName }}</strong>
+            <strong>{{ displayName }}<span v-if="profile.bot" class="profile-card__bot-badge">AI 好友</span></strong>
             <ImTitleStrip :titles="appearance?.titles" />
             <span v-if="!profile.federationId" class="profile-card__presence"><i :class="{ 'is-online': profile.online }"></i>{{ profile.online ? '在线' : '离线' }}</span>
           </div>
@@ -35,7 +36,7 @@
           <span v-if="sexText" class="profile-card__tag">{{ sexText }}</span>
           <span v-if="profile.deptName" class="profile-card__tag">{{ profile.deptName }}</span>
         </div>
-        <button v-if="!profile.federationId" type="button" class="profile-card__moments" @click="openMoments">
+        <button v-if="!profile.federationId && !profile.bot" type="button" class="profile-card__moments" @click="openMoments">
           <span class="profile-card__moments-icon"><AppIcon name="image" :size="15" /></span>
           <span>
             <strong>{{ isSelf ? '我的动态' : '他的动态' }}</strong>
@@ -45,11 +46,11 @@
         </button>
         <FederationProfile v-if="isSelf" class="profile-card__federation" />
         <ul v-if="!profile.federationId || !isSelf" class="profile-card__rows">
-          <li v-if="!profile.federationId && profile.email">
+          <li v-if="!profile.federationId && !profile.bot && profile.email">
             <AppIcon name="mail" :size="14" />
             <span>{{ profile.email }}</span>
           </li>
-          <li v-if="!profile.federationId && profile.phonenumber">
+          <li v-if="!profile.federationId && !profile.bot && profile.phonenumber">
             <AppIcon name="message" :size="14" />
             <span>{{ profile.phonenumber }}</span>
           </li>
@@ -138,6 +139,7 @@
 
 <script setup>
 import { canInvite } from './qqInvite'
+import BotPortrait from './BotPortrait.vue'
 import QqInviteButton from './QqInviteButton.vue'
 import FederationProfile from './FederationProfile.vue'
 import { inApp } from '@/screen/shared/native'
@@ -541,4 +543,16 @@ html.dark .profile-card { background:var(--screen-bg-card);border-color:var(--sc
   .profile-card__close { top:calc(12px + env(safe-area-inset-top,0px)); }
 }
 @media (prefers-reduced-motion:reduce) { .profile-card { animation:none; } }
+.profile-card__bot-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--screen-color-primary) 16%, transparent);
+  color: var(--screen-color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
 </style>

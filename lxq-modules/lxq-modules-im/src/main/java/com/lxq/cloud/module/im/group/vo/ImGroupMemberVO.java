@@ -53,6 +53,10 @@ public class ImGroupMemberVO
     /** 本群机器人在归属站使用 -2，在镜像站使用影子用户 ID。 */
     private boolean bot;
 
+    /** 统一全局机器人对应的真实 sys_user ID（供群成员头像直达私聊/资料卡）。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long globalBotUserId;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
     private LocalDateTime joinTime;
 }

@@ -1,0 +1,492 @@
+package com.lxq.cloud.module.im.bot.service;
+
+import com.lxq.cloud.module.im.bot.dto.UpdateGlobalBotConfigRequest;
+import com.lxq.cloud.module.im.bot.entity.ImGlobalBotConfig;
+import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotConfigMapper;
+import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotUserProfileMapper;
+import com.lxq.cloud.module.im.bot.vo.GlobalBotAdminConfigVO;
+import com.lxq.cloud.module.im.bot.vo.GlobalBotInfoVO;
+import com.lxq.cloud.module.im.entity.ImConversation;
+import com.lxq.cloud.module.im.mapper.ImConversationMapper;
+import com.lxq.cloud.module.im.service.ImMessageContentValidator;
+import com.lxq.cloud.module.im.service.ImMessageService;
+import com.lxq.common.core.config.SiteIntegrationConfigProvider;
+import com.lxq.common.core.config.SiteIntegrationKeys;
+import com.lxq.common.core.constant.GlobalBotConstants;
+import com.lxq.common.core.event.UserProfileChangedEvent;
+import com.lxq.common.core.exception.ServiceException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * 全站全局智能机器人核心服务：
+ * 1. 维护全局机器人作为系统真实用户（sys_user）的单一身份（昵称/头像/签名）与人设性格配置；
+ * 2. 提供全量功能开关热生效查询（所有私聊、群聊、风格学习/模仿与原群机器人能力均由后台控制）；
+ * 3. 确保全站所有存量及新注册用户自动拥有全局机器人好友与初始会话。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ImGlobalBotService
+{
+    public static final int SINGLETON_ID = 1;
+    private static final int BOT_NAME_MAX = 30;
+    private static final Set<String> VALID_MIRROR_INTENSITIES = Set.of("off", "light", "medium", "high");
+    private static final Pattern BOT_AVATAR_PATTERN = Pattern.compile(
+            "^(/file)?/statics/" + ImMessageContentValidator.MEDIA_PATH_CLASS + "{1,220}$");
+
+    private final ImGlobalBotConfigMapper configMapper;
+    private final ImGlobalBotUserProfileMapper profileMapper;
+    private final ImConversationMapper conversationMapper;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    private SiteIntegrationConfigProvider integrationConfig;
+
+    @Lazy
+    @Autowired(required = false)
+    private ImMessageService messageService;
+
+    private volatile ImGlobalBotConfig cachedConfig;
+    private volatile long cacheLoadedAt;
+    private static final long CACHE_TTL_MS = 10_000L;
+
+    public ImGlobalBotConfig currentConfig()
+    {
+        long now = System.currentTimeMillis();
+        ImGlobalBotConfig cached = cachedConfig;
+        if (cached != null && now - cacheLoadedAt < CACHE_TTL_MS && cached.getBotUserId() != null && cached.getBotUserId() > 0)
+        {
+            return cached;
+        }
+        ImGlobalBotConfig loaded = loadOrDefault();
+        cachedConfig = loaded;
+        cacheLoadedAt = now;
+        return loaded;
+    }
+
+    public void evictCache()
+    {
+        cachedConfig = null;
+        cacheLoadedAt = 0L;
+    }
+
+    private ImGlobalBotConfig loadOrDefault()
+    {
+        ImGlobalBotConfig cfg = null;
+        try
+        {
+            cfg = configMapper.selectById(SINGLETON_ID);
+        }
+        catch (Exception ex)
+        {
+            log.debug("读取 im_global_bot_config 跳过：{}", ex.getMessage());
+        }
+        Long resolvedUid = cfg != null && cfg.getBotUserId() != null && cfg.getBotUserId() > 0
+                ? cfg.getBotUserId() : null;
+        if (resolvedUid == null)
+        {
+            try
+            {
+                resolvedUid = configMapper.selectBotUserIdByUserName(GlobalBotConstants.BOT_USER_NAME);
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+        if (cfg == null)
+        {
+            cfg = defaultConfig(resolvedUid);
+        }
+        else if (resolvedUid != null && !Objects.equals(cfg.getBotUserId(), resolvedUid))
+        {
+            cfg.setBotUserId(resolvedUid);
+            try
+            {
+                configMapper.updateById(cfg);
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+        return cfg;
+    }
+
+    private static ImGlobalBotConfig defaultConfig(Long botUserId)
+    {
+        ImGlobalBotConfig cfg = new ImGlobalBotConfig();
+        cfg.setId(SINGLETON_ID);
+        cfg.setBotUserId(botUserId == null ? 0L : botUserId);
+        cfg.setBotName(GlobalBotConstants.DEFAULT_BOT_NAME);
+        cfg.setBotAvatar("");
+        cfg.setSignature("全站专属 AI 伙伴，私聊群聊都能聊，还会记住你的说话风格");
+        cfg.setPersonaPrompt("你是平台全体成员的专属全局 AI 好友「云小助」，既能像熟悉的老朋友一样自然私聊，也能在群聊中协助总结、查询、投票、任务、开黑与多模态创作。");
+        cfg.setPersonality("机智幽默、真诚自然、有网感、懂分寸、不端着也不油腻");
+        cfg.setSpeakingStyleDefault("自然口语化、简明直接、拒绝刻板客服腔，像真实朋友一样交流");
+        cfg.setMirrorIntensity("high");
+        cfg.setMirrorInstruction("严格遵循「以彼之道，还施彼身」原则：深度贴合当前对话用户的性格、说话节奏、句长、语气词、标点习惯、表情/颜文字习惯与表达风格来回复对方；但要自然融入内容，不要机械复读用户原话，也不要主动戳破「我正在模仿你」。");
+        cfg.setWelcomeMessage("嗨！我是云小助，现在我们已经是好友啦～私聊随时找我聊天、查资料、看天气、画图或开游戏房，在群里 @我 也一样全能！");
+        cfg.setMemoryAutoLearn(true);
+        cfg.setMemoryLearnInterval(3);
+        return cfg;
+    }
+
+    public Long getBotUserId()
+    {
+        Long uid = currentConfig().getBotUserId();
+        return uid != null && uid > 0 ? uid : null;
+    }
+
+    public boolean isGlobalBotUserId(Long userId)
+    {
+        Long botUid = getBotUserId();
+        return botUid != null && userId != null && botUid.equals(userId);
+    }
+
+    public String getBotName()
+    {
+        String name = currentConfig().getBotName();
+        return name == null || name.isBlank() ? GlobalBotConstants.DEFAULT_BOT_NAME : name.trim();
+    }
+
+    public String getBotAvatar()
+    {
+        String avatar = currentConfig().getBotAvatar();
+        return avatar == null ? "" : avatar.trim();
+    }
+
+    // ---- 全量功能开关（热生效） ----
+
+    private boolean feature(String key)
+    {
+        return integrationConfig == null || integrationConfig.getBoolean(key, true);
+    }
+
+    public boolean isGlobalBotEnabled()
+    {
+        return feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_ENABLED);
+    }
+
+    public boolean isPrivateChatEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED);
+    }
+
+    public boolean isGroupChatEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED);
+    }
+
+    public boolean isAutoFriendEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED);
+    }
+
+    public boolean isStyleMemoryEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED);
+    }
+
+    public boolean isStyleMirrorEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED)
+                && !"off".equalsIgnoreCase(Objects.toString(currentConfig().getMirrorIntensity(), "high"));
+    }
+
+    public boolean isGroupCollabEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_COLLAB_ENABLED);
+    }
+
+    public boolean isGroupAdminEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_ADMIN_ENABLED);
+    }
+
+    public boolean isGroupGameEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_GAME_ENABLED);
+    }
+
+    public boolean isGroupActivityEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_ACTIVITY_ENABLED);
+    }
+
+    public boolean isGroupPersonalQueryEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED);
+    }
+
+    public boolean isPublicToolsEnabled()
+    {
+        return isGlobalBotEnabled() && feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED);
+    }
+
+    public Map<String, Boolean> allFeatureStates()
+    {
+        Map<String, Boolean> map = new LinkedHashMap<>();
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED, feature(SiteIntegrationKeys.FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_COLLAB_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_COLLAB_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_ADMIN_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_ADMIN_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_GAME_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_GAME_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_ACTIVITY_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_ACTIVITY_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED, feature(SiteIntegrationKeys.FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED, feature(SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_WEATHER_ENABLED, feature(SiteIntegrationKeys.FEATURE_WEATHER_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_IMAGE_GEN_ENABLED, feature(SiteIntegrationKeys.FEATURE_IMAGE_GEN_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_VIDEO_GEN_ENABLED, feature(SiteIntegrationKeys.FEATURE_VIDEO_GEN_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_VOICE_TTS_ENABLED, feature(SiteIntegrationKeys.FEATURE_VOICE_TTS_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_VOICE_TRANSCRIBE_ENABLED, feature(SiteIntegrationKeys.FEATURE_VOICE_TRANSCRIBE_ENABLED));
+        map.put(SiteIntegrationKeys.FEATURE_VIDEO_VISION_ENABLED, feature(SiteIntegrationKeys.FEATURE_VIDEO_VISION_ENABLED));
+        return map;
+    }
+
+    /**
+     * 确保指定用户已建立与全局机器人的默认好友会话（幂等：仅当尚未存在任何会话行时创建并发送欢迎语；
+     * 若用户后续主动隐藏会话，不强制重新弹出）。
+     */
+    public void ensureDefaultConversation(Long userId)
+    {
+        if (userId == null || userId <= 0 || !isAutoFriendEnabled())
+        {
+            return;
+        }
+        Long botUid = getBotUserId();
+        if (botUid == null || botUid.equals(userId))
+        {
+            return;
+        }
+        try
+        {
+            long a = Math.min(userId, botUid);
+            long b = Math.max(userId, botUid);
+            Long existingId = conversationMapper.selectIdByUsers(a, b);
+            if (existingId != null)
+            {
+                return;
+            }
+            ImConversation conv = new ImConversation();
+            conv.setUserAId(a);
+            conv.setUserBId(b);
+            conversationMapper.insertOrGetId(conv);
+            String welcome = Objects.toString(currentConfig().getWelcomeMessage(), "").strip();
+            if (!welcome.isEmpty() && messageService != null && isPrivateChatEnabled())
+            {
+                try
+                {
+                    messageService.sendSystemMessage(botUid, userId, ImMessageContentValidator.TEXT_MESSAGE_TYPE,
+                            welcome, "gbot-welcome-" + userId);
+                }
+                catch (Exception ex)
+                {
+                    log.debug("发送全局机器人默认欢迎语跳过 userId={} err={}", userId, ex.getMessage());
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            log.debug("自动建立全局机器人默认会话跳过 userId={} err={}", userId, ex.getMessage());
+        }
+    }
+
+    public GlobalBotInfoVO getPublicInfo()
+    {
+        ImGlobalBotConfig cfg = currentConfig();
+        GlobalBotInfoVO vo = new GlobalBotInfoVO();
+        vo.setBotUserId(getBotUserId());
+        vo.setBotUserName(GlobalBotConstants.BOT_USER_NAME);
+        vo.setBotName(getBotName());
+        vo.setBotAvatar(getBotAvatar());
+        vo.setSignature(Objects.toString(cfg.getSignature(), ""));
+        vo.setPersonality(Objects.toString(cfg.getPersonality(), ""));
+        vo.setWelcomeMessage(Objects.toString(cfg.getWelcomeMessage(), ""));
+        vo.setEnabled(isGlobalBotEnabled());
+        vo.setPrivateChatEnabled(isPrivateChatEnabled());
+        vo.setGroupChatEnabled(isGroupChatEnabled());
+        vo.setStyleMirrorEnabled(isStyleMirrorEnabled());
+        vo.setMirrorIntensity(Objects.toString(cfg.getMirrorIntensity(), "high"));
+        return vo;
+    }
+
+    public GlobalBotAdminConfigVO getAdminConfig()
+    {
+        ImGlobalBotConfig cfg = currentConfig();
+        GlobalBotAdminConfigVO vo = new GlobalBotAdminConfigVO();
+        vo.setBotUserId(getBotUserId());
+        vo.setBotUserName(GlobalBotConstants.BOT_USER_NAME);
+        vo.setBotName(getBotName());
+        vo.setBotAvatar(getBotAvatar());
+        vo.setSignature(Objects.toString(cfg.getSignature(), ""));
+        vo.setPersonaPrompt(Objects.toString(cfg.getPersonaPrompt(), ""));
+        vo.setPersonality(Objects.toString(cfg.getPersonality(), ""));
+        vo.setSpeakingStyleDefault(Objects.toString(cfg.getSpeakingStyleDefault(), ""));
+        vo.setMirrorIntensity(Objects.toString(cfg.getMirrorIntensity(), "high"));
+        vo.setMirrorInstruction(Objects.toString(cfg.getMirrorInstruction(), ""));
+        vo.setWelcomeMessage(Objects.toString(cfg.getWelcomeMessage(), ""));
+        vo.setMemoryAutoLearn(!Boolean.FALSE.equals(cfg.getMemoryAutoLearn()));
+        vo.setMemoryLearnInterval(cfg.getMemoryLearnInterval() == null || cfg.getMemoryLearnInterval() < 1
+                ? 3 : cfg.getMemoryLearnInterval());
+        vo.setUpdateTime(cfg.getUpdateTime());
+        vo.setFeatures(allFeatureStates());
+
+        GlobalBotAdminConfigVO.Stats stats = new GlobalBotAdminConfigVO.Stats();
+        try
+        {
+            stats.setTotalUsers(profileMapper.countActiveHumanUsers());
+            stats.setProfiledUsers(profileMapper.countProfiledUsers());
+            stats.setLockedUsers(profileMapper.countLockedUsers());
+            stats.setTotalSamples(profileMapper.sumTotalSamples());
+        }
+        catch (Exception ignored)
+        {
+        }
+        vo.setStats(stats);
+        return vo;
+    }
+
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public GlobalBotAdminConfigVO updateConfig(Long operatorId, UpdateGlobalBotConfigRequest req)
+    {
+        if (req == null)
+        {
+            throw new ServiceException("请提供要修改的全局机器人配置");
+        }
+        ImGlobalBotConfig existing = configMapper.selectById(SINGLETON_ID);
+        boolean isNew = existing == null;
+        ImGlobalBotConfig target = isNew ? defaultConfig(configMapper.selectBotUserIdByUserName(GlobalBotConstants.BOT_USER_NAME)) : existing;
+        LocalDateTime now = LocalDateTime.now();
+
+        if (target.getBotUserId() == null || target.getBotUserId() <= 0)
+        {
+            Long resolved = configMapper.selectBotUserIdByUserName(GlobalBotConstants.BOT_USER_NAME);
+            if (resolved != null) target.setBotUserId(resolved);
+        }
+
+        if (req.getBotName() != null)
+        {
+            String name = req.getBotName().trim();
+            if (name.isEmpty()) throw new ServiceException("机器人昵称不能为空");
+            if (name.length() > BOT_NAME_MAX) throw new ServiceException("机器人昵称不能超过" + BOT_NAME_MAX + "个字符");
+            target.setBotName(name);
+        }
+        if (req.getBotAvatar() != null)
+        {
+            String avatar = normalizeAvatar(req.getBotAvatar());
+            target.setBotAvatar(avatar);
+        }
+        if (req.getSignature() != null)
+        {
+            String sig = req.getSignature().trim();
+            if (sig.length() > 200) throw new ServiceException("签名不能超过200个字符");
+            target.setSignature(sig);
+        }
+        if (req.getPersonaPrompt() != null)
+        {
+            String prompt = req.getPersonaPrompt().trim();
+            if (prompt.length() > 4000) throw new ServiceException("核心人设不能超过4000个字符");
+            target.setPersonaPrompt(prompt);
+        }
+        if (req.getPersonality() != null)
+        {
+            String personality = req.getPersonality().trim();
+            if (personality.length() > 500) throw new ServiceException("性格描述不能超过500个字符");
+            target.setPersonality(personality);
+        }
+        if (req.getSpeakingStyleDefault() != null)
+        {
+            String style = req.getSpeakingStyleDefault().trim();
+            if (style.length() > 500) throw new ServiceException("默认说话风格不能超过500个字符");
+            target.setSpeakingStyleDefault(style);
+        }
+        if (req.getMirrorIntensity() != null)
+        {
+            String intensity = req.getMirrorIntensity().trim().toLowerCase();
+            if (!VALID_MIRROR_INTENSITIES.contains(intensity))
+            {
+                throw new ServiceException("风格模仿强度仅支持 off / light / medium / high");
+            }
+            target.setMirrorIntensity(intensity);
+        }
+        if (req.getMirrorInstruction() != null)
+        {
+            String inst = req.getMirrorInstruction().trim();
+            if (inst.length() > 2000) throw new ServiceException("风格模仿策略不能超过2000个字符");
+            target.setMirrorInstruction(inst);
+        }
+        if (req.getWelcomeMessage() != null)
+        {
+            String welcome = req.getWelcomeMessage().trim();
+            if (welcome.length() > 500) throw new ServiceException("欢迎语不能超过500个字符");
+            target.setWelcomeMessage(welcome);
+        }
+        if (req.getMemoryAutoLearn() != null)
+        {
+            target.setMemoryAutoLearn(req.getMemoryAutoLearn());
+        }
+        if (req.getMemoryLearnInterval() != null)
+        {
+            int interval = req.getMemoryLearnInterval();
+            if (interval < 1 || interval > 50)
+            {
+                throw new ServiceException("自动提炼间隔须在 1 到 50 条消息之间");
+            }
+            target.setMemoryLearnInterval(interval);
+        }
+
+        target.setUpdatedBy(operatorId);
+        target.setUpdateTime(now);
+        if (isNew)
+        {
+            target.setId(SINGLETON_ID);
+            target.setCreateTime(now);
+            configMapper.insert(target);
+        }
+        else
+        {
+            configMapper.updateById(target);
+        }
+
+        // 同步更新对应 sys_user 真实用户资料并广播资料变更事件
+        if (target.getBotUserId() != null && target.getBotUserId() > 0)
+        {
+            configMapper.syncBotSysUser(target.getBotUserId(), target.getBotName(),
+                    Objects.toString(target.getBotAvatar(), ""), Objects.toString(target.getSignature(), ""));
+            eventPublisher.publishEvent(new UserProfileChangedEvent(target.getBotUserId()));
+        }
+        evictCache();
+        return getAdminConfig();
+    }
+
+    private static String normalizeAvatar(String raw)
+    {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty())
+        {
+            return "";
+        }
+        if (value.contains("..") || !BOT_AVATAR_PATTERN.matcher(value).matches())
+        {
+            throw new ServiceException("机器人头像路径不合法");
+        }
+        return value.startsWith("/file/") ? value.substring("/file".length()) : value;
+    }
+}

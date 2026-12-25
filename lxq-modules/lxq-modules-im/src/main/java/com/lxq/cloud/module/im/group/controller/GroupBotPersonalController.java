@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.controller;
 
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.service.GroupBotActivity;
 import com.lxq.cloud.module.im.group.service.GroupBotActivity.Options;
@@ -34,6 +35,17 @@ public class GroupBotPersonalController
     private final ImMessageService messages;
     private final ObjectProvider<ImGroupBotAiGateway> gateway;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotService globalBotService;
+
+    private void requirePersonalFeatureEnabled()
+    {
+        if (globalBotService != null && !globalBotService.isGroupPersonalQueryEnabled())
+        {
+            throw new ServiceException("个人偏好与会话查询功能已在后台关闭");
+        }
+    }
+
     public record Source(String kind, long id, String title) {}
     public record Personal(String preference, List<Source> sources) {}
     public record Query(String kind, long id, String keyword, String question) {}
@@ -54,6 +66,7 @@ public class GroupBotPersonalController
     @GetMapping("/personal")
     public R<Personal> personal(@PathVariable Long groupId)
     {
+        requirePersonalFeatureEnabled();
         long user = SecurityUtils.getUserId();
         bots.getBot(user,groupId);
         var sources = new ArrayList<Source>();
@@ -66,6 +79,7 @@ public class GroupBotPersonalController
     @PutMapping("/personal")
     public R<Boolean> preference(@PathVariable Long groupId,@RequestBody Preference body)
     {
+        requirePersonalFeatureEnabled();
         long user = SecurityUtils.getUserId();
         bots.getBot(user,groupId);
         activity.remember(groupId,user,body.preference());
@@ -75,6 +89,7 @@ public class GroupBotPersonalController
     @PostMapping("/personal/query")
     public R<List<String>> query(@PathVariable Long groupId,@RequestBody Query q)
     {
+        requirePersonalFeatureEnabled();
         long user = SecurityUtils.getUserId();
         if (!Boolean.TRUE.equals(bots.getBot(user,groupId).getEnabled()) || q.id() <= 0
                 || q.keyword() == null || q.keyword().length() > 100 || q.question() == null || q.question().length() > 500)

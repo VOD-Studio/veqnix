@@ -53,7 +53,11 @@
             <button type="button" class="chat-window__peer-avatar" aria-label="查看对方资料"
                     v-shared="{ name: MOMENT_AVATAR_NAME, id: conversation.peerUserId, instance: `chat-peer:${conversation.conversationId}`, optOut: windowMode !== 'full' }"
                     @click="openProfile(conversation.peerUserId, $event)">
+              <BotPortrait v-if="conversation.peerBot && !conversation.peerAvatar"
+                           :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
+                           :size="40" />
               <AvatarPendant
+                v-else
                 :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
                 :src="conversation.peerAvatar"
                 :size="40"
@@ -62,12 +66,13 @@
               />
             </button>
             <div class="chat-window__identity" @click="phoneComposer && openProfile(conversation.peerUserId, $event)">
-              <strong>{{ conversation.peerRemark || conversation.peerNickName || conversation.peerUserName }}</strong>
+              <strong>{{ conversation.peerRemark || conversation.peerNickName || conversation.peerUserName }}<span v-if="conversation.peerBot" class="chat-window__bot-pill">AI 伙伴</span></strong>
               <div class="chat-window__identity-meta">
                 <ImPresence :online="conversation.online" />
                 <span v-if="peerTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
                   对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 </span>
+                <span v-else-if="conversation.peerBot" class="chat-window__peer-handle">{{ conversation.online ? '全站 AI 好友 · 记住你的说话风格' : '全局机器人已暂停' }}</span>
                 <span v-else-if="!canInvite(conversation) && conversation.peerUserName" class="chat-window__peer-handle">@{{ conversation.peerUserName }}</span>
               </div>
               <ImTitleStrip class="chat-window__peer-titles" :titles="peerAppearance?.titles" />
@@ -148,7 +153,7 @@
           :overlay-target="overlayOutlet"
           :name="row.sender.name"
           :avatar="row.sender.avatar"
-          :sender-role="row.sender.role"
+          :sender-role="!isGroup && !isMine(row.message) && conversation.peerBot ? 4 : row.sender.role"
           :sender-domain="row.sender.domain"
           :sender-address="row.sender.address"
           :appearance="row.sender.appearance"
@@ -181,6 +186,11 @@
           @open-task="$emit('open-task', $event)"
           @open-vote="$emit('open-vote', $event)"
         />
+        </div>
+        <div v-if="!isGroup && conversation.peerBot && messageRows.length <= 1 && chatEnabled" class="chat-window__bot-starters" role="group" aria-label="快捷开聊">
+          <button v-for="prompt in botQuickStarters" :key="prompt" type="button" class="chat-window__bot-chip" @click="applyBotStarter(prompt)">
+            {{ prompt }}
+          </button>
         </div>
       </div>
       <AppButton v-if="hasNewer || showScrollBottom" type="plain" class="chat-window__latest" @click="hasNewer ? emit('latest') : returnToLatest()">
@@ -483,6 +493,7 @@ import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
 import ChatAlbum from './ChatAlbum.vue'
 import ChatMusicShareDialog from '@/screen/features/im/ChatMusicShareDialog.vue'
 import EmojiPicker from '@/screen/features/im/EmojiPicker.vue'
+import BotPortrait from '@/screen/features/im/BotPortrait.vue'
 import GroupAvatar from '@/screen/features/im/GroupAvatar.vue'
 import GroupAnnouncementBar from '@/screen/features/im/GroupAnnouncementBar.vue'
 import GroupPinBar from '@/screen/features/im/GroupPinBar.vue'
@@ -1208,13 +1219,32 @@ const profileX = ref(0)
 const profileY = ref(0)
 const profileTrigger = shallowRef(null)
 
+const botQuickStarters = [
+  '你好呀，介绍一下你自己吧',
+  '帮我查一下北京今天的天气',
+  '搜索一下今天有什么科技新闻',
+  '帮我画一张赛博朋克猫咪图',
+  '帮我开一局五子棋房间'
+]
+
+function applyBotStarter(prompt) {
+  if (!prompt || submitting.value) return
+  input.value = prompt
+  nextTick(() => {
+    if (canSend.value) submit()
+    else inputEl.value?.focus()
+  })
+}
+
 async function openProfile(userId, event) {
   if (!userId) return
+  const cachedMember = memberMap.value.get(String(userId))
+  const resolvedId = Number(userId) === -2 && cachedMember?.globalBotUserId
+    ? cachedMember.globalBotUserId : userId
   if (contained.value) {
-    emit('profile-request', { userId, event })
+    emit('profile-request', { userId: resolvedId, event })
     return
   }
-  const cachedMember = memberMap.value.get(String(userId))
   profileTrigger.value = event?.currentTarget ?? null
   const anchor = profileTrigger.value?.getBoundingClientRect?.()
   profileX.value = event?.clientX || (anchor ? anchor.left + anchor.width / 2 : window.innerWidth / 2)
@@ -1223,7 +1253,7 @@ async function openProfile(userId, event) {
   profileLoading.value = true
   profileData.value = null
   try {
-    const loaded = await im.loadUserProfile(userId)
+    const loaded = await im.loadUserProfile(resolvedId)
     profileData.value = loaded?.federationId || !cachedMember?.federationId
       ? loaded
       : { ...cachedMember, ...loaded, federationId: cachedMember.federationId }
@@ -2959,5 +2989,37 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
   .chat-window__tools { animation: tools-enter 150ms ease-out; }
   @keyframes tools-enter { from { opacity: 0; transform: translateY(8px); } }
+}
+.chat-window__bot-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--portal-accent) 14%, transparent);
+  color: var(--portal-accent);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.chat-window__bot-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 18px 14px;
+}
+.chat-window__bot-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface, var(--screen-bg-card));
+  color: var(--portal-text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.chat-window__bot-chip:hover {
+  border-color: var(--portal-accent);
+  color: var(--portal-accent);
 }
 </style>

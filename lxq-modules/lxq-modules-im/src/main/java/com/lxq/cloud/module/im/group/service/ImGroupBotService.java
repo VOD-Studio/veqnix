@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.service;
 
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupBotRequest;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
@@ -60,6 +61,9 @@ public class ImGroupBotService
     @Autowired(required = false)
     private ImGroupNoticeRecorder noticeRecorder;
 
+    @Autowired(required = false)
+    private ImGlobalBotService globalBotService;
+
     public static boolean isBotUserId(Long userId)
     {
         return userId != null && userId == BOT_USER_ID;
@@ -98,31 +102,52 @@ public class ImGroupBotService
         {
             return false;
         }
+        if (globalBotService != null && !globalBotService.isGroupChatEnabled())
+        {
+            return false;
+        }
         ImGroupBot config = findConfigQuietly(groupId);
         return config == null || !Boolean.FALSE.equals(config.getEnabled());
     }
 
     public String resolveBotName(Long groupId)
     {
-        ImGroupBot config = findConfigQuietly(groupId);
-        if (config != null && config.getBotName() != null && !config.getBotName().isBlank())
+        return resolveBotName(findConfigQuietly(groupId));
+    }
+
+    private String resolveBotName(ImGroupBot config)
+    {
+        if (config != null && config.getBotName() != null && !config.getBotName().isBlank()
+                && !DEFAULT_BOT_NAME.equals(config.getBotName().trim()))
         {
             return config.getBotName().trim();
+        }
+        if (globalBotService != null)
+        {
+            return globalBotService.getBotName();
         }
         return DEFAULT_BOT_NAME;
     }
 
     public String resolveBotAvatar(Long groupId)
     {
-        ImGroupBot config = findConfigQuietly(groupId);
-        if (config != null && config.getBotAvatar() != null)
+        return resolveBotAvatar(findConfigQuietly(groupId));
+    }
+
+    private String resolveBotAvatar(ImGroupBot config)
+    {
+        if (config != null && config.getBotAvatar() != null && !config.getBotAvatar().isBlank())
         {
             return config.getBotAvatar().trim();
+        }
+        if (globalBotService != null)
+        {
+            return globalBotService.getBotAvatar();
         }
         return "";
     }
 
-    /** 构造虚拟机器人成员视图，合并到群成员名录供 @ 提及、气泡昵称头像与管理抽屉统一使用。 */
+    /** 构造虚拟机器人成员视图，统一承接全站全局机器人身份，合并到群成员名录供 @ 提及、气泡昵称头像与管理抽屉统一使用。 */
     public ImGroupMemberVO buildVirtualMember(Long groupId)
     {
         if (!supportsGroupBot(groupId))
@@ -130,14 +155,14 @@ public class ImGroupBotService
             return null;
         }
         ImGroupBot config = findConfigQuietly(groupId);
-        boolean enabled = config == null || !Boolean.FALSE.equals(config.getEnabled());
-        String botName = config != null && config.getBotName() != null && !config.getBotName().isBlank()
-                ? config.getBotName().trim() : DEFAULT_BOT_NAME;
-        String botAvatar = config != null && config.getBotAvatar() != null ? config.getBotAvatar().trim() : "";
+        boolean globalEnabled = globalBotService == null || globalBotService.isGroupChatEnabled();
+        boolean enabled = globalEnabled && (config == null || !Boolean.FALSE.equals(config.getEnabled()));
+        String botName = resolveBotName(groupId);
+        String botAvatar = resolveBotAvatar(groupId);
 
         ImGroupMemberVO vo = new ImGroupMemberVO();
         vo.setUserId(BOT_USER_ID);
-        vo.setUserName("group-ai-bot");
+        vo.setUserName(com.lxq.common.core.constant.GlobalBotConstants.BOT_USER_NAME);
         vo.setNickName(botName);
         vo.setRemark(botName);
         vo.setGroupNickname(botName);
@@ -147,6 +172,7 @@ public class ImGroupBotService
         vo.setMuted(false);
         vo.setOnline(enabled);
         vo.setBot(true);
+        vo.setGlobalBotUserId(globalBotService != null ? globalBotService.getBotUserId() : null);
         vo.setJoinTime(config != null ? config.getCreateTime() : null);
         return vo;
     }
@@ -382,10 +408,12 @@ public class ImGroupBotService
         ImGroupBotVO vo = new ImGroupBotVO();
         vo.setGroupId(groupId);
         vo.setBotUserId(BOT_USER_ID);
-        vo.setEnabled(config == null || !Boolean.FALSE.equals(config.getEnabled()));
-        vo.setBotName(config != null && config.getBotName() != null && !config.getBotName().isBlank()
-                ? config.getBotName().trim() : DEFAULT_BOT_NAME);
-        vo.setBotAvatar(config != null && config.getBotAvatar() != null ? config.getBotAvatar().trim() : "");
+        vo.setGlobalBotUserId(globalBotService != null ? globalBotService.getBotUserId() : null);
+        boolean globalEnabled = globalBotService == null || globalBotService.isGroupChatEnabled();
+        vo.setEnabled(globalEnabled && (config == null || !Boolean.FALSE.equals(config.getEnabled())));
+        vo.setBotName(resolveBotName(config));
+        vo.setBotAvatar(resolveBotAvatar(config));
+        vo.setSignature(globalBotService != null ? Objects.toString(globalBotService.currentConfig().getSignature(), "") : "");
         vo.setCanEdit(canEdit);
         vo.setUpdateTime(config != null ? config.getUpdateTime() : null);
         return vo;

@@ -45,6 +45,7 @@ public interface ImConversationMapper extends BaseMapper<ImConversation>
                    u.nick_name AS peer_nick_name,
                    COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) AS peer_remark,
                    u.avatar AS peer_avatar,
+                   (u.user_type = '01') AS peer_bot,
                    EXISTS (SELECT 1 FROM sys_user_social s WHERE s.user_id = u.user_id AND s.provider IN ('qq', 'qqandroid')) AS qq_bound,
                    m.id AS last_message_id,
                    m.sender_id AS last_sender_id,

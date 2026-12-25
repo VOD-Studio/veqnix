@@ -29,6 +29,8 @@ public class ImConversationVO
 
     private boolean online;
 
+    private boolean peerBot;
+
     private Boolean qqBound = false;
 
     private Long lastMessageId;

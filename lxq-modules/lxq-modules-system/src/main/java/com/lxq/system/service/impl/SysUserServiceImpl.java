@@ -14,6 +14,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import com.lxq.common.core.constant.GlobalBotConstants;
 import com.lxq.common.core.constant.UserConstants;
 import com.lxq.common.core.event.UserModifiedEvent;
 import com.lxq.common.core.event.UserProfileChangedEvent;
@@ -248,6 +249,18 @@ public class SysUserServiceImpl implements ISysUserService
         if (StringUtils.isNotNull(user.getUserId()) && user.isAdmin())
         {
             throw new ServiceException("不允许操作超级管理员用户");
+        }
+        if (GlobalBotConstants.isBotUserName(user.getUserName()))
+        {
+            throw new ServiceException("系统内置全局机器人账号请在「全局机器人」页面管理");
+        }
+        if (StringUtils.isNotNull(user.getUserId()))
+        {
+            SysUser existing = userMapper.selectUserById(user.getUserId());
+            if (existing != null && GlobalBotConstants.isBotUserName(existing.getUserName()))
+            {
+                throw new ServiceException("系统内置全局机器人账号请在「全局机器人」页面管理");
+            }
         }
     }
 

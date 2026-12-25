@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lxq.cloud.module.im.attachment.ImAttachmentService;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.collab.entity.ImGroupTask;
 import com.lxq.cloud.module.im.event.ImVisibilityChangedEvent;
 import com.lxq.cloud.module.im.event.ImUnreadChanged;
@@ -85,6 +86,9 @@ public class ImGroupMessageService
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ImGroupBotService groupBotService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotService globalBotService;
 
     /**
      * 发送群消息：先落库并更新未读计数，事务提交后由事件监听器逐成员推送。
@@ -940,6 +944,11 @@ public class ImGroupMessageService
         }
         boolean mentionAll = distinctIds.remove(ImMentionVO.ALL_USER_ID);
         boolean mentionBot = distinctIds.remove(ImGroupBotService.BOT_USER_ID);
+        Long globalBotUid = globalBotService != null ? globalBotService.getBotUserId() : null;
+        if (globalBotUid != null && distinctIds.remove(globalBotUid))
+        {
+            mentionBot = true;
+        }
         if (mentionAll && sender.getRole() != null
                 && sender.getRole() > ImGroupMember.ROLE_ADMIN)
         {

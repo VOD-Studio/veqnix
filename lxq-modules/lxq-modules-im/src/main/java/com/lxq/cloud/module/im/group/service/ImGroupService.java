@@ -1235,6 +1235,10 @@ public class ImGroupService
             {
                 throw new ServiceException("用户 " + memberId + " 不存在或账号不可用");
             }
+            if (user.isBot())
+            {
+                continue;
+            }
             valid.add(user);
         }
         return valid;

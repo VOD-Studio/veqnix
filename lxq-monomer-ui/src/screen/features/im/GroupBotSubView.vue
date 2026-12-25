@@ -31,8 +31,11 @@
       </form>
       <button v-if="canEditBot && botState.botAvatar" class="restore" type="button" :disabled="saving"
               @click="save({ botAvatar: '' }, '已恢复群机器人默认头像')">恢复默认头像</button>
-      <p v-if="botState.enabled">在群里 @{{ botState.botName }} 或点头像提问{{ isFederated ? '，跨站成员也可提问' : '' }}</p>
+      <p v-if="botState.enabled">在群里 @{{ botState.botName }} 或点头像提问{{ isFederated ? '，跨站成员也可提问' : '' }}；支持风格记忆与全站统一身份。</p>
       <p v-else>机器人已停用，暂不回复群内提问。</p>
+      <button v-if="botState.globalBotUserId" type="button" class="bot-dm-link" @click="openDirectChat">
+        <AppIcon name="message" :size="14" /> 去和 {{ botState.botName }} 1v1 私聊
+      </button>
     </div>
 
     <AppSegmented v-if="tabs.length" v-model="tab" label="机器人设置" :items="tabs" equal :panel-transition="false">
@@ -126,6 +129,7 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AppSegmented from '@/screen/shared/ui/AppSegmented.vue'
 import DrawerLandscape from '@/screen/shared/ui/DrawerLandscape.vue'
 import { computed, watch, nextTick, useId, ref, onBeforeUnmount, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import feedback from '@/utils/feedback'
 import BotTimePicker from './BotTimePicker.vue'
 import BotPortrait from './BotPortrait.vue'
@@ -139,7 +143,13 @@ const props = defineProps({
   isFederated: Boolean
 })
 const emit = defineEmits(['saved'])
+const router = useRouter()
 const avatarInput = ref(null)
+
+function openDirectChat() {
+  if (!props.botState?.globalBotUserId) return
+  router.push({ path: '/chat', query: { user: String(props.botState.globalBotUserId) } })
+}
 const name = ref(props.botState.botName)
 const saving = ref(false)
 let disposed = false
@@ -371,4 +381,19 @@ h4 small { margin-left:auto; font-variant-numeric:tabular-nums; }
   .bot-photo :deep(svg) { transition:transform .28s var(--motion-ease); }
   button.bot-photo:hover :deep(.bot-portrait) { transform:translateY(-3px) rotate(7deg); }
 }
+.bot-dm-link {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--portal-accent-soft);
+  color: var(--portal-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bot-dm-link:hover { filter: brightness(0.96); }
 </style>

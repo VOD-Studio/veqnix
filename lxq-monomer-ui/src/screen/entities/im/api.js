@@ -330,3 +330,4 @@ export const saveBotActivity = (groupId, settings) => authApi.put(`/api/im/group
 export const fetchBotPersonal = groupId => authApi.get(`/api/im/groups/${groupId}/bot/personal`)
 export const saveBotPreference = (groupId, preference) => authApi.put(`/api/im/groups/${groupId}/bot/personal`, { preference })
 export const queryBotPersonal = (groupId, payload) => authApi.post(`/api/im/groups/${groupId}/bot/personal/query`, payload)
+export const fetchGlobalBotInfo = () => authApi.get('/api/im/global-bot/info')

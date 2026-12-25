@@ -7,6 +7,7 @@ import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotAttachments;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotImage;
 import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.service.ImMediaQuote;
+import com.lxq.cloud.module.im.vo.ImMessageVO;
 import com.lxq.common.core.exception.ServiceException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -94,13 +95,55 @@ public class ImGroupBotAttachmentReader
             String url = json.readTree(source.getContent()).path("url").asText();
             if (url.startsWith(video ? "/file/statics/kizuna-video/" : "/file/statics/kizuna-audio/"))
                 return "confirmed".equals(source.getFederationStatus()) ? federatedMedia.read(url) : null;
-            Path path = publicFile(url);
-            if (path == null || Files.size(path) > (video ? 50L : 20L) * 1024 * 1024) return null;
-            String ext = url.substring(url.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
-            if (!(video ? List.of("mp4","mov","webm","mkv") : List.of("webm","mp3","wav","m4a","ogg","aac")).contains(ext)) return null;
-            return new Clip((video ? "video/" : "audio/") + ext, Files.readAllBytes(path), "media." + ext);
+            return readLocalClip(url, video);
         }
         catch (IOException | RuntimeException ex) { return null; }
+    }
+
+    public BotAttachments readDirect(Long viewer, ImMessageVO source)
+    {
+        if (source == null) return BotAttachments.NONE;
+        try
+        {
+            if (Objects.equals(source.getMsgType(), IMAGE_MESSAGE_TYPE)) return images(json.readTree(source.getContent()));
+            if (Objects.equals(source.getMsgType(), FILE_MESSAGE_TYPE))
+            {
+                String id = json.readTree(source.getContent()).path("attachmentId").asText("");
+                var file = storage.download(viewer, id);
+                if (!file.mediaType().startsWith("image/")) return new BotAttachments(List.of(), file, "");
+                if (file.size() > MAX_IMAGE_BYTES) return BotAttachments.unavailable("图片超过 10 MB，无法识别");
+                var image = new BotImage(file.mediaType(), file.content().getContentAsByteArray(), file.name());
+                return new BotAttachments(List.of(image), null, "");
+            }
+            return BotAttachments.NONE;
+        }
+        catch (IOException | RuntimeException ex)
+        {
+            log.debug("私聊机器人附件不可用 msgId={} cause={}", source.getMsgId(), ex.getClass().getSimpleName());
+            return BotAttachments.unavailable("附件已不可用或无法读取");
+        }
+    }
+
+    public Clip clipDirect(ImMessageVO source)
+    {
+        if (source == null) return null;
+        boolean video = Objects.equals(source.getMsgType(), VIDEO_MESSAGE_TYPE);
+        if (!video && !Objects.equals(source.getMsgType(), VOICE_MESSAGE_TYPE)) return null;
+        try
+        {
+            String url = json.readTree(source.getContent()).path("url").asText();
+            return readLocalClip(url, video);
+        }
+        catch (IOException | RuntimeException ex) { return null; }
+    }
+
+    private Clip readLocalClip(String url, boolean video) throws IOException
+    {
+        Path path = publicFile(url);
+        if (path == null || Files.size(path) > (video ? 50L : 20L) * 1024 * 1024) return null;
+        String ext = url.substring(url.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!(video ? List.of("mp4","mov","webm","mkv") : List.of("webm","mp3","wav","m4a","ogg","aac")).contains(ext)) return null;
+        return new Clip((video ? "video/" : "audio/") + ext, Files.readAllBytes(path), "media." + ext);
     }
 
     private Path publicFile(String url) throws IOException

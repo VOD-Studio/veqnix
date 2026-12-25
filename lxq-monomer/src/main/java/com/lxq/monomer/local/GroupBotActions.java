@@ -3,6 +3,7 @@ package com.lxq.monomer.local;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.game.dto.NmsCreateRoomRequest;
 import com.lxq.cloud.module.game.service.*;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotRequest;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.GroupScopeTools;
@@ -36,6 +37,9 @@ public class GroupBotActions
     private final NmsRealtimeService nms;
     private final WerewolfRealtimeService werewolf;
     private final GameRoomService gomoku;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotService globalBotService;
 
     public GroupBotActions(ImGroupService groups,
             ImUserMapper users,
@@ -87,8 +91,16 @@ public class GroupBotActions
 
         List<ToolCallback> callbacks()
         {
+            boolean adminOn = globalBotService == null || globalBotService.isGroupAdminEnabled();
+            boolean gameOn = globalBotService == null || globalBotService.isGroupGameEnabled();
             return Arrays.stream(ToolCallbacks.from(this))
-                    .filter(t -> role <= 2 || !"group_administration".equals(t.getToolDefinition().name())).toList();
+                    .filter(t -> {
+                        String name = t.getToolDefinition().name();
+                        if ("group_administration".equals(name)) return role <= 2 && adminOn;
+                        if ("invite_group_member".equals(name)) return adminOn;
+                        if ("create_game_room".equals(name)) return gameOn;
+                        return true;
+                    }).toList();
         }
 
         String result(String generated) { return outcome == null ? generated : outcome; }
@@ -252,6 +264,44 @@ public class GroupBotActions
                 }
             }
             return "已完成本次群管理操作。";
+        }
+    }
+
+    /** 供 1v1 全局机器人私聊直接代用户创建游戏房间（遵循后台 feature.group_bot.game.enabled 开关）。 */
+    String createGameRoomDirect(long userId, String game, int players)
+    {
+        if (globalBotService != null && !globalBotService.isGroupGameEnabled())
+        {
+            return "机器人代开游戏房间功能已在后台关闭。";
+        }
+        if (!Set.of("gomoku", "ddz", "nms", "mahjong", "werewolf").contains(game))
+        {
+            return "暂不支持此游戏，支持：gomoku(五子棋)、ddz(斗地主)、nms(牛马杀)、mahjong(红中麻将)、werewolf(狼人杀)。";
+        }
+        try
+        {
+            String room = switch (game)
+            {
+                case "gomoku" -> gomoku.createRoom(userId, "gomoku").getRoomNo();
+                case "ddz" -> ddz.createRoom(userId, players == 4 ? 4 : 3, null, null).getStates().get(userId).getRoomNo();
+                case "mahjong" -> mahjong.createRoom(userId, null).states.get(userId).getRoomNo();
+                case "werewolf" -> werewolf.createRoom(userId, null).states.get(userId).getRoomNo();
+                case "nms" -> {
+                    var dto = new NmsCreateRoomRequest();
+                    dto.setPlayerMode(players >= 4 && players <= 8 ? players : 4);
+                    yield nms.createRoom(userId, dto).states.get(userId).getRoomNo();
+                }
+                default -> throw new IllegalArgumentException();
+            };
+            return "已为你开好 " + game + " 房间，房间号：" + room + "，可以去游戏页输入房间号开玩啦。";
+        }
+        catch (ServiceException ex)
+        {
+            return "开房失败：" + ex.getMessage();
+        }
+        catch (Exception ex)
+        {
+            return "开房失败，请稍后重试。";
         }
     }
 }

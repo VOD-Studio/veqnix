@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.dto.ImFriendRemarkRequest;
 import com.lxq.cloud.module.im.dto.ImProfileUpdateRequest;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
@@ -11,6 +12,7 @@ import com.lxq.cloud.module.im.vo.ImUserVO;
 import com.lxq.common.core.event.UserProfileChangedEvent;
 import com.lxq.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,15 @@ public class ImUserService
     private final ImOnlineService onlineService;
     private final ApplicationEventPublisher eventPublisher;
 
+    @Autowired(required = false)
+    private ImGlobalBotService globalBotService;
+
+    private boolean isBotOnline(boolean botFlag, Long userId)
+    {
+        boolean isBot = botFlag || (globalBotService != null && globalBotService.isGlobalBotUserId(userId));
+        return isBot && (globalBotService == null || globalBotService.isGlobalBotEnabled());
+    }
+
     public ImPageResult<ImUserVO> pageUsers(Long currentUserId, String keyword, long pageNum, long pageSize)
     {
         long safePageNum = Math.max(1, pageNum);
@@ -42,7 +53,13 @@ public class ImUserService
         Set<Long> onlineIds = onlineService.onlineUserIds();
         Page<ImUserVO> page = userMapper.selectUserPage(
                 new Page<>(safePageNum, safePageSize), currentUserId, normalizedKeyword, onlineIds);
-        page.getRecords().forEach(user -> user.setOnline(onlineIds.contains(user.getUserId())));
+        page.getRecords().forEach(user -> {
+            if (globalBotService != null && globalBotService.isGlobalBotUserId(user.getUserId()))
+            {
+                user.setBot(true);
+            }
+            user.setOnline(isBotOnline(user.isBot(), user.getUserId()) || onlineIds.contains(user.getUserId()));
+        });
         return new ImPageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize(),
                 page.getCurrent() < page.getPages());
     }
@@ -58,7 +75,11 @@ public class ImUserService
         {
             throw new ServiceException("用户不存在或账号不可用");
         }
-        user.setOnline(onlineService.isOnline(userId));
+        if (globalBotService != null && globalBotService.isGlobalBotUserId(userId))
+        {
+            user.setBot(true);
+        }
+        user.setOnline(isBotOnline(user.isBot(), userId) || onlineService.isOnline(userId));
         return user;
     }
 
@@ -94,7 +115,11 @@ public class ImUserService
         {
             throw new ServiceException("用户不存在或账号不可用", 404);
         }
-        profile.setOnline(!shadow && onlineService.isOnline(userId));
+        if (!shadow && globalBotService != null && globalBotService.isGlobalBotUserId(userId))
+        {
+            profile.setBot(true);
+        }
+        profile.setOnline(!shadow && (isBotOnline(profile.isBot(), userId) || onlineService.isOnline(userId)));
         // 门户开放注册，任何登录用户都能翻全站用户列表：看他人资料卡时联系方式脱敏，
         // 否则注册一个号即可批量导出全站用户的邮箱与手机号。本人查看保持完整。
         if (!viewerUserId.equals(userId))

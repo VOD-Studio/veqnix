@@ -22,6 +22,62 @@ public interface ImGroupBotAiGateway
 
     String passive(String instruction, String context);
 
+    /** 1v1 全局机器人私聊回复（共享全站公共能力、联网/天气、媒体生成、开游戏房与风格镜像）。 */
+    default String generateDirectReply(DirectBotRequest request, DirectScopeTools tools)
+    {
+        return null;
+    }
+
+    /** 基于用户近期发言样本，使用大模型提炼性格特征、说话风格、标签与「以彼之道还施彼身」模仿指令。 */
+    default StyleAnalysis analyzeUserStyle(String userName,
+                                           String existingPersonality,
+                                           String existingStyle,
+                                           String existingTags,
+                                           List<String> samples)
+    {
+        return null;
+    }
+
+    record StyleAnalysis(
+            String personalitySummary,
+            String speakingStyle,
+            String styleTags,
+            String mirrorPrompt
+    )
+    {
+    }
+
+    record DirectBotRequest(
+            Long conversationId,
+            Long botUserId,
+            String botName,
+            Long triggerUserId,
+            String triggerUserName,
+            Long triggerMsgId,
+            Long quotedMsgId,
+            String userPrompt,
+            String quotedSummary,
+            List<ConversationTurn> conversationHistory,
+            String personaAndStylePrompt
+    )
+    {
+    }
+
+    interface DirectScopeTools
+    {
+        BotAttachments attachment(long messageId);
+
+        Clip clip(long messageId);
+
+        String messagesBefore(long before, int limit);
+
+        String searchMessages(String keyword, String category, int limit);
+
+        String getRecentMessages(int limit);
+
+        void sendDirectMedia(String content, int msgType, String clientMsgId);
+    }
+
     record BotImage(String mimeType, byte[] bytes, String sourceHint)
     {
     }
@@ -93,5 +149,11 @@ public interface ImGroupBotAiGateway
 
         /** 获取本群基础概览（群名、群公告、在群成员名单、置顶消息摘要） */
         String getGroupOverview();
+
+        /** 全局机器人核心人设与当前提问者的「以彼之道还施彼身」风格镜像提示（空串表示使用默认风格）。 */
+        default String personaAndStylePrompt()
+        {
+            return "";
+        }
     }
 }

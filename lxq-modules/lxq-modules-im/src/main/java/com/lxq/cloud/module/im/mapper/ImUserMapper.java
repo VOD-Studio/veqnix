@@ -22,6 +22,7 @@ public interface ImUserMapper
     @Select("""
             <script>
             SELECT u.user_id, u.user_name, u.nick_name,
+                   (u.user_type = '01') AS bot,
                    EXISTS (SELECT 1 FROM sys_user_social s WHERE s.user_id = u.user_id AND s.provider IN ('qq', 'qqandroid')) AS qq_bound,
                    COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) AS remark,
                    u.avatar
@@ -39,14 +40,16 @@ public interface ImUserMapper
                </if>
                <choose>
                  <when test="onlineIds != null and onlineIds.size() > 0">
-                   ORDER BY (u.user_id IN
+                   ORDER BY (u.user_type = '01') DESC,
+                   (u.user_id IN
                      <foreach collection="onlineIds" item="onlineId" open="(" separator="," close=")">#{onlineId}</foreach>
                    ) DESC,
                    COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) ASC,
                    u.user_id ASC
                  </when>
                  <otherwise>
-                   ORDER BY COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) ASC,
+                   ORDER BY (u.user_type = '01') DESC,
+                            COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) ASC,
                             u.user_id ASC
                  </otherwise>
                </choose>
@@ -59,6 +62,7 @@ public interface ImUserMapper
 
     @Select("""
             SELECT u.user_id, u.user_name, u.nick_name,
+                   (u.user_type = '01') AS bot,
                    EXISTS (SELECT 1 FROM sys_user_social s WHERE s.user_id = u.user_id AND s.provider IN ('qq', 'qqandroid')) AS qq_bound, u.avatar
               FROM `sys_user` u
              WHERE u.user_id = #{userId}
@@ -84,6 +88,7 @@ public interface ImUserMapper
 
     @Select("""
             SELECT u.user_id, u.user_name, u.nick_name,
+                   (u.user_type = '01') AS bot,
                    EXISTS (SELECT 1 FROM sys_user_social s WHERE s.user_id = u.user_id AND s.provider IN ('qq', 'qqandroid')) AS qq_bound,
                    COALESCE(NULLIF(r.remark, ''), NULLIF(u.nick_name, ''), u.user_name) AS remark,
                    (NULLIF(r.remark, '') IS NOT NULL) AS custom_remark,
