@@ -126,6 +126,7 @@ test('麻将按本人视角围坐，选牌、响应与房间聊天互不干扰',
   await page.getByRole('button', { name: '房间聊天' }).click()
   await input.waitFor()
   await page.setViewportSize({ width: 1200, height: 500 })
+  await page.waitForFunction(() => Math.round(document.querySelector('.mahjong-room__chat')?.getBoundingClientRect().height || 0) === 484, null, { timeout: 3000 })
   assert.deepEqual(await page.locator('.mahjong-room__chat').boundingBox(), { x: 832, y: 8, width: 360, height: 484 })
   await page.getByRole('button', { name: '关闭侧栏' }).click()
   const refresh = () => game.send(JSON.stringify({ type: 'mahjong.state', data: room }))
