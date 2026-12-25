@@ -61,7 +61,9 @@ class ImFederationMedia
     static final String VIDEO_PREFIX = "/file/statics/kizuna-video/";
     static final String AUDIO_PREFIX = "/file/statics/kizuna-audio/";
     private static final Pattern MEDIA_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}@[a-z0-9][a-z0-9.:-]{0,252}");
-    private static final Pattern SIGNATURE = Pattern.compile("exp=[0-9]{1,19}&sig=[A-Za-z0-9_-]{20,128}");
+    /** 签名后面可以带 sha256、kind、name 等参数，它们也在签名范围内，由边车校验。 */
+    private static final Pattern SIGNATURE = Pattern.compile(
+            "exp=[0-9]{1,19}&sig=[A-Za-z0-9_-]{20,128}(?:&[a-z0-9_]{1,32}=[A-Za-z0-9._~%+-]{0,1000}){0,8}");
     private static final Pattern STICKER = Pattern.compile("stickers/[A-Za-z0-9_-]+\\.png");
     private static final Pattern LINK_TOKEN = Pattern.compile("[A-Za-z0-9_-]{4,480}\\.[A-Za-z0-9_-]{43}");
 
@@ -347,15 +349,10 @@ class ImFederationMedia
 
     private URI proxyUri(String mediaId, String query)
     {
+        // 查询串须原样转交：URI 的多参数构造器会把 % 再编码一次，带中文文件名的签名就对不上了。
         URI origin = URI.create(controlOrigin);
-        try
-        {
-            return new URI(origin.getScheme(), null, origin.getHost(), origin.getPort(), PROXY_PREFIX + mediaId, query, null);
-        }
-        catch (java.net.URISyntaxException exception)
-        {
-            throw new IllegalArgumentException("联邦媒体地址无效", exception);
-        }
+        return URI.create(origin.getScheme() + "://" + origin.getRawAuthority() + PROXY_PREFIX + mediaId
+                + (query == null ? "" : "?" + query));
     }
 
     private static boolean validMediaId(String mediaId)

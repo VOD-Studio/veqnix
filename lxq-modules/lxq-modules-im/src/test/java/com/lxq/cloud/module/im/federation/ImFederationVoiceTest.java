@@ -84,6 +84,44 @@ class ImFederationVoiceTest
         assertNull(media.inspectAudio("/file/statics/big.wav"), "语音超过 10 MB 不出站");
     }
 
+    /** 地址由 Kizuna 0.1.4 的 SignURLWithOptions 生成，边车按收到的原文校验签名。 */
+    @Test
+    void forwardsTheSignedMetadataOfTheSidecarUnchanged() throws IOException
+    {
+        String voice = "exp=1797086400&sig=0838cf14b761969e13eaa6958432457ab128b4c730e01ff0e3bf1cefdffce5fd"
+                + "&sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08&kind=voice"
+                + "&name=%E3%80%8A%E9%9B%A8%E7%88%B1%E3%80%8B%EF%BC%88%E5%A4%A7%E8%82%A5%E9%B1%BC%E7%BF%BB%E5%94%B1%E7%89%88%EF%BC%89+%2B1.mp3";
+        String image = "exp=1797086400&sig=b8663112e05ee9969ae8639c9acf294d664ba4ff8255555a15212a35a9a375bb&kind=image";
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 0};
+        byte[] sample = wav(64);
+        String id = "media-1@violet.example";
+        String path = "/local/v1/media/" + id;
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(path, exchange -> {
+            String query = exchange.getRequestURI().getRawQuery();
+            byte[] body = voice.equals(query) ? sample : image.equals(query) ? png : new byte[0];
+            exchange.sendResponseHeaders(body.length > 0 ? 200 : 403, body.length > 0 ? body.length : -1);
+            if (body.length > 0) exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try
+        {
+            var media = new ImFederationMedia(files.toString(), "http://127.0.0.1:" + server.getAddress().getPort(), "test-key", event -> {});
+            var mapper = new ObjectMapper();
+            var song = media.importMedia(item(mapper, id, "audio/wav").put("url", "http://kizuna:8449" + path + "?" + voice), Duration.ofSeconds(3));
+            assertNotNull(song);
+            assertTrue(song.url().startsWith("/file/statics/kizuna/"), song.url());
+            var picture = media.importMedia(item(mapper, id, "image/png").put("url", "http://kizuna:8449" + path + "?" + image), Duration.ofSeconds(3));
+            assertNotNull(picture);
+            assertEquals("image/png", picture.mimeType());
+        }
+        finally
+        {
+            server.stop(0);
+        }
+    }
+
     @Test
     void importsVoiceFromTheSignedProxyOnlyWhenTheDeclaredTypeMatches() throws IOException
     {
