@@ -3,6 +3,7 @@
     ref="rootEl"
     class="message-row"
     :class="{ 'is-mine': mine, 'is-revoked': isRevoked, 'is-bot': isBotMessage }"
+    :aria-busy="message.draft ? true : undefined"
     :data-chat-row="rowKey || undefined"
     :data-animate-in="animateIn && !isPatRow && !isRevoked && !isGroupNotice ? '' : undefined"
     :data-msg-id="message.msgId || null"
@@ -498,6 +499,7 @@ import { useVoicePlaybackStore } from '@/screen/app/store/voicePlayback'
 import { MOMENT_AVATAR_NAME } from '@/screen/shared/motion/viewTransition/scopes'
 import { vShared } from '@/screen/shared/motion/viewTransition/sharedElement'
 import { copyText } from '@/utils/clipboard'
+import { isJustArrived, useStreamedText } from '@/screen/features/im/streamedText'
 import { authApi } from '@/screen/shared/api/request'
 
 const remarkStore = useRemarkStore()
@@ -983,13 +985,23 @@ const rawTextBody = computed(() => (Number(props.message.msgType) === 5
   : Number(props.message.msgType) === 1
     ? String(props.message.content || '')
     : ''))
-const catalogMusicShare = computed(() => Number(props.message.msgType) === 1 ? readCatalogMusicShare(rawTextBody.value) : null)
+// 机器人的回复逐字写出：草稿跟随更新，刚到达的整条回复从头写，历史消息直接显示。
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const { shown: shownTextBody, writing: isWriting } = useStreamedText({
+  text: () => rawTextBody.value,
+  live: () => Boolean(props.message.draft),
+  fromStart: isBotMessage.value && (Boolean(props.message.draft) || isJustArrived(props.message)),
+  reducedMotion: prefersReducedMotion
+})
+/** 没写完的正文里可能有半截网址，写完再解析卡片。 */
+const isUnfinished = computed(() => Boolean(props.message.draft) || isWriting.value)
+const catalogMusicShare = computed(() => Number(props.message.msgType) === 1 && !isUnfinished.value ? readCatalogMusicShare(rawTextBody.value) : null)
 
-const mentionSegments = computed(() => splitMentionText(rawTextBody.value))
+const mentionSegments = computed(() => splitMentionText(shownTextBody.value))
 
 /** 正文富文本切片：先拆 @提及，再将普通文字段中的 http(s) 链接转为可点击超链接。 */
 const richTextSegments = computed(() => {
-  const base = mentionSegments.value || [{ text: rawTextBody.value }]
+  const base = mentionSegments.value || [{ text: shownTextBody.value }]
   const result = []
   base.forEach((seg) => {
     if (seg.mention) {
@@ -1004,7 +1016,7 @@ const richTextSegments = computed(() => {
 const primaryLinkUrl = computed(() => {
   if (catalogMusicShare.value) return catalogMusicShare.value.url
   const type = Number(props.message.msgType)
-  if (type !== 1 && type !== 5) return ''
+  if ((type !== 1 && type !== 5) || isUnfinished.value) return ''
   const urls = extractUrls(rawTextBody.value)
   return urls.find((url) => resolveMusicShare(url)) || urls[0] || ''
 })

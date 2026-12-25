@@ -121,7 +121,7 @@
         </div>
 
         <div v-if="loading && !messages.length" class="chat-window__loading tech-loading">历史消息同步中…</div>
-        <div v-else-if="!messages.length" class="chat-window__empty">
+        <div v-else-if="!messageRows.length" class="chat-window__empty">
           <span><AppIcon name="message" :size="28" :stroke-width="1.6" /></span>
           <strong>还没有消息</strong>
         </div>
@@ -525,6 +525,8 @@ const props = defineProps({
   hasMore: { type: Boolean, default: false },
   /** 当前会话正在输入的成员 ID（store typing 帧置位、按人 4 秒自动过期）：单聊即对方，群聊按成员名录解析成称呼 */
   typingUserIds: { type: Array, default: () => [] },
+  /** 其他站点机器人正在生成的回复，形状与消息一致且带 draft 标记，不落库 */
+  drafts: { type: Array, default: () => [] },
   /** 群成员名录（群聊消息的发送者昵称/头像数据源；单聊忽略） */
   members: { type: Array, default: () => [] },
   pins: { type: Array, default: () => [] },
@@ -587,7 +589,12 @@ const imageInputEl = ref(null)
 const album = ref(null)
 
 // ---- 渲染行：相邻同批次图片折叠成一行叠图，其余消息各自一行 ----
-const messageRows = computed(() => buildMessageRows(props.messages))
+const messageRows = computed(() => {
+  const rows = buildMessageRows(props.messages)
+  if (!props.drafts.length || props.hasNewer) return rows
+  // 其他站点机器人正在生成的回复排在最后，正式消息到达后由同键的行接替。
+  return rows.concat(buildMessageRows(props.drafts).map((row) => ({ ...row, index: row.index + props.messages.length })))
+})
 const viewing = computed(() => props.viewing && props.windowMode !== 'hidden')
 const { followLatest, animateInIds, showScrollBottom, onScroll, onContentLoad, requestOlder, returnToLatest,
   cancelSmoothFollow, finishSmoothFollow, followOutgoing, preserveLayout, jumpToRow } = useChatScroll({

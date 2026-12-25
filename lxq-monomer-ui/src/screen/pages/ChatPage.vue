@@ -103,6 +103,7 @@
       :pins="currentGroupPins"
       :can-pin="canPinGroupMessage"
       :typing-user-ids="typingUserIds"
+      :drafts="im.currentDrafts"
       :window-mode="windowMode"
       :viewing="viewing"
       :deliver-text="sendText"
