@@ -507,6 +507,10 @@ html[data-veqnix-app] .feedback-stack .feedback-copy {
   contain-intrinsic-size: auto 88px;
 }
 
+.vx-contain-item {
+  contain: layout style;
+}
+
 /* 壳层轻量页面转场（仅 transform / opacity，<= 240ms，底栏保持静止） */
 .vx-route-forward-enter-active,
 .vx-route-forward-leave-active,

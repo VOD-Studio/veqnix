@@ -224,7 +224,7 @@ export function useMobileNotifications(auth, im) {
   }
   const chatList = () => {
     const { path, query } = router.currentRoute.value
-    return path === '/chat' && !query.conversationId && !query.groupId && !query.user && !query.userId && !im.currentConversation
+    return path === '/chat' && !query.conversationId && !query.groupId && !query.user && !query.userId && !query.panel && query.view !== 'search' && !im.currentConversation
   }
   async function offerNotifications() {
     if (disposed || offered || !state.guide || !owner || state.busy || state.blocked || !chatList() || document.hidden) return

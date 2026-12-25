@@ -1069,6 +1069,9 @@ async function openDeepLink(conversationId) {
       return
     }
     await im.selectConversation(conversationId)
+    if (inApp && queryId(route.query.messageId)) {
+      await jumpToMessage(route.query.messageId, { quiet: true })
+    }
   } catch {
     if (request !== linkRequest || (account != null && account !== accountId.value)) return
     deepLinkError.value = '未能载入会话。返回列表后可再次打开。'
@@ -1082,6 +1085,8 @@ function syncRouteConversation(retainSelection = false) {
     if (!sameConversation(im.currentConversationId, deepLinkConversation.value)) {
       closeCompactPanel()
       return openDeepLink(deepLinkConversation.value)
+    } else if (inApp && queryId(route.query.messageId)) {
+      return jumpToMessage(route.query.messageId, { quiet: true })
     }
   } else if (deepLinkUser.value) {
     closeCompactPanel()

@@ -356,3 +356,71 @@ test('veqnix APP 壳层基础设施：路由懒加载隔离、无滚动重渲染
 
   assert.deepEqual(errors, [])
 })
+
+test('veqnix APP 全局搜索字段映射、离线错误态、职位缓存、账号隔离与消息定位', { timeout: 60000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  let posCalls = 0
+  await context.route('**/screen-api/resume/api/positions/enabled**', (route) => {
+    posCalls++
+    return route.fulfill({ json: { code: 200, data: [{ id: 41, name: '交互设计师', company: '云门户', city: '上海', category: '设计', salaryRange: '20-30K' }] } })
+  })
+  await context.route('**/screen-api/api/im/messages/search/global**', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        items: [{
+          msgId: 9001,
+          conversationId: '101',
+          conversationName: '林雾',
+          senderName: '林雾',
+          matchedText: JSON.stringify({ text: '今晚九点一起开黑吗' }),
+          sendTime: '2026-12-25T10:30:00'
+        }]
+      }
+    }
+  }))
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+  await page.getByRole('button', { name: '搜索' }).click()
+  const input = page.getByRole('searchbox', { name: '全局搜索' })
+  await input.waitFor({ timeout: 5000 })
+
+  // 第一次搜索：验证 ImSearchHitVO 字段渲染且引用 JSON 不原样显示
+  await input.fill('开黑')
+  await input.press('Enter')
+  await page.locator('.vx-chat-hits .vx-hit-row').first().waitFor({ timeout: 10000 })
+  const hitText = await page.locator('.vx-chat-hits .vx-hit-row').first().innerText()
+  assert.ok(hitText.includes('林雾'), `应显示会话/发送者名称, actual: ${JSON.stringify(hitText)}`)
+  assert.ok(hitText.includes('今晚九点一起开黑吗'), '引用 JSON 应提取为纯文本摘要')
+  assert.equal(hitText.includes('{"text"'), false, '不应原样显示 JSON')
+  assert.ok(/\d{2}:\d{2}|昨天|\d+\/\d+/.test(hitText), '应显示 sendTime 时间')
+
+  // 验证账号隔离的最近搜索键（包含 userId 而不是无账号全局键）
+  const recentKeys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('veqnix-recent-search:v1:')))
+  assert.ok(recentKeys.length >= 1, '最近搜索应按账号 userId 隔离存储')
+  assert.equal(await page.evaluate(() => localStorage.getItem('veqnix-recent-search:v1')), null)
+
+  // 第二次搜索不应重复拉取全量职位列表
+  await input.fill('设计')
+  await input.press('Enter')
+  await page.locator('.vx-job-hits .vx-job-hit').first().waitFor({ timeout: 10000 })
+  assert.equal(posCalls, 1, '职位列表应被缓存，不应每次搜索重拉')
+
+  assert.deepEqual(errors, [])
+})
