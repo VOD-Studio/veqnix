@@ -101,6 +101,8 @@ android {
                 storePassword signing.storePassword
                 keyAlias signing.keyAlias
                 keyPassword signing.keyPassword
+                // 与 apksigner 默认一致：v2 + v3。AGP 默认不启用 v3，已发布版本均为 v2+v3。
+                enableV3Signing true
             }
         }
     }
