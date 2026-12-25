@@ -173,4 +173,24 @@ class GroupBotProvidersTest
         assertTrue(result.contains("https://example.com/b"));
         assertTrue(result.contains("摘要"));
     }
+
+    @Test
+    void featureToggleOffBlocksSearchWeatherAndMediaCapabilities()
+    {
+        env.setProperty("GROUP_BOT_SEARCH_KEY", "tavily-key");
+        env.setProperty("GROUP_BOT_MEDIA_BASE", "https://mock.invalid/v1");
+        env.setProperty("GROUP_BOT_MEDIA_KEY", "media-key");
+        env.setProperty("GROUP_BOT_IMAGE_MODEL", "img-1");
+        env.setProperty("GROUP_BOT_TRANSCRIBE_MODEL", "whisper-1");
+
+        com.lxq.common.core.config.SiteIntegrationConfigProvider toggles = key ->
+                key.startsWith("feature.") ? Optional.of("false") : Optional.empty();
+        ReflectionTestUtils.setField(providers, "integrationConfig", toggles);
+
+        assertTrue(providers.lookup("search", "最新新闻").contains("已 在后台关闭".replace(" ", "")));
+        assertTrue(providers.lookup("weather", "北京 北京").contains("已在后台关闭"));
+        assertFalse(providers.configured("image"));
+        assertTrue(providers.generate(request, scope, "image", "画一只猫").contains("已在后台关闭"));
+        assertThrows(IllegalStateException.class, () -> providers.transcribe(new Clip("audio/wav", new byte[]{1, 2}, "a.wav")));
+    }
 }

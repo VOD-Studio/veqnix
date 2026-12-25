@@ -1,5 +1,21 @@
 name: CI / CD
 
+# 统一全栈与 Android 流水线（支持按需触发、路径智能感知、单端/组合发布、App 热更新与新版发包、回滚与状态巡检）
+#
+# 一、Push 到 main 的提交指令（无指令时自动按改动路径仅运行受影响模块的检查，不部署）：
+#   - [deploy] / [deploy:web] / [deploy:fullstack] : 前后端全栈发布（后端 + 数据库迁移 + 前端 + GitHub Release）
+#   - [deploy:frontend]                            : 仅前端发布（原子切换静态资源，不重启后端）
+#   - [deploy:backend]                             : 仅后端发布（后端 JAR + 数据库迁移 + Kizuna，不重打前端）
+#   - [deploy:app-hotfix] / [deploy:app-ota]       : 仅 APP 热更新（不重发 APK 版本号，原子热更 App WebView 资源）
+#   - [deploy:app] / [deploy:app-release]          : 仅 APP 发新版（递增 versionCode，正式签名并发布 APK）
+#   - [deploy:all]                                 : 全量发布（后端 + 前端 + 数据库迁移 + APP 发新版 APK + GitHub Release）
+#   - [deploy:backend+app]                         : 后端 + APP 发新版
+#   - [deploy:frontend+app]                        : 前端 + APP 发新版
+#   - [build:app-signed]                           : 仅构建 APP 正式签名包制品（不发布线上）
+#
+# 二、Actions 手动触发（workflow_dispatch）：
+#   直接在界面下拉选择 scenario，并可选 dry_run（仅校验演练）、skip_tests（紧急跳过单测）等开关。
+
 on:
   push:
     branches:
@@ -9,8 +25,42 @@ on:
       - main
   workflow_dispatch:
     inputs:
-      deploy:
-        description: "构建通过后部署到生产环境（需先配置 Secrets 与 DEPLOY_ENABLED=true）"
+      scenario:
+        description: "触发场景（单端发布 / 全栈 / APP 发新版 / APP 热更新 / 运维）"
+        required: true
+        type: choice
+        default: auto
+        options:
+          - auto
+          - frontend-only
+          - backend-only
+          - backend-and-frontend
+          - app-hotfix
+          - app-release
+          - app-signed-only
+          - full-all
+          - backend-and-app
+          - frontend-and-app
+          - check-only
+          - rollback
+          - status
+      dry_run:
+        description: "演练模式：完成构建与前置校验，但不执行线上切换"
+        required: false
+        type: boolean
+        default: false
+      skip_tests:
+        description: "紧急跳过单元测试（仍强制编译、发布校验、脚本检查与 APK 签名复核）"
+        required: false
+        type: boolean
+        default: false
+      rollback_target:
+        description: "回滚目标提交号（仅 scenario=rollback 时可选，留空回滚至上一版本）"
+        required: false
+        type: string
+        default: ""
+      force_all_checks:
+        description: "强制运行全部模块构建检查（忽略改动路径过滤）"
         required: false
         type: boolean
         default: false
@@ -20,11 +70,277 @@ permissions:
 
 concurrency:
   group: ci-cd-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Plan & Change Detection
+    runs-on: ubuntu-latest
+    outputs:
+      scenario: ${{ steps.decide.outputs.scenario }}
+      run_backend: ${{ steps.decide.outputs.run_backend }}
+      run_frontend: ${{ steps.decide.outputs.run_frontend }}
+      run_scripts: ${{ steps.decide.outputs.run_scripts }}
+      run_android_build: ${{ steps.decide.outputs.run_android_build }}
+      run_android_signed: ${{ steps.decide.outputs.run_android_signed }}
+      deploy_web: ${{ steps.decide.outputs.deploy_web }}
+      web_mode: ${{ steps.decide.outputs.web_mode }}
+      deploy_app_release: ${{ steps.decide.outputs.deploy_app_release }}
+      create_release: ${{ steps.decide.outputs.create_release }}
+      ops_mode: ${{ steps.decide.outputs.ops_mode }}
+      dry_run: ${{ steps.decide.outputs.dry_run }}
+      skip_tests: ${{ steps.decide.outputs.skip_tests }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve scenario and target jobs
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          INPUT_SCENARIO: ${{ inputs.scenario }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SKIP_TESTS: ${{ inputs.skip_tests }}
+          INPUT_FORCE_ALL: ${{ inputs.force_all_checks }}
+        run: |
+          set -euo pipefail
+
+          scenario="auto"
+          dry_run="false"
+          skip_tests="false"
+          force_all="false"
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            scenario="${INPUT_SCENARIO:-auto}"
+            [[ "${INPUT_DRY_RUN:-false}" == "true" ]] && dry_run="true"
+            [[ "${INPUT_SKIP_TESTS:-false}" == "true" ]] && skip_tests="true"
+            [[ "${INPUT_FORCE_ALL:-false}" == "true" ]] && force_all="true"
+          elif [[ "$EVENT_NAME" == "push" && "$REF" == "refs/heads/main" ]]; then
+            msg="${COMMIT_MSG:-}"
+            if [[ "$msg" == *"[deploy:all]"* ]]; then
+              scenario="full-all"
+            elif [[ "$msg" == *"[deploy:backend+app]"* ]]; then
+              scenario="backend-and-app"
+            elif [[ "$msg" == *"[deploy:frontend+app]"* ]]; then
+              scenario="frontend-and-app"
+            elif [[ "$msg" == *"[deploy:app-hotfix]"* || "$msg" == *"[deploy:app-ota]"* ]]; then
+              scenario="app-hotfix"
+            elif [[ "$msg" == *"[deploy:app-release]"* || "$msg" == *"[deploy:app]"* ]]; then
+              scenario="app-release"
+            elif [[ "$msg" == *"[build:app-signed]"* ]]; then
+              scenario="app-signed-only"
+            elif [[ "$msg" == *"[deploy:frontend]"* ]]; then
+              scenario="frontend-only"
+            elif [[ "$msg" == *"[deploy:backend]"* ]]; then
+              scenario="backend-only"
+            elif [[ "$msg" == *"[deploy:fullstack]"* || "$msg" == *"[deploy:web]"* || "$msg" == *"[deploy]"* ]]; then
+              scenario="backend-and-frontend"
+            else
+              scenario="auto"
+            fi
+          fi
+
+          # PR 与非 main 分支禁止部署/正式签名/运维操作
+          is_main="false"
+          [[ "$EVENT_NAME" != "pull_request" && "$REF" == "refs/heads/main" ]] && is_main="true"
+
+          run_backend="false"
+          run_frontend="false"
+          run_scripts="false"
+          run_android_build="false"
+          run_android_signed="false"
+          deploy_web="false"
+          web_mode="none"
+          deploy_app_release="false"
+          create_release="false"
+          ops_mode="none"
+
+          detect_changes() {
+            local files=""
+            if [[ "$EVENT_NAME" == "pull_request" && -n "$BASE_REF" ]]; then
+              files=$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null || true)
+            elif [[ -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              files=$(git diff --name-only "${BEFORE_SHA}" "${HEAD_SHA}" 2>/dev/null || true)
+            else
+              files=$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null || true)
+            fi
+
+            if [[ -z "$files" || "$force_all" == "true" ]]; then
+              run_backend="true"
+              run_frontend="true"
+              run_scripts="true"
+              run_android_build="true"
+              return
+            fi
+
+            echo "本次变更文件列表："
+            printf '%s\n' "$files" | head -n 60
+
+            if printf '%s\n' "$files" | grep -Eq '^(pom\.xml|lxq-api/|lxq-auth/|lxq-common/|lxq-modules/|lxq-monomer/|release/changelog\.json)'; then
+              run_backend="true"
+            fi
+            if printf '%s\n' "$files" | grep -Eq '^(lxq-monomer-ui/|release/changelog\.json|scripts/check-release\.mjs)'; then
+              run_frontend="true"
+            fi
+            if printf '%s\n' "$files" | grep -Eq '^(deploy/|sql/|scripts/|release/changelog\.json|\.github/workflows/ci-cd\.yml)'; then
+              run_scripts="true"
+            fi
+            if printf '%s\n' "$files" | grep -Eq '^(lxq-android/|release/android\.json|scripts/build-android-release\.sh|scripts/android-release-record\.mjs|scripts/verify-android-download\.mjs|deploy/lxq-dt/publish-android\.sh|\.github/workflows/ci-cd\.yml)'; then
+              run_android_build="true"
+            fi
+          }
+
+          case "$scenario" in
+            auto)
+              detect_changes
+              ;;
+            check-only)
+              run_backend="true"
+              run_frontend="true"
+              run_scripts="true"
+              run_android_build="true"
+              ;;
+            frontend-only|app-hotfix)
+              run_frontend="true"
+              run_scripts="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="frontend-only"
+              fi
+              ;;
+            backend-only)
+              run_backend="true"
+              run_scripts="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="backend-only"
+              fi
+              ;;
+            backend-and-frontend)
+              run_backend="true"
+              run_frontend="true"
+              run_scripts="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="full"
+                create_release="true"
+              fi
+              ;;
+            app-signed-only)
+              run_android_build="true"
+              if [[ "$is_main" == "true" ]]; then
+                run_android_signed="true"
+              fi
+              ;;
+            app-release)
+              run_android_build="true"
+              if [[ "$is_main" == "true" ]]; then
+                run_android_signed="true"
+                deploy_app_release="true"
+              fi
+              ;;
+            full-all)
+              run_backend="true"
+              run_frontend="true"
+              run_scripts="true"
+              run_android_build="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="full"
+                run_android_signed="true"
+                deploy_app_release="true"
+                create_release="true"
+              fi
+              ;;
+            backend-and-app)
+              run_backend="true"
+              run_scripts="true"
+              run_android_build="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="backend-only"
+                run_android_signed="true"
+                deploy_app_release="true"
+              fi
+              ;;
+            frontend-and-app)
+              run_frontend="true"
+              run_scripts="true"
+              run_android_build="true"
+              if [[ "$is_main" == "true" ]]; then
+                deploy_web="true"
+                web_mode="frontend-only"
+                run_android_signed="true"
+                deploy_app_release="true"
+              fi
+              ;;
+            rollback|status)
+              if [[ "$is_main" != "true" ]]; then
+                echo "::error::${scenario} 仅允许在 main 分支手动执行"
+                exit 1
+              fi
+              ops_mode="$scenario"
+              ;;
+            *)
+              echo "::error::未知场景: ${scenario}"
+              exit 1
+              ;;
+          esac
+
+          if [[ "$force_all" == "true" && "$ops_mode" == "none" ]]; then
+            run_backend="true"
+            run_frontend="true"
+            run_scripts="true"
+            run_android_build="true"
+          fi
+
+          {
+            echo "scenario=${scenario}"
+            echo "run_backend=${run_backend}"
+            echo "run_frontend=${run_frontend}"
+            echo "run_scripts=${run_scripts}"
+            echo "run_android_build=${run_android_build}"
+            echo "run_android_signed=${run_android_signed}"
+            echo "deploy_web=${deploy_web}"
+            echo "web_mode=${web_mode}"
+            echo "deploy_app_release=${deploy_app_release}"
+            echo "create_release=${create_release}"
+            echo "ops_mode=${ops_mode}"
+            echo "dry_run=${dry_run}"
+            echo "skip_tests=${skip_tests}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### 统一 CI/CD 执行计划"
+            echo ""
+            echo "| 维度 | 值 |"
+            echo "| --- | --- |"
+            echo "| 触发方式 | \`${EVENT_NAME}\` (\`${REF}\`) |"
+            echo "| 执行场景 | \`${scenario}\` |"
+            echo "| 演练模式 (dry_run) | \`${dry_run}\` |"
+            echo "| 跳过单测 (skip_tests) | \`${skip_tests}\` |"
+            echo "| 后端构建 / 测试 | \`${run_backend}\` |"
+            echo "| 前端构建 / 检查 | \`${run_frontend}\` |"
+            echo "| 部署脚本 & SQL 校验 | \`${run_scripts}\` |"
+            echo "| Android 校验 / Debug 构建 | \`${run_android_build}\` |"
+            echo "| Android 正式签名 APK | \`${run_android_signed}\` |"
+            echo "| 站点部署模式 | \`${web_mode}\` (enabled=\`${deploy_web}\`) |"
+            echo "| Android 线上发版 | \`${deploy_app_release}\` |"
+            echo "| GitHub Release | \`${create_release}\` |"
+            echo "| 运维动作 | \`${ops_mode}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   backend:
     name: Backend Build & Test
+    needs: [plan]
+    if: needs.plan.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -63,10 +379,15 @@ jobs:
           fi
 
       - name: Run backend tests
+        if: needs.plan.outputs.skip_tests != 'true'
         run: mvn -B test -pl lxq-monomer -am
 
       - name: Prepare backend release artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true' &&
+          needs.plan.outputs.web_mode != 'frontend-only'
         run: |
           mkdir -p ci_out/backend
           cp lxq-monomer/target/monomer.jar ci_out/backend/monomer.jar
@@ -74,7 +395,11 @@ jobs:
           ls -lh ci_out/backend
 
       - name: Upload backend release artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true' &&
+          needs.plan.outputs.web_mode != 'frontend-only'
         uses: actions/upload-artifact@v6
         with:
           name: backend-release
@@ -84,6 +409,8 @@ jobs:
 
   frontend:
     name: Frontend Check & Build
+    needs: [plan]
+    if: needs.plan.outputs.run_frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -100,11 +427,15 @@ jobs:
         working-directory: lxq-monomer-ui
         run: npm ci
 
-      - name: Run release check and unit tests
+      - name: Run release check
+        working-directory: lxq-monomer-ui
+        run: npm run release:check
+
+      - name: Run unit tests
+        if: needs.plan.outputs.skip_tests != 'true'
         working-directory: lxq-monomer-ui
         run: |
-          npm run release:check
-          # 浏览器测试在本地执行，CI 仅运行发布校验与单元测试
+          # 浏览器测试在本地执行，CI 运行非 Playwright 单元测试
           grep -LE "startBrowserTestServer|playwright" tests/*.test.mjs | xargs node --test
 
       - name: Build production bundle
@@ -116,7 +447,11 @@ jobs:
           test -s dist/index.html
 
       - name: Prepare frontend release artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true' &&
+          needs.plan.outputs.web_mode != 'backend-only'
         run: |
           mkdir -p ci_out/frontend
           tar -czf ci_out/frontend/frontend.tar.gz -C lxq-monomer-ui dist
@@ -124,7 +459,11 @@ jobs:
           ls -lh ci_out/frontend
 
       - name: Upload frontend release artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true' &&
+          needs.plan.outputs.web_mode != 'backend-only'
         uses: actions/upload-artifact@v6
         with:
           name: frontend-release
@@ -134,6 +473,8 @@ jobs:
 
   scripts-and-sql:
     name: Deploy Scripts & SQL Check
+    needs: [plan]
+    if: needs.plan.outputs.run_scripts == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -153,7 +494,10 @@ jobs:
           bash deploy/lxq-dt/tests/publish-android.sh
 
       - name: Pack deployment bundle
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true'
         run: |
           set -euo pipefail
           mkdir -p ci_out/scripts
@@ -169,7 +513,10 @@ jobs:
           ls -lh ci_out/scripts
 
       - name: Upload deployment bundle
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: >-
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' &&
+          needs.plan.outputs.deploy_web == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: scripts-release
@@ -177,21 +524,180 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  deploy:
-    name: Deploy to Production
-    needs: [backend, frontend, scripts-and-sql]
+  android-build:
+    name: Android Test & Debug Build
+    needs: [plan]
+    if: needs.plan.outputs.run_android_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: lxq-android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Check release notes for the current version
+        run: |
+          code=$(sed -nE "s/^ *versionCode ([0-9]+)$/\1/p" app/build.gradle)
+          name=$(sed -nE "s/^ *versionName '([0-9.]+)'$/\1/p" app/build.gradle)
+          jq -e --arg code "$code" --arg name "$name" \
+            '.[$code].versionName == $name and (.[$code].changelog | length > 0)' ../release/android.json > /dev/null \
+            || { echo "::error::release/android.json 缺少 ${name}（${code}）的发布记录"; exit 1; }
+
+      - name: Run unit tests, lint, and debug build
+        env:
+          TEST_ORIGIN: ${{ vars.ANDROID_TEST_ORIGIN }}
+          SKIP_TESTS: ${{ needs.plan.outputs.skip_tests }}
+        run: |
+          if [[ "$SKIP_TESTS" == "true" ]]; then
+            ./gradlew --no-daemon assembleDebug "-PtestOrigin=${TEST_ORIGIN}"
+          else
+            ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug "-PtestOrigin=${TEST_ORIGIN}"
+          fi
+
+      # 非正式签名运行才用一次性密钥演练正式打包；正式签名紧随其后会走真实密钥构建。
+      - name: Verify release build with a throwaway key
+        if: needs.plan.outputs.run_android_signed != 'true'
+        run: |
+          set -euo pipefail
+          export KEYSTORE_FILE="$RUNNER_TEMP/throwaway.p12" KEY_ALIAS=ci
+          export KEYSTORE_PASSWORD="ci\\$(openssl rand -hex 16)"
+          export KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          keytool -genkeypair -storetype PKCS12 -keystore "$KEYSTORE_FILE" -storepass:env KEYSTORE_PASSWORD \
+            -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Yunmenhu CI"
+          CERT_SHA256=$(keytool -exportcert -keystore "$KEYSTORE_FILE" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" \
+            | sha256sum | cut -d' ' -f1)
+          export CERT_SHA256
+          ../scripts/build-android-release.sh "$RUNNER_TEMP/throwaway-release"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-debug
+          path: lxq-android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-reports
+          path: lxq-android/app/build/reports
+          retention-days: 7
+
+  android-signed:
+    name: Android Signed Release APK
+    needs: [plan, android-build]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.run_android_signed == 'true' &&
+      needs.android-build.result == 'success' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: android-release
+    defaults:
+      run:
+        working-directory: lxq-android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # 不读写构建缓存，保证正式签名包干净可复现。
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Check signing configuration
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          RELEASE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+          QQ_APP_ID: ${{ vars.ANDROID_QQ_APP_ID }}
+          QQ_SDK_URL: ${{ vars.ANDROID_QQ_SDK_URL }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD CERT_SHA256 RELEASE_ORIGIN QQ_APP_ID QQ_SDK_URL; do
+            [[ -n "${!name:-}" ]] || { echo "::error::android-release 环境缺少配置：${name}"; missing=1; }
+          done
+          exit "$missing"
+
+      - name: Download QQ SDK
+        env:
+          QQ_SDK_URL: ${{ vars.ANDROID_QQ_SDK_URL }}
+        run: |
+          set -euo pipefail
+          download="$RUNNER_TEMP/qq-sdk.download"
+          curl -fsSL --proto '=https' --retry 3 --max-time 120 -o "$download" "$QQ_SDK_URL"
+          lite_entry=$(unzip -Z1 "$download" 2>/dev/null | grep -E '[^/]*lite[^/]*\.jar$' | head -n 1 || true)
+          if [[ -n "$lite_entry" ]]; then
+            unzip -oq "$download" "$lite_entry" -d "$RUNNER_TEMP/qq-sdk"
+            jar="$RUNNER_TEMP/qq-sdk/$lite_entry"
+          else
+            jar=$download
+          fi
+          [[ -n "$jar" && -s "$jar" ]] || { echo "::error::QQ SDK 下载包内未找到 lite.jar"; exit 1; }
+          cp -- "$jar" "$RUNNER_TEMP/qq-sdk.jar"
+          sha256sum "$RUNNER_TEMP/qq-sdk.jar"
+
+      - name: Build and verify signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          RELEASE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+          QQ_APP_ID: ${{ vars.ANDROID_QQ_APP_ID }}
+        run: |
+          set -euo pipefail
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f -- "$KEYSTORE_FILE"' EXIT
+          (umask 077; base64 -d <<< "$KEYSTORE_BASE64" > "$KEYSTORE_FILE")
+          ../scripts/build-android-release.sh dist "-PreleaseOrigin=${RELEASE_ORIGIN%/}" \
+            "-Prelease.QQ_ANDROID_APP_ID=${QQ_APP_ID}" "-PqqSdkJar=$RUNNER_TEMP/qq-sdk.jar"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-release
+          path: lxq-android/dist
+          retention-days: 14
+          if-no-files-found: error
+
+  deploy-web:
+    name: Deploy Site / App Hotfix
+    needs: [plan, backend, frontend, scripts-and-sql]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     if: >-
+      !failure() && !cancelled() &&
       github.event_name != 'pull_request' &&
       github.ref == 'refs/heads/main' &&
       vars.DEPLOY_ENABLED == 'true' &&
-      (
-        (github.event_name == 'workflow_dispatch' && inputs.deploy == true) ||
-        (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy]'))
-      )
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.deploy_web == 'true' &&
+      needs.plan.outputs.dry_run != 'true' &&
+      (needs.plan.outputs.run_backend != 'true' || needs.backend.result == 'success') &&
+      (needs.plan.outputs.run_frontend != 'true' || needs.frontend.result == 'success') &&
+      (needs.plan.outputs.run_scripts != 'true' || needs.scripts-and-sql.result == 'success')
     steps:
       - name: Download release artifacts (SCP mode only)
         if: vars.DEPLOY_TRANSFER_MODE == 'scp'
@@ -199,7 +705,7 @@ jobs:
         with:
           path: release-artifacts
 
-      - name: Transfer artifacts and execute deploy.sh via SSH
+      - name: Transfer selected artifacts and execute deploy.sh via SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
@@ -211,6 +717,9 @@ jobs:
           DEPLOY_PROXY_URL: ${{ vars.DEPLOY_PROXY_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ github.sha }}
+          WEB_MODE: ${{ needs.plan.outputs.web_mode }}
+          SCENARIO: ${{ needs.plan.outputs.scenario }}
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
         run: |
           set -euo pipefail
           for req in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
@@ -226,6 +735,15 @@ jobs:
             echo "::error::DEPLOY_TRANSFER_MODE 仅支持 pull 或 scp（当前: ${transfer_mode}）"
             exit 1
           fi
+
+          need_backend="false"
+          need_frontend="false"
+          case "$WEB_MODE" in
+            full) need_backend="true"; need_frontend="true" ;;
+            frontend-only) need_frontend="true" ;;
+            backend-only) need_backend="true" ;;
+            *) echo "::error::不支持的 web_mode: ${WEB_MODE}"; exit 1 ;;
+          esac
 
           ssh_dir=$(mktemp -d)
           trap 'rm -rf -- "$ssh_dir"' EXIT
@@ -264,7 +782,7 @@ jobs:
             echo "::error::远程临时发布目录路径无效: $remote_dir"
             exit 1
           }
-          echo "远程临时发布目录: $remote_dir (transfer_mode=${transfer_mode})"
+          echo "远程临时发布目录: $remote_dir (transfer_mode=${transfer_mode}, web_mode=${WEB_MODE}, scenario=${SCENARIO})"
 
           cleanup_remote() {
             ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "rm -rf -- '$remote_dir'" || true
@@ -272,23 +790,33 @@ jobs:
           trap 'cleanup_remote; rm -rf -- "$ssh_dir"' EXIT
 
           if [[ "$transfer_mode" == "scp" ]]; then
-            scp "${scp_opts[@]}" \
-              release-artifacts/backend-release/monomer.jar \
-              release-artifacts/backend-release/monomer.jar.md5 \
-              release-artifacts/backend-release/monomer.jar.sha256 \
-              release-artifacts/frontend-release/frontend.tar.gz \
-              release-artifacts/frontend-release/frontend.tar.gz.sha256 \
-              release-artifacts/scripts-release/deployment.tar.gz \
-              release-artifacts/scripts-release/deployment.tar.gz.sha256 \
-              release-artifacts/scripts-release/version \
-              "${DEPLOY_USER}@${DEPLOY_HOST}:${remote_dir}/"
+            scp_files=(
+              release-artifacts/scripts-release/deployment.tar.gz
+              release-artifacts/scripts-release/deployment.tar.gz.sha256
+              release-artifacts/scripts-release/version
+            )
+            if [[ "$need_backend" == "true" ]]; then
+              scp_files+=(
+                release-artifacts/backend-release/monomer.jar
+                release-artifacts/backend-release/monomer.jar.md5
+                release-artifacts/backend-release/monomer.jar.sha256
+              )
+            fi
+            if [[ "$need_frontend" == "true" ]]; then
+              scp_files+=(
+                release-artifacts/frontend-release/frontend.tar.gz
+                release-artifacts/frontend-release/frontend.tar.gz.sha256
+              )
+            fi
+            scp "${scp_opts[@]}" "${scp_files[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}:${remote_dir}/"
 
             ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_SCP_EOF'
+              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "$WEB_MODE" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_SCP_EOF'
           set -euo pipefail
           work_dir=$1
           commit_sha=$2
-          expected_host=${3:-}
+          web_mode=$3
+          expected_host=${4:-}
 
           if [[ -n "$expected_host" && "$(hostname -s)" != "$expected_host" ]]; then
             echo "!! 主机名不匹配：当前 $(hostname -s)，期望 $expected_host" >&2
@@ -296,9 +824,9 @@ jobs:
           fi
 
           cd "$work_dir"
-          sha256sum --check --strict monomer.jar.sha256
-          sha256sum --check --strict frontend.tar.gz.sha256
           sha256sum --check --strict deployment.tar.gz.sha256
+          [[ "$web_mode" == "frontend-only" ]] || sha256sum --check --strict monomer.jar.sha256
+          [[ "$web_mode" == "backend-only" ]] || sha256sum --check --strict frontend.tar.gz.sha256
 
           expected_version=$(cat version)
           [[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "!! 版本号格式无效" >&2; exit 1; }
@@ -311,12 +839,30 @@ jobs:
             sudo_cmd=(sudo -n)
           fi
 
-          "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-            --backend-dir "$work_dir" \
-            --frontend-pkg "$work_dir/frontend.tar.gz" \
-            --sql-dir "$work_dir/scripts/sql/monomer" \
-            --version "$expected_version" \
-            --commit "$commit_sha"
+          case "$web_mode" in
+            frontend-only)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --frontend-only \
+                --frontend-pkg "$work_dir/frontend.tar.gz" \
+                --commit "$commit_sha"
+              ;;
+            backend-only)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --backend-only \
+                --backend-dir "$work_dir" \
+                --sql-dir "$work_dir/scripts/sql/monomer" \
+                --version "$expected_version" \
+                --commit "$commit_sha"
+              ;;
+            full)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --backend-dir "$work_dir" \
+                --frontend-pkg "$work_dir/frontend.tar.gz" \
+                --sql-dir "$work_dir/scripts/sql/monomer" \
+                --version "$expected_version" \
+                --commit "$commit_sha"
+              ;;
+          esac
           REMOTE_SCP_EOF
           else
             backend_id=""
@@ -328,36 +874,44 @@ jobs:
                 -H "Accept: application/vnd.github+json" \
                 -H "X-GitHub-Api-Version: 2022-11-28" \
                 "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100")
-              backend_id=$(printf '%s' "$artifacts_json" | jq -r '[.artifacts[] | select(.name=="backend-release" and .expired==false)] | sort_by(.id) | last | .id // empty')
-              frontend_id=$(printf '%s' "$artifacts_json" | jq -r '[.artifacts[] | select(.name=="frontend-release" and .expired==false)] | sort_by(.id) | last | .id // empty')
               scripts_id=$(printf '%s' "$artifacts_json" | jq -r '[.artifacts[] | select(.name=="scripts-release" and .expired==false)] | sort_by(.id) | last | .id // empty')
-              if [[ "$backend_id" =~ ^[0-9]+$ && "$frontend_id" =~ ^[0-9]+$ && "$scripts_id" =~ ^[0-9]+$ ]]; then
+              if [[ "$need_backend" == "true" ]]; then
+                backend_id=$(printf '%s' "$artifacts_json" | jq -r '[.artifacts[] | select(.name=="backend-release" and .expired==false)] | sort_by(.id) | last | .id // empty')
+              fi
+              if [[ "$need_frontend" == "true" ]]; then
+                frontend_id=$(printf '%s' "$artifacts_json" | jq -r '[.artifacts[] | select(.name=="frontend-release" and .expired==false)] | sort_by(.id) | last | .id // empty')
+              fi
+              ready="true"
+              [[ "$scripts_id" =~ ^[0-9]+$ ]] || ready="false"
+              [[ "$need_backend" != "true" || "$backend_id" =~ ^[0-9]+$ ]] || ready="false"
+              [[ "$need_frontend" != "true" || "$frontend_id" =~ ^[0-9]+$ ]] || ready="false"
+              if [[ "$ready" == "true" ]]; then
                 break
               fi
               echo "等待制品元数据就绪 (${attempt}/5)..."
               sleep 2
             done
-            if [[ ! "$backend_id" =~ ^[0-9]+$ || ! "$frontend_id" =~ ^[0-9]+$ || ! "$scripts_id" =~ ^[0-9]+$ ]]; then
-              echo "::error::无法解析本次运行的全部构建制品 ID"
-              exit 1
-            fi
-            echo "已解析制品 ID: backend=${backend_id}, frontend=${frontend_id}, scripts=${scripts_id}"
+            [[ "$scripts_id" =~ ^[0-9]+$ ]] || { echo "::error::缺少 scripts-release 制品 ID"; exit 1; }
+            [[ "$need_backend" != "true" || "$backend_id" =~ ^[0-9]+$ ]] || { echo "::error::缺少 backend-release 制品 ID"; exit 1; }
+            [[ "$need_frontend" != "true" || "$frontend_id" =~ ^[0-9]+$ ]] || { echo "::error::缺少 frontend-release 制品 ID"; exit 1; }
+            echo "已解析制品 ID: scripts=${scripts_id}, backend=${backend_id:-skip}, frontend=${frontend_id:-skip}"
 
             printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" \
               | ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
                   "umask 077 && cat > '${remote_dir}/.gh-auth.cfg'"
 
             ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "${DEPLOY_EXPECTED_HOSTNAME:-}" "$GITHUB_REPOSITORY" "$backend_id" "$frontend_id" "$scripts_id" "${DEPLOY_PROXY_URL:-}")" <<'REMOTE_PULL_EOF'
+              "bash -s -- $(printf '%q ' "$remote_dir" "$COMMIT_SHA" "$WEB_MODE" "${DEPLOY_EXPECTED_HOSTNAME:-}" "$GITHUB_REPOSITORY" "${backend_id:-}" "${frontend_id:-}" "$scripts_id" "${DEPLOY_PROXY_URL:-}")" <<'REMOTE_PULL_EOF'
           set -euo pipefail
           work_dir=$1
           commit_sha=$2
-          expected_host=${3:-}
-          repo=$4
-          backend_id=$5
-          frontend_id=$6
-          scripts_id=$7
-          proxy_url=${8:-}
+          web_mode=$3
+          expected_host=${4:-}
+          repo=$5
+          backend_id=${6:-}
+          frontend_id=${7:-}
+          scripts_id=$8
+          proxy_url=${9:-}
 
           trap 'rm -f -- "$work_dir/.gh-auth.cfg"' EXIT
 
@@ -421,18 +975,24 @@ jobs:
           }
 
           cd "$work_dir"
-          download_artifact backend-release "$backend_id" & pid_b=$!
-          download_artifact frontend-release "$frontend_id" & pid_f=$!
-          download_artifact scripts-release "$scripts_id" & pid_s=$!
+          pids=()
+          zips=()
+          download_artifact scripts-release "$scripts_id" & pids+=($!); zips+=(scripts-release.zip)
+          if [[ -n "$backend_id" ]]; then
+            download_artifact backend-release "$backend_id" & pids+=($!); zips+=(backend-release.zip)
+          fi
+          if [[ -n "$frontend_id" ]]; then
+            download_artifact frontend-release "$frontend_id" & pids+=($!); zips+=(frontend-release.zip)
+          fi
 
           dl_rc=0
-          wait "$pid_b" || dl_rc=1
-          wait "$pid_f" || dl_rc=1
-          wait "$pid_s" || dl_rc=1
+          for pid in "${pids[@]}"; do
+            wait "$pid" || dl_rc=1
+          done
           rm -f -- "$work_dir/.gh-auth.cfg"
           [[ $dl_rc -eq 0 ]] || exit 1
 
-          for z in backend-release.zip frontend-release.zip scripts-release.zip; do
+          for z in "${zips[@]}"; do
             if unzip -Z1 "$z" | grep -Eq '(^/|^\.\./|/\.\./|/\.\.$)'; then
               echo "!! 制品归档包含非法路径: $z" >&2
               exit 1
@@ -441,9 +1001,9 @@ jobs:
             rm -f -- "$z"
           done
 
-          sha256sum --check --strict monomer.jar.sha256
-          sha256sum --check --strict frontend.tar.gz.sha256
           sha256sum --check --strict deployment.tar.gz.sha256
+          [[ -z "$backend_id" ]] || sha256sum --check --strict monomer.jar.sha256
+          [[ -z "$frontend_id" ]] || sha256sum --check --strict frontend.tar.gz.sha256
 
           expected_version=$(cat version)
           [[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "!! 版本号格式无效" >&2; exit 1; }
@@ -456,18 +1016,332 @@ jobs:
             sudo_cmd=(sudo -n)
           fi
 
-          "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-            --backend-dir "$work_dir" \
-            --frontend-pkg "$work_dir/frontend.tar.gz" \
-            --sql-dir "$work_dir/scripts/sql/monomer" \
-            --version "$expected_version" \
-            --commit "$commit_sha"
+          case "$web_mode" in
+            frontend-only)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --frontend-only \
+                --frontend-pkg "$work_dir/frontend.tar.gz" \
+                --commit "$commit_sha"
+              ;;
+            backend-only)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --backend-only \
+                --backend-dir "$work_dir" \
+                --sql-dir "$work_dir/scripts/sql/monomer" \
+                --version "$expected_version" \
+                --commit "$commit_sha"
+              ;;
+            full)
+              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --backend-dir "$work_dir" \
+                --frontend-pkg "$work_dir/frontend.tar.gz" \
+                --sql-dir "$work_dir/scripts/sql/monomer" \
+                --version "$expected_version" \
+                --commit "$commit_sha"
+              ;;
+          esac
           REMOTE_PULL_EOF
+          fi
+
+          if [[ "$SCENARIO" == "app-hotfix" && -n "${VITE_SITE_ORIGIN:-}" ]]; then
+            curl -fsS --max-time 20 "${VITE_SITE_ORIGIN%/}/" >/dev/null
+            echo "### APP 热更新完成（不重发 APK 版本号）" >> "$GITHUB_STEP_SUMMARY"
+            echo "- 提交：\`${COMMIT_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- 说明：App WebView 前端资源已原子切换至线上，已安装客户端刷新/重进即生效，无需重装 APK。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### 站点部署完成（\`${WEB_MODE}\`）" >> "$GITHUB_STEP_SUMMARY"
+            echo "- 场景：\`${SCENARIO}\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- 提交：\`${COMMIT_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  android-publish:
+    name: Publish Android APK to Production
+    needs: [plan, deploy-web, android-signed]
+    if: >-
+      !failure() && !cancelled() &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.deploy_app_release == 'true' &&
+      needs.android-signed.result == 'success' &&
+      (needs.plan.outputs.deploy_web != 'true' || needs.plan.outputs.dry_run == 'true' || needs.deploy-web.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: android-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      - name: Download signed APK
+        uses: actions/download-artifact@v6
+        with:
+          name: android-release
+          path: release-artifacts
+
+      - name: Re-verify signed APK and build release record
+        env:
+          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+          SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          cd release-artifacts
+          sha256sum -c --strict SHA256SUMS
+          [[ $(ls yunmenhu-android-v*.apk | wc -l) -eq 1 ]] || { echo "::error::制品中应只有一个版本文件"; exit 1; }
+          apk=$(ls yunmenhu-android-v*.apk)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/aapt2" || ! -f "$tools/lib/apksigner.jar" ]]; then
+            tools=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | while IFS= read -r d; do
+              [[ -x "$d/aapt2" && -f "$d/lib/apksigner.jar" ]] && echo "$d"
+            done | tail -n 1 || true)
+          fi
+          if [[ -z "${tools:-}" || ! -x "$tools/aapt2" || ! -f "$tools/lib/apksigner.jar" ]]; then
+            yes | sdkmanager --install "build-tools;35.0.0" > /dev/null || sdkmanager --install "build-tools;35.0.0"
+            tools="$ANDROID_HOME/build-tools/35.0.0"
+          fi
+          publish="$RUNNER_TEMP/publish"
+          mkdir -p "$publish"
+          cp -- "$apk" "$publish/$apk"
+          node "$GITHUB_WORKSPACE/scripts/android-release-record.mjs" --apk "$publish/$apk" --site "$SITE_ORIGIN" \
+            --cert "$EXPECTED_CERT" --build-tools "$tools" --out "$publish/record.json"
+          (cd "$publish" && sha256sum "$apk" record.json > SHA256SUMS)
+          cp -- "$GITHUB_WORKSPACE/deploy/lxq-dt/publish-android.sh" "$publish/publish-android.sh"
+          cat "$publish/record.json"
+
+      - name: Upload and publish on the production host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_EXPECTED_HOSTNAME: ${{ secrets.DEPLOY_EXPECTED_HOSTNAME }}
+          DOWNLOADS_ROOT: /opt/lxq-dt/data/downloads
+          SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          for req in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!req:-}" ]]; then
+              echo "::error::缺少生产部署 Secret: $req"
+              exit 1
+            fi
+          done
+          port="${DEPLOY_PORT:-22}"
+          [[ "$port" =~ ^[0-9]{1,5}$ ]] || { echo "::error::DEPLOY_PORT 无效"; exit 1; }
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/id_deploy"
+          chmod 600 "$ssh_dir/id_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/known_hosts"
+
+          ssh_opts=(
+            -i "$ssh_dir/id_deploy"
+            -p "$port"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=30
+            -o ServerAliveCountMax=6
+          )
+          scp_opts=(
+            -i "$ssh_dir/id_deploy"
+            -P "$port"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+          )
+
+          remote_dir=$(ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'mktemp -d "${TMPDIR:-/tmp}/lxq-apk-stage.XXXXXXXX"')
+          [[ "$remote_dir" =~ ^/[A-Za-z0-9._/-]+$ ]] || {
+            echo "::error::远程暂存目录路径无效: $remote_dir"
+            exit 1
+          }
+          echo "远程暂存目录: $remote_dir (dry_run=${DRY_RUN})"
+
+          cleanup_remote() {
+            ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "rm -rf -- '$remote_dir'" || true
+          }
+          trap 'cleanup_remote; rm -rf -- "$ssh_dir"' EXIT
+
+          scp "${scp_opts[@]}" "$RUNNER_TEMP"/publish/* "${DEPLOY_USER}@${DEPLOY_HOST}:${remote_dir}/"
+
+          ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "bash -s -- $(printf '%q ' "$remote_dir" "$DOWNLOADS_ROOT" "${SITE_ORIGIN%/}" "$DRY_RUN" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_PUBLISH_EOF'
+          set -euo pipefail
+          work_dir=$1
+          root=$2
+          site=$3
+          dry_run=$4
+          expected_host=${5:-}
+
+          if [[ -n "$expected_host" && "$(hostname -s)" != "$expected_host" ]]; then
+            echo "!! 主机名不匹配：当前 $(hostname -s)，期望 $expected_host" >&2
+            exit 1
+          fi
+
+          cd "$work_dir"
+          sha256sum --check --strict --quiet SHA256SUMS
+
+          sudo_cmd=()
+          if [[ $EUID -ne 0 ]]; then
+            sudo_cmd=(sudo -n)
+          fi
+
+          extra_flags=()
+          [[ "$dry_run" == "true" ]] && extra_flags+=(--check)
+
+          "${sudo_cmd[@]}" bash "$work_dir/publish-android.sh" \
+            --staging "$work_dir" --root "$root" --site "$site" "${extra_flags[@]}"
+          REMOTE_PUBLISH_EOF
+
+      - name: Verify public download
+        if: needs.plan.outputs.dry_run != 'true'
+        env:
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          node scripts/verify-android-download.mjs "${VITE_SITE_ORIGIN%/}"
+
+      - name: Summary
+        if: always()
+        env:
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+        run: |
+          {
+            echo "### 云门户 Android 发布$( [[ "$DRY_RUN" == "true" ]] && echo "（演练预检）" || true )"
+            if [[ -f "$RUNNER_TEMP/publish/record.json" ]]; then
+              echo "- 版本：$(jq -r '.versionName + "（" + (.versionCode | tostring) + "）"' "$RUNNER_TEMP/publish/record.json")"
+              echo "- 大小：$(jq -r .size "$RUNNER_TEMP/publish/record.json") 字节"
+              echo "- SHA-256：\`$(jq -r .sha256 "$RUNNER_TEMP/publish/record.json")\`"
+              echo "- 证书：\`$(jq -r .certificateSha256 "$RUNNER_TEMP/publish/record.json")\`"
+              echo "- 清单：${VITE_SITE_ORIGIN%/}/downloads/latest.json"
+            else
+              echo "- 未生成发布记录（签名或复核失败）"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ops:
+    name: Production Ops (Status / Rollback)
+    needs: [plan]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      needs.plan.outputs.ops_mode != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Execute production status or rollback via SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_EXPECTED_HOSTNAME: ${{ secrets.DEPLOY_EXPECTED_HOSTNAME }}
+          OPS_MODE: ${{ needs.plan.outputs.ops_mode }}
+          ROLLBACK_TARGET: ${{ inputs.rollback_target }}
+          DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+          VITE_SITE_ORIGIN: ${{ vars.VITE_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for req in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            [[ -n "${!req:-}" ]] || { echo "::error::缺少生产部署 Secret: $req"; exit 1; }
+          done
+          port="${DEPLOY_PORT:-22}"
+          [[ "$port" =~ ^[0-9]{1,5}$ ]] || { echo "::error::DEPLOY_PORT 无效"; exit 1; }
+          if [[ -n "$ROLLBACK_TARGET" && ! "$ROLLBACK_TARGET" =~ ^[0-9a-f]{7,64}$ ]]; then
+            echo "::error::rollback_target 提交号格式无效: $ROLLBACK_TARGET"
+            exit 1
+          fi
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/id_deploy"
+          chmod 600 "$ssh_dir/id_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/known_hosts"
+
+          ssh_opts=(
+            -i "$ssh_dir/id_deploy"
+            -p "$port"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$ssh_dir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+          )
+
+          ssh "${ssh_opts[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "bash -s -- $(printf '%q ' "$OPS_MODE" "${ROLLBACK_TARGET:-}" "$DRY_RUN" "${DEPLOY_EXPECTED_HOSTNAME:-}")" <<'REMOTE_OPS_EOF'
+          set -euo pipefail
+          ops_mode=$1
+          target=${2:-}
+          dry_run=$3
+          expected_host=${4:-}
+
+          if [[ -n "$expected_host" && "$(hostname -s)" != "$expected_host" ]]; then
+            echo "!! 主机名不匹配：当前 $(hostname -s)，期望 $expected_host" >&2
+            exit 1
+          fi
+
+          sudo_cmd=()
+          [[ $EUID -eq 0 ]] || sudo_cmd=(sudo -n)
+
+          if [[ "$ops_mode" == "status" ]]; then
+            "${sudo_cmd[@]}" bash /opt/lxq-dt/bin/deploy.sh --status
+          elif [[ "$ops_mode" == "rollback" ]]; then
+            if [[ "$dry_run" == "true" ]]; then
+              echo "[dry_run] 将回滚至: ${target:-previous-release}"
+              "${sudo_cmd[@]}" bash /opt/lxq-dt/bin/deploy.sh --status
+            elif [[ -n "$target" ]]; then
+              "${sudo_cmd[@]}" bash /opt/lxq-dt/bin/deploy.sh --rollback "$target"
+            else
+              "${sudo_cmd[@]}" bash /opt/lxq-dt/bin/deploy.sh --rollback
+            fi
+          fi
+          REMOTE_OPS_EOF
+
+          if [[ "$OPS_MODE" == "status" && -n "${VITE_SITE_ORIGIN:-}" ]]; then
+            echo "=== 线上版本接口 ==="
+            curl -fsS --max-time 15 "${VITE_SITE_ORIGIN%/}/screen-api/system/release/version" || true
+            echo ""
+            echo "=== 线上 Android 清单 ==="
+            curl -fsS --max-time 15 "${VITE_SITE_ORIGIN%/}/downloads/latest.json" || true
+            echo ""
           fi
 
   release:
     name: Publish GitHub Release
-    needs: deploy
+    needs: [plan, deploy-web]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.plan.outputs.create_release == 'true' &&
+      needs.plan.outputs.dry_run != 'true' &&
+      needs.deploy-web.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

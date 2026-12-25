@@ -1,8 +1,11 @@
 package com.lxq.cloud.module.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.ai.entity.AiModelConfig;
 import com.lxq.cloud.module.ai.mapper.AiModelConfigMapper;
+import com.lxq.common.core.config.ExternalApiConfigProvider;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +15,14 @@ import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * 大模型运行时管理器：维护"当前生效模型"的 JVM 缓存，支撑数据库驱动的模型热切换。
@@ -28,10 +39,13 @@ import org.springframework.stereotype.Service;
  * @author lxq
  */
 @Service
-public class AiModelManager
+public class AiModelManager implements ExternalApiConfigProvider
 {
     private static final Logger log = LoggerFactory.getLogger(AiModelManager.class);
     private static final String FALLBACK_SOURCE = "NACOS兜底";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Set<String> EXTENSION_TYPES = Set.of(
+            "search", "weather", "image", "video", "voice", "transcribe", "video_vision");
 
     /** 阿里云百炼（DashScope）OpenAI 兼容端点前缀（spring-ai 会自动拼 /v1/chat/completions，勿带 /v1 结尾） */
     public static final String DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode";
@@ -98,6 +112,15 @@ public class AiModelManager
     /** 当前生效向量模型（无启用行时为 null——知识库退化为纯关键词检索） */
     private volatile EmbeddingSpec embeddingCurrent;
 
+    /** 系统内置编码 -> 快照（含启停态，用于区分显式停用与未落库） */
+    private volatile Map<String, ApiSpec> builtinSnapshots = Collections.emptyMap();
+
+    /** 扩展类型（image/video/voice/transcribe/video_vision 等）-> 当前启用快照 */
+    private volatile Map<String, ApiSpec> activeTypeSnapshots = Collections.emptyMap();
+
+    /** 数据库中存在配置行的扩展类型集合 */
+    private volatile Set<String> presentExtensionTypes = Collections.emptySet();
+
     public AiModelManager(AiModelConfigMapper mapper)
     {
         this.mapper = mapper;
@@ -154,6 +177,123 @@ public class AiModelManager
         }
         refreshVision();
         refreshEmbedding();
+        refreshExtensions();
+    }
+
+    /** 刷新系统内置外部 API 与多模态扩展模型缓存 */
+    private synchronized void refreshExtensions()
+    {
+        try
+        {
+            List<AiModelConfig> rows = mapper.selectList(new LambdaQueryWrapper<AiModelConfig>()
+                    .eq(AiModelConfig::getDelFlag, "0")
+                    .in(AiModelConfig::getModelType, EXTENSION_TYPES)
+                    .orderByDesc(AiModelConfig::getId));
+            if (rows == null)
+            {
+                return;
+            }
+            Map<String, ApiSpec> byBuiltin = new HashMap<>();
+            Map<String, ApiSpec> activeByType = new HashMap<>();
+            Set<String> present = new HashSet<>();
+            for (AiModelConfig row : rows)
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+                String type = row.getModelType() == null ? "" : row.getModelType().trim();
+                if (!type.isEmpty())
+                {
+                    present.add(type);
+                }
+                ApiSpec spec = toApiSpec(row);
+                if (spec.builtinCode() != null && !spec.builtinCode().isBlank())
+                {
+                    byBuiltin.putIfAbsent(spec.builtinCode(), spec);
+                }
+                if (spec.enabled() && !type.isEmpty())
+                {
+                    activeByType.putIfAbsent(type, spec);
+                }
+            }
+            builtinSnapshots = Collections.unmodifiableMap(byBuiltin);
+            activeTypeSnapshots = Collections.unmodifiableMap(activeByType);
+            presentExtensionTypes = Collections.unmodifiableSet(present);
+        }
+        catch (Exception e)
+        {
+            log.warn("[AiModel] 刷新扩展 API 配置失败（若尚未执行 V098 迁移属正常）: {}", e.getMessage());
+        }
+    }
+
+    @Override
+    public Optional<ApiSpec> byBuiltinCode(String builtinCode)
+    {
+        if (builtinCode == null || builtinCode.isBlank())
+        {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(builtinSnapshots.get(builtinCode.trim()));
+    }
+
+    @Override
+    public Optional<ApiSpec> activeByType(String modelType)
+    {
+        if (modelType == null || modelType.isBlank())
+        {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(activeTypeSnapshots.get(modelType.trim()));
+    }
+
+    @Override
+    public boolean hasAnyByType(String modelType)
+    {
+        return modelType != null && presentExtensionTypes.contains(modelType.trim());
+    }
+
+    public static Map<String, String> parseExtraConfig(String raw)
+    {
+        if (raw == null || raw.isBlank())
+        {
+            return Collections.emptyMap();
+        }
+        try
+        {
+            Map<String, Object> parsed = JSON.readValue(raw, new TypeReference<>() {});
+            if (parsed == null || parsed.isEmpty())
+            {
+                return Collections.emptyMap();
+            }
+            Map<String, String> out = new HashMap<>();
+            for (Map.Entry<String, Object> e : parsed.entrySet())
+            {
+                if (e.getKey() != null && e.getValue() != null)
+                {
+                    out.put(e.getKey(), String.valueOf(e.getValue()).trim());
+                }
+            }
+            return Collections.unmodifiableMap(out);
+        }
+        catch (Exception ignored)
+        {
+            return Collections.emptyMap();
+        }
+    }
+
+    private static ApiSpec toApiSpec(AiModelConfig row)
+    {
+        return new ApiSpec(
+                row.getBuiltinCode() == null ? "" : row.getBuiltinCode().trim(),
+                row.getModelType() == null ? "" : row.getModelType().trim(),
+                row.getModelName() == null ? "" : row.getModelName().trim(),
+                row.getProvider() == null ? "" : row.getProvider().trim(),
+                row.getBaseUrl() == null ? "" : row.getBaseUrl().trim(),
+                row.getApiKey() == null ? "" : row.getApiKey().trim(),
+                row.getModelCode() == null ? "" : row.getModelCode().trim(),
+                parseExtraConfig(row.getExtraConfig()),
+                "0".equals(row.getStatus()));
     }
 
     /**

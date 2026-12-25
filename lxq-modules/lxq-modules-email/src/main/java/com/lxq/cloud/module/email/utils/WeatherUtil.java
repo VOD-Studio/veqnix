@@ -5,6 +5,7 @@ import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.lxq.common.core.config.ExternalApiConfigProvider;
 import com.lxq.common.core.config.SiteIntegrationConfigProvider;
 import com.lxq.common.core.config.SiteIntegrationKeys;
 import jakarta.annotation.Resource;
@@ -28,6 +29,9 @@ public class WeatherUtil {
     @Autowired(required = false)
     private SiteIntegrationConfigProvider integrationConfig;
 
+    @Autowired(required = false)
+    private ExternalApiConfigProvider apiConfig;
+
     @Value("${weather.hf.host:}")
     private String host;
     @Value("${weather.hf.selectCityCodeUrl:/geo/v2/city/lookup}")
@@ -38,13 +42,60 @@ public class WeatherUtil {
     private String dailyForecastUrl;
 
     private String resolveHost() {
-        String effective = integrationConfig == null
-                ? host
-                : integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_HOST, host);
+        if (integrationConfig != null
+                && !integrationConfig.getBoolean(SiteIntegrationKeys.FEATURE_WEATHER_ENABLED, true)) {
+            throw new IllegalStateException("和风天气功能已在「系统管理 → 站点与集成配置」中关闭");
+        }
+        ExternalApiConfigProvider.ApiSpec modelSpec = apiConfig == null
+                ? null
+                : apiConfig.byBuiltinCode(ExternalApiConfigProvider.BUILTIN_QWEATHER).orElse(null);
+        if (modelSpec != null && !modelSpec.enabled()) {
+            throw new IllegalStateException("和风天气服务已在「门户管理 → 模型配置」中停用");
+        }
+        String effective = "";
+        if (modelSpec != null && StrUtil.isNotBlank(modelSpec.baseUrl())) {
+            effective = modelSpec.baseUrl();
+        } else if (integrationConfig != null) {
+            effective = integrationConfig.getOrDefault(SiteIntegrationKeys.WEATHER_HF_HOST, host);
+        } else {
+            effective = host;
+        }
         if (StrUtil.isBlank(effective)) {
-            throw new IllegalStateException("和风天气 API Host 未配置，请在「系统管理 → 站点与集成配置」或环境变量设置 WEATHER_HF_HOST");
+            throw new IllegalStateException("和风天气 API Host 未配置，请在「门户管理 → 模型配置」或环境变量设置 WEATHER_HF_HOST");
         }
         return effective.trim().replaceAll("/+$", "");
+    }
+
+    /** 使用显式凭据测试和风天气实况（供模型配置页未保存表单直接测试连接，不受功能开关阻断）。 */
+    public JSONObject testRealWeatherWithCredentials(String customHost, String privateKeyPem, String kid, String sub,
+                                                     String province, String city) throws Exception {
+        String cleanHost = customHost.trim().replaceAll("/+$", "");
+        String token = jwtUtil.buildJwt(privateKeyPem, kid, sub);
+        String lookupUrl = StrUtil.format("{}?location={}&adm={}", cleanHost + selectCityCodeUrl, city, province);
+        HttpResponse lookupResp = HttpRequest.get(lookupUrl)
+                .header("Authorization", "Bearer " + token)
+                .timeout(12000)
+                .execute();
+        if (!lookupResp.isOk()) {
+            throw new RuntimeException("城市查询失败，HTTP " + lookupResp.getStatus());
+        }
+        JSONObject lookupJson = JSONUtil.parseObj(lookupResp.body());
+        var locations = lookupJson.getJSONArray("location");
+        if (locations == null || locations.isEmpty()) {
+            throw new RuntimeException("未查询到城市 " + province + " " + city);
+        }
+        JSONObject loc = locations.getJSONObject(0);
+        String nowUrl = StrUtil.format("{}?location={}", cleanHost + realWeatherUrl, loc.getStr("id"));
+        HttpResponse nowResp = HttpRequest.get(nowUrl)
+                .header("Authorization", "Bearer " + token)
+                .timeout(12000)
+                .execute();
+        if (!nowResp.isOk()) {
+            throw new RuntimeException("实况天气查询失败，HTTP " + nowResp.getStatus());
+        }
+        JSONObject nowJson = JSONUtil.parseObj(nowResp.body());
+        nowJson.set("_locationName", loc.getStr("adm1", province) + " · " + loc.getStr("name", city));
+        return nowJson;
     }
 
     /**

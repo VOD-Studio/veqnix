@@ -45,7 +45,7 @@ export const createDdzRoomExt = (payload) => authApi.post('/api/game/ddz/rooms',
 export const joinDdzByNo = (roomNo) => authApi.post('/api/game/ddz/rooms/join-by-no', { roomNo })
 export const joinNmsByNo = (roomNo) => authApi.post('/api/game/nms/rooms/join-by-no', { roomNo })
 
-export const fetchGameLeaderboardPeriod = (game, { sortBy = 'winRate', limit = 10, period = 'week' } = {}) => {
+export const fetchGameLeaderboardPeriod = (game, { sortBy = 'winRate', limit = 10, period = 'all' } = {}) => {
   const path = game === 'gomoku' ? '/api/game/gomoku/stats/leaderboard' : `/api/game/${game}/stats/leaderboard`
   return authApi.get(path, { params: { sortBy, limit, period } })
 }

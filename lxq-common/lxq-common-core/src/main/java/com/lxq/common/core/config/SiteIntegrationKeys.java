@@ -13,6 +13,7 @@ public final class SiteIntegrationKeys
     public static final String GROUP_MAIL = "mail";
     public static final String GROUP_WEATHER = "weather";
     public static final String GROUP_GROUP_BOT = "group_bot";
+    public static final String GROUP_FEATURES = "features";
 
     // ---- 1. 站点信息与品牌（公开展示，非敏感） ----
     public static final String SITE_NAME = "site.name";
@@ -50,6 +51,15 @@ public final class SiteIntegrationKeys
     public static final String GROUP_BOT_TRANSCRIBE_MODEL = "group_bot.transcribe_model";
     public static final String GROUP_BOT_VISION_MODEL = "group_bot.vision_model";
 
+    // ---- 5. 扩展与 AI 能力功能开关（默认开启，API 密钥统一在「模型配置」中维护） ----
+    public static final String FEATURE_WEB_SEARCH_ENABLED = "feature.web_search.enabled";
+    public static final String FEATURE_WEATHER_ENABLED = "feature.weather.enabled";
+    public static final String FEATURE_IMAGE_GEN_ENABLED = "feature.image_gen.enabled";
+    public static final String FEATURE_VIDEO_GEN_ENABLED = "feature.video_gen.enabled";
+    public static final String FEATURE_VOICE_TTS_ENABLED = "feature.voice_tts.enabled";
+    public static final String FEATURE_VOICE_TRANSCRIBE_ENABLED = "feature.voice_transcribe.enabled";
+    public static final String FEATURE_VIDEO_VISION_ENABLED = "feature.video_vision.enabled";
+
     public record FieldSpec(String key, String group, boolean secret, String envProperty, String defaultValue)
     {
     }
@@ -86,7 +96,15 @@ public final class SiteIntegrationKeys
             new FieldSpec(GROUP_BOT_VOICE_MODEL, GROUP_GROUP_BOT, false, "GROUP_BOT_VOICE_MODEL", ""),
             new FieldSpec(GROUP_BOT_VOICE, GROUP_GROUP_BOT, false, "GROUP_BOT_VOICE", "alloy"),
             new FieldSpec(GROUP_BOT_TRANSCRIBE_MODEL, GROUP_GROUP_BOT, false, "GROUP_BOT_TRANSCRIBE_MODEL", ""),
-            new FieldSpec(GROUP_BOT_VISION_MODEL, GROUP_GROUP_BOT, false, "GROUP_BOT_VISION_MODEL", "")
+            new FieldSpec(GROUP_BOT_VISION_MODEL, GROUP_GROUP_BOT, false, "GROUP_BOT_VISION_MODEL", ""),
+            // features（功能开关，默认全部开启，保持存量站点零回归）
+            new FieldSpec(FEATURE_WEB_SEARCH_ENABLED, GROUP_FEATURES, false, "FEATURE_WEB_SEARCH_ENABLED", "true"),
+            new FieldSpec(FEATURE_WEATHER_ENABLED, GROUP_FEATURES, false, "FEATURE_WEATHER_ENABLED", "true"),
+            new FieldSpec(FEATURE_IMAGE_GEN_ENABLED, GROUP_FEATURES, false, "FEATURE_IMAGE_GEN_ENABLED", "true"),
+            new FieldSpec(FEATURE_VIDEO_GEN_ENABLED, GROUP_FEATURES, false, "FEATURE_VIDEO_GEN_ENABLED", "true"),
+            new FieldSpec(FEATURE_VOICE_TTS_ENABLED, GROUP_FEATURES, false, "FEATURE_VOICE_TTS_ENABLED", "true"),
+            new FieldSpec(FEATURE_VOICE_TRANSCRIBE_ENABLED, GROUP_FEATURES, false, "FEATURE_VOICE_TRANSCRIBE_ENABLED", "true"),
+            new FieldSpec(FEATURE_VIDEO_VISION_ENABLED, GROUP_FEATURES, false, "FEATURE_VIDEO_VISION_ENABLED", "true")
     );
 
     public static final Map<String, FieldSpec> FIELD_MAP;

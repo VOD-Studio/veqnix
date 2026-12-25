@@ -206,4 +206,25 @@ class SiteIntegrationConfigServiceTest
         assertEquals("站点签名", pub.get("signatureLabel"));
         assertFalse(pub.toString().contains("tvly-top-secret-key"));
     }
+
+    @Test
+    void featureToggleGroupPersistsBooleanSwitches()
+    {
+        assertTrue(service.getBoolean(SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED, true));
+        assertTrue(service.getBoolean(SiteIntegrationKeys.FEATURE_WEATHER_ENABLED, true));
+
+        service.saveGroup(
+                SiteIntegrationKeys.GROUP_FEATURES,
+                Map.of(
+                        SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED, "false",
+                        SiteIntegrationKeys.FEATURE_IMAGE_GEN_ENABLED, "false",
+                        SiteIntegrationKeys.FEATURE_WEATHER_ENABLED, "true"
+                ),
+                List.of(),
+                "admin");
+
+        assertFalse(service.getBoolean(SiteIntegrationKeys.FEATURE_WEB_SEARCH_ENABLED, true));
+        assertFalse(service.getBoolean(SiteIntegrationKeys.FEATURE_IMAGE_GEN_ENABLED, true));
+        assertTrue(service.getBoolean(SiteIntegrationKeys.FEATURE_WEATHER_ENABLED, false));
+    }
 }

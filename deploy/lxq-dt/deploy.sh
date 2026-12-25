@@ -22,6 +22,8 @@ usage() {
     cat <<'EOF'
 用法:
   deploy.sh --backend-dir <目录> --frontend-pkg <tar.gz> --version <版本> --commit <SHA> [--sql-dir <目录>] [--prepare-only]
+  deploy.sh --frontend-only --frontend-pkg <tar.gz> --commit <SHA>
+  deploy.sh --backend-only --backend-dir <目录> --version <版本> --commit <SHA> [--sql-dir <目录>]
   deploy.sh --activate <SHA>
   deploy.sh --rollback [<SHA>]
   deploy.sh --status
@@ -53,6 +55,8 @@ while (($#)); do
             esac
             shift 2 ;;
         --prepare-only) mode=prepare; shift ;;
+        --frontend-only) mode=frontend-only; shift ;;
+        --backend-only) mode=backend-only; shift ;;
         --rollback)
             mode=rollback; shift
             if (($#)) && [[ $1 != -* ]]; then target=$1; shift; fi ;;
@@ -108,7 +112,7 @@ check_frontend() {
 }
 
 prepare_release() {
-    local destination=$releases/$commit jar=$backend_dir/monomer.jar recorded actual
+    local destination=$releases/$commit jar=$backend_dir/monomer.jar recorded actual reuse_frontend=0 existing_current
     local -a build_options=()
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail '版本号格式无效'
     release_id "$commit" || fail '提交号格式无效'
@@ -117,12 +121,20 @@ prepare_release() {
     read -r recorded _ < "$backend_dir/monomer.jar.md5"
     actual=$(md5sum < "$jar")
     [[ ${actual%% *} == "$recorded" ]] || fail '后端制品校验失败'
-    check_frontend "$frontend_pkg" || fail '前端制品缺失、损坏或目录结构无效'
+    if [[ $mode == backend-only && -z $frontend_pkg ]]; then
+        existing_current=$(read_pointer current-release)
+        if [[ -n $existing_current && -s $releases/$existing_current/frontend.tar.gz ]]; then
+            frontend_pkg=$releases/$existing_current/frontend.tar.gz
+            reuse_frontend=1
+        fi
+    else
+        check_frontend "$frontend_pkg" || fail '前端制品缺失、损坏或目录结构无效'
+    fi
     bash "$SCRIPT_DIR/migrate-db.sh" --check --sql-dir "$sql_dir"
     if [[ -d $destination ]]; then
         [[ $(cat "$destination/version") == "$version" &&
             $(cat "$destination/jar-md5") == "$recorded" ]] &&
-            cmp -s -- "$frontend_pkg" "$destination/frontend.tar.gz" &&
+            { [[ -z $frontend_pkg ]] || { [[ -f $destination/frontend.tar.gz ]] && cmp -s -- "$frontend_pkg" "$destination/frontend.tar.gz"; }; } &&
             diff -qr -- "$sql_dir/baseline" "$destination/baseline" >/dev/null &&
             diff -qr -- "$sql_dir/migrations" "$destination/migrations" >/dev/null &&
             "${docker[@]}" image inspect "lxq-monomer:$commit" >/dev/null ||
@@ -132,7 +144,12 @@ prepare_release() {
     stage=$(mktemp -d "$releases/.prepare.XXXXXXXX")
     cp -- "$SCRIPT_DIR"/{compose.yml,nginx-default.conf,nginx-kizuna.locations,migrate-db.sh,publish-frontend.sh,kizuna.sh,kizuna-config.yml.template} "$stage/"
     cp -R -- "$sql_dir"/{baseline,migrations} "$stage/"
-    cp -- "$frontend_pkg" "$stage/frontend.tar.gz"
+    if [[ -n $frontend_pkg ]]; then
+        cp -- "$frontend_pkg" "$stage/frontend.tar.gz"
+    fi
+    if [[ $mode == backend-only ]]; then
+        printf '%s\n' "$reuse_frontend" > "$stage/skip-frontend-publish"
+    fi
     printf '%s\n' "$version" > "$stage/version"
     printf '%s\n' "$commit" > "$stage/commit"
     printf '%s\n' "$recorded" > "$stage/jar-md5"
@@ -149,6 +166,31 @@ prepare_release() {
     mv -T -- "$stage" "$destination"
     stage=
     log "预备成功 $version ($commit)"
+}
+
+deploy_frontend_only() {
+    local current temp
+    release_id "$commit" || fail '提交号格式无效'
+    check_frontend "$frontend_pkg" || fail '前端制品缺失、损坏或目录结构无效'
+    temp=$(mktemp -d "$LXQ_ROOT/.frontend.XXXXXXXX") || fail '无法创建前端暂存目录'
+    if ! tar --no-same-owner -xzf "$frontend_pkg" -C "$temp" ||
+       ! bash "$SCRIPT_DIR/publish-frontend.sh" "$temp/dist" "$LXQ_ROOT/nginx"; then
+        rm -rf -- "$temp"
+        fail '前端静态资源原子发布失败'
+    fi
+    rm -rf -- "$temp"
+    current=$(read_pointer current-release)
+    if [[ -n $current && -f $releases/$current/compose.yml && -f $releases/$current/kizuna-image ]]; then
+        compose "$releases/$current" exec -T web sh -ec 'wget -qO /dev/null http://127.0.0.1/' ||
+            fail '前端发布后站点首页验收失败'
+    fi
+    write_pointer current-frontend "$commit"
+    install -d -m 0750 -- "$LXQ_ROOT/bin"
+    if [[ ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
+        install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.deploy.sh.new"
+        mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
+    fi
+    log "仅前端 / App 热更新发布已通过验收 ($commit)"
 }
 
 verify_service() {
@@ -169,7 +211,9 @@ start_runtime() {
     local release=$1
     compose "$release" up -d --no-deps --wait --wait-timeout 210 app || return
     compose "$release" up -d --no-deps --wait --wait-timeout 90 kizuna || return
-    publish "$release" || return
+    if [[ ! -f $release/skip-frontend-publish && -s $release/frontend.tar.gz ]]; then
+        publish "$release" || return
+    fi
     compose "$release" up -d --no-deps --wait --wait-timeout 45 web || return
 }
 
@@ -251,8 +295,8 @@ activate() {
 case "$mode" in
     status)
         current=$(read_pointer current-release)
-        printf 'current=%s\nprevious=%s\npending=%s\n' "$current" \
-            "$(read_pointer previous-release)" "$(read_pointer pending-release)"
+        printf 'current=%s\nprevious=%s\npending=%s\nfrontend=%s\n' "$current" \
+            "$(read_pointer previous-release)" "$(read_pointer pending-release)" "$(read_pointer current-frontend)"
         "${docker[@]}" ps -a --filter "label=com.docker.compose.project=$project" \
             --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
         ;;
@@ -266,6 +310,15 @@ case "$mode" in
         activate "$target" rollback
         ;;
     activate) activate "$target" deploy ;;
+    frontend-only)
+        [[ -n $frontend_pkg && -n $commit ]] || fail '缺少前端构建制品或提交号'
+        deploy_frontend_only
+        ;;
+    backend-only)
+        [[ -n $backend_dir && -n $version && -n $commit ]] || fail '缺少后端构建制品、版本或提交号'
+        prepare_release
+        activate "$commit" deploy
+        ;;
     prepare|deploy)
         [[ -n $backend_dir && -n $frontend_pkg && -n $commit ]] || fail '缺少构建制品、版本或提交号'
         prepare_release

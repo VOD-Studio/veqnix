@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 构建并核验签名的 Android 正式包，供 .github/workflows/android.yml 使用，不负责发布。
+# 构建并核验签名的 Android 正式包，供 .github/workflows/ci-cd.yml 使用，不负责发布。
 # 用法：build-android-release.sh <输出目录> [Gradle 参数...]
 # 环境变量：KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD CERT_SHA256 ANDROID_HOME
 set -euo pipefail
