@@ -102,7 +102,7 @@ const selected = ref([])
 const liveProfile = useLiveImProfiles(() => props.visible
   ? [...users.value, ...selected.value].map(({ userId }) => userId)
   : [])
-const displayedUsers = computed(() => users.value.map(liveProfile))
+const displayedUsers = computed(() => users.value.filter((u) => !u.bot).map(liveProfile))
 const displayedSelection = computed(() => selected.value.map(liveProfile))
 watch(() => props.visible ? users.value : [], (results) => {
   if (results.length) imAppearance.loadPeers(results.map(({ userId }) => userId))

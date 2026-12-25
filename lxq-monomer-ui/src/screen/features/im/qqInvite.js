@@ -5,6 +5,7 @@ export function inviteUser(value) {
 
 export function canInvite(peer) {
   return peer?.qqBound === true && peer.online === false && peer.chatType !== 'group'
+    && !peer.bot && !peer.peerBot
     && !peer.federationId && !peer.federation && Boolean(peer.peerUserId || peer.userId)
 }
 

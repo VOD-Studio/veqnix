@@ -131,6 +131,7 @@
             <div class="vx-conv-top">
               <div class="vx-conv-name-wrap">
                 <span class="vx-row-title vx-conv-name">{{ c.title }}</span>
+                <span v-if="c.peerBot" class="vx-station-tag">AI</span>
                 <span v-if="c.stationTag" class="vx-station-tag">{{ c.stationTag }}</span>
                 <VxIcon v-if="c.pinned" name="pin" :size="14" class="vx-pin-ic" />
               </div>
@@ -262,6 +263,7 @@ const allConversations = computed(() => {
       isGroup,
       id,
       peerUserId: c.peerUserId,
+      peerBot: Boolean(c.peerBot),
       title,
       rawAvatar,
       avatarUrl: resolveAvatarUrl(rawAvatar),

@@ -90,12 +90,13 @@
             <span v-else class="contact-item__avatar is-profile" title="查看资料"
                   v-shared="{ name: MOMENT_AVATAR_NAME, id: item.peerUserId, instance: `chat-row:${item.conversationId}` }"
                   @click.stop="$emit('profile', item.peerUserId, $event)">
-              <AvatarPendant :name="conversationName(item)" :src="item.peerAvatar" :size="45" :grayscale="!item.online"
+              <BotPortrait v-if="item.peerBot && !item.peerAvatar" :name="conversationName(item)" :size="45" />
+              <AvatarPendant v-else :name="conversationName(item)" :src="item.peerAvatar" :size="45" :grayscale="!item.online"
                              :frame="imAppearance.appearanceFor(item.peerUserId)?.avatarFrameId" />
             </span>
             <span class="conversation-item__copy">
               <span class="conversation-item__top">
-                <strong>{{ conversationName(item) }}<em v-if="item.chatType === 'group' && !isFederatedDirectConversation(item)"
+                <strong>{{ conversationName(item) }}<span v-if="item.peerBot" class="conversation-item__bot-tag">AI</span><em v-if="item.chatType === 'group' && !isFederatedDirectConversation(item)"
                   class="conversation-item__member-count">({{ item.memberCount || 0 }})</em></strong>
                 <span class="conversation-item__meta">
                   <span v-if="item.pinnedAt" class="conversation-item__pin" role="img" aria-label="已置顶" title="已置顶">
@@ -166,14 +167,15 @@
             <span class="contact-item__avatar is-profile" title="查看资料"
                   v-shared="{ name: MOMENT_AVATAR_NAME, id: user.userId, instance: `chat-contact:${user.userId}` }"
                   @click.stop="$emit('profile', user.userId, $event)">
-              <AvatarPendant :name="contactName(user)" :src="user.avatar" :size="43" :grayscale="!user.online"
+              <BotPortrait v-if="user.bot && !user.avatar" :name="contactName(user)" :size="43" />
+              <AvatarPendant v-else :name="contactName(user)" :src="user.avatar" :size="43" :grayscale="!user.online"
                              :frame="imAppearance.appearanceFor(user.userId)?.avatarFrameId" />
             </span>
             <span class="contact-item__copy">
-              <strong>{{ contactName(user) }}</strong>
+              <strong>{{ contactName(user) }}<span v-if="user.bot" class="conversation-item__bot-tag">AI</span></strong>
               <span class="contact-item__meta">
                 <ImPresence :online="user.online" />
-                <small>@{{ user.userName }}</small>
+                <small>{{ user.bot ? '全局 AI 好友' : `@${user.userName}` }}</small>
               </span>
             </span>
             <AppIcon v-if="!canInvite(user)" name="message" :size="17" />
@@ -218,6 +220,7 @@ import { useMediaQuery, useEventBus } from '@vueuse/core'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
+import BotPortrait from '@/screen/features/im/BotPortrait.vue'
 import GroupAvatar from '@/screen/features/im/GroupAvatar.vue'
 import ImPresence from '@/screen/features/im/ImPresence.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -817,5 +820,18 @@ html[data-portal-theme='tech'] .chat-sidebar__tabs {
   .conversation-item small, .contact-item small { font-size: 14px; }
   .conversation-item time { font: 12px var(--portal-sans); }
   .conversation-item__bottom :deep(.im-presence) { position: absolute; clip-path: inset(50%); }
+}
+.conversation-item__bot-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--portal-accent) 13%, transparent);
+  color: var(--portal-accent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
 }
 </style>

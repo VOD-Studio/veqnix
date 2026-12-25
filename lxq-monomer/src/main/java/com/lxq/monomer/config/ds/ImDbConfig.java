@@ -20,7 +20,8 @@ import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
  */
 @Configuration
 @MapperScan(basePackages = { "com.lxq.cloud.module.im.mapper", "com.lxq.cloud.module.im.notify.mapper",
-        "com.lxq.cloud.module.im.group.mapper", "com.lxq.cloud.module.im.collab.mapper" },
+        "com.lxq.cloud.module.im.group.mapper", "com.lxq.cloud.module.im.collab.mapper",
+        "com.lxq.cloud.module.im.bot.mapper" },
         nameGenerator = org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator.class, sqlSessionTemplateRef = "imSqlSessionTemplate")
 public class ImDbConfig
 {

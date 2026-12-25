@@ -3,6 +3,8 @@ package com.lxq.cloud.module.im.group.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotMemoryService;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotCapability;
@@ -79,6 +81,12 @@ public class ImGroupBotResponder
     private ImGroupBotCapabilityRegistry capabilityRegistry;
 
     @Autowired(required = false)
+    private ImGlobalBotService globalBotService;
+
+    @Autowired(required = false)
+    private ImGlobalBotMemoryService memoryService;
+
+    @Autowired(required = false)
     @Qualifier("aiChatExecutor")
     private Executor aiChatExecutor;
 
@@ -92,11 +100,23 @@ public class ImGroupBotResponder
         ImGroupMessageVO msg = event.message();
         // 1. 严防循环触发，非普通成员消息/机器人自身消息/系统消息一律忽略
         if (msg.getMsgId() == null || msg.getGroupId() == null || msg.getSenderId() == null || msg.getSenderId() <= 0
-                || msg.isSenderBot() || ImGroupBotService.isBotUserId(msg.getSenderId()))
+                || msg.isSenderBot() || ImGroupBotService.isBotUserId(msg.getSenderId())
+                || (globalBotService != null && globalBotService.isGlobalBotUserId(msg.getSenderId())))
         {
             return;
         }
         boolean mentioned = mentionsBot(msg.getMentionList());
+        // 异步采集群成员发言风格样本（遵循后台 style_memory 开关，仅记录普通文字/引用正文）
+        if (memoryService != null && botService.isEnabledForGroup(msg.getGroupId()))
+        {
+            String sampleText = extractSampleText(msg);
+            if (!sampleText.isBlank())
+            {
+                Runnable learnTask = () -> memoryService.recordUserUtterance(msg.getSenderId(), sampleText);
+                if (aiChatExecutor != null) aiChatExecutor.execute(learnTask);
+                else CompletableFuture.runAsync(learnTask);
+            }
+        }
         if (activity != null)
         {
             Runnable observation = () -> activity.observe(msg, mentioned);
@@ -127,6 +147,30 @@ public class ImGroupBotResponder
             return false;
         }
         return mentions.stream().anyMatch(m -> m != null && ImGroupBotService.isBotUserId(m.getUserId()));
+    }
+
+    private String extractSampleText(ImGroupMessageVO msg)
+    {
+        if (msg == null || msg.getContent() == null) return "";
+        int type = msg.getMsgType() == null ? ImMessageContentValidator.TEXT_MESSAGE_TYPE : msg.getMsgType();
+        String raw = msg.getContent().trim();
+        if (type == ImMessageContentValidator.TEXT_MESSAGE_TYPE)
+        {
+            return stripBotMention(raw, botService.resolveBotName(msg.getGroupId()));
+        }
+        if (type == ImMessageContentValidator.QUOTED_MESSAGE_TYPE)
+        {
+            try
+            {
+                String text = objectMapper.readTree(raw).path("text").asText("");
+                return stripBotMention(text, botService.resolveBotName(msg.getGroupId()));
+            }
+            catch (Exception ignored)
+            {
+                return "";
+            }
+        }
+        return "";
     }
 
     /** 供单元测试直接调用的同步执行入口。 */
@@ -169,7 +213,8 @@ public class ImGroupBotResponder
                     triggerMsgId,
                     parsed.quoted() == null ? null : parsed.quoted().getMsgId(), shared
             );
-            List<ImGroupBotCapability> capabilities = capabilityRegistry == null
+            boolean collabEnabled = globalBotService == null || globalBotService.isGroupCollabEnabled();
+            List<ImGroupBotCapability> capabilities = (capabilityRegistry == null || !collabEnabled)
                     ? List.of() : capabilityRegistry.all().stream()
                     .filter(c -> allowed(c.name(), triggerMember.getRole(), shared))
                     .filter(c -> !ImFederationStore.isShadowId(triggerUserId) || "list_group_collab".equals(c.name())).toList();
@@ -580,6 +625,13 @@ public class ImGroupBotResponder
         @Override public String preferences()
         {
             return activity == null ? "" : activity.preference(groupId, triggerUserId);
+        }
+
+        @Override public String personaAndStylePrompt()
+        {
+            if (memoryService == null) return "";
+            String who = memberNames.getOrDefault(triggerUserId, "群成员");
+            return memoryService.buildPersonaAndStylePrompt(triggerUserId, who);
         }
 
         @Override public void checkCaller()

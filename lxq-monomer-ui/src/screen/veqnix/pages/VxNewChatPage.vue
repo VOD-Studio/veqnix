@@ -122,7 +122,7 @@ const contacts = computed(() => {
   const map = new Map()
   if (!keyword.value) {
     for (const c of (im.conversations || [])) {
-      if (c.chatType === 'group' || c.groupId || !c.peerUserId) continue
+      if (c.chatType === 'group' || c.groupId || !c.peerUserId || c.peerBot) continue
       const id = String(c.peerUserId)
       if (id === myId || map.has(id)) continue
       map.set(id, {
@@ -135,6 +135,7 @@ const contacts = computed(() => {
     }
   }
   for (const u of fetchedUsers.value) {
+    if (u.bot) continue
     const id = String(u.userId)
     if (id === myId || map.has(id)) continue
     map.set(id, {

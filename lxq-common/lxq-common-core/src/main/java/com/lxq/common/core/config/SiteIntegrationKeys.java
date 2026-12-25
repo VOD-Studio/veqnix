@@ -60,6 +60,20 @@ public final class SiteIntegrationKeys
     public static final String FEATURE_VOICE_TRANSCRIBE_ENABLED = "feature.voice_transcribe.enabled";
     public static final String FEATURE_VIDEO_VISION_ENABLED = "feature.video_vision.enabled";
 
+    // ---- 6. 全局机器人与群机器人全功能开关（默认开启，支持后台热生效） ----
+    public static final String FEATURE_GLOBAL_BOT_ENABLED = "feature.global_bot.enabled";
+    public static final String FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED = "feature.global_bot.private_chat.enabled";
+    public static final String FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED = "feature.global_bot.group_chat.enabled";
+    public static final String FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED = "feature.global_bot.auto_friend.enabled";
+    public static final String FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED = "feature.global_bot.style_memory.enabled";
+    public static final String FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED = "feature.global_bot.style_mirror.enabled";
+    public static final String FEATURE_GROUP_BOT_COLLAB_ENABLED = "feature.group_bot.collab.enabled";
+    public static final String FEATURE_GROUP_BOT_ADMIN_ENABLED = "feature.group_bot.admin.enabled";
+    public static final String FEATURE_GROUP_BOT_GAME_ENABLED = "feature.group_bot.game.enabled";
+    public static final String FEATURE_GROUP_BOT_ACTIVITY_ENABLED = "feature.group_bot.activity.enabled";
+    public static final String FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED = "feature.group_bot.personal_query.enabled";
+    public static final String FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED = "feature.group_bot.public_tools.enabled";
+
     public record FieldSpec(String key, String group, boolean secret, String envProperty, String defaultValue)
     {
     }
@@ -104,7 +118,20 @@ public final class SiteIntegrationKeys
             new FieldSpec(FEATURE_VIDEO_GEN_ENABLED, GROUP_FEATURES, false, "FEATURE_VIDEO_GEN_ENABLED", "true"),
             new FieldSpec(FEATURE_VOICE_TTS_ENABLED, GROUP_FEATURES, false, "FEATURE_VOICE_TTS_ENABLED", "true"),
             new FieldSpec(FEATURE_VOICE_TRANSCRIBE_ENABLED, GROUP_FEATURES, false, "FEATURE_VOICE_TRANSCRIBE_ENABLED", "true"),
-            new FieldSpec(FEATURE_VIDEO_VISION_ENABLED, GROUP_FEATURES, false, "FEATURE_VIDEO_VISION_ENABLED", "true")
+            new FieldSpec(FEATURE_VIDEO_VISION_ENABLED, GROUP_FEATURES, false, "FEATURE_VIDEO_VISION_ENABLED", "true"),
+            // 全局机器人与群机器人全功能开关
+            new FieldSpec(FEATURE_GLOBAL_BOT_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_ENABLED", "true"),
+            new FieldSpec(FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_PRIVATE_CHAT_ENABLED", "true"),
+            new FieldSpec(FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_GROUP_CHAT_ENABLED", "true"),
+            new FieldSpec(FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_AUTO_FRIEND_ENABLED", "true"),
+            new FieldSpec(FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_STYLE_MEMORY_ENABLED", "true"),
+            new FieldSpec(FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED, GROUP_FEATURES, false, "FEATURE_GLOBAL_BOT_STYLE_MIRROR_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_COLLAB_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_COLLAB_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_ADMIN_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_ADMIN_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_GAME_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_GAME_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_ACTIVITY_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_ACTIVITY_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_PERSONAL_QUERY_ENABLED", "true"),
+            new FieldSpec(FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED, GROUP_FEATURES, false, "FEATURE_GROUP_BOT_PUBLIC_TOOLS_ENABLED", "true")
     );
 
     public static final Map<String, FieldSpec> FIELD_MAP;

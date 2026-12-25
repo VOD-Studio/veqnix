@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.group.service;
 
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.event.ImGroupActionEvent;
 import com.lxq.cloud.module.im.group.mapper.ImGroupMessageMapper;
@@ -33,6 +34,9 @@ public class GroupBotActivity
     private final ObjectProvider<ImGroupBotAiGateway> ai;
     private final StringRedisTemplate redis;
     private final Executor executor;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotService globalBotService;
 
     public GroupBotActivity(@Qualifier("imDataSource") javax.sql.DataSource source, ImGroupBotService bots, ImGroupService groups,
             ImGroupMessageService messages, ImGroupMessageMapper mapper, ObjectProvider<ImGroupBotAiGateway> ai,
@@ -139,6 +143,7 @@ public class GroupBotActivity
     private boolean enabled(long group, Policy p)
     {
         if (p == null || !bots.isEnabledForGroup(group)) return false;
+        if (globalBotService != null && !globalBotService.isGroupActivityEnabled()) return false;
         var member = groups.requireActiveMember(group,p.editor());
         return !Boolean.TRUE.equals(member.getMuted()) && Boolean.TRUE.equals(bots.getBot(p.editor(),group).getCanEdit());
     }

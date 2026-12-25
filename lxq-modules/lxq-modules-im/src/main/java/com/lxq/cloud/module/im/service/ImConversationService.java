@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.entity.ImConversation;
 import com.lxq.cloud.module.im.event.ImConversationNotifyChangedEvent;
 import com.lxq.cloud.module.im.event.ImConversationPinChangedEvent;
@@ -17,6 +18,7 @@ import com.lxq.cloud.module.im.vo.ImNotificationPreview;
 import com.lxq.cloud.module.im.vo.ImVisibilityVO;
 import com.lxq.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +45,22 @@ public class ImConversationService
     private final ImGroupMessageMapper groupMessageMapper;
     private final ApplicationEventPublisher eventPublisher;
 
+    @Autowired(required = false)
+    private ImGlobalBotService globalBotService;
+
+    private boolean resolvePeerOnline(ImConversationVO view, Set<Long> onlineIds)
+    {
+        boolean isBot = view.isPeerBot()
+                || (globalBotService != null && globalBotService.isGlobalBotUserId(view.getPeerUserId()));
+        if (isBot)
+        {
+            view.setPeerBot(true);
+            return globalBotService == null || globalBotService.isGlobalBotEnabled();
+        }
+        return onlineIds != null ? onlineIds.contains(view.getPeerUserId())
+                : onlineService.isOnline(view.getPeerUserId());
+    }
+
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
     public ImConversationVO createOrGet(Long currentUserId, Long targetUserId)
     {
@@ -53,7 +71,7 @@ public class ImConversationService
         {
             throw new ServiceException("会话创建成功但读取失败");
         }
-        view.setOnline(onlineService.isOnline(view.getPeerUserId()));
+        view.setOnline(resolvePeerOnline(view, null));
         return view;
     }
 
@@ -90,7 +108,7 @@ public class ImConversationService
         {
             throw new ServiceException("会话不存在或无权访问");
         }
-        view.setOnline(onlineService.isOnline(view.getPeerUserId()));
+        view.setOnline(resolvePeerOnline(view, null));
         if (changed)
         {
             eventPublisher.publishEvent(new ImConversationPinChangedEvent(userId,
@@ -117,7 +135,7 @@ public class ImConversationService
         {
             throw new ServiceException("会话不存在或无权访问");
         }
-        view.setOnline(onlineService.isOnline(view.getPeerUserId()));
+        view.setOnline(resolvePeerOnline(view, null));
         if (changed)
         {
             eventPublisher.publishEvent(new ImConversationNotifyChangedEvent(userId,
@@ -150,9 +168,13 @@ public class ImConversationService
 
     public List<ImConversationVO> list(Long currentUserId)
     {
+        if (globalBotService != null)
+        {
+            globalBotService.ensureDefaultConversation(currentUserId);
+        }
         List<ImConversationVO> list = conversationMapper.selectConversationList(currentUserId);
         Set<Long> onlineIds = onlineService.onlineUserIds(list.stream().map(ImConversationVO::getPeerUserId).toList());
-        list.forEach(item -> item.setOnline(onlineIds.contains(item.getPeerUserId())));
+        list.forEach(item -> item.setOnline(resolvePeerOnline(item, onlineIds)));
         // 置顶优先；未置顶会话保持在线优先、按最近消息排列。
         list.sort(Comparator.comparing(ImConversationVO::getPinnedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(ImConversationVO::isOnline, Comparator.reverseOrder()));

@@ -398,6 +398,76 @@ public class GroupBotProviders
         catch (Exception ex) { return "媒体生成或发送失败，请检查服务配置和权限。"; }
     }
 
+    /** 1v1 全局机器人私聊媒体生成（复用同一套模型配置与后台功能开关，生成后直接发回私聊会话）。 */
+    String generateDirect(DirectScopeTools scope, long triggerMsgId, String kind, String text)
+    {
+        String featureKey = featureKeyOf(kind);
+        if (!featureKey.isEmpty() && !featureEnabled(featureKey)) return "该媒体生成功能已在后台关闭。";
+        MediaEndpoint endpoint = resolveMedia(kind);
+        if (endpoint == null) return "媒体服务未配置。";
+        String model = endpoint.modelCode();
+        String extension;
+        int type;
+        int duration = 0;
+        byte[] data;
+        try
+        {
+            if ("voice".equals(kind))
+            {
+                String voiceName = endpoint.voice();
+                data = sendMedia(endpoint, "/audio/speech", Map.of("model", model, "input", text,
+                        "voice", voiceName.isEmpty() ? "alloy" : voiceName, "response_format", "wav"), 12 * 1024 * 1024);
+                try (var audio = AudioSystem.getAudioInputStream(new ByteArrayInputStream(data)))
+                {
+                    duration = (int) Math.ceil(audio.getFrameLength() / audio.getFormat().getFrameRate());
+                    if (duration < 1 || duration > 120) return "语音时长超出可发送范围。";
+                }
+                type = 3;
+                extension = ".wav";
+            }
+            else if ("image".equals(kind))
+            {
+                var result = callMedia(endpoint, "/images/generations", Map.of("model", model, "prompt", text, "n", 1));
+                data = Base64.getDecoder().decode(result.at("/data/0/b64_json").asText());
+                if (data.length < 24 || data.length > 10485760 || data[0] != (byte) 137 || data[1] != 80
+                        || data[2] != 78 || data[3] != 71) return "图片服务未返回有效 PNG。";
+                type = 2;
+                extension = ".png";
+            }
+            else if ("video".equals(kind))
+            {
+                var job = callMedia(endpoint, "/videos", Map.of("model", model, "prompt", text));
+                String id = job.path("id").asText();
+                if (!id.matches("[a-zA-Z0-9_-]{1,128}")) return "视频任务创建失败。";
+                for (int i = 0; i < 36 && !job.path("status").asText().equals("completed"); i++)
+                {
+                    if (job.path("status").asText().equals("failed")) return "视频生成失败。";
+                    Thread.sleep(5000);
+                    job = callMedia(endpoint, "/videos/" + id, null);
+                }
+                if (!job.path("status").asText().equals("completed")) return "视频等待超时。";
+                data = sendMedia(endpoint, "/videos/" + id + "/content", null, 50 * 1024 * 1024);
+                if (data.length < 16 || !new String(data, 4, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("ftyp"))
+                    return "视频服务未返回 MP4。";
+                type = 6;
+                extension = ".mp4";
+            }
+            else return "未知媒体类型";
+            Path root = Path.of(env.getRequiredProperty("file.path")).toRealPath();
+            String name = UUID.randomUUID() + extension;
+            var dir = Files.createDirectories(root.resolve("group-bot")).toRealPath();
+            if (!dir.startsWith(root)) return "媒体目录不可用。";
+            Files.write(dir.resolve(name), data, StandardOpenOption.CREATE_NEW);
+            if (type == 2) events.publishEvent(new PublicImageStored(dir.resolve(name)));
+            String content = "{\"url\":\"/file/statics/group-bot/" + name + "\"" +
+                    (duration > 0 ? ",\"duration\":" + duration : "") + "}";
+            scope.sendDirectMedia(content, type, "gbot-dm-media-" + triggerMsgId + "-" + kind);
+            return "已发送 AI 生成的" + (type == 2 ? "图片" : type == 3 ? "语音" : "视频") + "。";
+        }
+        catch (InterruptedException ex) { Thread.currentThread().interrupt(); return "生成已中断。"; }
+        catch (Exception ex) { return "媒体生成或发送失败，请检查服务配置和权限。"; }
+    }
+
     private JsonNode callMedia(MediaEndpoint endpoint, String path, Object body) throws Exception
     {
         return json.readTree(sendMedia(endpoint, path, body, 16 * 1024 * 1024));

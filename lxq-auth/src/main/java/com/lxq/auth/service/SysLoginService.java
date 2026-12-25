@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import com.lxq.common.core.constant.CacheConstants;
 import com.lxq.common.core.constant.Constants;
+import com.lxq.common.core.constant.GlobalBotConstants;
 import com.lxq.common.core.constant.SecurityConstants;
 import com.lxq.common.core.constant.UserConstants;
 import com.lxq.common.core.domain.R;
@@ -104,6 +105,11 @@ public class SysLoginService
 
         LoginUser userInfo = userResult.getData();
         SysUser user = userInfo.getSysUser();
+        if (GlobalBotConstants.isBotUserName(user.getUserName()))
+        {
+            recordLogService.recordLogininfor(username, Constants.LOGIN_FAIL, "系统内置机器人账号不支持登录");
+            throw new ServiceException("系统内置机器人账号不支持登录");
+        }
         if (UserStatus.DELETED.getCode().equals(user.getDelFlag()))
         {
             recordLogService.recordLogininfor(username, Constants.LOGIN_FAIL, "对不起，您的账号已被删除");
@@ -142,6 +148,11 @@ public class SysLoginService
         }
         LoginUser userInfo = userResult.getData();
         SysUser user = userInfo.getSysUser();
+        if (GlobalBotConstants.isBotUserName(user.getUserName()))
+        {
+            recordLogService.recordLogininfor(email, Constants.LOGIN_FAIL, "系统内置机器人账号不支持登录");
+            throw new ServiceException("系统内置机器人账号不支持登录");
+        }
         if (UserStatus.DELETED.getCode().equals(user.getDelFlag()))
         {
             recordLogService.recordLogininfor(email, Constants.LOGIN_FAIL, "对不起，您的账号已被删除");

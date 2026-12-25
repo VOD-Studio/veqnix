@@ -15,11 +15,16 @@ public class ImGroupBotVO
 
     private Long botUserId;
 
+    /** 统一全局机器人的真实系统用户ID（可供前端跳转 1v1 私聊与资料卡）。 */
+    private Long globalBotUserId;
+
     private Boolean enabled;
 
     private String botName;
 
     private String botAvatar;
+
+    private String signature;
 
     private Boolean canEdit;
 

@@ -187,6 +187,21 @@ public class ImMessageService
                 rows -> rows.stream().map(ImMessageVO::from).toList());
     }
 
+    /** 读取单聊会话中对指定用户可见的单条未撤回消息（供全局机器人私聊读取引用/图片/文件）。 */
+    public ImMessageVO findVisibleMessage(Long userId, Long conversationId, Long messageId)
+    {
+        if (userId == null || conversationId == null || messageId == null || messageId <= 0)
+        {
+            return null;
+        }
+        conversationService.getOwned(conversationId, userId);
+        ImMessage row = messageMapper.selectOne(visibleMessages(userId, conversationId)
+                .eq("id", messageId)
+                .ne("msg_type", REVOKED_MESSAGE_TYPE)
+                .last("LIMIT 1"));
+        return row == null ? null : ImMessageVO.from(row);
+    }
+
     private QueryWrapper<ImMessage> visibleMessages(Long userId, Long conversationId)
     {
         return new QueryWrapper<ImMessage>()
