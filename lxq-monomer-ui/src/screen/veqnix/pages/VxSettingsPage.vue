@@ -1,36 +1,27 @@
 <template>
   <div class="vx-page vx-settings-page">
-    <VxTopBar mode="detail" title="系统设置" :edge-fade="edgeFade" />
+    <VxTopBar mode="detail" title="系统设置" back-label="返回我的" :edge-fade="edgeFade" />
 
-    <!-- 本地存储占用卡（AppSettings 1:1 复刻） -->
+    <!-- 本地存储占用卡（仅展示真实估算总量，不做虚假分类比例） -->
     <div class="vx-card-hero vx-storage-card">
       <div class="vx-st-top">
         <div>
           <div class="vx-st-val">
-            <strong>{{ totalMb }}</strong>
-            <span>MB</span>
+            <template v-if="totalMb !== null">
+              <strong>{{ totalMb }}</strong>
+              <span>MB</span>
+            </template>
+            <strong v-else class="vx-st-na">暂不支持估算</strong>
           </div>
-          <span class="vx-caption">存在这台手机上</span>
+          <span class="vx-caption">浏览器与本地缓存占用</span>
         </div>
         <button type="button" class="vx-btn-soft sm vx-tap" :disabled="cleaning" @click="clearLocalCache">
-          {{ cleaning ? '清理中…' : '清理' }}
+          {{ cleaning ? '清理中…' : '清理缓存' }}
         </button>
-      </div>
-
-      <div class="vx-st-bar" aria-hidden="true">
-        <span class="vx-stb is-media" :style="{ flex: Math.max(1, mediaMb) }"></span>
-        <span class="vx-stb is-audio" :style="{ flex: Math.max(1, audioMb) }"></span>
-        <span class="vx-stb is-files" :style="{ flex: Math.max(1, filesMb) }"></span>
-      </div>
-
-      <div class="vx-st-legend">
-        <span class="vx-caption"><i class="vx-dot is-media"></i> 照片和视频 {{ mediaMb }}</span>
-        <span class="vx-caption"><i class="vx-dot is-audio"></i> 歌 {{ audioMb }}</span>
-        <span class="vx-caption"><i class="vx-dot is-files"></i> 文件 {{ filesMb }}</span>
       </div>
     </div>
 
-    <!-- 分组 1：外观 / 通知 / 安全 -->
+    <!-- 分组 1：外观 / 通知（仅支持时显示）/ 安全 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'theme' } })">
         <VxGlassIcon name="moon" :size="38" />
@@ -41,7 +32,12 @@
         </span>
       </button>
 
-      <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'notice' } })">
+      <button
+        v-if="alerts.supported"
+        type="button"
+        class="vx-set-row vx-tap"
+        @click="router.push({ path: '/me', query: { tab: 'notice' } })"
+      >
         <VxGlassIcon name="bell" :size="38" />
         <span class="vx-row-title vx-sr-main">消息通知</span>
         <span class="vx-sr-right">
@@ -59,7 +55,7 @@
       </button>
     </div>
 
-    <!-- 分组 2：语音与跨站聊天开关 -->
+    <!-- 分组 2：语音听筒与麦克风应用权限 -->
     <div class="vx-card vx-set-group">
       <div class="vx-set-row">
         <VxGlassIcon name="voice" :size="38" />
@@ -67,20 +63,24 @@
           <strong class="vx-row-title">语音听筒播放</strong>
           <span class="vx-caption">切到听筒，人多时更安静</span>
         </div>
-        <VxSwitch :model-value="voice.earpiece" @update:model-value="toggleEarpiece" />
+        <VxSwitch label="语音听筒播放" :model-value="voice.earpiece" @update:model-value="toggleEarpiece" />
       </div>
 
-      <div class="vx-set-row">
-        <VxGlassIcon name="chat" :size="38" />
-        <div class="vx-sr-copy">
-          <strong class="vx-row-title">跨站聊天</strong>
-          <span class="vx-caption">别的站点的人也能找到你</span>
-        </div>
-        <VxSwitch :model-value="federationOpen" :disabled="fedBusy" @update:model-value="toggleFederation" />
+      <div class="vx-mic-wrap">
+        <VxLegacy>
+          <MicrophoneSettings />
+        </VxLegacy>
       </div>
     </div>
 
-    <!-- 分组 3：版本札记 / 检查更新 / 隐私与协议 -->
+    <!-- 分组 3：跨站通信与多项隐私开关（复用 FederationProfile） -->
+    <div v-if="auth.isLoggedIn" class="vx-fed-wrap">
+      <VxLegacy>
+        <FederationProfile settings />
+      </VxLegacy>
+    </div>
+
+    <!-- 分组 4：版本札记 / 检查更新 / 隐私与协议 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'updates' } })">
         <VxGlassIcon name="update" :size="38" />
@@ -95,7 +95,7 @@
         <VxGlassIcon name="gear" :size="38" />
         <span class="vx-row-title vx-sr-main">检查更新</span>
         <span class="vx-sr-right">
-          <span class="vx-caption">{{ checkingUpdate ? '检查中…' : '当前最新' }}</span>
+          <span v-if="appVersion" class="vx-caption">v{{ appVersion }}</span>
           <VxIcon name="chevron-right" :size="18" />
         </span>
       </button>
@@ -117,16 +117,18 @@
       </button>
     </div>
 
-    <!-- 退出登录 -->
+    <!-- 退出登录（带二次确认） -->
     <button
       v-if="auth.isLoggedIn"
       type="button"
       class="vx-logout-btn vx-tap"
       :disabled="loggingOut"
-      @click="doLogout"
+      @click="requestLogout"
     >
       {{ loggingOut ? '正在退出…' : '退出登录' }}
     </button>
+
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
   </div>
 </template>
 
@@ -136,10 +138,13 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useReleaseStore } from '@/screen/app/store/release'
 import { useVoicePlaybackStore } from '@/screen/app/store/voicePlayback'
-import { fetchImFederationMe, updateImFederationPreferences } from '@/screen/entities/im/api'
 import { logout } from '@/screen/entities/auth/api'
 import { mobileNotifications as alerts } from '@/screen/features/im/mobileNotifications'
+import FederationProfile from '@/screen/features/im/FederationProfile.vue'
+import MicrophoneSettings from '@/screen/features/im/MicrophoneSettings.vue'
 import { appVersion, checkUpdate } from '@/screen/shared/native'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { useVeqnixThemeStore } from '../store/veqnixTheme'
 import { VEQNIX_PRESETS } from '../design/theme'
 import feedback from '@/utils/feedback'
@@ -147,6 +152,7 @@ import VxTopBar from '../components/VxTopBar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxSwitch from '../components/VxSwitch.vue'
+import VxLegacy from '../components/VxLegacy.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -155,15 +161,10 @@ const auth = useAuthStore()
 const release = useReleaseStore()
 const voice = useVoicePlaybackStore()
 const vxTheme = useVeqnixThemeStore()
+const { confirmState, confirm, settle } = useConfirm()
 
-const totalMb = ref(12)
-const mediaMb = ref(8)
-const audioMb = ref(3)
-const filesMb = ref(1)
+const totalMb = ref(null)
 const cleaning = ref(false)
-const federationOpen = ref(true)
-const fedBusy = ref(false)
-const checkingUpdate = ref(false)
 const loggingOut = ref(false)
 
 const currentThemeName = computed(() => {
@@ -180,13 +181,12 @@ async function estimateStorage() {
   try {
     if (navigator.storage?.estimate) {
       const est = await navigator.storage.estimate()
-      const mb = Math.max(1, Math.round((est.usage || 0) / (1024 * 1024)))
-      totalMb.value = mb
-      mediaMb.value = Math.round(mb * 0.65)
-      audioMb.value = Math.round(mb * 0.25)
-      filesMb.value = Math.max(0, mb - mediaMb.value - audioMb.value)
+      const bytes = Number(est?.usage || 0)
+      totalMb.value = Math.max(0, Math.round((bytes / (1024 * 1024)) * 10) / 10)
+      return
     }
-  } catch { /* fallback defaults */ }
+  } catch { /* ignore */ }
+  totalMb.value = null
 }
 
 async function clearLocalCache() {
@@ -197,55 +197,47 @@ async function clearLocalCache() {
       const keys = await caches.keys()
       await Promise.all(keys.map((k) => caches.delete(k)))
     }
-    try { localStorage.removeItem('veqnix:recent-searches') } catch { /* ignore */ }
-    totalMb.value = 1
-    mediaMb.value = 1
-    audioMb.value = 0
-    filesMb.value = 0
+    try {
+      const uid = String(auth.userInfo?.userId || 'guest')
+      localStorage.removeItem(`veqnix-recent-search:v1:${uid}`)
+      localStorage.removeItem('veqnix:recent-searches')
+    } catch { /* ignore */ }
+    await estimateStorage()
     feedback.success('临时缓存已清理')
+  } catch {
+    feedback.error('清理缓存失败，请稍后重试')
   } finally {
     cleaning.value = false
   }
 }
 
 async function toggleEarpiece(next) {
-  await voice.setEarpiece(next)
-}
-
-async function toggleFederation(next) {
-  fedBusy.value = true
-  const prev = federationOpen.value
-  federationOpen.value = next
   try {
-    await updateImFederationPreferences({ discoverable: next, acceptDirectMessages: next })
+    await voice.setEarpiece(next)
   } catch (err) {
-    federationOpen.value = prev
-    feedback.error(err?.message || '跨站设置更新失败')
-  } finally {
-    fedBusy.value = false
+    feedback.error(err?.message || '切换语音播放通道失败')
   }
 }
 
-async function runCheckUpdate() {
-  if (checkingUpdate.value) return
-  checkingUpdate.value = true
-  try {
-    const res = await checkUpdate()
-    if (!res?.hasUpdate) feedback.info('当前已经是最新版本')
-  } catch {
-    feedback.info('当前已经是最新版本')
-  } finally {
-    checkingUpdate.value = false
-  }
+function runCheckUpdate() {
+  // 原生侧自行展示“正在检查/已是最新/发现新版本”弹窗，网页只调用不附加兜底 toast
+  checkUpdate()
 }
 
-async function doLogout() {
+async function requestLogout() {
   if (loggingOut.value) return
+  const confirmed = await confirm({
+    title: '退出登录',
+    message: '确定退出当前账号吗？',
+    danger: true,
+    confirmText: '退出'
+  })
+  if (!confirmed) return
   loggingOut.value = true
   try {
     await logout().catch(() => {})
     auth.logout?.()
-    router.replace('/login')
+    await router.replace({ name: 'UserLogin' })
   } finally {
     loggingOut.value = false
   }
@@ -254,11 +246,6 @@ async function doLogout() {
 onMounted(() => {
   estimateStorage()
   release.load().catch(() => {})
-  if (auth.isLoggedIn) {
-    fetchImFederationMe().then((info) => {
-      if (info && typeof info.discoverable === 'boolean') federationOpen.value = info.discoverable
-    }).catch(() => {})
-  }
 })
 </script>
 
@@ -283,11 +270,17 @@ onMounted(() => {
 }
 
 .vx-st-val strong {
-  font-size: 42px;
-  line-height: 46px;
+  font-size: 40px;
+  line-height: 44px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--ink);
+}
+
+.vx-st-val strong.vx-st-na {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
 }
 
 .vx-st-val span {
@@ -295,41 +288,6 @@ onMounted(() => {
   font-weight: 700;
   color: var(--ink);
 }
-
-.vx-st-bar {
-  display: flex;
-  gap: 4px;
-  height: 16px;
-  margin: 18px 0 12px;
-}
-
-.vx-stb {
-  border-radius: 8px;
-}
-
-.vx-stb.is-media { background: var(--brand); }
-.vx-stb.is-audio { background: color-mix(in srgb, var(--brand) 60%, var(--card)); }
-.vx-stb.is-files { background: var(--warm); }
-
-.vx-st-legend {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.vx-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 4px;
-}
-
-.vx-dot.is-media { background: var(--brand); }
-.vx-dot.is-audio { background: color-mix(in srgb, var(--brand) 60%, var(--card)); }
-.vx-dot.is-files { background: var(--warm); }
 
 .vx-set-group {
   padding: 6px 16px;
@@ -362,21 +320,37 @@ onMounted(() => {
 }
 
 .vx-sr-right {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
   color: var(--sub);
+  flex: none;
+}
+
+.vx-mic-wrap {
+  padding: 10px 0 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.vx-fed-wrap {
+  margin-bottom: 16px;
+}
+
+.vx-fed-wrap :deep(.federation-profile.is-settings) {
+  margin-top: 0;
+  border-radius: 24px;
+  border: 0;
+  box-shadow: var(--vx-sh-card);
 }
 
 .vx-logout-btn {
   width: 100%;
-  height: 52px;
-  border-radius: 26px;
-  background: var(--card);
+  min-height: 54px;
+  border-radius: 27px;
+  background: color-mix(in srgb, var(--err) 11%, var(--card));
   color: var(--err);
   font-size: 16px;
-  font-weight: 600;
-  box-shadow: var(--vx-shadow-card);
+  font-weight: 700;
   margin-top: 6px;
 }
 </style>

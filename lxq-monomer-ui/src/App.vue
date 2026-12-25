@@ -11,7 +11,7 @@
   <SiteMotionScene v-if="!inApp" />
   <FeedbackHost />
   <ImNotifyHost v-if="desktopAlerts" />
-  <ReleaseNotesHost v-if="!inApp || isLegacyAppRoute" />
+  <ReleaseNotesHost />
   <!-- 全站悬浮 2D 卡通 AI 助手：所有登录页面常驻靠边悬浮，可自由拖动，与智能问数共用持久化会话 -->
   <FloatingAiAssistant v-if="(!inApp || isLegacyAppRoute) && auth.token" :key="'ai-' + sessionRevision" />
 </template>

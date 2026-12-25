@@ -1,13 +1,13 @@
 <template>
-  <Transition name="vx-sheet-fade">
+  <Transition name="vx-sheet-fade" @before-leave="onBeforeLeave">
     <div v-if="open" class="vx-sheet-backdrop" @click.self="requestClose('backdrop')">
       <VxGlass
         ref="panelRef"
         class="vx-sheet-panel mv"
         kind="thick"
         :radius="36"
-        role="dialog"
-        aria-modal="true"
+        :role="open ? 'dialog' : undefined"
+        :aria-modal="open ? 'true' : undefined"
         :aria-label="title || '弹层'"
         tabindex="-1"
         @keydown.esc.stop.prevent="requestClose('escape')"
@@ -55,6 +55,14 @@ function requestClose(reason = 'back') {
     }
   }
   emit('close')
+}
+
+function onBeforeLeave(el) {
+  const panel = el?.querySelector?.('[role="dialog"]')
+  if (panel) {
+    panel.removeAttribute('role')
+    panel.setAttribute('aria-hidden', 'true')
+  }
 }
 
 useBackLayer(() => props.open, () => requestClose('back'))

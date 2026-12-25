@@ -5,6 +5,7 @@
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="输入房间号加入" @click="joinSheetOpen = true">
           <VxIcon name="hash" :size="20" />
         </VxGlass>
+        <VxNotifyBell />
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push(`/game/${lbGame}/history`)">
           <VxIcon name="history" :size="20" />
         </VxGlass>
@@ -220,6 +221,7 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSheet from '../components/VxSheet.vue'
 import VxLegacy from '../components/VxLegacy.vue'
+import VxNotifyBell from '../components/VxNotifyBell.vue'
 
 const GomokuDemo = defineAsyncComponent(() => import('@/screen/features/game/GomokuDemo.vue'))
 

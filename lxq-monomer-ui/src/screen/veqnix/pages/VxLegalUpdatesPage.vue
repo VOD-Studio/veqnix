@@ -1,6 +1,6 @@
 <template>
   <div class="vx-page vx-legal-page">
-    <VxTopBar mode="detail" :title="pageTitle" :edge-fade="edgeFade" />
+    <VxTopBar mode="detail" :title="pageTitle" back-label="返回我的" :edge-fade="edgeFade" />
 
     <!-- ==================== 版本札记 ==================== -->
     <template v-if="tab === 'updates'">
@@ -13,21 +13,34 @@
         <button type="button" class="vx-btn-soft sm vx-tap" @click="runCheck">检查更新</button>
       </div>
 
-      <div v-if="release.loading && !release.notes.length" class="vx-skel-col">
+      <div v-if="release.loading && !release.loaded" class="vx-skel-col" role="status" aria-label="正在加载更新日志">
         <div v-for="i in 3" :key="i" class="vx-skel" style="height: 112px; border-radius: 24px;"></div>
       </div>
+
+      <VxStateView
+        v-else-if="release.error && !release.loaded"
+        icon="update"
+        :icon-size="128"
+        title="更新日志暂时无法加载"
+        desc="请检查网络连接后重新尝试"
+        primary-label="重新加载"
+        @primary="release.load({ force: true })"
+      />
 
       <div v-else-if="release.notes.length" class="vx-notes-list">
         <article v-for="note in release.notes" :key="note.version" class="vx-card vx-note-card">
           <div class="vx-note-head">
-            <strong class="vx-row-title">v{{ note.version }}</strong>
-            <span class="vx-caption">{{ note.releaseDate || note.publishedAt || '' }}</span>
+            <div class="vx-note-ver">
+              <strong class="vx-row-title">v{{ note.version }}</strong>
+              <span v-if="note.version === release.currentVersion" class="vx-note-badge is-cur">当前</span>
+              <span v-if="!note.read" class="vx-note-badge is-new">新</span>
+            </div>
+            <time v-if="note.releasedAt" :datetime="note.releasedAt" class="vx-caption">{{ note.releasedAt }}</time>
           </div>
-          <h3 v-if="note.title" class="vx-callout" style="color: var(--ink); font-weight: 600; margin: 6px 0 8px;">{{ note.title }}</h3>
-          <ul v-if="Array.isArray(note.items) && note.items.length" class="vx-note-items">
-            <li v-for="(line, i) in note.items" :key="i" class="vx-callout">{{ typeof line === 'string' ? line : (line.text || line.title) }}</li>
-          </ul>
-          <p v-else-if="note.content || note.summary" class="vx-callout vx-note-text">{{ note.content || note.summary }}</p>
+          <h3 v-if="note.title" class="vx-callout vx-note-title">{{ note.title }}</h3>
+          <VxLegacy>
+            <ReleaseNoteBody :note="note" compact />
+          </VxLegacy>
         </article>
       </div>
 
@@ -65,12 +78,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useReleaseStore } from '@/screen/app/store/release'
+import ReleaseNoteBody from '@/screen/features/release/ReleaseNoteBody.vue'
 import { appVersion, checkUpdate } from '@/screen/shared/native'
 import { fetchPolicyHtml } from '../api'
-import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
+import VxLegacy from '../components/VxLegacy.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -122,13 +136,9 @@ async function loadPolicy() {
   }
 }
 
-async function runCheck() {
-  try {
-    const res = await checkUpdate()
-    if (!res?.hasUpdate) feedback.info('当前已经是最新版本')
-  } catch {
-    feedback.info('当前已经是最新版本')
-  }
+function runCheck() {
+  // 检查更新由原生容器直接处理结果弹窗，不再误弹“已是最新”
+  checkUpdate()
 }
 
 async function init() {
@@ -184,31 +194,45 @@ watch(tab, init)
   gap: 10px;
 }
 
-.vx-note-items {
-  margin: 0;
-  padding-left: 18px;
+.vx-note-ver {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 6px;
-  color: var(--ink);
 }
 
-.vx-note-text {
-  margin: 8px 0 0;
+.vx-note-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.vx-note-badge.is-cur {
+  background: var(--own);
+  color: var(--on);
+}
+
+.vx-note-badge.is-new {
+  background: var(--solid);
+  color: var(--solidT);
+}
+
+.vx-note-title {
   color: var(--ink);
-  white-space: pre-wrap;
+  font-weight: 600;
+  margin: 6px 0 10px;
 }
 
 .vx-policy-card {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .vx-policy-h {
-  margin: 10px 0 2px;
-  font-size: 18px;
+  margin: 8px 0 2px;
+  font-size: 17px;
   line-height: 24px;
   font-weight: 700;
   color: var(--ink);
@@ -216,7 +240,6 @@ watch(tab, init)
 
 .vx-policy-p {
   margin: 0;
-  color: var(--ink);
-  line-height: 26px;
+  color: var(--sub);
 }
 </style>

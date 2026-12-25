@@ -1102,6 +1102,16 @@ watch([() => route.name, deepLinkConversation, deepLinkUser], ([name], [previous
   if (name === 'PortalChat') syncRouteConversation(name !== previousName)
 })
 
+if (inApp) {
+  // App 从新壳层切入旧聊天页时，SiteLayout 异步加载期间 windowMode 曾短暂为 hidden，挂载完成切回 full 后补一次深链同步
+  watch(() => props.windowMode, (mode, previousMode) => {
+    if (mode === 'full' && previousMode === 'hidden' && routeReady && route.name === 'PortalChat'
+      && (deepLinkUser.value || deepLinkConversation.value) && !im.currentConversationId) {
+      syncRouteConversation()
+    }
+  })
+}
+
 // 被移出群聊或群解散时，store 会清除当前会话，同步清除对应的地址。
 watch(() => im.currentConversationId, (id, previous) => {
   if (id == null && !deepLinkError.value && sameConversation(previous, deepLinkConversation.value)) {

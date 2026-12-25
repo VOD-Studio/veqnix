@@ -18,15 +18,15 @@
           :style="lensStyle"
           aria-hidden="true"
         ></div>
-        <button
+        <a
           v-for="(item, idx) in items"
           :key="item.key"
-          type="button"
+          :href="item.path"
           class="vx-tab-btn"
           :class="{ 'is-active': idx === activeIndex }"
           :aria-current="idx === activeIndex ? 'page' : undefined"
           :aria-label="item.unread > 0 ? `${item.label}，${item.unread} 条未读` : item.label"
-          @click="onTapTab(idx, item)"
+          @click.prevent="onTapTab(idx, item)"
         >
           <span class="vx-tab-icon-slot">
             <span class="vx-tab-icon-glass mv" :class="{ 'is-on': idx === activeIndex }">
@@ -38,7 +38,7 @@
           </span>
           <span class="vx-tab-label">{{ item.label }}</span>
           <VxBadge v-if="item.unread > 0" :count="item.unread" class="vx-tab-badge" />
-        </button>
+        </a>
       </div>
     </VxGlass>
 
@@ -192,6 +192,7 @@ function onExpand() {
   justify-content: center;
   gap: 2px;
   color: var(--off);
+  text-decoration: none;
 }
 
 .vx-tab-btn.is-active {

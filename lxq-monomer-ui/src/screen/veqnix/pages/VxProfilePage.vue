@@ -1,6 +1,6 @@
 <template>
-  <div class="vx-page vx-profile-page">
-    <VxTopBar mode="detail" title="个人资料" :edge-fade="edgeFade">
+  <div class="vx-page vx-profile-page profile-page">
+    <VxTopBar mode="detail" title="个人资料" back-label="返回我的" :edge-fade="edgeFade">
       <template #actions>
         <button
           type="button"
@@ -20,12 +20,26 @@
     </div>
 
     <template v-else>
-      <!-- 实时名片预览卡（AppProfile 1:1 复刻） -->
+      <VxLegacy v-if="profileGuide && guideStage !== 'security'">
+        <WelcomeGuideBubble
+          title="修改个人资料"
+          hint-id="profile-guide-edit-hint"
+          hint="这里可以修改昵称、性别和个性签名。需要添加邮箱、密码或管理第三方登录时，可以前往账户安全。"
+          @dismiss="dismissProfileGuide"
+        >
+          <button type="button" class="profile-guide__next" @click="editGuidedProfile">开始编辑</button>
+          <button v-if="guideStage === 'profile'" type="button" class="profile-guide__next" @click="router.push({ path: '/me', query: { tab: 'security' } })">去账户安全</button>
+        </WelcomeGuideBubble>
+      </VxLegacy>
+
+      <!-- 实时名片预览卡 -->
       <div class="vx-card-hero vx-namecard">
         <div class="vx-nc-cover"></div>
         <div class="vx-nc-body">
           <div class="vx-nc-av-row">
-            <VxAvatar :src="form.avatar" :name="form.nickName || '你'" :size="78" class="vx-nc-av" />
+            <button type="button" class="vx-tap" aria-label="查看头像" @click="openAvatarViewer">
+              <VxAvatar :src="form.avatar" :name="form.nickName || '你'" :size="78" class="vx-nc-av" />
+            </button>
             <button type="button" class="vx-btn-soft sm vx-tap" :disabled="uploadingAvatar" @click="avatarInputRef?.click()">
               {{ uploadingAvatar ? '上传中…' : '换头像' }}
             </button>
@@ -36,74 +50,107 @@
       </div>
 
       <!-- 基础资料编辑卡 -->
-      <div class="vx-card vx-form-card">
-        <label class="vx-inline-row">
-          <span class="vx-callout vx-ir-label">昵称</span>
-          <input v-model.trim="form.nickName" type="text" maxlength="30" placeholder="输入昵称" class="vx-ir-input" />
-        </label>
+      <form class="profile-form" @submit.prevent="saveAll">
+        <div class="vx-card vx-form-card">
+          <label class="vx-inline-row">
+            <span class="vx-callout vx-ir-label">昵称</span>
+            <input ref="nickNameInput" v-model.trim="form.nickName" type="text" maxlength="30" autocomplete="name" placeholder="输入昵称" class="vx-ir-input" />
+          </label>
 
-        <label class="vx-inline-row">
-          <span class="vx-callout vx-ir-label">签名</span>
-          <input v-model.trim="form.signature" type="text" maxlength="80" placeholder="写点最近的心情" class="vx-ir-input" />
-        </label>
+          <label class="vx-inline-row">
+            <span class="vx-callout vx-ir-label">签名</span>
+            <input v-model.trim="form.signature" type="text" maxlength="200" placeholder="写点最近的心情" class="vx-ir-input" />
+          </label>
 
-        <div class="vx-inline-row">
-          <span class="vx-callout vx-ir-label">性别</span>
-          <div class="vx-sex-pills">
-            <button
-              v-for="opt in sexOptions"
-              :key="opt.value"
-              type="button"
-              class="vx-sex-pill vx-tap"
-              :class="{ 'is-active': form.sex === opt.value }"
-              @click="form.sex = opt.value"
-            >
-              {{ opt.label }}
-            </button>
+          <div class="vx-inline-row">
+            <span class="vx-callout vx-ir-label">性别</span>
+            <div class="vx-sex-pills" role="group" aria-label="性别">
+              <button
+                v-for="opt in sexOptions"
+                :key="opt.value"
+                type="button"
+                class="vx-sex-pill vx-tap"
+                :aria-pressed="form.sex === opt.value"
+                :class="{ 'is-active': form.sex === opt.value }"
+                @click="form.sex = opt.value"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
           </div>
+
+          <label class="vx-inline-row">
+            <span class="vx-callout vx-ir-label">手机</span>
+            <input v-model.trim="form.phonenumber" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="选填，11 位手机号" class="vx-ir-input" />
+          </label>
         </div>
 
-        <label class="vx-inline-row">
-          <span class="vx-callout vx-ir-label">手机</span>
-          <input v-model.trim="form.phonenumber" type="tel" maxlength="11" placeholder="选填，11 位手机号" class="vx-ir-input" />
-        </label>
-      </div>
+        <!-- 实时拍一拍预览气泡 + 输入 -->
+        <div class="vx-pat-preview">
+          <span class="vx-pat-pill">{{ patPreviewText }}</span>
+        </div>
 
-      <!-- 实时拍一拍预览气泡 + 输入 -->
-      <div class="vx-pat-preview">
-        <span class="vx-pat-pill">{{ patPreviewText }}</span>
-      </div>
+        <div class="vx-card vx-form-card">
+          <label class="vx-inline-row">
+            <span class="vx-callout vx-ir-label">拍一拍</span>
+            <input v-model.trim="form.patSuffix" type="text" maxlength="50" placeholder="例如 的登山包" class="vx-ir-input" />
+          </label>
+        </div>
 
-      <div class="vx-card vx-form-card">
-        <label class="vx-inline-row">
-          <span class="vx-callout vx-ir-label">拍一拍</span>
-          <input v-model.trim="form.patSuffix" type="text" maxlength="20" placeholder="例如 的登山包" class="vx-ir-input" />
-        </label>
-      </div>
+        <p v-if="profileError" class="vx-field-err" role="alert" style="margin-top: 10px;">{{ profileError }}</p>
+      </form>
     </template>
 
-    <input ref="avatarInputRef" type="file" accept="image/*" hidden @change="onPickAvatar" />
+    <input ref="avatarInputRef" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onPickAvatar" />
+
+    <VxLegacy>
+      <ImageLightbox
+        preview-size="s"
+        :visible="avatarPreview"
+        :urls="currentAvatarUrl ? [currentAvatarUrl] : []"
+        alt="我的头像"
+        @close="avatarPreview = false"
+      >
+        <template #actions>
+          <button type="button" class="vx-btn-soft sm" :disabled="uploadingAvatar" @click="avatarInputRef?.click()">
+            {{ uploadingAvatar ? '上传中…' : '更换头像' }}
+          </button>
+        </template>
+      </ImageLightbox>
+    </VxLegacy>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { fetchProfile, updateProfile, uploadAvatar } from '@/screen/entities/user/api'
 import { fetchImUserProfile, updateImUserProfile } from '@/screen/entities/im/api'
+import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
+import WelcomeGuideBubble from '@/screen/features/user-auth/WelcomeGuideBubble.vue'
 import { squareCropAvatar } from '@/screen/shared/media/avatarCrop'
+import { resolveAvatarUrl } from '@/screen/shared/media/avatarUrl'
+import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxAvatar from '../components/VxAvatar.vue'
+import VxLegacy from '../components/VxLegacy.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
+const router = useRouter()
 const auth = useAuthStore()
+const { active: profileGuide, stage: guideStage, beginProfile, dismiss: dismissProfileGuide } = useProfileGuide()
+
 const loading = ref(true)
 const saving = ref(false)
 const savedFlash = ref(false)
 const uploadingAvatar = ref(false)
+const avatarPreview = ref(false)
+const profileError = ref('')
 const avatarInputRef = ref(null)
+const nickNameInput = ref(null)
 
 const form = reactive({
   avatar: '',
@@ -120,22 +167,44 @@ const sexOptions = [
   { value: '2', label: '不说' }
 ]
 
+const currentAvatarUrl = computed(() => resolveAvatarUrl(form.avatar || auth.userInfo?.avatar || ''))
+
 const patPreviewText = computed(() => {
   const name = form.nickName || auth.userInfo?.nickName || '你'
   return `朋友拍了拍${name}${form.patSuffix ? form.patSuffix : ''}`
 })
 
+function editGuidedProfile() {
+  beginProfile()
+  nickNameInput.value?.focus()
+}
+
+function openAvatarViewer() {
+  if (currentAvatarUrl.value) avatarPreview.value = true
+  else avatarInputRef.value?.click()
+}
+
 async function onPickAvatar(e) {
   const file = e.target.files?.[0]
   e.target.value = ''
   if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    feedback.warning('请上传 jpg、png 或 webp 图片')
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    feedback.warning('头像大小不能超过 10MB')
+    return
+  }
   uploadingAvatar.value = true
+  profileError.value = ''
   try {
     const cropped = await squareCropAvatar(file)
     const res = await uploadAvatar(cropped)
     form.avatar = res?.imgUrl || form.avatar
     await auth.fetchUser()
     feedback.success('头像已更新')
+    avatarPreview.value = false
   } catch (err) {
     feedback.error(err?.message || '上传头像失败')
   } finally {
@@ -143,9 +212,19 @@ async function onPickAvatar(e) {
   }
 }
 
+function validateProfile() {
+  if (!form.nickName || form.nickName.length > 30) return '姓名或昵称长度应为 1-30 个字符'
+  if (form.phonenumber && !/^1[3-9]\d{9}$/.test(form.phonenumber)) return '手机号码格式不正确'
+  return ''
+}
+
 async function saveAll() {
   if (saving.value) return
-  if (!form.nickName) return feedback.error('昵称不能为空')
+  profileError.value = validateProfile()
+  if (profileError.value) {
+    feedback.error(profileError.value)
+    return
+  }
   saving.value = true
   try {
     await Promise.all([
@@ -190,8 +269,8 @@ onMounted(async () => {
   height: 44px;
   padding: 0 22px;
   border-radius: 22px;
-  background: var(--brand);
-  color: var(--onbrand);
+  background: var(--solid);
+  color: var(--solidT);
   font-size: 15px;
   font-weight: 600;
   transition: background 0.2s ease;
@@ -216,7 +295,7 @@ onMounted(async () => {
 .vx-nc-cover {
   height: 112px;
   background:
-    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--brand) 38%, transparent), transparent 62%),
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--seed) 38%, transparent), transparent 62%),
     linear-gradient(135deg, var(--own), var(--btn));
 }
 
@@ -279,12 +358,13 @@ onMounted(async () => {
 .vx-sex-pills {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .vx-sex-pill {
-  height: 36px;
+  min-height: 44px;
   padding: 0 18px;
-  border-radius: 18px;
+  border-radius: 22px;
   background: var(--fill);
   color: var(--ink);
   font-size: 14px;

@@ -11,7 +11,7 @@
       v-if="usesOwnScroller"
       class="vx-fullscreen-host"
     >
-      <Transition :name="transitionName" mode="out-in">
+      <Transition :name="transitionName" :mode="transitionName ? 'out-in' : undefined">
         <component :is="activePageComponent" :key="pageInstanceKey" />
       </Transition>
     </div>
@@ -21,7 +21,7 @@
       class="vx-scroller"
       @scroll.passive="onScroll"
     >
-      <Transition :name="transitionName" mode="out-in">
+      <Transition :name="transitionName" :mode="transitionName ? 'out-in' : undefined">
         <component
           :is="activePageComponent"
           :key="pageInstanceKey"
@@ -71,8 +71,14 @@
       <ProfileCardHost />
     </VxLegacy>
 
-    <!-- 通知冲突提醒（沿用原生通道状态） -->
-    <VxSheet :open="alerts.showConflict" title="消息通知被系统拦截" @close="alerts.showConflict = false">
+    <!-- 站内通知抽屉（顶栏铃铛唤起，复用 notify store） -->
+    <VxNotifySheet :open="notifyOpen" @close="notifyOpen = false" />
+
+    <!-- 全部服务抽屉（游客与登录态共用，支持别名搜索与分类筛选） -->
+    <VxAllServicesSheet :open="servicesOpen" @close="servicesOpen = false" />
+
+    <!-- 通知冲突提醒（沿用原生通道状态，标题与验收文案一致） -->
+    <VxSheet :open="alerts.showConflict" :title="alerts.channelBlocked ? '聊天消息提醒已关闭' : '系统通知已关闭'" @close="alerts.showConflict = false">
       <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
         {{ alerts.channelBlocked ? '「聊天消息」分类已被关闭，新消息不会响铃或显示在锁屏上。' : '系统关闭了 veqnix 的通知权限，新消息将无法提醒你。' }}
       </p>
@@ -95,7 +101,7 @@ import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { useReleaseStore } from '@/screen/app/store/release'
-import { mobileNotifications as alerts, useMobileNotifications, messageSettings, notificationSettings } from '@/screen/features/im/mobileNotifications'
+import { mobileNotifications as alerts, useMobileNotifications, messageSettings } from '@/screen/features/im/mobileNotifications'
 import { usePortalProfileCard } from '@/screen/features/im/profileCard'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { nativeRequest } from '@/screen/shared/native'
@@ -113,6 +119,8 @@ import VxTabBar from './components/VxTabBar.vue'
 import VxSheet from './components/VxSheet.vue'
 import VxStateView from './components/VxStateView.vue'
 import VxLegacy from './components/VxLegacy.vue'
+import VxNotifySheet from './components/VxNotifySheet.vue'
+import VxAllServicesSheet from './components/VxAllServicesSheet.vue'
 
 const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
 
@@ -171,6 +179,8 @@ const remarks = useRemarkStore()
 const release = useReleaseStore()
 const profileCard = usePortalProfileCard()
 const profileRequested = ref(profileCard.visible)
+const notifyOpen = ref(false)
+const servicesOpen = ref(false)
 
 watch(() => profileCard.visible, (visible) => {
   if (visible) profileRequested.value = true
@@ -275,7 +285,7 @@ const pageView = computed(() => {
     const tab = String(q.tab || '')
     if (tab === 'theme') return { id: 'theme', comp: VxThemePage, tab: -1, backFallback: '/me' }
     if (tab === 'profile') return { id: 'profile', comp: VxProfilePage, tab: -1, backFallback: '/me' }
-    if (tab === 'notice' || tab === 'notifications') return { id: 'notice', comp: VxNoticePage, tab: -1, backFallback: '/me' }
+    if ((tab === 'notice' || tab === 'notifications') && alerts.supported) return { id: 'notice', comp: VxNoticePage, tab: -1, backFallback: '/me' }
     if (tab === 'settings') return { id: 'settings', comp: VxSettingsPage, tab: -1, backFallback: '/me' }
     if (tab === 'security') return { id: 'security', comp: VxSecurityPage, tab: -1, backFallback: '/me' }
     if (['updates', 'privacy', 'terms'].includes(tab)) return { id: `legal-${tab}`, comp: VxLegalUpdatesPage, tab: -1, backFallback: '/me' }
@@ -447,9 +457,12 @@ watch(pageInstanceKey, () => {
 })
 
 // 向上提供安全返回与滚动控制工具（先经 leaveConfirm 确认，避免取消离开时污染历史栈）
+let lastBackNavAt = 0
+
 async function goBack(fallback) {
   const ok = await leaveConfirm.confirmBeforeBack()
   if (!ok) return
+  lastBackNavAt = performance.now()
   const targetFallback = typeof fallback === 'string' && fallback ? fallback : (pageView.value.backFallback || '/')
   if (window.history.length > 1 && window.history.state?.back) {
     router.back()
@@ -465,10 +478,15 @@ provide('vx-open-search', () => {
   router.push({ path: route.path, query: { ...route.query, view: 'search' } })
 })
 provide('vx-close-search', closeSearch)
+provide('vx-open-notify', () => {
+  if (!auth.isLoggedIn) { router.push('/login'); return }
+  notifyOpen.value = true
+})
+provide('vx-open-services', () => {
+  servicesOpen.value = true
+})
 
 // 统一返回键分发（同步决策以配合 native.js 的 backResult，严格按浮层栈 → 旧 dialog → 冲突提示 → 导航回退）
-let lastBackNavAt = 0
-
 useEventListener(window, 'yunmenhu:back', (event) => {
   if (event.defaultPrevented) return
 
@@ -503,7 +521,6 @@ useEventListener(window, 'yunmenhu:back', (event) => {
   // 5. 登录页（含 SocialCallback）：无上一页时用 replace('/')，避免原生 fallbackBack 整页重载
   if (pageView.value.id === 'login') {
     event.preventDefault()
-    lastBackNavAt = now
     goBack('/')
     return
   }
@@ -511,7 +528,6 @@ useEventListener(window, 'yunmenhu:back', (event) => {
   // 6. 其他二级页返回上一页（无历史时落回对应父页如 /me）
   if (activeTabIndex.value < 0) {
     event.preventDefault()
-    lastBackNavAt = now
     goBack(pageView.value.backFallback || '/')
     return
   }
@@ -525,8 +541,7 @@ useEventListener(window, 'yunmenhu:back', (event) => {
 })
 
 function openConflictSettings() {
-  if (alerts.channelBlocked) messageSettings()
-  else notificationSettings()
+  messageSettings()
 }
 
 // 首屏空闲后预取其余根标签分包（仅代码分包，不提前发接口请求）

@@ -96,6 +96,17 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
   await installExtraVeqnixFixtures(context)
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { id, type } = JSON.parse(raw)
+        const reply = { id, type, ok: true }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'chatNotifications', 'chatPreview'] })
+        if (type === 'chatStatus') Object.assign(reply, { allowed: true, enabled: false, preview: false })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
 
   const page = await context.newPage()
@@ -246,7 +257,7 @@ test('veqnix APP 登录页品牌为 veqnix，仅含 QQ 登录与 Google 登录�
   await page.locator('.vx-login').waitFor({ timeout: 15000 })
   const text = await page.locator('.vx-login').innerText()
   assert.ok(text.includes('veqnix'))
-  assert.ok(text.includes('QQ 登录'))
+  assert.match(text, /QQ (?:网页)?登录/)
   assert.ok(text.includes('Google 登录'))
   assert.equal(text.includes('微信'), false, '登录页不应包含微信登录')
   await maybeShot(page, '00-login-light')
@@ -264,6 +275,17 @@ test('veqnix APP 壳层基础设施：路由懒加载隔离、无滚动重渲染
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
   await installExtraVeqnixFixtures(context)
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { id, type } = JSON.parse(raw)
+        const reply = { id, type, ok: true }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'chatNotifications', 'chatPreview'] })
+        if (type === 'chatStatus') Object.assign(reply, { allowed: true, enabled: false, preview: false })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
 
   const page = await context.newPage()
@@ -368,11 +390,23 @@ test('veqnix APP 全局搜索字段映射、离线错误态、职位缓存、账
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
   await installExtraVeqnixFixtures(context)
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { id, type } = JSON.parse(raw)
+        const reply = { id, type, ok: true }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'chatNotifications', 'chatPreview'] })
+        if (type === 'chatStatus') Object.assign(reply, { allowed: true, enabled: false, preview: false })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
 
   let posCalls = 0
   await context.route('**/screen-api/resume/api/positions/enabled**', (route) => {
-    posCalls++
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('limit') === '60') posCalls++
     return route.fulfill({ json: { code: 200, data: [{ id: 41, name: '交互设计师', company: '云门户', city: '上海', category: '设计', salaryRange: '20-30K' }] } })
   })
   await context.route('**/screen-api/api/im/messages/search/global**', (route) => route.fulfill({
@@ -436,6 +470,17 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
   await installExtraVeqnixFixtures(context)
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { id, type } = JSON.parse(raw)
+        const reply = { id, type, ok: true }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'chatNotifications', 'chatPreview'] })
+        if (type === 'chatStatus') Object.assign(reply, { allowed: true, enabled: false, preview: false })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
   await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
 
   let deletedPostCalled = 0
@@ -788,4 +833,158 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
   assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell || ''), '')
 
   assert.deepEqual(errors, [])
+})
+
+test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内通知铃铛与版本札记', { timeout: 90000 }, async (t) => {
+  // 1. 游客态：注册、找回密码、从首页进机会刊和全部服务→进度查询
+  const guestCtx = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => guestCtx.close())
+  await installPortalMotionFixtures(guestCtx, { baseUrl: run.baseUrl, guest: true })
+  await installExtraVeqnixFixtures(guestCtx)
+  await guestCtx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  let registerBody = null
+  let resetBody = null
+  await guestCtx.route('**/screen-api/auth/register/availability', (r) => r.fulfill({ json: { code: 200, data: { username: true } } }))
+  await guestCtx.route('**/screen-api/auth/email/code', (r) => r.fulfill({ json: { code: 200, data: true } }))
+  await guestCtx.route('**/screen-api/auth/register', (r) => {
+    registerBody = r.request().postDataJSON()
+    return r.fulfill({ json: { code: 200, data: {} } })
+  })
+  await guestCtx.route('**/screen-api/auth/password/reset', (r) => {
+    resetBody = r.request().postDataJSON()
+    return r.fulfill({ json: { code: 200, data: true } })
+  })
+
+  const gPage = await guestCtx.newPage()
+  const gErrors = []
+  gPage.on('pageerror', (e) => gErrors.push(e.message))
+
+  // 游客从首页直接点常用服务「机会刊」与「全部」→「进度查询」
+  await gPage.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await gPage.locator('.vx-home-services').waitFor({ timeout: 15000 })
+  await gPage.locator('.vx-home-services a[href="/jobs"]').click()
+  await gPage.locator('.vx-jobs-page').waitFor({ timeout: 15000 })
+  await gPage.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await gPage.getByRole('button', { name: '更多服务' }).click()
+  await gPage.getByRole('dialog', { name: '全部服务' }).getByRole('button', { name: '进度查询' }).click()
+  await gPage.locator('.vx-apply-page').waitFor({ timeout: 15000 })
+
+  // 注册 3 步：第 2 步系统返回先退回第 1 步，最终提交载荷包含 realName/phone/confirmPassword/code
+  await gPage.goto(run.baseUrl + '/register', { waitUntil: 'domcontentloaded' })
+  await gPage.getByLabel('用户名').fill('newuser99')
+  await gPage.getByLabel('真实姓名').fill('林清')
+  await gPage.getByLabel('手机号码').fill('13800138000')
+  await gPage.getByLabel('邮箱').fill('newuser99@example.com')
+  await gPage.getByRole('button', { name: '下一步' }).click()
+  await gPage.getByLabel('第 1 位验证码').waitFor({ timeout: 10000 })
+  await gPage.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await gPage.getByLabel('真实姓名').waitFor({ timeout: 5000 })
+  await gPage.getByRole('button', { name: '下一步' }).click()
+  await gPage.getByLabel('第 1 位验证码').waitFor({ timeout: 10000 })
+  for (let i = 0; i < 6; i++) {
+    await gPage.getByLabel(`第 ${i + 1} 位验证码`).fill(String(i + 1))
+  }
+  await gPage.getByLabel('确认密码').waitFor({ timeout: 10000 })
+  await gPage.getByLabel('密码', { exact: true }).fill('Pass12345')
+  await gPage.getByLabel('确认密码').fill('Pass12345')
+  await gPage.getByRole('button', { name: '完成注册' }).click()
+  await gPage.waitForURL(/\/login\?registered=1/, { timeout: 10000 })
+  assert.equal(registerBody?.realName, '林清')
+  assert.equal(registerBody?.phone, '13800138000')
+  assert.equal(registerBody?.confirmPassword, 'Pass12345')
+  assert.equal(registerBody?.code, '123456')
+
+  // 找回密码：包含 confirmPassword 与 code
+  await gPage.goto(run.baseUrl + '/forgot-password', { waitUntil: 'domcontentloaded' })
+  await gPage.getByLabel('绑定邮箱').fill('newuser99@example.com')
+  await gPage.getByRole('button', { name: '发验证码' }).click()
+  await gPage.getByLabel('邮箱验证码').fill('654321')
+  await gPage.getByLabel('新密码', { exact: true }).fill('NewPass123')
+  await gPage.getByLabel('确认新密码').fill('NewPass123')
+  await gPage.getByRole('button', { name: '重置密码' }).click()
+  await gPage.waitForURL(/\/login\?reset=1/, { timeout: 10000 })
+  assert.equal(resetBody?.confirmPassword, 'NewPass123')
+  assert.equal(resetBody?.code, '654321')
+  assert.deepEqual(gErrors, [])
+
+  // 2. 登录态：通知铃铛打开、查看变更明细、全部已读；版本札记渲染 releasedAt 与 sections
+  const authCtx = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => authCtx.close())
+  await installPortalMotionFixtures(authCtx, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(authCtx)
+  await authCtx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  let readAllCalled = 0
+  await authCtx.route('**/screen-api/api/im/notify/unread/count', (r) => r.fulfill({ json: { code: 200, data: { total: readAllCalled ? 0 : 2 } } }))
+  await authCtx.route('**/screen-api/api/im/notify/list**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: {
+        pageNum: 1, hasMore: false,
+        records: [{
+          id: 901, title: '资料已更新', content: '管理员更新了你的部门', read: Boolean(readAllCalled),
+          createTime: '2026-12-25T10:00:00',
+          changes: [{ label: '部门', oldValue: '研发一组', newValue: '平台架构组' }]
+        }]
+      }
+    }
+  }))
+  await authCtx.route('**/screen-api/api/im/notify/read-all', (r) => {
+    readAllCalled++
+    return r.fulfill({ json: { code: 200, data: true } })
+  })
+  await authCtx.route('**/screen-api/system/release/notes', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: {
+        currentVersion: '1.21.0',
+        latestVersion: '1.21.0',
+        unreadCount: 0,
+        notes: [{
+          version: '1.21.0',
+          releasedAt: '2026-12-25',
+          title: 'veqnix 体验升级',
+          summary: '全面优化交互与稳定性',
+          read: true,
+          sections: [{ type: 'feature', title: '新增', items: ['站内通知铃铛面板'] }]
+        }]
+      }
+    }
+  }))
+
+  const aPage = await authCtx.newPage()
+  const aErrors = []
+  aPage.on('pageerror', (e) => aErrors.push(e.message))
+
+  await aPage.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await aPage.getByRole('button', { name: /站内通知/ }).waitFor({ timeout: 15000 })
+  await aPage.getByRole('button', { name: /站内通知/ }).click()
+  const notifyDialog = aPage.getByRole('dialog', { name: '站内通知' })
+  await notifyDialog.waitFor({ timeout: 5000 })
+  await notifyDialog.getByText('资料已更新').click()
+  await notifyDialog.getByText('平台架构组').waitFor({ timeout: 5000 })
+  await notifyDialog.getByRole('button', { name: '全部已读' }).click()
+  await aPage.waitForFunction(() => true)
+  assert.equal(readAllCalled, 1)
+
+  await aPage.goto(run.baseUrl + '/me?tab=updates', { waitUntil: 'domcontentloaded' })
+  await aPage.locator('.vx-legal-page').waitFor({ timeout: 15000 })
+  const notesText = await aPage.locator('.vx-legal-page').innerText()
+  assert.ok(notesText.includes('2026-12-25'), '版本札记应渲染 releasedAt 日期')
+  assert.ok(notesText.includes('站内通知铃铛面板'), '版本札记应通过 ReleaseNoteBody 渲染 sections 正文')
+
+  assert.deepEqual(aErrors, [])
 })

@@ -1,11 +1,11 @@
 <template>
   <div class="vx-page is-inner vx-theme-page">
-    <VxTopBar title="外观设置" back-label="返回" :edge-fade="edgeFade" @back="goBack('/me')" />
+    <VxTopBar title="外观设置" back-label="返回我的" :edge-fade="edgeFade" @back="goBack('/me')" />
 
     <!-- 实时外观小预览（1:1 复刻 AppTheme.html） -->
     <div class="vx-theme-preview">
       <div class="vx-preview-in">
-        <VxAvatar :name="auth.displayName || '知夏'" :src="auth.userInfo?.avatar || ''" :size="30" />
+        <VxAvatar :name="auth.displayName || '友'" :src="auth.userInfo?.avatar || ''" :size="30" />
         <div class="vx-preview-bubble is-other">今晚在群里聊吗？</div>
       </div>
       <div class="vx-preview-out">

@@ -5,6 +5,7 @@
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" @click="openSearch">
           <VxIcon name="search" :size="20" />
         </VxGlass>
+        <VxNotifyBell />
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="发帖" @click="openCompose">
           <VxIcon name="square-pen" :size="20" />
         </VxGlass>
@@ -272,6 +273,7 @@ import VxSegmented from '../components/VxSegmented.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
 import VxLegacy from '../components/VxLegacy.vue'
+import VxNotifyBell from '../components/VxNotifyBell.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
