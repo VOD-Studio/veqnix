@@ -94,7 +94,7 @@ Stage 仅写本机临时目录 yunmenhu-stage，保留历史并拒绝重复编�
 
 ## 4. 挂载、发布和验证
 
-流水线发布见 [3.1](#31-在-ci-中构建-并发布)。本节描述手工发布的等价流程：本机签名后用 `publish-android.ps1` 写入映射的下载目录，或经 SSH 执行同一份服务端脚本 `publish-android.sh`（`--check` 只校验不改动）。
+流水线发布见 [3.1](#31-在-ci-中构建并发布)。本节描述手工发布的等价流程：本机签名后用 `publish-android.ps1` 写入映射的下载目录，或经 SSH 执行同一份服务端脚本 `publish-android.sh`（`--check` 只校验不改动）。
 
 首次在正式 Linux 部署主机使用与该版本匹配的 deploy.sh 或 one-click.sh 初始化，已有站点按 [Docker 部署手册](../deploy/lxq-dt/README.md) 部署兼容后端和网页并重建 Web 服务。原站点默认根目录 /opt/lxq-dt。服务端 `data/downloads` 和 `data/app-links` 分别只读挂载至 Web 容器 /srv/lxq/downloads 和 /srv/lxq/links。主机上授予发布者写权限和 Web 用户读取权限，限制其他写入。用同目录临时文件和原子重命名替换核准的 assetlinks.json。站点发布及网页回滚只操作 nginx/html。回滚到缺少新挂载的旧 Compose 会暂时失去下载和关联访问，先保留兼容 Web 配置。
 
@@ -118,7 +118,7 @@ adb shell am start -W -a android.intent.action.VIEW -d https://example.com/downl
 
 验收时不指定包名强制打开，观察系统解析结果。专用空回跳仅应唤起客户端并提示事务失效。下载页、网站首页、服务商回调保持浏览器打开。补测禁用关联、真实授权与取消，参照 [Android App Links 验证](https://developer.android.com/training/app-links/verify-applinks)。从第二台设备复核登录、两条 WS 的实时通信和重连、两条 SSE 的逐段输出、静态附件、私有附件权限、Kizuna 和扫码下载。核对服务器上的 `nginx -t`，确认下载 200/206、404、类型、长度、文件名、缓存、摘要和签名。缓存层不得改写 APK 或向登录页重定向。
 
-**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。流水线的 `publish` 作业就是独立的手工触发任务：凭据由 `android-release` 环境和仓库 Secrets 注入，在服务器上按同一顺序执行并归档指纹、摘要、版本和验证结果；网站流水线（ci-cd.yml）不会发布 APK。签名与发布见 [3.1](#31-在-ci-中构建-并发布)。
+**发布顺序**　排它锁和校验证书后写入 .history/pending.json，复制并校验不可变版本 APK，再切换稳定直链，最后切换 latest.json。每个替换均在同目录完成。两个文件之间存在短暂切换窗口。App 只打开清单内的固定版本 URL。流水线的 `publish` 作业就是独立的手工触发任务：凭据由 `android-release` 环境和仓库 Secrets 注入，在服务器上按同一顺序执行并归档指纹、摘要、版本和验证结果；网站流水线（ci-cd.yml）不会发布 APK。签名与发布见 [3.1](#31-在-ci-中构建并发布)。
 
 **恢复**　备份整个下载目录及隐藏的 .history，包含历史编号、证书和发布事务。中断后使用原文件恢复。若已分发的问题包需撤回，先暂停并清理边缘缓存，再恢复可用的历史版本。暂停移走当前版本、稳定文件和清单，已被浏览器缓存的副本无法远程删除。仅直接 Restore 不会撤下仍然公开的旧版本文件。回退后仍要求高于历史最高编号，已安装高版本的设备应发布更高 versionCode 的修复包。禁止指导用户卸载以绕过签名或降级保护。
 

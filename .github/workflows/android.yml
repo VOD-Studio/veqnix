@@ -17,6 +17,9 @@ on:
       - "lxq-android/**"
       - "release/android.json"
       - "scripts/build-android-release.sh"
+      - "scripts/android-release-record.mjs"
+      - "scripts/verify-android-download.mjs"
+      - "deploy/lxq-dt/publish-android.sh"
       - ".github/workflows/android.yml"
   pull_request:
     branches:
@@ -25,6 +28,9 @@ on:
       - "lxq-android/**"
       - "release/android.json"
       - "scripts/build-android-release.sh"
+      - "scripts/android-release-record.mjs"
+      - "scripts/verify-android-download.mjs"
+      - "deploy/lxq-dt/publish-android.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
     inputs:
@@ -34,7 +40,7 @@ on:
         type: boolean
         default: false
       publish:
-        description: "签名构建通过后发布到生产环境（需同时勾选签名；版本号必须高于线上当前版本）"
+        description: "构建正式签名包并发布到生产环境（勾选后会自动签名；版本号必须高于线上当前版本）"
         required: false
         type: boolean
         default: false
@@ -112,7 +118,7 @@ jobs:
   signed:
     name: Signed Release APK
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (inputs.signed || inputs.publish) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: android-release
@@ -232,6 +238,15 @@ jobs:
           [[ $(ls yunmenhu-android-v*.apk | wc -l) -eq 1 ]] || { echo "::error::制品中应只有一个版本文件"; exit 1; }
           apk=$(ls yunmenhu-android-v*.apk)
           tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/aapt2" || ! -f "$tools/lib/apksigner.jar" ]]; then
+            tools=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | while IFS= read -r d; do
+              [[ -x "$d/aapt2" && -f "$d/lib/apksigner.jar" ]] && echo "$d"
+            done | tail -n 1 || true)
+          fi
+          if [[ -z "${tools:-}" || ! -x "$tools/aapt2" || ! -f "$tools/lib/apksigner.jar" ]]; then
+            yes | sdkmanager --install "build-tools;35.0.0" > /dev/null || sdkmanager --install "build-tools;35.0.0"
+            tools="$ANDROID_HOME/build-tools/35.0.0"
+          fi
           publish="$RUNNER_TEMP/publish"
           mkdir -p "$publish"
           cp -- "$apk" "$publish/$apk"
@@ -340,7 +355,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
-          node scripts/verify-android-download.mjs "$VITE_SITE_ORIGIN"
+          node scripts/verify-android-download.mjs "${VITE_SITE_ORIGIN%/}"
 
       - name: Summary
         if: always()
@@ -354,7 +369,7 @@ jobs:
               echo "- 大小：$(jq -r .size "$RUNNER_TEMP/publish/record.json") 字节"
               echo "- SHA-256：\`$(jq -r .sha256 "$RUNNER_TEMP/publish/record.json")\`"
               echo "- 证书：\`$(jq -r .certificateSha256 "$RUNNER_TEMP/publish/record.json")\`"
-              echo "- 清单：${VITE_SITE_ORIGIN:-}/downloads/latest.json"
+              echo "- 清单：${VITE_SITE_ORIGIN%/}/downloads/latest.json"
             else
               echo "- 未生成发布记录（签名或复核失败）"
             fi

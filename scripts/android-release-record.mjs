@@ -47,6 +47,7 @@ const minSdk = Number(badging.match(/^(?:minSdkVersion|sdkVersion):'(\d+)'/m)?.[
 assert.ok(Number.isInteger(minSdk) && minSdk >= 1, '缺少 minSdk')
 assert.match(report, /^Verifies/m, '签名验证失败')
 assert.match(report, /^Verified using v2 scheme \(APK Signature Scheme v2\): true/m, '缺少 v2 签名')
+assert.match(report, /^Verified using v3 scheme \(APK Signature Scheme v3\): true/m, '缺少 v3 签名')
 assert.match(report, /^Number of signers: 1\s*$/m, '需要唯一有效的签名证书')
 const cert = report.match(/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})\s*$/m)?.[1]?.toUpperCase()
 assert.equal(cert, expected, '签名证书与预期指纹不符')

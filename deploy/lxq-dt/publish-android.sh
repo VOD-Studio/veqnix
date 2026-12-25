@@ -131,7 +131,7 @@ fi
 
 exec 9>"$history/publish.lock"
 flock -x -w 30 9 || fail "无法获取发布锁"
-[[ ! -e $history/pending.json && $(jq -r '.versionCode' "$root/latest.json") == "$current" ]] \
+[[ ! -e $history/pending.json && ! -e $history/paused && $(jq -r '.versionCode' "$root/latest.json") == "$current" ]] \
     || fail "获取锁后发布状态已变化，请重新执行"
 
 log "写入 .history/pending.json"

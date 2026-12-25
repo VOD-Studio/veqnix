@@ -3,10 +3,9 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {parseRelease, appDownload} from '../lxq-monomer-ui/src/screen/shared/config/appDownload.js'
 
-const server = process.argv[2] ?? appDownload.site
-// Vite 构建时取 import.meta.env；在 CI/Node 中直接运行时取同名环境变量。
-const site = import.meta.env?.VITE_SITE_ORIGIN || process.env.VITE_SITE_ORIGIN || appDownload.site
-assert.ok(server === site || /^https:\/\/127\.0\.0\.1:\d+$/.test(server))
+const server = (process.argv[2] ?? appDownload.site).replace(/\/+$/, '')
+// appDownload.site 在浏览器取 import.meta.env，在 CI/Node 下取 process.env.VITE_SITE_ORIGIN 并已去掉尾斜杠。
+assert.ok(server === appDownload.site || /^https:\/\/127\.0\.0\.1:\d+$/.test(server))
 async function request(path, status = 200, headers = {}) {
   const response = await fetch(server + path, {redirect: 'error', signal: AbortSignal.timeout(90000), headers})
   assert.equal(response.status, status, path)
