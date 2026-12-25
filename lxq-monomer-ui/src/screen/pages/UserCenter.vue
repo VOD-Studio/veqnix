@@ -96,6 +96,7 @@
             <button type="button" class="profile-guide__next" @click="dismissProfileGuide">我知道了</button>
           </WelcomeGuideBubble>
           <AccountSecurity @profile-changed="refreshCredentials" />
+          <LoginDevices />
         </section>
 
         <section v-else-if="activeTab === 'notifications' && desktopAlerts" class="profile-panel">
@@ -201,6 +202,7 @@ import { fetchImUserProfile, updateImUserProfile } from '@/screen/entities/im/ap
 import { squareCropAvatar } from '@/screen/shared/media/avatarCrop'
 import { resolveAvatarUrl } from '@/screen/shared/media/avatarUrl'
 import AccountSecurity from '@/screen/features/user-auth/AccountSecurity.vue'
+import LoginDevices from '@/screen/features/user-auth/LoginDevices.vue'
 import WelcomeGuideBubble from '@/screen/features/user-auth/WelcomeGuideBubble.vue'
 import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
 import ReleaseNoteBody from '@/screen/features/release/ReleaseNoteBody.vue'

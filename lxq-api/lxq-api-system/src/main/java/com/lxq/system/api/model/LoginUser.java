@@ -44,6 +44,21 @@ public class LoginUser implements Serializable
     private String ipaddr;
 
     /**
+     * 首次登录时间。loginTime 会随续期更新，不能用来展示登录时间
+     */
+    private Long signInTime;
+
+    /**
+     * 是否为手机 App 会话，有效期为 30 天；旧会话没有该字段，按网页处理
+     */
+    private boolean appSession;
+
+    /**
+     * 登录设备名称，仅供本人辨认
+     */
+    private String deviceName;
+
+    /**
      * 权限列表
      */
     private Set<String> permissions;
@@ -116,6 +131,36 @@ public class LoginUser implements Serializable
     public void setIpaddr(String ipaddr)
     {
         this.ipaddr = ipaddr;
+    }
+
+    public Long getSignInTime()
+    {
+        return signInTime;
+    }
+
+    public void setSignInTime(Long signInTime)
+    {
+        this.signInTime = signInTime;
+    }
+
+    public boolean isAppSession()
+    {
+        return appSession;
+    }
+
+    public void setAppSession(boolean appSession)
+    {
+        this.appSession = appSession;
+    }
+
+    public String getDeviceName()
+    {
+        return deviceName;
+    }
+
+    public void setDeviceName(String deviceName)
+    {
+        this.deviceName = deviceName;
     }
 
     public Set<String> getPermissions()

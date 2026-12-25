@@ -82,7 +82,7 @@ public class DevicePush
         String index = DEVICES + user;
         devices.add(index, grant, System.currentTimeMillis());
         devices.removeRange(index, 0, -17);
-        strings.expire(index, Duration.ofMinutes(CacheConstants.EXPIRATION));
+        strings.expire(index, Duration.ofMinutes(CacheConstants.APP_EXPIRATION));
         return true;
     }
 

@@ -33,6 +33,7 @@ import com.lxq.common.log.enums.BusinessType;
 import com.lxq.common.security.annotation.InnerAuth;
 import com.lxq.common.security.annotation.Logical;
 import com.lxq.common.security.annotation.RequiresPermissions;
+import com.lxq.common.security.service.TokenService;
 import com.lxq.common.security.utils.SecurityUtils;
 import com.lxq.system.api.domain.SysDept;
 import com.lxq.system.api.domain.SysRole;
@@ -71,6 +72,9 @@ public class SysUserController extends BaseController
 
     @Autowired
     private ISysConfigService configService;
+
+    @Autowired
+    private TokenService tokenService;
 
     /**
      * 获取用户列表
@@ -485,7 +489,13 @@ public class SysUserController extends BaseController
         userService.checkUserDataScope(user.getUserId());
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
         user.setUpdateBy(SecurityUtils.getUsername());
-        return toAjax(userService.resetPwd(user));
+        int updated = userService.resetPwd(user);
+        if (updated > 0)
+        {
+            // 手机会话可保留 30 天，重置密码后必须让已登录的设备重新登录。
+            tokenService.delLoginUserByUserId(user.getUserId());
+        }
+        return toAjax(updated);
     }
 
     /**

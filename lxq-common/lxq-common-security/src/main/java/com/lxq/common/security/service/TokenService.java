@@ -1,11 +1,14 @@
 package com.lxq.common.security.service;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -24,6 +27,7 @@ import com.lxq.common.core.utils.ip.IpUtils;
 import com.lxq.common.core.utils.uuid.IdUtils;
 import com.lxq.common.redis.service.RedisService;
 import com.lxq.common.security.auth.AuthenticatedRequest;
+import com.lxq.common.security.auth.LoginDevice;
 import com.lxq.common.security.auth.LoginSessionsRevoked;
 import com.lxq.common.security.utils.SecurityUtils;
 import com.lxq.system.api.model.LoginUser;
@@ -48,11 +52,7 @@ public class TokenService
 
     protected static final long MILLIS_MINUTE = 60 * MILLIS_SECOND;
 
-    private final static long TOKEN_EXPIRE_TIME = CacheConstants.EXPIRATION;
-
     private final static String ACCESS_TOKEN = CacheConstants.LOGIN_TOKEN_KEY;
-
-    private final static Long TOKEN_REFRESH_THRESHOLD_MINUTES = CacheConstants.REFRESH_TIME * MILLIS_MINUTE;
 
     /**
      * 创建令牌
@@ -66,8 +66,12 @@ public class TokenService
         loginUser.setUserid(userId);
         loginUser.setUsername(userName);
         loginUser.setIpaddr(IpUtils.getIpAddr());
+        LoginDevice device = LoginDevice.of(ServletUtils.getRequest());
+        loginUser.setAppSession(device.app());
+        loginUser.setDeviceName(device.name());
         updateSessionExpiry(loginUser);
-        redisService.setCacheObject(getTokenKey(token), loginUser, TOKEN_EXPIRE_TIME, TimeUnit.MINUTES);
+        loginUser.setSignInTime(loginUser.getLoginTime());
+        redisService.setCacheObject(getTokenKey(token), loginUser, lifetimeMinutes(loginUser), TimeUnit.MINUTES);
 
         // Jwt存储信息
         Map<String, Object> claimsMap = new HashMap<String, Object>();
@@ -78,7 +82,7 @@ public class TokenService
         // 接口返回信息
         Map<String, Object> rspMap = new HashMap<String, Object>();
         rspMap.put("access_token", JwtUtils.createToken(claimsMap));
-        rspMap.put("expires_in", TOKEN_EXPIRE_TIME);
+        rspMap.put("expires_in", lifetimeMinutes(loginUser));
         return rspMap;
     }
 
@@ -171,8 +175,14 @@ public class TokenService
         }
     }
 
+    /** 手机 App 会话 30 天，网页和旧版客户端 12 小时。 */
+    private static long lifetimeMinutes(LoginUser loginUser)
+    {
+        return loginUser.isAppSession() ? CacheConstants.APP_EXPIRATION : CacheConstants.EXPIRATION;
+    }
+
     /**
-     * 验证令牌有效期，相差不足120分钟，自动刷新缓存
+     * 验证令牌有效期。网页会话剩余不足 120 分钟时续期，App 会话距上次续期满 1 天时续期
      *
      * @param loginUser
      */
@@ -180,7 +190,9 @@ public class TokenService
     {
         long expireTime = loginUser.getExpireTime();
         long currentTime = System.currentTimeMillis();
-        if (expireTime - currentTime <= TOKEN_REFRESH_THRESHOLD_MINUTES)
+        long threshold = loginUser.isAppSession()
+                ? CacheConstants.APP_EXPIRATION - CacheConstants.APP_REFRESH_INTERVAL : CacheConstants.REFRESH_TIME;
+        if (expireTime - currentTime <= threshold * MILLIS_MINUTE)
         {
             refreshToken(loginUser);
         }
@@ -194,16 +206,17 @@ public class TokenService
     public void refreshToken(LoginUser loginUser)
     {
         updateSessionExpiry(loginUser);
+        long lifetime = lifetimeMinutes(loginUser);
         // 并发请求可能已读到旧会话，续期时只更新仍存在的会话，避免重新写入已注销的令牌。
         boolean updated = redisService.setCacheObjectIfPresent(getTokenKey(loginUser.getToken()), loginUser,
-                TOKEN_EXPIRE_TIME, TimeUnit.MINUTES);
+                lifetime, TimeUnit.MINUTES);
         // 仅通知本次已通过鉴权且确实续期的会话，避免服务端内部更新其他账号时延长当前 Cookie。
         if (updated && ServletUtils.getResponse() != null && ServletUtils.getRequest() != null)
         {
             LoginUser current = AuthenticatedRequest.getLoginUser(ServletUtils.getRequest());
             if (current != null && loginUser.getToken().equals(current.getToken()))
             {
-                ServletUtils.getResponse().setHeader("X-LXQ-Session-Minutes", Long.toString(TOKEN_EXPIRE_TIME));
+                ServletUtils.getResponse().setHeader("X-LXQ-Session-Minutes", Long.toString(lifetime));
             }
         }
     }
@@ -211,7 +224,7 @@ public class TokenService
     private void updateSessionExpiry(LoginUser loginUser)
     {
         loginUser.setLoginTime(System.currentTimeMillis());
-        loginUser.setExpireTime(loginUser.getLoginTime() + TOKEN_EXPIRE_TIME * MILLIS_MINUTE);
+        loginUser.setExpireTime(loginUser.getLoginTime() + lifetimeMinutes(loginUser) * MILLIS_MINUTE);
     }
 
     /**
@@ -229,6 +242,33 @@ public class TokenService
      */
     public int delLoginUserByUserId(Long userId)
     {
+        return delLoginSessions(userId, userKey -> true);
+    }
+
+    /** 某用户当前有效的登录会话，供本人查看登录设备。 */
+    public List<LoginUser> listLoginSessions(Long userId)
+    {
+        List<LoginUser> sessions = new ArrayList<>();
+        if (userId != null)
+        {
+            redisService.forEachCacheObject(redisService.keys(ACCESS_TOKEN + "*"), LoginUser.class, (key, user) ->
+            {
+                if (userId.equals(user.getUserid()) && StringUtils.isNotEmpty(user.getToken()))
+                {
+                    sessions.add(user);
+                }
+            });
+        }
+        return sessions;
+    }
+
+    /**
+     * 注销某用户的部分登录会话，并关闭它们的实时连接，返回注销的会话数。
+     *
+     * @param matches 按会话的 user_key 判断是否注销
+     */
+    public int delLoginSessions(Long userId, Predicate<String> matches)
+    {
         if (userId == null)
         {
             return 0;
@@ -237,9 +277,10 @@ public class TokenService
         Set<String> revokedUserKeys = new HashSet<>();
         redisService.forEachCacheObject(keys, LoginUser.class, (key, user) ->
         {
-            if (userId.equals(user.getUserid()) && redisService.deleteObject(key))
+            String userKey = key.substring(ACCESS_TOKEN.length());
+            if (userId.equals(user.getUserid()) && matches.test(userKey) && redisService.deleteObject(key))
             {
-                revokedUserKeys.add(key.substring(ACCESS_TOKEN.length()));
+                revokedUserKeys.add(userKey);
             }
         });
         if (!revokedUserKeys.isEmpty())
