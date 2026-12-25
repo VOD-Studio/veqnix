@@ -270,17 +270,18 @@ test('veqnix APP 进入群聊后清除未读并上报已读，离开后重新累
 
   const page = await context.newPage()
   await page.goto(run.baseUrl + '/chat', { waitUntil: 'domcontentloaded' })
-  const row = page.locator('.vx-inbox-page').getByText('项目群').last()
+  const row = page.locator('.chat-sidebar').getByText('项目群').last()
   await row.waitFor({ timeout: 15000 })
   await row.click()
-  await page.getByText('看一下这条').waitFor({ timeout: 15000 })
+  await page.locator('.chat-window').getByText('看一下这条').waitFor({ timeout: 15000 })
   await waitReads(1)
 
   chatSocket.send(JSON.stringify({ type: 'group_message', data: message(901, '正在看时收到') }))
-  await page.getByText('正在看时收到').waitFor()
+  await page.locator('.chat-window').getByText('正在看时收到').waitFor()
   await waitReads(2)
 
-  await page.goBack()
+  await page.locator('.chat-window__back').click()
+  await page.locator('.site-header__dock a[href="/"]').click()
   await page.locator('.vx-tabbar-wrap').waitFor()
   assert.equal(await page.locator('.vx-tab-badge').count(), 0)
   chatSocket.send(JSON.stringify({ type: 'group_message', data: message(902, '离开后收到') }))
