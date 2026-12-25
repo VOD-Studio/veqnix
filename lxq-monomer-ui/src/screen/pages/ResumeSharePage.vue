@@ -1,5 +1,5 @@
 <template>
-  <div class="share-page" :class="{ 'screen-scope vx-legacy-scope': inApp }">
+  <div class="share-page" :class="{ 'screen-scope vx-legacy-vars': inApp }">
     <header class="share-page__bar">
       <router-link to="/" class="share-page__brand">
         <AppLogo v-if="!inApp" :size="28" alt="" />
@@ -158,7 +158,7 @@ import AppLogo from '@/screen/shared/ui/AppLogo.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { saveResume } from '@/screen/shared/nativeFiles'
-import { inApp, mountPortalShell } from '@/screen/shared/native'
+import { inApp, nativeRequest } from '@/screen/shared/native'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import '@/screen/veqnix/design/legacyBridge.css'
@@ -367,16 +367,14 @@ function printResume() {
 }
 
 watch(() => route.params.token, load)
-let cleanupShell
 onMounted(() => {
   if (inApp) {
-    vxTheme?.applyToDocument({ markShell: false })
-    cleanupShell = mountPortalShell()
+    vxTheme?.applyToDocument({ markShell: false, notifyNative: true })
+    nativeRequest('ready').catch(() => {})
   }
   load()
 })
 onBeforeUnmount(() => {
-  cleanupShell?.()
   if (inApp) vxTheme?.clearFromDocument()
   stopCooldownTimer()
 })

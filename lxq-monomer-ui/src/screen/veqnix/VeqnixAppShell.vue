@@ -477,14 +477,23 @@ watch(pageInstanceKey, () => {
   })
 })
 
-// 向上提供安全返回与滚动控制工具（先经 leaveConfirm 确认，避免取消离开时污染历史栈）
+// 向上提供安全返回与滚动控制工具（先经 leaveConfirm 确认，避免取消离开时污染历史栈；无守卫时同步更新节流时间戳防连按穿透）
 let lastBackNavAt = 0
+let backConfirmPending = false
 
 async function goBack(fallback) {
-  const ok = await leaveConfirm.confirmBeforeBack()
-  if (!ok) return
-  lastBackNavAt = performance.now()
+  if (backConfirmPending) return
   const targetFallback = typeof fallback === 'string' && fallback ? fallback : (pageView.value.backFallback || '/')
+  if (leaveConfirm.needsConfirm()) {
+    backConfirmPending = true
+    try {
+      const ok = await leaveConfirm.confirmBeforeBack()
+      if (!ok) return
+    } finally {
+      backConfirmPending = false
+    }
+  }
+  lastBackNavAt = performance.now()
   if (window.history.length > 1 && window.history.state?.back) {
     router.back()
   } else {

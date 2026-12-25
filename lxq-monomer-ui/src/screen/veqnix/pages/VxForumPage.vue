@@ -818,9 +818,11 @@ onBeforeUnmount(() => {
 .vx-meta-like {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
-  min-height: 36px;
-  padding: 0 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
   font-size: 13px;
   color: var(--sub);
 }
@@ -831,8 +833,12 @@ onBeforeUnmount(() => {
 }
 
 .vx-card-del {
-  min-height: 36px;
-  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
   font-size: 13px;
   color: var(--err);
   font-weight: 500;

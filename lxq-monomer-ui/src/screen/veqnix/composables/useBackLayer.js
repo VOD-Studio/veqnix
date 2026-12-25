@@ -84,6 +84,14 @@ export function createLeaveConfirmController() {
     fn?.(Boolean(allow))
   }
 
+  function needsConfirm() {
+    for (let i = guards.length - 1; i >= 0; i--) {
+      const g = guards[i]
+      if (g.shouldBlock && g.shouldBlock()) return true
+    }
+    return false
+  }
+
   /**
    * 壳层在触发 goBack 之前优先询问页面守卫，避免取消离开时污染浏览器历史栈。
    */
@@ -107,7 +115,7 @@ export function createLeaveConfirmController() {
     return true
   }
 
-  return { state, registerGuard, ask, resolve, confirmBeforeBack, consumeBypass }
+  return { state, registerGuard, ask, resolve, needsConfirm, confirmBeforeBack, consumeBypass }
 }
 
 /**

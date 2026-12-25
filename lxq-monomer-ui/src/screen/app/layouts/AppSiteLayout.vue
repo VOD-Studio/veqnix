@@ -83,7 +83,6 @@ watch([isLegacy, () => vxTheme.isDark, () => vxTheme.seed, () => vxTheme.mode], 
   } else {
     delete root.dataset.veqnixLegacy
     delete root.dataset.portalTheme
-    delete root.dataset.appearance
     delete root.dataset.gameShell
     vxTheme.applyToDocument({ markShell: true, notifyNative: true })
   }

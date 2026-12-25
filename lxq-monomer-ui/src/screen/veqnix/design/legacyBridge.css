@@ -4,6 +4,7 @@
  */
 
 .vx-legacy-scope,
+.vx-legacy-vars,
 html[data-veqnix-legacy][data-portal-theme]:not([data-game-shell]) {
   --portal-sans: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
   --portal-serif: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
@@ -83,6 +84,7 @@ html[data-veqnix-legacy][data-portal-theme]:not([data-game-shell]) {
 }
 
 html[data-veqnix-mode="dark"] .vx-legacy-scope,
+html[data-veqnix-mode="dark"] .vx-legacy-vars,
 html[data-veqnix-legacy][data-portal-theme][data-veqnix-mode="dark"]:not([data-game-shell]) {
   --portal-border: color-mix(in srgb, var(--ink, #eef1f5) 14%, transparent);
   --portal-hairline: color-mix(in srgb, var(--ink, #eef1f5) 9%, transparent);

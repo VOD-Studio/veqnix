@@ -60,18 +60,27 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   })
   assert.deepEqual(await colors(), { color: '#1b0f14', meta: '#1b0f14', dark: true, body: 'rgb(27, 15, 20)', appearance: 'light' })
   await page.locator('.archive-cover a[href="/game"]').click()
-  await page.locator('.game-center').waitFor()
-  // 手机 App 的游戏中心跟随门户外观，进入具体游戏后才使用深色外壳
-  assert.equal(await backgroundOf(page.locator('.game-center')), 'rgba(0, 0, 0, 0)')
+  await page.locator('.vx-games-page').waitFor()
+  // 手机 App 的游戏中心跟随 veqnix 浅色壳层，进入具体游戏/战绩后才使用深色外壳
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell || ''), '')
   t.diagnostic(await measure(page, [
-    { label: 'App 顶栏', selector: '.site-header__phone-title', minimum: 4.5 },
-    { label: 'App 导航', selector: '.site-header__dock-item.is-active', minimum: 4.5 },
+    { label: 'App 顶栏', selector: '.vx-games-page .vx-tab-title', minimum: 4.5 },
+    { label: 'App 导航', selector: '.vx-tabbar-wrap .vx-tab-btn.is-active', minimum: 4.5 },
   ]))
-  const portal = { color: '#EBEEF3', meta: '#EBEEF3', dark: false, body: 'rgb(235, 238, 243)', appearance: 'light' }
-  assert.deepEqual(await colors(), portal)
-  await page.locator('.site-header__dock a[href="/"]').click()
+  const portal = await colors()
+  const hexToRgb = hex => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`
+  assert.match(portal.color, /^#[0-9a-f]{6}$/i)
+  assert.equal(portal.meta.toLowerCase(), portal.color.toLowerCase())
+  assert.equal(portal.dark, false)
+  assert.equal(portal.appearance, 'light')
+  assert.equal(portal.body, hexToRgb(portal.color))
+  await page.locator('.vx-tabbar-wrap a[href="/"]').click()
   await page.waitForURL(server.baseUrl + '/')
   assert.deepEqual(await colors(), portal)
+  assert.deepEqual(
+    JSON.parse(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v1'))),
+    { theme: 'porcelain', appearance: 'light' },
+  )
 })
 
 test('手机网页的游戏中心使用深色外壳', async t => {

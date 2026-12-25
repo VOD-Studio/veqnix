@@ -102,6 +102,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
 
   function applyTokensToRoot(root, t, dark) {
     root.dataset.veqnixMode = dark ? 'dark' : 'light'
+    root.dataset.appearance = mode.value
     root.dataset.resolvedAppearance = dark ? 'dark' : 'light'
     if (solidGlass.value) root.dataset.veqnixSolidGlass = '1'
     else delete root.dataset.veqnixSolidGlass
@@ -159,10 +160,14 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     delete root.dataset.veqnixApp
     delete root.dataset.veqnixSolidGlass
     delete root.dataset.veqnixMode
+    delete root.dataset.resolvedAppearance
+    delete root.dataset.appearance
     for (const prop of appliedKeys) {
       root.style.removeProperty(prop)
     }
     appliedKeys.clear()
+    root.style.removeProperty('--lxq-boot-bg')
+    root.style.removeProperty('--lxq-boot-fg')
     root.style.removeProperty('color-scheme')
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
