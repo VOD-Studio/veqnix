@@ -92,7 +92,7 @@
       </button>
 
       <button type="button" class="vx-set-row vx-tap" @click="runCheckUpdate">
-        <VxGlassIcon name="gear" :size="38" />
+        <VxGlassIcon name="update" :size="38" />
         <span class="vx-row-title vx-sr-main">检查更新</span>
         <span class="vx-sr-right">
           <span v-if="appVersion" class="vx-caption">v{{ appVersion }}</span>

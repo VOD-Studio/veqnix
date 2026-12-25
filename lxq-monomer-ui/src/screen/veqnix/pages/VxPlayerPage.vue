@@ -197,7 +197,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
 import { copyText } from '@/utils/clipboard'
@@ -264,6 +264,12 @@ function scrollActiveLyric() {
 
 watch(() => player.activeLyricIndex, () => nextTick(scrollActiveLyric))
 watch(fullLyrics, (open) => { if (open) nextTick(scrollActiveLyric) })
+
+onMounted(() => {
+  if (player.currentTrack?.id && !player.lyrics.length) {
+    player.fetchLyricsFor(player.currentTrack.id)
+  }
+})
 
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0))

@@ -139,7 +139,8 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
  * 绝不影响 PC 桌面端或非 App 移动网页；优先级高于异步加载的 ark-tokens / android-pages。
  * ============================================================================ */
 @media (max-width: 767px) {
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) {
+  /* 跨壳层滑出期间保持旧壳层样式不闪烁（portal-shell 仅在 LegacySiteLayout 挂载期间存在） */
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) {
     --ark-sans: var(--vx-font, 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', system-ui, sans-serif);
     --ark-mono: var(--vx-mono, ui-monospace, 'SF Mono', Consolas, monospace);
 
@@ -210,7 +211,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     background: var(--bg);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) :is(.screen-scope, .portal-overlay, .im-overlay) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) :is(.screen-scope, .portal-overlay, .im-overlay) {
     --screen-font-sans: var(--vx-font);
     --screen-font-serif: var(--vx-font);
     --screen-font-calligraphy: var(--vx-font);
@@ -270,47 +271,47 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
   }
 
   /* 透出共享 VxWashBg，并禁用旧壳层底部遮罩（避免盖住共享 VxTabBar / VxMiniPlayer） */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) .site-layout.screen-scope {
     position: relative;
     z-index: 1;
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope .site-header::after {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) .site-layout.screen-scope .site-header::after {
     display: none;
   }
 
   /* 消息列表底部预留液态玻璃小岛底栏安全高度，避免滑到底部或点选末行被底栏拦截 */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) .site-layout.screen-scope.site-layout--dock:has(.chat-page:not(.is-floating)) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) .site-layout.screen-scope.site-layout--dock:has(.chat-page:not(.is-floating)) {
     --portal-dock-space: 88px;
     padding-bottom: 0;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page:not(.is-floating, .is-chat-open) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-page:not(.is-floating, .is-chat-open) {
     height: calc(var(--chat-height) - var(--portal-dock-space, 88px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-page {
     background: transparent;
     font-family: var(--vx-font);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-page .app-avatar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-page .app-avatar {
     box-shadow: 0 3px 10px rgba(var(--sh), .14);
   }
 
   /* ---------- 1. 消息列表（对齐 AppInbox + 论坛/此刻统一视觉） ---------- */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar {
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header {
     min-height: 58px;
     padding: 10px 12px 6px 18px;
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
     font-family: var(--vx-font);
     font-size: 26px;
     line-height: 34px;
@@ -319,11 +320,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
     gap: 5px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool {
     width: 44px;
     height: 44px;
     border: 0;
@@ -335,11 +336,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool:active {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header-actions .chat-sidebar__tool:active {
     transform: scale(.93);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__search {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__search {
     min-height: 44px;
     margin: 4px 16px 8px;
     padding: 0 14px;
@@ -350,13 +351,13 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__search:focus-within {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__search:focus-within {
     outline: 0;
     border: 0;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--solid) 28%, transparent), var(--vx-sh-card);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__tabs {
     --sliding-selected-background: var(--btn);
     --sliding-selected-radius: 22px;
     --sliding-selected-shadow: none;
@@ -371,7 +372,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs button {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__tabs button {
     flex: 0 0 auto;
     min-width: 52px;
     min-height: 44px;
@@ -384,12 +385,12 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__tabs button.is-active {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__tabs button.is-active {
     color: var(--btnT);
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content {
     margin: 0;
     padding: 4px 0 12px;
     background: transparent;
@@ -400,55 +401,55 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry {
     margin: 0 12px 2px;
     border: 0;
     border-radius: 22px;
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry.is-pinned:not(.is-active) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content .conversation-entry.is-pinned:not(.is-active) {
     margin: 4px 16px 8px;
     background: var(--card);
     box-shadow: var(--vx-sh-card);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item, .contact-item) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item, .contact-item) {
     min-height: 74px;
     padding: 0 14px;
     gap: 13px;
     border-radius: 22px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item__copy, .contact-item__copy) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content :is(.conversation-item__copy, .contact-item__copy) {
     padding-block: 14px;
     border-bottom: 0;
     background: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__content .contact-row::after {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__content .contact-row::after {
     display: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__top strong {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__top strong {
     font-size: 16px;
     font-weight: 600;
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom small {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__bottom small {
     font-size: 14px;
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__meta time {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__meta time {
     font-family: var(--vx-font);
     font-variant-numeric: tabular-nums;
     font-size: 12.5px;
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom b {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__bottom b {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -465,22 +466,22 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     line-height: 1;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__bottom b.is-muted {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__bottom b.is-muted {
     background: var(--fill);
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .conversation-item__pin {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .conversation-item__pin {
     color: var(--on);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters {
     margin: 0 16px 6px;
     padding: 0;
     gap: 6px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button {
     min-height: 44px;
     padding: 0 14px;
     border-radius: 22px;
@@ -489,18 +490,18 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button[aria-pressed='true'] {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar .chat-sidebar__filters button[aria-pressed='true'] {
     background: var(--btn);
     color: var(--btnT);
   }
 
   /* ---------- 2. 聊天室悬浮液态玻璃顶栏（对齐 AppGroup / AppGroupDark） ---------- */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating).has-conversation {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating).has-conversation {
     position: relative;
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
     position: absolute;
     top: 0;
     left: 0;
@@ -516,11 +517,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     pointer-events: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__channel-trace {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__channel-trace {
     display: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header::before {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header::before {
     content: '';
     position: absolute;
     inset: 0 0 auto;
@@ -530,11 +531,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     background: linear-gradient(var(--bg) 38%, rgba(var(--bg0), 0));
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header > :is(button, .chat-window__title-pill, .chat-window__header-actions) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header > :is(button, .chat-window__title-pill, .chat-window__header-actions) {
     pointer-events: auto;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
     width: 46px;
     height: 46px;
     border-radius: 50%;
@@ -545,7 +546,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -560,44 +561,44 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.chat-window__peer-avatar, .chat-window__direct-avatar) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.chat-window__peer-avatar, .chat-window__direct-avatar) {
     width: 34px;
     height: 44px;
     flex: 0 0 auto;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.app-avatar, .group-avatar) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill :is(.app-avatar, .group-avatar) {
     width: 32px !important;
     height: 32px !important;
     box-shadow: 0 2px 6px rgba(var(--sh), .14);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity {
     margin: 0;
     min-width: 0;
     flex: 1 1 0;
     cursor: pointer;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity strong {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity strong {
     font-size: 15.5px;
     line-height: 20px;
     font-weight: 600;
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity-meta {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__identity-meta {
     margin-top: 1px;
     font-size: 11.5px;
     line-height: 15px;
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__peer-titles {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__peer-titles {
     display: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
     display: inline-flex;
     align-items: center;
     flex: 0 0 auto;
@@ -610,7 +611,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
     width: 36px;
     height: 44px;
     border: 0;
@@ -620,23 +621,23 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button):active {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button):active {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     transform: scale(.92);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__music-btn.is-playing {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__music-btn.is-playing {
     color: var(--on);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__connection:not(.is-connected) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions .chat-window__connection:not(.is-connected) {
     margin-inline: 2px;
     padding: 5px;
     background: transparent;
   }
 
   /* ---------- 3. 悬浮液态玻璃群公告 & 群置顶条 ---------- */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar {
     position: absolute;
     top: 64px;
     left: 12px;
@@ -656,21 +657,21 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     font-size: 13px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar.is-unread {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-announcement-bar.is-unread {
     box-shadow: var(--gsh), inset 0 0 0 1.5px color-mix(in srgb, var(--solid) 38%, transparent);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar {
     z-index: 12;
     margin-inline: 12px;
     padding-top: 64px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .group-pin-bar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .group-pin-bar {
     padding-top: 116px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle {
     min-height: 44px;
     margin-top: 0;
     padding: 0 14px;
@@ -684,11 +685,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     font-size: 13px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle[aria-expanded='true'] {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__toggle[aria-expanded='true'] {
     border-radius: 22px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__list {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .group-pin-bar__list {
     margin-top: 6px;
     border: 0;
     border-radius: 22px;
@@ -699,24 +700,24 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
   }
 
   /* ---------- 4. 消息流与液态圆润气泡（完整保留自选 [data-bubble-theme]） ---------- */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__messages {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__messages {
     grid-area: 1 / 1 / 3 / 2;
     padding: 74px 0 26px;
     scroll-padding-top: 82px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .chat-window__messages,
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-pin-bar) .chat-window__messages {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar) .chat-window__messages,
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-pin-bar) .chat-window__messages {
     padding-top: 122px;
     scroll-padding-top: 130px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar):has(.group-pin-bar) .chat-window__messages {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating):has(.group-announcement-bar):has(.group-pin-bar) .chat-window__messages {
     padding-top: 174px;
     scroll-padding-top: 182px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__history-area button.chat-window__latest {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__history-area button.chat-window__latest {
     bottom: 14px;
     min-height: 44px;
     padding: 0 16px;
@@ -731,19 +732,19 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     font-weight: 600;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__time {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__time {
     color: var(--sub);
     font-family: var(--vx-font);
     font-variant-numeric: tabular-nums;
     font-size: 12.5px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__sender {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__sender {
     color: var(--sub);
     font-size: 12px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row:not(.is-mine) .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row:not(.is-mine) .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
     background: var(--card);
     color: var(--ink);
     border: 0;
@@ -752,7 +753,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     padding: 10px 15px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row.is-mine .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row.is-mine .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
     background: var(--own);
     color: var(--ink);
     border: 0;
@@ -761,7 +762,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     padding: 10px 15px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted {
     background: color-mix(in srgb, var(--ink) 5.5%, transparent);
     border-left: 3px solid var(--on);
     border-radius: 12px;
@@ -769,11 +770,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     color: var(--sub);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted b {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__bubble:not([data-bubble-theme]) .message-row__quoted b {
     color: var(--on);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) {
     border: 0;
     border-radius: 20px;
     background: var(--card);
@@ -781,30 +782,30 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     box-shadow: var(--vx-sh-card);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row.is-mine .message-row__voice:not([data-bubble-theme]) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row.is-mine .message-row__voice:not([data-bubble-theme]) {
     background: var(--own);
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .app-icon {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .app-icon {
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .message-row__voice-bar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__voice:not([data-bubble-theme]) .message-row__voice-bar {
     background: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .message-row__imagewrap:not(.is-sticker) .message-row__image {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row__imagewrap:not(.is-sticker) .message-row__image {
     border-radius: 20px;
     box-shadow: var(--vx-sh-card);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reactions {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .federated-message__reactions {
     gap: 6px;
     margin-top: 4px;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reaction {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .federated-message__reaction {
     min-height: 30px;
     padding: 0 11px;
     border: 0;
@@ -816,13 +817,13 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     font-weight: 600;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .federated-message__reaction[aria-pressed='true'] {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .federated-message__reaction[aria-pressed='true'] {
     color: var(--btnT);
     background: var(--btn);
   }
 
   /* ---------- 5. 悬浮双件套液态玻璃输入栏 + 工具/表情玻璃抽屉 ---------- */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
     position: relative;
     z-index: 12;
     margin-top: 0;
@@ -831,7 +832,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     background: transparent;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer::before {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer::before {
     content: '';
     position: absolute;
     inset: auto 0 0;
@@ -841,8 +842,8 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     background: linear-gradient(rgba(var(--bg0), 0), rgba(var(--bg0), .84) 44%, var(--bg) 100%);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input,
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input:focus-within {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input,
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input:focus-within {
     padding: 0;
     gap: 8px;
     border: 0;
@@ -851,38 +852,16 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
-    gap: 8px;
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
+    gap: 0;
     align-items: flex-end;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
-    flex: 0 0 46px;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    color: var(--ink);
-    background: var(--gs);
-    box-shadow: var(--gsh);
-    -webkit-backdrop-filter: blur(14px) saturate(1.7);
-    backdrop-filter: blur(14px) saturate(1.7);
-    transition: transform .16s ease, background .2s ease, color .2s ease;
-  }
-
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle[aria-pressed='true'] {
-    background: var(--btn);
-    color: var(--btnT);
-  }
-
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle:active {
-    transform: scale(.92);
-  }
-
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box {
     flex: 1 1 0;
     min-width: 0;
     min-height: 46px;
-    padding: 1px 1px 1px 14px;
+    padding: 1px 2px 1px 3px;
     gap: 2px;
     align-items: flex-end;
     border: 0;
@@ -894,11 +873,33 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     transition: box-shadow .2s ease;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box:focus-within {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--ink);
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transition: transform .16s ease, background .2s ease, color .2s ease;
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle[aria-pressed='true'] {
+    background: var(--btn);
+    color: var(--btnT);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle:active {
+    transform: scale(.92);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box:focus-within {
     box-shadow: var(--gsh), 0 0 0 2px color-mix(in srgb, var(--solid) 32%, transparent);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea {
     min-height: 44px;
     max-height: min(108px, 24dvh);
     margin: 0;
@@ -913,12 +914,12 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     caret-color: var(--solid);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea::placeholder {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box textarea::placeholder {
     color: var(--sub);
     opacity: 1;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk {
     height: 44px;
     min-height: 44px;
     margin: 0;
@@ -930,17 +931,17 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     font-weight: 600;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-holding {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-holding {
     background: var(--solid);
     color: var(--solidT);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-cancel {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-to-talk.is-cancel {
     background: var(--err);
     color: #fff;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn {
     flex: 0 0 40px;
     width: 40px;
     height: 44px;
@@ -948,11 +949,11 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn[aria-expanded='true'] {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji-btn[aria-expanded='true'] {
     color: var(--on);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more {
     flex: 0 0 44px;
     width: 44px;
     height: 44px;
@@ -963,23 +964,23 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     transition: transform .2s var(--vx-ease-switch), opacity .16s ease;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more svg {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more svg {
     transition: transform .34s var(--vx-ease-switch);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more:active {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__more:active {
     transform: scale(.92);
     color: var(--solidT);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send {
     height: 44px;
     padding: 0 2px 0 0;
     background: transparent;
     box-shadow: none;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send span {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send span {
     min-width: 50px;
     min-height: 36px;
     padding: 0 11px;
@@ -992,7 +993,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
   }
 
   /* 液态玻璃工具抽屉 / 表情面板 / 引用条 / 录音条 / 菜单 */
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools {
     margin-top: 10px;
     padding: 14px 10px 12px;
     gap: 12px 6px;
@@ -1004,14 +1005,14 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(18px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button {
     gap: 7px;
     font-size: 13px;
     font-weight: 500;
     color: var(--ink);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button svg {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button svg {
     padding: 14px;
     border-radius: 18px;
     background: var(--btn);
@@ -1020,13 +1021,13 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     transition: transform .16s ease, background .16s ease;
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button:active svg {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__tools button:active svg {
     transform: scale(.92);
     background: var(--solid);
     color: var(--solidT);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__emoji {
     margin-top: 10px;
     border: 0;
     border-radius: 28px;
@@ -1036,7 +1037,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(18px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__quote-bar, .chat-window__staging, .chat-window__attachments, .chat-window__voice-preview, .chat-window__recording) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__quote-bar, .chat-window__staging, .chat-window__attachments, .chat-window__voice-preview, .chat-window__recording) {
     margin: 0;
     padding: 8px 12px;
     border: 0;
@@ -1047,11 +1048,66 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__quote-bar {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-preview {
+    min-height: 46px;
+    padding: 3px 5px 3px 6px;
+    border-radius: 23px;
+    gap: 8px;
+    background: var(--gs);
+    box-shadow: var(--gsh);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-play {
+    min-height: 40px;
+    height: 40px;
+    padding: 0 13px;
+    border-radius: 20px;
+    background: var(--btn);
+    color: var(--btnT);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-play .app-icon {
+    color: var(--btnT);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-bar {
+    background: var(--btnT);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-duration {
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-cancel {
+    min-height: 40px;
+    min-width: 48px;
+    padding: 0 12px;
+    border-radius: 20px;
+    background: var(--fill);
+    color: var(--sub);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-send {
+    min-height: 40px;
+    min-width: 56px;
+    padding: 0 14px;
+    border-radius: 20px;
+    background: var(--solid);
+    color: var(--solidT);
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--solid) 34%, transparent);
+  }
+
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__quote-bar {
     border-left: 3px solid var(--on);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__collab, .chat-window__mention) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) :is(.chat-window__collab, .chat-window__mention) {
     border: 0;
     border-radius: 22px;
     background: var(--gthick);
@@ -1060,7 +1116,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     backdrop-filter: blur(18px) saturate(1.7);
   }
 
-  html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-panel:not(.is-cancel) :is(.chat-window__hold-cancel, .chat-window__hold-card) {
+  html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__hold-panel:not(.is-cancel) :is(.chat-window__hold-cancel, .chat-window__hold-card) {
     border: 0;
     border-radius: 22px;
     background: var(--gthick);
@@ -1085,56 +1141,56 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
 
   /* 320px~359px 极窄屏适配：保障零横向溢出且全按钮满足 44px 触控热区 */
   @media (max-width: 359px) {
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header {
       padding: 8px 6px 6px 12px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header h1 {
       font-size: 22px;
       line-height: 30px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-sidebar__header-actions {
       gap: 2px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header {
       padding: 6px 8px;
       gap: 6px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__back {
       width: 44px;
       height: 44px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__title-pill {
       height: 44px;
       padding: 0 8px 0 5px;
       gap: 6px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions {
       height: 44px;
       padding: 0 2px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header-actions :is(.chat-window__music-btn, .chat-window__search-btn, .chat-window__group-manage, .chat-page__favorites-button) {
       width: 32px;
       height: 44px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__composer {
       padding-inline: 8px;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
-      gap: 6px;
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__input-row {
+      gap: 0;
     }
 
-    html.portal-shell[data-app-input][data-veqnix-legacy]:not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
-      flex-basis: 44px;
-      width: 44px;
+    html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__voice-toggle {
+      flex-basis: 40px;
+      width: 40px;
       height: 44px;
     }
   }

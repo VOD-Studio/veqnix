@@ -164,6 +164,34 @@
       </div>
     </section>
 
+    <!-- 大家在聊 -->
+    <section v-if="morePosts.length" class="vx-now-sec" aria-labelledby="home-talks">
+      <div class="vx-sec-head">
+        <h2 id="home-talks">大家在聊</h2>
+        <button type="button" @click="router.push('/forum?scope=hot')">热帖榜 <VxIcon name="chevron-right" :size="16" /></button>
+      </div>
+
+      <div class="vx-talk-list">
+        <button
+          v-for="post in morePosts"
+          :key="post.postId"
+          type="button"
+          class="vx-card vx-talk-card thread vx-tap vx-cv-item"
+          @click="router.push(`/forum/${post.postId}`)"
+        >
+          <div class="vx-talk-body">
+            <div class="vx-row-title vx-talk-title">{{ post.title }}</div>
+            <p v-if="post.content" class="vx-caption vx-talk-desc">{{ stripText(post.content) }}</p>
+            <div class="vx-talk-foot">
+              <VxAvatar :src="postAuthorAvatar(post)" :name="postAuthorName(post)" :size="20" />
+              <span class="vx-caption">{{ postAuthorName(post) }} · {{ post.commentCount || 0 }} 条回复</span>
+            </div>
+          </div>
+          <img v-if="firstImage(post)" :src="firstImage(post)" alt="" class="vx-talk-thumb" loading="lazy" decoding="async" />
+        </button>
+      </div>
+    </section>
+
     <!-- 精选职位（游客与登录态均可浏览与投递） -->
     <section class="vx-now-sec" aria-labelledby="home-jobs">
       <div class="vx-sec-head">
@@ -193,34 +221,6 @@
         </router-link>
       </div>
       <p v-else class="vx-caption" style="margin: 6px 4px;">暂无开放职位</p>
-    </section>
-
-    <!-- 大家在聊 -->
-    <section v-if="morePosts.length" class="vx-now-sec">
-      <div class="vx-sec-head">
-        <h2>大家在聊</h2>
-        <button type="button" @click="router.push('/forum?scope=hot')">热帖榜 <VxIcon name="chevron-right" :size="16" /></button>
-      </div>
-
-      <div class="vx-talk-list">
-        <button
-          v-for="post in morePosts"
-          :key="post.postId"
-          type="button"
-          class="vx-card vx-talk-card thread vx-tap vx-cv-item"
-          @click="router.push(`/forum/${post.postId}`)"
-        >
-          <div class="vx-talk-body">
-            <div class="vx-row-title vx-talk-title">{{ post.title }}</div>
-            <p v-if="post.content" class="vx-caption vx-talk-desc">{{ stripText(post.content) }}</p>
-            <div class="vx-talk-foot">
-              <VxAvatar :src="postAuthorAvatar(post)" :name="postAuthorName(post)" :size="20" />
-              <span class="vx-caption">{{ postAuthorName(post) }} · {{ post.commentCount || 0 }} 条回复</span>
-            </div>
-          </div>
-          <img v-if="firstImage(post)" :src="firstImage(post)" alt="" class="vx-talk-thumb" loading="lazy" decoding="async" />
-        </button>
-      </div>
     </section>
 
     <!-- 首页 4 格常用服务编辑器 -->
@@ -291,9 +291,9 @@ import { fetchEnabledPositions } from '@/screen/entities/position/api'
 import { imageVariant } from '@/utils/imageVariant'
 import { fetchActiveGameRooms, fetchPendingInvites } from '@/screen/entities/game/api'
 import { fetchMahjongActiveRooms, fetchMahjongOpenRooms, fetchMahjongPendingInvites, joinMahjongRoom } from '@/screen/entities/game/mahjong'
-import { fetchDdzActiveRooms, fetchDdzPendingInvites } from '@/screen/entities/game/ddz'
-import { fetchWerewolfActiveRooms, fetchWerewolfPendingInvites } from '@/screen/entities/game/werewolf'
-import { fetchNmsActiveRooms, fetchNmsPendingInvites } from '@/screen/entities/game/nms'
+import { fetchDdzActiveRooms, fetchDdzOpenRooms, fetchDdzPendingInvites, joinDdzRoom } from '@/screen/entities/game/ddz'
+import { fetchWerewolfActiveRooms, fetchWerewolfOpenRooms, fetchWerewolfPendingInvites, joinWerewolfRoom } from '@/screen/entities/game/werewolf'
+import { fetchNmsActiveRooms, fetchNmsOpenRooms, fetchNmsPendingInvites, joinNmsRoom } from '@/screen/entities/game/nms'
 import { fetchChatSessions } from '@/screen/entities/ai/api'
 import { FLOW_NODES, FLOW_STATUS_TEXT } from '@/screen/entities/flow/nodes'
 import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
@@ -472,22 +472,25 @@ async function loadTodos(force = false) {
   const items = []
   const [
     mjActive, mjOpen, mjInv,
-    ddzActive, ddzInv,
+    ddzActive, ddzOpen, ddzInv,
     goActive, goInv,
-    wfActive, wfInv,
-    nmsActive, nmsInv,
+    wfActive, wfOpen, wfInv,
+    nmsActive, nmsOpen, nmsInv,
     flows, sessions
   ] = await Promise.all([
     fetchMahjongActiveRooms().catch(() => []),
     fetchMahjongOpenRooms().catch(() => []),
     fetchMahjongPendingInvites().catch(() => []),
     fetchDdzActiveRooms().catch(() => []),
+    fetchDdzOpenRooms().catch(() => []),
     fetchDdzPendingInvites().catch(() => []),
     fetchActiveGameRooms().catch(() => []),
     fetchPendingInvites().catch(() => []),
     fetchWerewolfActiveRooms().catch(() => []),
+    fetchWerewolfOpenRooms().catch(() => []),
     fetchWerewolfPendingInvites().catch(() => []),
     fetchNmsActiveRooms().catch(() => []),
+    fetchNmsOpenRooms().catch(() => []),
     fetchNmsPendingInvites().catch(() => []),
     fetchMyApplicationFlows().catch(() => []),
     fetchChatSessions().catch(() => [])
@@ -501,6 +504,13 @@ async function loadTodos(force = false) {
     ...(nmsActive || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀', icon: 'ox' }))
   ][0]
 
+  const firstOpen = [
+    ...(mjOpen || []).map((r) => ({ ...r, g: 'mahjong', label: '红中麻将', icon: 'tile', maxPlayers: 4, join: joinMahjongRoom })),
+    ...(ddzOpen || []).map((r) => ({ ...r, g: 'ddz', label: '斗地主', icon: 'cards', maxPlayers: r.playerMode || r.maxPlayers || 3, join: joinDdzRoom })),
+    ...(wfOpen || []).map((r) => ({ ...r, g: 'werewolf', label: '狼人杀', icon: 'wolf', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9, join: joinWerewolfRoom })),
+    ...(nmsOpen || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀', icon: 'ox', maxPlayers: r.playerMode || r.maxPlayers || 4, join: joinNmsRoom }))
+  ][0]
+
   if (firstActive) {
     items.push({
       key: `active-${firstActive.g}-${firstActive.roomId}`,
@@ -510,24 +520,40 @@ async function loadTodos(force = false) {
       cta: '继续',
       action: () => router.push(`/game/${firstActive.g}/room/${firstActive.roomId}`)
     })
-  } else if (mjOpen?.length) {
-    const r = mjOpen[0]
-    const seated = Array.isArray(r.seats) ? r.seats.filter((s) => s && (s.userId || s.nickName)).length : (r.seatedCount || r.playerCount || 1)
+  } else if (firstOpen) {
+    const r = firstOpen
+    const myUid = String(auth.userInfo?.userId || '')
+    const alreadyIn = Boolean(
+      r.mySeat >= 0
+      || (myUid && r.ownerId != null && String(r.ownerId) === myUid)
+      || (myUid && (r.seats || []).some((s) => s && s.userId != null && String(s.userId) === myUid))
+    )
+    const seated = Array.isArray(r.seats)
+      ? r.seats.filter((s) => s && (s.userId || s.nickName || s.bot)).length
+      : (r.g === 'werewolf' ? Number(r.seatedCount || 0) : Number(r.seatedCount || r.playerCount || 1))
     const maxP = r.maxPlayers || 4
     const need = Math.max(1, maxP - seated)
-    const hostName = r.seats?.[0]?.nickName || r.ownerNickName || '朋友'
+    const hostName = r.seats?.[0]?.nickName || r.ownerNickName || r.ownerName || '朋友'
     items.push({
-      key: `open-mj-${r.roomId}`,
-      icon: 'tile',
-      title: need === 1 ? '红中麻将，三缺一' : `红中麻将，${seated} 人在等`,
-      sub: `${hostName}开的房间，都在等你`,
-      avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: s.nickName || '牌友', avatar: s.avatar || '' })),
-      cta: '加入',
+      key: `open-${r.g}-${r.roomId}`,
+      icon: r.icon,
+      title: maxP === 4 && need === 1 ? `${r.label}，三缺一` : `${r.label}，${seated} 人在等`,
+      sub: alreadyIn ? '你已在该房间内，点此直接回到房间' : `${hostName}开的房间，都在等你`,
+      avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: s.nickName || '玩家', avatar: s.avatar || '' })),
+      cta: alreadyIn ? '进入' : '加入',
       action: async () => {
+        if (alreadyIn) {
+          router.push(`/game/${r.g}/room/${r.roomId}`)
+          return
+        }
         try {
-          await joinMahjongRoom(r.roomId)
-          router.push(`/game/mahjong/room/${r.roomId}`)
+          await r.join(r.roomId)
+          router.push(`/game/${r.g}/room/${r.roomId}`)
         } catch (err) {
+          if (/已在该房间|已在房间/.test(err?.message || '')) {
+            router.push(`/game/${r.g}/room/${r.roomId}`)
+            return
+          }
           feedback.error(err?.message || '进不去这个房间了')
         }
       }

@@ -251,8 +251,23 @@
       </div>
     </Transition>
 
+    <!-- 录音待发试听条（支持试听 / 取消 / 发送，不直接发送） -->
+    <footer v-if="voicePreview" class="vx-cr-composer" @click.stop>
+      <VxGlass class="vx-input-pill vx-voice-preview-pill" :radius="24">
+        <div class="vx-voice-preview-inner">
+          <button type="button" class="vx-vp-play vx-tap" :aria-label="previewPlaying ? '暂停试听' : '试听录音'" @click="toggleVoicePreview">
+            <VxIcon :name="previewPlaying ? 'pause' : 'play'" :size="16" />
+            <span>{{ voicePreview.duration }}"</span>
+          </button>
+          <span class="vx-caption vx-ellipsis" style="flex: 1;">试听无误后发送</span>
+          <button type="button" class="vx-vp-cancel vx-tap" @click="discardVoicePreview">取消</button>
+          <button type="button" class="vx-send-pill vx-tap" @click="sendVoicePreview">发送</button>
+        </div>
+      </VxGlass>
+    </footer>
+
     <!-- 底部液态玻璃输入栏（SPEC §6.4：左 48px tint 圆钮 + 右 48px 玻璃胶囊） -->
-    <footer class="vx-cr-composer" @click.stop>
+    <footer v-else class="vx-cr-composer" @click.stop>
       <VxGlass
         tag="button"
         type="button"
@@ -293,7 +308,7 @@
             type="button"
             class="vx-comp-ic"
             :class="{ 'is-rec': recording }"
-            :aria-label="recording ? '停止并发送语音' : '按一下开始录音'"
+            :aria-label="recording ? '结束录音并试听' : '按一下开始录音'"
             @click="toggleRecordVoice"
           >
             <VxIcon name="mic" :size="22" />
@@ -392,8 +407,11 @@ const transcriptions = reactive({})
 const playingVoiceId = ref(null)
 const playedVoiceSet = ref(new Set())
 const recording = ref(false)
+const voicePreview = ref(null)
+const previewPlaying = ref(false)
 
 let voiceAudio = null
+let previewAudio = null
 let mediaRecorder = null
 let voiceChunks = []
 let recordStartAt = 0
@@ -780,6 +798,43 @@ async function onPickFile(e) {
   }
 }
 
+function toggleVoicePreview() {
+  if (!voicePreview.value?.url) return
+  if (!previewAudio) {
+    previewAudio = new Audio(voicePreview.value.url)
+    previewAudio.addEventListener('ended', () => { previewPlaying.value = false })
+    previewAudio.addEventListener('error', () => { previewPlaying.value = false })
+  }
+  if (previewPlaying.value) {
+    previewAudio.pause()
+    previewPlaying.value = false
+    return
+  }
+  previewAudio.play().then(() => { previewPlaying.value = true }).catch(() => { previewPlaying.value = false })
+}
+
+function discardVoicePreview() {
+  previewAudio?.pause()
+  previewAudio = null
+  previewPlaying.value = false
+  if (voicePreview.value?.url) URL.revokeObjectURL(voicePreview.value.url)
+  voicePreview.value = null
+}
+
+async function sendVoicePreview() {
+  const item = voicePreview.value
+  if (!item) return
+  const file = new File([item.blob], `voice-${Date.now()}.webm`, { type: item.blob.type || 'audio/webm' })
+  const duration = item.duration
+  discardVoicePreview()
+  try {
+    await im.sendVoiceMessage(file, duration)
+    scrollToBottom()
+  } catch (err) {
+    feedback.error(err?.message || '语音没发出去')
+  }
+}
+
 async function toggleRecordVoice() {
   if (recording.value) {
     mediaRecorder?.stop()
@@ -794,21 +849,17 @@ async function toggleRecordVoice() {
     recordStartAt = Date.now()
     mediaRecorder = new MediaRecorder(stream)
     mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) voiceChunks.push(ev.data) }
-    mediaRecorder.onstop = async () => {
+    mediaRecorder.onstop = () => {
       stream.getTracks().forEach((t) => t.stop())
       const duration = Math.max(1, Math.round((Date.now() - recordStartAt) / 1000))
       const blob = new Blob(voiceChunks, { type: mediaRecorder.mimeType || 'audio/webm' })
-      const file = new File([blob], `voice-${Date.now()}.webm`, { type: blob.type })
-      try {
-        await im.sendVoiceMessage(file, duration)
-        scrollToBottom()
-      } catch (err) {
-        feedback.error(err?.message || '语音没发出去')
-      }
+      if (!blob.size) return
+      discardVoicePreview()
+      voicePreview.value = { url: URL.createObjectURL(blob), blob, duration }
     }
     mediaRecorder.start()
     recording.value = true
-    feedback.info('正在录音，再点一下麦克风发送')
+    feedback.info('正在录音，再点一下麦克风结束并试听')
   } catch {
     feedback.error('麦克风暂时用不了')
   }
@@ -943,6 +994,7 @@ onBeforeUnmount(() => {
   im.chatVisible = false
   stopChatVisibility()
   voiceAudio?.pause()
+  discardVoicePreview()
   if (recording.value) mediaRecorder?.stop()
 })
 </script>
@@ -1566,6 +1618,45 @@ onBeforeUnmount(() => {
   border-radius: 17px;
   background: var(--solid);
   color: var(--solidT);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vx-voice-preview-pill {
+  width: 100%;
+  min-height: 48px;
+}
+
+.vx-voice-preview-inner {
+  width: 100%;
+  height: 100%;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vx-vp-play {
+  flex: none;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 19px;
+  background: var(--btn);
+  color: var(--btnT);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vx-vp-cancel {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--sub);
   font-size: 14px;
   font-weight: 600;
 }

@@ -233,6 +233,17 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   assert.ok(securityBody.includes('Google'))
   assert.ok(securityBody.includes('登录设备'))
   assert.equal(securityBody.includes('微信'), false, '安全页不应包含微信')
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('.vx-security-page .vx-m-ic.is-brand img.vx-brand-logo')]
+    return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0)
+  }, { timeout: 10000 })
+  const secBrandLogos = await page.locator('.vx-security-page .vx-m-ic.is-brand img.vx-brand-logo').evaluateAll(
+    (imgs) => imgs.map((img) => ({ src: img.getAttribute('src') || '', complete: img.complete, w: img.naturalWidth }))
+  )
+  assert.equal(secBrandLogos.length, 2, '账户安全页应展示 QQ 与 Google 第三方官方 Logo')
+  for (const logo of secBrandLogos) {
+    assert.ok(logo.src && logo.complete && logo.w > 0, `第三方 Logo 应加载成功: ${JSON.stringify(logo)}`)
+  }
 
   assert.deepEqual(errors, [])
 })
@@ -314,6 +325,17 @@ test('veqnix APP 登录页品牌为 veqnix，仅含 QQ 登录与 Google 登录�
   assert.match(text, /QQ (?:网页)?登录/)
   assert.ok(text.includes('Google 登录'))
   assert.equal(text.includes('微信'), false, '登录页不应包含微信登录')
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('.vx-login-social img.vx-brand-logo')]
+    return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0)
+  }, { timeout: 10000 })
+  const loginBrandLogos = await page.locator('.vx-login-social img.vx-brand-logo').evaluateAll(
+    (imgs) => imgs.map((img) => ({ src: img.getAttribute('src') || '', complete: img.complete, w: img.naturalWidth }))
+  )
+  assert.equal(loginBrandLogos.length, 2, '登录页应保留 QQ 与 Google 第三方官方 Logo')
+  for (const logo of loginBrandLogos) {
+    assert.ok(logo.src && logo.complete && logo.w > 0, `登录页第三方 Logo 应加载成功: ${JSON.stringify(logo)}`)
+  }
   await maybeShot(page, '00-login-light')
   assert.deepEqual(errors, [])
 })
@@ -1310,7 +1332,7 @@ test('veqnix APP 视觉与交互回归：铃铛可见、音乐可收起隐藏、
   assert.equal(chatState.legacyDocks, 0, '消息页不应渲染旧版底栏')
   assert.notEqual(chatState.lensTransform, forumState.lensTransform, '切到消息页后液态玻璃透镜滑块应发生位移')
 
-  // 3. 聊天室液态玻璃顶栏 / 悬浮公告 / 双件套玻璃输入栏 / 气泡与无横向溢出
+  // 3. 聊天室液态玻璃顶栏 / 悬浮公告 / 语音与输入框一体化玻璃胶囊 / 气泡与无横向溢出
   await page.locator('.chat-sidebar').getByText('永无止境').last().click()
   await page.locator('.chat-window').getByText('不用了，我给你加了').waitFor({ timeout: 15000 })
   const chatGlass = await page.evaluate(() => {
@@ -1325,7 +1347,7 @@ test('veqnix APP 视觉与交互回归：铃铛可见、音乐可收起隐藏、
       titleBlur: getBlur(titlePill),
       actionsBlur: getBlur(actionsPill),
       inputBlur: getBlur(inputBox),
-      voiceBlur: getBlur(voiceBtn),
+      voiceInsideInputBox: Boolean(inputBox && voiceBtn && inputBox.contains(voiceBtn)),
       placeholder: textarea?.getAttribute('placeholder'),
       fontSize: textarea ? parseFloat(getComputedStyle(textarea).fontSize) : 0
     }
@@ -1334,7 +1356,7 @@ test('veqnix APP 视觉与交互回归：铃铛可见、音乐可收起隐藏、
   assert.match(chatGlass.titleBlur, /blur/, `聊天室标题胶囊应有液态玻璃模糊, got: ${chatGlass.titleBlur}`)
   assert.match(chatGlass.actionsBlur, /blur/, `聊天室右侧操作胶囊应有液态玻璃模糊, got: ${chatGlass.actionsBlur}`)
   assert.match(chatGlass.inputBlur, /blur/, `聊天室输入胶囊应有液态玻璃模糊, got: ${chatGlass.inputBlur}`)
-  assert.match(chatGlass.voiceBlur, /blur/, `聊天室语音按钮应有液态玻璃模糊, got: ${chatGlass.voiceBlur}`)
+  assert.equal(chatGlass.voiceInsideInputBox, true, '语音切换按钮必须与输入框连在一起，不应拆开')
   assert.equal(chatGlass.placeholder, '发消息')
   assert.ok(chatGlass.fontSize >= 16, `输入框字号应 >= 16px, got: ${chatGlass.fontSize}`)
   await maybeShot(page, '90-chat-room-light')
@@ -1425,6 +1447,136 @@ test('veqnix APP 视觉与交互回归：铃铛可见、音乐可收起隐藏、
   await page.locator('.vx-mini-dock .is-dismiss[aria-label="隐藏播放器"]').click()
   await page.locator('.vx-mini-dock').waitFor({ state: 'detached', timeout: 10000 })
   assert.equal(await page.locator('.vx-mini-orb-wrap').count(), 0, '隐藏后侧边悬浮球也不应残留')
+
+  assert.deepEqual(errors, [])
+})
+
+test('veqnix APP 首页顺序、狼人杀专属牌桌与已在房直进、圆形音乐头像全屏拖动与导航滑页', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'no-preference',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  // 预载公开歌单，验证音乐悬浮球直接显示圆形歌曲封面头像
+  await context.route('**/screen-api/api/music/public/config**', (r) => r.fulfill({
+    json: { code: 200, data: { enabled: true, playlists: ['11'], quality: 'exhigh' } }
+  }))
+  await context.route('**/screen-api/api/music/player/playlists/11**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: {
+        id: '11',
+        name: '精选歌单',
+        tracks: [{
+          id: '991',
+          title: '两难',
+          artists: [{ id: 'a9', name: '加木' }],
+          album: { id: 'al9', name: '两难', cover: '/statics/motion-fixture-cover.svg' },
+          playable: true,
+          access: 'free',
+          durationMs: 180000,
+          stream: '/api/music/stream/991'
+        }]
+      }
+    }
+  }))
+
+  // 构造用户 501 已在房内的狼人杀房间，验证不显示麻将桌且点击直接进房不调 join
+  let wolfJoinCalls = 0
+  const wolfRoom = {
+    roomId: 909,
+    roomNo: 'W261225162408K47I',
+    ownerId: 701,
+    ownerName: '张强',
+    maxPlayers: 6,
+    playerCount: 2,
+    seats: [
+      { seatNo: 0, userId: 701, nickName: '张强', owner: true },
+      { seatNo: 1, userId: 501, nickName: '我为超管' }
+    ]
+  }
+  await context.route('**/screen-api/api/game/werewolf/rooms/open**', (r) => r.fulfill({ json: { code: 200, data: [wolfRoom] } }))
+  await context.route('**/screen-api/api/game/werewolf/rooms/active**', (r) => r.fulfill({ json: { code: 200, data: [wolfRoom] } }))
+  await context.route('**/screen-api/api/game/werewolf/rooms/*/join**', (r) => {
+    wolfJoinCalls++
+    return r.fulfill({ json: { code: 500, msg: '你已在该房间内' } })
+  })
+  await context.route('**/screen-api/api/game/werewolf/rooms/909**', (r) => r.fulfill({
+    json: { code: 200, data: { ...wolfRoom, status: 'WAITING', mySeat: 1, phase: 'LOBBY' } }
+  }))
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 首页：大家在聊位于精选职位上方 + 圆形专辑头像音乐悬浮球支持全屏 2D 拖动
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-sec-head', { hasText: '大家在聊' }).waitFor({ timeout: 10000 })
+  await page.locator('.vx-sec-head', { hasText: '精选职位' }).waitFor({ timeout: 10000 })
+  const orderInfo = await page.evaluate(() => {
+    const heads = [...document.querySelectorAll('.vx-now-page .vx-sec-head h2')]
+    const chatH = heads.find((h) => h.textContent.trim() === '大家在聊')
+    const jobsH = heads.find((h) => h.textContent.trim() === '精选职位')
+    return {
+      chatTop: chatH?.getBoundingClientRect().top ?? 99999,
+      jobsTop: jobsH?.getBoundingClientRect().top ?? -1
+    }
+  })
+  assert.ok(orderInfo.chatTop < orderInfo.jobsTop, `首页「大家在聊」应在「精选职位」上方, got: ${JSON.stringify(orderInfo)}`)
+  await maybeShot(page, '95-now-swapped-music-orb')
+
+  // 验证悬浮球显示圆形专辑封面头像 + 进度环，且支持全屏 X+Y 拖动
+  const orbWrap = page.locator('.vx-mini-orb-wrap')
+  await orbWrap.waitFor({ state: 'visible', timeout: 10000 })
+  await orbWrap.locator('img.vx-orb-cov').waitFor({ state: 'visible', timeout: 10000 })
+  await page.waitForTimeout(350)
+  assert.equal(await orbWrap.locator('svg.vx-orb-ring').count(), 1, '悬浮头像应带圆形进度环')
+  const beforeDrag = await orbWrap.boundingBox()
+  await page.mouse.move(beforeDrag.x + beforeDrag.width / 2, beforeDrag.y + beforeDrag.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(84, 240, { steps: 10 })
+  await page.mouse.up()
+  await page.waitForTimeout(160)
+  const afterDrag = await orbWrap.boundingBox()
+  assert.ok(afterDrag.x < 140 && Math.abs(afterDrag.x - beforeDrag.x) > 120, `悬浮球应支持横向全屏拖动: before=${beforeDrag.x}, after=${afterDrag.x}`)
+  assert.ok(afterDrag.y < 300 && Math.abs(afterDrag.y - beforeDrag.y) > 120, `悬浮球应支持纵向全屏拖动: before=${beforeDrag.y}, after=${afterDrag.y}`)
+  assert.equal(await page.locator('.vx-mini-dock .vx-mini-bar').count(), 0, '拖动悬浮球松手不应误触展开播放条')
+
+  // 2. 切到游戏页：验证滑页无溢出、狼人杀专属夜幕牌桌（绝不出现麻将牌/南）、已在房直接进入
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '游戏' }).click()
+  await page.waitForTimeout(100)
+  await maybeShot(page, '96a-tab-slide-mid')
+  await page.locator('.vx-games-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-game-hero[data-hero-game="werewolf"] .vx-wolf-board').waitFor({ timeout: 10000 })
+  await page.waitForTimeout(360)
+  const heroAudit = await page.evaluate(() => {
+    const hero = document.querySelector('.vx-game-hero')
+    return {
+      wolfBoard: hero?.querySelectorAll('.vx-wolf-board').length || 0,
+      mahjongTiles: hero?.querySelectorAll('.vx-mj-tile').length || 0,
+      text: hero?.innerText || '',
+      overflow: document.documentElement.scrollWidth > window.innerWidth
+    }
+  })
+  assert.equal(heroAudit.wolfBoard, 1, '狼人杀房主卡必须渲染狼人杀专属夜幕桌')
+  assert.equal(heroAudit.mahjongTiles, 0, '狼人杀房主卡绝不能渲染麻将牌桌')
+  assert.equal(heroAudit.text.includes('南'), false, '狼人杀座位占位不应出现麻将「南」')
+  assert.ok(heroAudit.text.includes('回到房间'), `已在房内主按钮应显示「回到房间」, got: ${heroAudit.text}`)
+  assert.equal(heroAudit.overflow, false, '游戏页不应横向溢出')
+  await maybeShot(page, '96-games-werewolf-hero')
+
+  // 点击「回到房间」直接进入狼人杀房间，不调用 join 接口也不弹出「你已在该房间内」
+  await page.locator('.vx-game-cta').click()
+  await page.waitForURL(/\/game\/werewolf\/room\/909/, { timeout: 15000 })
+  assert.equal(wolfJoinCalls, 0, '已在房间内点击进入不应重复调用 join 接口')
 
   assert.deepEqual(errors, [])
 })

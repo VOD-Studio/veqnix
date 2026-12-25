@@ -298,6 +298,7 @@
           <!-- 录音待发：试听 / 取消 / 发送 -->
           <div v-else-if="voicePreview" class="chat-window__voice-preview">
             <button ref="previewVoiceButton" type="button" class="chat-window__voice-play"
+                    :class="{ 'is-playing': previewPlaying }"
                     :aria-label="previewPlaying ? '暂停试听' : '试听录音'" @click="toggleVoicePreview">
               <AppIcon :name="previewPlaying ? 'pause' : 'play'" :size="15" />
               <i class="chat-window__voice-bar"></i><i class="chat-window__voice-bar"></i><i class="chat-window__voice-bar"></i>
@@ -344,14 +345,14 @@
               </li>
             </ul>
             <div class="chat-window__input-row">
-              <!-- 键盘 / 语音切换（仅手机全屏输入栏），上次选的模式会记住 -->
-              <button v-if="phoneComposer && !isArchived" type="button" class="chat-window__quick chat-window__voice-toggle" :disabled="recording || !!voicePreview"
-                      :title="voiceMode ? '切换到键盘' : '切换到语音'" :aria-label="voiceMode ? '切换到键盘' : '切换到语音'"
-                      :aria-pressed="voiceMode" @click="toggleComposerVoice">
-                <AppIcon :name="voiceMode ? 'keyboard' : (inApp ? 'mic' : 'voice-circle')" :size="inApp ? 22 : 27" :stroke-width="inApp ? 1.7 : 1.65" />
-              </button>
               <div ref="inputBox" class="chat-window__input-box">
-                <!-- 语音模式：输入位整条换成「按住 说话」，按住即录、松手即发（与微信一致） -->
+                <!-- 键盘 / 语音切换（仅手机全屏输入栏），与输入框连成一体，上次选的模式会记住 -->
+                <button v-if="phoneComposer && !isArchived" type="button" class="chat-window__quick chat-window__voice-toggle" :disabled="recording || !!voicePreview"
+                        :title="voiceMode ? '切换到键盘' : '切换到语音'" :aria-label="voiceMode ? '切换到键盘' : '切换到语音'"
+                        :aria-pressed="voiceMode" @click="toggleComposerVoice">
+                  <AppIcon :name="voiceMode ? 'keyboard' : (inApp ? 'mic' : 'voice-circle')" :size="inApp ? 21 : 25" :stroke-width="inApp ? 1.75 : 1.65" />
+                </button>
+                <!-- 语音模式：输入位整条换成「按住 说话」，按住录音、松手进入试听，上滑取消 -->
                 <button v-if="voiceMode" class="chat-window__hold-to-talk" ref="recordButton" type="button"
                         :class="{ 'is-holding': holdActive, 'is-cancel': holdCancel }"
                         :disabled="!chatEnabled && !holdActive" :aria-busy="recording"
@@ -400,7 +401,7 @@
         <div v-if="holdActive" class="chat-window__hold-panel" :class="{ 'is-cancel': holdCancel }" role="status" aria-live="assertive">
           <span class="chat-window__hold-cancel">
             <AppIcon :name="holdCancel ? 'close' : 'arrow-up'" :size="14" />
-            {{ holdCancel ? '松开手指，取消发送' : '上滑取消' }}
+            {{ holdCancel ? '松开手指，取消录音' : '上滑取消' }}
           </span>
           <div class="chat-window__hold-card" :class="{ 'is-live': recording }">
             <i v-for="bar in 5" :key="bar" class="chat-window__hold-wave" :style="{ '--bar': bar }" aria-hidden="true"></i>
@@ -1485,7 +1486,7 @@ function onMentionFromBubble(message) {
   if (isMentionableMember(member)) insertMention(member)
 }
 
-// 语音：手机端「按住说话、松手即发」（与微信一致，不经过试听）；电脑端录完试听再发。
+// 语音：手机端「按住说话、松手进入试听再发送」（支持上滑取消）；电脑端录完试听再发。
 const VOICE_MAX_SECONDS = 60
 const VOICE_MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4']
 const COMPOSER_VOICE_KEY = 'lxq-chat-composer-voice:v1'
@@ -1557,12 +1558,12 @@ function resetHoldGesture() {
 }
 
 const holdLabel = computed(() => {
-  if (holdCancel.value) return '松开手指，取消发送'
-  return holdActive.value ? '松开 发送' : '按住 说话'
+  if (holdCancel.value) return '松开手指，取消录音'
+  return holdActive.value ? '松开 试听' : '按住 说话'
 })
 
 const holdTimeLabel = computed(() => {
-  if (holdCancel.value) return '取消发送'
+  if (holdCancel.value) return '取消录音'
   if (!recording.value) return '正在打开麦克风…'
   // 最后 10 秒改为倒计时，与微信一致。
   return recordSeconds.value >= VOICE_MAX_SECONDS - 10
@@ -1871,27 +1872,19 @@ function onRecorderStop() {
   const seconds = recordSeconds.value
   const current = recordingKey === draftKey.value && !composerUnmounted
   const cancelled = recordCancelled || !current
-  const autoSend = recordingMode === 'hold'
   const mime = recorder?.mimeType || recorderChunks[0]?.type || 'audio/webm'
   const blob = new Blob(recorderChunks, { type: mime })
   const format = mime.split(';', 1)[0].split('/')[1]
   const ext = format === 'mp4' ? 'm4a' : format === 'ogg' ? 'ogg' : 'webm'
   onRecorderCleanup()
+  resetHoldGesture()
   if (cancelled) {
-    resetHoldGesture()
     if (current) nextTick(() => recordButton.value?.focus({ preventScroll: true }))
     return
   }
   if (seconds < 1 || !blob.size) {
-    resetHoldGesture()
     emit('notice', new Error('说话时间太短'))
     nextTick(() => recordButton.value?.focus({ preventScroll: true }))
-    return
-  }
-  if (autoSend) {
-    const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: mime })
-    resetHoldGesture()
-    emit('send-voice', { file, duration: seconds })
     return
   }
   voicePreview.value = { url: URL.createObjectURL(blob), blob, seconds, ext, mime }
@@ -2309,9 +2302,16 @@ defineExpose({
 .chat-window__voice-preview { display:flex;min-height:38px;align-items:center;gap:9px;user-select:none; }
 .chat-window__voice-play { display:flex;height:34px;padding:0 12px;align-items:center;gap:7px;color:var(--screen-text-primary);background:var(--screen-bg-soft);border:0;border-radius:17px;cursor:pointer; }
 .chat-window__voice-play .app-icon { color:var(--screen-color-primary); }
-.chat-window__voice-bar { width:3px;height:14px;background:var(--screen-color-primary);border-radius:2px;opacity:.7; }
+.chat-window__voice-bar { width:3px;height:14px;background:var(--screen-color-primary);border-radius:2px;opacity:.7;transition:transform .2s ease; }
 .chat-window__voice-bar:nth-of-type(2) { height:9px; }
 .chat-window__voice-bar:nth-of-type(3) { height:17px; }
+.chat-window__voice-play.is-playing .chat-window__voice-bar { opacity:1;animation:chat-voice-bar .72s ease-in-out infinite alternate; }
+.chat-window__voice-play.is-playing .chat-window__voice-bar:nth-of-type(2) { animation-delay:-.24s; }
+.chat-window__voice-play.is-playing .chat-window__voice-bar:nth-of-type(3) { animation-delay:-.48s; }
+@keyframes chat-voice-bar { from { transform:scaleY(.45); } to { transform:scaleY(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-window__voice-play.is-playing .chat-window__voice-bar { animation:none; }
+}
 .chat-window__voice-duration { flex:1;min-width:0;color:var(--screen-text-primary);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
 .chat-window__voice-cancel { display:grid;min-height:32px;padding:0 13px;place-items:center;color:var(--screen-text-secondary);background:var(--screen-bg-soft);border:0;border-radius:16px;font-size:12px;cursor:pointer; }
 .chat-window__voice-cancel:hover { color:var(--screen-color-danger); }
@@ -2829,7 +2829,10 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
   .chat-window__tools button { width:44px;height:44px; }
   .chat-window__input textarea { min-height:44px;font-size:16px; }
   .chat-window__recording .chat-window__voice-cancel,
-  .chat-window__recording .chat-window__voice-send { min-height:44px; }
+  .chat-window__recording .chat-window__voice-send,
+  .chat-window__voice-preview .chat-window__voice-play,
+  .chat-window__voice-preview .chat-window__voice-cancel,
+  .chat-window__voice-preview .chat-window__voice-send { min-height:40px; }
 }
 
 .chat-window.is-floating { --group-pin-upward-height:56px;position:relative;flex:1;container-type:size; }
