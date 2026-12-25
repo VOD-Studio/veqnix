@@ -425,11 +425,11 @@ class NmsEngineTest
         int seat = s.getTurnSeat();
         int next = nextAlive(s, seat);
         NmsPlayerState victim = s.getPlayers().get(next);
-        // 全场清空手牌：避免随机技能（卷王多摸）致手牌超限，回合尾先进弃牌询问干扰断言
-        s.getPlayers().forEach(p -> p.getHand().clear());
         // 给下家判定区塞一张非梅花【驳回审批】（判完必须继续走摸牌/出牌，修复前冻结在 JUDGE）
         NmsCard card = takeFromPiles(s, NmsCardRegistry.BO_HUI_SHEN_PI,
                 item -> item.suit() != com.lxq.cloud.module.game.nms.enums.NmsSuit.CLUB);
+        // 取牌之后再清空全场手牌，牌可能全在手里：避免随机技能（卷王多摸）致手牌超限，回合尾先进弃牌询问干扰断言
+        s.getPlayers().forEach(p -> p.getHand().clear());
         victim.getJudgeArea().add(card);
         engine.act(s, seat, NmsEngine.NmsActionReq.of("end"));
         assertNotNull(s.getAsk(), "判定后回合链必须继续（修复前队列空转整房冻结）");
@@ -447,10 +447,10 @@ class NmsEngineTest
         int seat = s.getTurnSeat();
         int next = nextAlive(s, seat);
         NmsPlayerState victim = s.getPlayers().get(next);
-        // 全场清空手牌：随机技能（卷王多摸）可能让回合玩家手牌超限，弃牌询问会截断回合链
-        s.getPlayers().forEach(p -> p.getHand().clear());
         NmsCard card = takeFromPiles(s, NmsCardRegistry.TIAO_XIU,
                 item -> item.suit() != com.lxq.cloud.module.game.nms.enums.NmsSuit.HEART);
+        // 取牌之后再清空全场手牌，牌可能全在手里：随机技能（卷王多摸）可能让回合玩家手牌超限，弃牌询问会截断回合链
+        s.getPlayers().forEach(p -> p.getHand().clear());
         victim.getJudgeArea().add(card);
         engine.act(s, seat, NmsEngine.NmsActionReq.of("end"));
         assertNotNull(s.getAsk(), "调休判定后回合链必须继续");

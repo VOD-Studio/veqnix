@@ -191,6 +191,58 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
   assert.deepEqual(errors, [])
 })
 
+test('veqnix APP 进入群聊后清除未读并上报已读，离开后重新累计', { timeout: 60000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+  const group = { groupId: 18, groupName: '项目群', memberCount: 3, myRole: 3, unreadCount: 2, lastMessageId: 900, lastMessageTime: '2026-12-25 11:55:00.000' }
+  const message = (msgId, content) => ({ msgId, groupId: 18, senderId: 602, msgType: 1, status: 1, content, mentionList: [], sendTime: '2026-12-25 11:56:00.000' })
+  await context.route('**/api/im/groups/conversations**', (r) => r.fulfill({ json: { code: 200, data: [group] } }))
+  await context.route('**/api/im/groups/18/messages**', (r) => r.fulfill({ json: { code: 200, data: { records: [message(900, '看一下这条')], pageNum: 1, hasMore: false } } }))
+  const reads = []
+  let chatSocket
+  await context.route('**/api/im/groups/18/read', (r) => {
+    reads.push('http')
+    return r.fulfill({ json: { code: 200, data: {} } })
+  })
+  await context.routeWebSocket('**/ws/chat', (socket) => {
+    chatSocket = socket
+    socket.onMessage((raw) => { if (JSON.parse(raw).type === 'group_read') reads.push('socket') })
+    socket.send(JSON.stringify({ type: 'ready', data: { userId: 101 } }))
+  })
+  const waitReads = async (count) => {
+    for (let i = 0; i < 100 && reads.length < count; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.equal(reads.length, count)
+  }
+
+  const page = await context.newPage()
+  await page.goto(run.baseUrl + '/chat', { waitUntil: 'domcontentloaded' })
+  const row = page.locator('.vx-inbox-page').getByText('项目群').last()
+  await row.waitFor({ timeout: 15000 })
+  await row.click()
+  await page.getByText('看一下这条').waitFor({ timeout: 15000 })
+  await waitReads(1)
+
+  chatSocket.send(JSON.stringify({ type: 'group_message', data: message(901, '正在看时收到') }))
+  await page.getByText('正在看时收到').waitFor()
+  await waitReads(2)
+
+  await page.goBack()
+  await page.locator('.vx-tabbar-wrap').waitFor()
+  assert.equal(await page.locator('.vx-tab-badge').count(), 0)
+  chatSocket.send(JSON.stringify({ type: 'group_message', data: message(902, '离开后收到') }))
+  await page.locator('.vx-tab-badge').waitFor()
+  assert.equal(reads.length, 2)
+})
+
 test('veqnix APP 登录页品牌为 veqnix，仅含 QQ 登录与 Google 登录（不含微信）', { timeout: 60000 }, async (t) => {
   const context = await run.browser.newContext({
     viewport: { width: 390, height: 844 },

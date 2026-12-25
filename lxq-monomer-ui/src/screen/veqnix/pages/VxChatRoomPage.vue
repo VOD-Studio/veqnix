@@ -355,6 +355,7 @@ import {
   reactToImMessage
 } from '@/screen/entities/im/api'
 import { parseAttachmentContent, resolveMediaUrl } from '@/screen/entities/im/media'
+import { isChatForeground, watchChatVisibility } from '@/screen/features/im/chatForeground'
 import { readCatalogMusicShare } from '@/screen/entities/im/musicShare'
 import { appMicrophonePermission } from '@/screen/shared/native'
 import { transcribeImVoice } from '../api'
@@ -411,6 +412,8 @@ const conversationKey = computed(() => {
 
 const currentConv = computed(() => im.currentConversation)
 const messages = computed(() => im.currentMessages || [])
+// 切换会话时 store 里短暂还是上一个会话，对上了才算正在看
+const viewing = computed(() => Boolean(currentConv.value) && String(im.currentConversationId) === String(conversationKey.value))
 
 const roomTitle = computed(() => {
   const c = currentConv.value
@@ -929,8 +932,16 @@ watch(() => messages.value.length, (n, prev) => {
   if (n > prev) scrollToBottom()
 })
 
+// store 只在页面声明正在看时才上报已读、不为新消息累加未读
+watch(viewing, (visible) => { im.chatVisible = visible }, { immediate: true, flush: 'sync' })
+const stopChatVisibility = watchChatVisibility(() => {
+  if (viewing.value && isChatForeground()) im.markRead().catch(() => {})
+})
+
 onMounted(openRoomFromQuery)
 onBeforeUnmount(() => {
+  im.chatVisible = false
+  stopChatVisibility()
   voiceAudio?.pause()
   if (recording.value) mediaRecorder?.stop()
 })
