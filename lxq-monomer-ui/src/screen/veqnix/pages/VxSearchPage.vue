@@ -429,7 +429,7 @@ async function runSearch(save = false) {
     const low = kw.toLowerCase()
     const tasks = [
       auth.isLoggedIn ? fetchImUsers({ keyword: kw, pageSize: 6 }) : Promise.resolve(null),
-      fetchForumPosts({ kw, pageNum: 1, pageSize: 6 }, { signal }),
+      fetchForumPosts({ kw, pageNum: 1, pageSize: 6 }, signal),
       auth.isLoggedIn ? searchGlobalImMessages(kw, { pageSize: 6 }) : Promise.resolve(null),
       auth.isLoggedIn ? searchMusic({ keyword: kw, type: 'song', limit: 6 }) : Promise.resolve(null),
       getPositionsCached()

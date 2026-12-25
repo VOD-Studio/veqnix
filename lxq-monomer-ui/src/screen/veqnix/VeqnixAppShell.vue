@@ -66,6 +66,11 @@
       </div>
     </VxSheet>
 
+    <!-- 资料卡宿主（论坛/动态/游戏点击头像弹出完整资料卡，按需加载） -->
+    <VxLegacy v-if="profileRequested">
+      <ProfileCardHost />
+    </VxLegacy>
+
     <!-- 通知冲突提醒（沿用原生通道状态） -->
     <VxSheet :open="alerts.showConflict" title="消息通知被系统拦截" @close="alerts.showConflict = false">
       <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
@@ -91,6 +96,7 @@ import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { useReleaseStore } from '@/screen/app/store/release'
 import { mobileNotifications as alerts, useMobileNotifications, messageSettings, notificationSettings } from '@/screen/features/im/mobileNotifications'
+import { usePortalProfileCard } from '@/screen/features/im/profileCard'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { nativeRequest } from '@/screen/shared/native'
 import { isPortalNavigationPending } from '@/screen/shared/utils/portalRouteProgress'
@@ -106,6 +112,9 @@ import VxWashBg from './components/VxWashBg.vue'
 import VxTabBar from './components/VxTabBar.vue'
 import VxSheet from './components/VxSheet.vue'
 import VxStateView from './components/VxStateView.vue'
+import VxLegacy from './components/VxLegacy.vue'
+
+const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
 
 const props = defineProps({
   appManaged: { type: Boolean, default: false }
@@ -160,6 +169,16 @@ const auth = useAuthStore()
 const im = useImStore()
 const remarks = useRemarkStore()
 const release = useReleaseStore()
+const profileCard = usePortalProfileCard()
+const profileRequested = ref(profileCard.visible)
+
+watch(() => profileCard.visible, (visible) => {
+  if (visible) profileRequested.value = true
+})
+watch(() => route.path, () => {
+  profileCard.visible = false
+  profileCard.trigger = null
+})
 
 // 未映射路由的 404 状态页，不再静默回落成「此刻」
 const VxNotFoundPage = {
@@ -427,8 +446,10 @@ watch(pageInstanceKey, () => {
   })
 })
 
-// 向上提供安全返回与滚动控制工具
-function goBack(fallback) {
+// 向上提供安全返回与滚动控制工具（先经 leaveConfirm 确认，避免取消离开时污染历史栈）
+async function goBack(fallback) {
+  const ok = await leaveConfirm.confirmBeforeBack()
+  if (!ok) return
   const targetFallback = typeof fallback === 'string' && fallback ? fallback : (pageView.value.backFallback || '/')
   if (window.history.length > 1 && window.history.state?.back) {
     router.back()

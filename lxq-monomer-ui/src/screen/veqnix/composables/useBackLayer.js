@@ -1,5 +1,5 @@
 import { inject, onBeforeUnmount, reactive, toValue, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 export const BACK_STACK_KEY = Symbol('vx-back-stack')
 export const LEAVE_GUARD_KEY = Symbol('vx-leave-guard')
@@ -40,7 +40,7 @@ export function createBackStack() {
 }
 
 /**
- * 壳层统一的离开确认控制器，供 useLeaveGuard 弹窗确认。
+ * 壳层统一的离开确认控制器，供 useLeaveGuard 与壳层 goBack 协同拦截未保存内容。
  */
 export function createLeaveConfirmController() {
   const state = reactive({
@@ -50,7 +50,17 @@ export function createLeaveConfirmController() {
     confirmLabel: '放弃并离开',
     cancelLabel: '继续编辑'
   })
+  const guards = []
   let pendingResolve = null
+  let bypassOnce = false
+
+  function registerGuard(entry) {
+    guards.push(entry)
+    return () => {
+      const idx = guards.indexOf(entry)
+      if (idx >= 0) guards.splice(idx, 1)
+    }
+  }
 
   function ask(options = {}) {
     if (pendingResolve) {
@@ -74,13 +84,34 @@ export function createLeaveConfirmController() {
     fn?.(Boolean(allow))
   }
 
-  return { state, ask, resolve }
+  /**
+   * 壳层在触发 goBack 之前优先询问页面守卫，避免取消离开时污染浏览器历史栈。
+   */
+  async function confirmBeforeBack() {
+    for (let i = guards.length - 1; i >= 0; i--) {
+      const g = guards[i]
+      if (g.shouldBlock && g.shouldBlock()) {
+        const ok = await ask(g.options)
+        if (!ok) return false
+        bypassOnce = true
+        g.options?.onConfirm?.()
+        return true
+      }
+    }
+    return true
+  }
+
+  function consumeBypass() {
+    if (!bypassOnce) return false
+    bypassOnce = false
+    return true
+  }
+
+  return { state, registerGuard, ask, resolve, confirmBeforeBack, consumeBypass }
 }
 
 /**
  * 注册一个返回键浮层。当 active 为真时入栈，为假或组件卸载时出栈。
- * @param {import('vue').MaybeRefOrGetter<boolean>} active
- * @param {() => void} onClose
  */
 export function useBackLayer(active, onClose, explicitStack = null) {
   const stack = explicitStack || inject(BACK_STACK_KEY, null)
@@ -104,17 +135,27 @@ export function useBackLayer(active, onClose, explicitStack = null) {
 }
 
 /**
- * 路由离开守卫：当 shouldBlock() 返回 true 时，弹出壳层 VxSheet 确认；
+ * 路由离开守卫（同时覆盖壳层 goBack / 原生返回键、跨路由离开与同路由 query 子视图退出）：
+ * 当 shouldBlock() 返回 true 时，弹出壳层 VxSheet 确认；
  * 用户确认后执行 onConfirm 回调并放行，否则留在当前页面。
  */
 export function useLeaveGuard(shouldBlock, options = {}) {
   const controller = inject(LEAVE_GUARD_KEY, null)
+  const unregister = controller?.registerGuard({ shouldBlock, options })
 
-  onBeforeRouteLeave(async () => {
+  async function guard() {
+    if (controller?.consumeBypass()) return true
     if (!shouldBlock || !shouldBlock()) return true
     if (!controller) return true
     const ok = await controller.ask(options)
     if (ok) options.onConfirm?.()
     return ok
+  }
+
+  onBeforeRouteLeave(guard)
+  onBeforeRouteUpdate(guard)
+
+  onBeforeUnmount(() => {
+    unregister?.()
   })
 }

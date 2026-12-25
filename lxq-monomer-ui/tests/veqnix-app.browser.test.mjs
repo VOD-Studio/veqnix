@@ -424,3 +424,170 @@ test('veqnix APP 全局搜索字段映射、离线错误态、职位缓存、账
 
   assert.deepEqual(errors, [])
 })
+
+test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评二次确认、发帖返回防丢稿、灯箱返回键、状态保持与动态分页', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  let deletedPostCalled = 0
+  let deletedCommentCalled = 0
+  const ownPost = {
+    postId: 91,
+    userId: 501,
+    nickName: '林清',
+    userName: 'linqing',
+    avatar: '',
+    title: '周末一起去爬山',
+    content: '## 路线说明\n\n从山脚出发两小时登顶。',
+    commentCount: 2,
+    likeCount: 5,
+    createTime: '2026-12-24T12:00:00',
+    attachments: [
+      { kind: 'image', url: '/images/forum-cover.svg', name: '1.svg' },
+      { kind: 'image', url: '/images/forum-cover.svg', name: '2.svg' }
+    ]
+  }
+  const commentsData = [
+    {
+      commentId: 301,
+      userId: 501,
+      nickName: '林清',
+      floor: 1,
+      content: '准备好了吗',
+      createTime: '2026-12-24T12:30:00',
+      replies: [
+        { commentId: 302, userId: 701, nickName: '小满', rootCommentId: 301, content: '已就绪', createTime: '2026-12-24T12:35:00' }
+      ]
+    }
+  ]
+
+  await context.route('**/screen-api/forum/browse/posts/91', (route) => route.fulfill({ json: { code: 200, data: ownPost } }))
+  await context.route('**/screen-api/forum/browse/posts/91/comments**', (route) => route.fulfill({
+    json: { code: 200, data: { records: commentsData, total: 1 } }
+  }))
+  await context.route('**/screen-api/forum/posts/91', (route) => {
+    if (route.request().method() === 'DELETE') {
+      deletedPostCalled++
+      return route.fulfill({ json: { code: 200, data: null } })
+    }
+    return route.fallback()
+  })
+  await context.route('**/screen-api/forum/posts/91/comments/301', (route) => {
+    if (route.request().method() === 'DELETE') {
+      deletedCommentCalled++
+      return route.fulfill({ json: { code: 200, data: null } })
+    }
+    return route.fallback()
+  })
+
+  // 25 条动态用于测试分页加载更多
+  const manyMoments = Array.from({ length: 25 }, (_, i) => ({
+    postId: 500 + i,
+    userId: 501,
+    nickName: '林清',
+    title: `动态记录 #${i + 1}`,
+    content: '日常碎片',
+    commentCount: i,
+    likeCount: 1,
+    createTime: '2026-12-24T10:00:00',
+    attachments: []
+  }))
+  await context.route('**/screen-api/forum/browse/posts?**', (route) => {
+    const u = new URL(route.request().url())
+    if (u.searchParams.get('userId') === '501') {
+      const pageNum = Number(u.searchParams.get('pageNum') || 1)
+      const pageSize = Number(u.searchParams.get('pageSize') || 20)
+      const start = (pageNum - 1) * pageSize
+      return route.fulfill({ json: { code: 200, data: { records: manyMoments.slice(start, start + pageSize), total: manyMoments.length } } })
+    }
+    return route.fallback()
+  })
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 首页「大家在聊」与论坛列表均显示真实昵称而非「站友」
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-hero-post').waitFor({ timeout: 10000 })
+  const nowText = await page.locator('.vx-now-page').innerText()
+  assert.equal(nowText.includes('站友'), false, '首页热帖不应把真实作者显示为「站友」')
+
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '论坛' }).click()
+  await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-forum-hero').waitFor({ timeout: 10000 })
+  const forumText = await page.locator('.vx-forum-page').innerText()
+  assert.equal(forumText.includes('站友'), false, '论坛列表不应把真实作者显示为「站友」')
+
+  // 切到「最新」，进入帖子再返回应保持在「最新」tab
+  await page.locator('.vx-forum-seg button', { hasText: '最新' }).click()
+  await page.waitForURL(/scope=latest/)
+  await page.locator('.vx-forum-hero').waitFor({ timeout: 10000 })
+  await page.locator('.vx-forum-hero').click()
+  await page.locator('.vx-post-title').waitFor({ timeout: 15000 })
+
+  // 2. 详情页解析 ## 为标题锚点
+  assert.equal(await page.locator('#post-section-1').textContent().then((s) => s?.trim()), '路线说明')
+
+  // 3. 删评论先弹确认（含级联回复数），取消后不发 DELETE
+  await page.locator('.vx-comment-floor .vx-text-op.is-danger').first().click()
+  const sheet = page.locator('.vx-sheet-panel')
+  await sheet.waitFor({ timeout: 5000 })
+  assert.ok((await sheet.innerText()).includes('1 条回复'), '删楼层确认应提示级联删除回复数')
+  await sheet.getByRole('button', { name: '取消' }).click()
+  await sheet.waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(deletedCommentCalled, 0, '取消删评论不应调用删除接口')
+
+  // 删帖先弹确认，取消后不发 DELETE
+  await page.getByRole('button', { name: '更多操作' }).click()
+  await sheet.getByRole('button', { name: '删除这篇帖子' }).click()
+  await page.locator('.vx-sheet-panel', { hasText: '删除这篇帖子？' }).waitFor({ timeout: 5000 })
+  await page.locator('.vx-sheet-panel').getByRole('button', { name: '取消' }).click()
+  await page.locator('.vx-sheet-panel').waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(deletedPostCalled, 0, '取消删帖不应调用删除接口')
+
+  // 4. 打开 ImageLightbox 灯箱，按返回键只关灯箱不离页
+  await page.locator('.vx-post-hero').click()
+  await page.locator('dialog.image-lightbox[open]').waitFor({ timeout: 5000 })
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await page.locator('dialog.image-lightbox[open]').waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(new URL(page.url()).pathname, '/forum/91', '关闭灯箱后应留在帖子详情页')
+
+  // 返回论坛保持「最新」分段
+  await page.getByRole('button', { name: '返回论坛' }).click()
+  await page.locator('.vx-forum-page').waitFor({ timeout: 15000 })
+  assert.equal(await page.locator('.vx-forum-seg button[aria-selected="true"]').textContent().then((s) => s?.trim()), '最新')
+
+  // 5. 发帖页输入内容后按返回键先弹「放弃编辑？」
+  await page.getByRole('button', { name: '发帖' }).click()
+  await page.locator('.vx-compose-page').waitFor({ timeout: 15000 })
+  await page.getByLabel('帖子标题').fill('测试防丢稿标题')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await page.locator('.vx-sheet-panel', { hasText: '放弃编辑？' }).waitFor({ timeout: 5000 })
+  await page.locator('.vx-sheet-panel').getByRole('button', { name: '继续编辑' }).click()
+  await page.locator('.vx-sheet-panel').waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(await page.getByLabel('帖子标题').inputValue(), '测试防丢稿标题', '取消放弃后草稿应保留')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await page.locator('.vx-sheet-panel').getByRole('button', { name: '放弃并离开' }).click()
+  await page.locator('.vx-forum-page').waitFor({ timeout: 10000 })
+
+  // 6. 个人动态超过 20 条可加载更多
+  await page.goto(run.baseUrl + '/moments/501', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-moments').waitFor({ timeout: 15000 })
+  assert.ok((await page.locator('.vx-mo-count').innerText()).includes('25'))
+  assert.equal(await page.locator('.vx-tl-item').count(), 20)
+  await page.getByRole('button', { name: '加载更早动态' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('.vx-tl-item').length === 25)
+
+  assert.deepEqual(errors, [])
+})

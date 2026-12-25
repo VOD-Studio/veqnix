@@ -1,6 +1,6 @@
 <template>
   <div class="vx-post-page">
-    <VxTopBar mode="detail" :edge-fade="edgeFade">
+    <VxTopBar mode="detail" :back-label="backLabel" :edge-fade="edgeFade" @back="handleBack">
       <template #actions>
         <VxGlass
           v-if="post"
@@ -25,7 +25,7 @@
       <div class="vx-skel" style="height: 120px; border-radius: 20px; margin-top: 20px;"></div>
     </div>
 
-    <!-- AppError 1:1 复刻：帖子不在了 + 这会儿大家在看 -->
+    <!-- 错误与不存在兜底 -->
     <div v-else-if="notFound || loadError" class="vx-page vx-post-error">
       <VxStateView
         icon="file"
@@ -47,32 +47,32 @@
             @click="router.push(`/forum/${item.postId}`)"
           >
             <div class="vx-error-thumb">
-              <img v-if="firstImage(item)" :src="firstImage(item)" alt="" />
+              <img v-if="firstImage(item)" :src="thumbOf(firstImage(item), 's')" alt="" loading="lazy" decoding="async" />
               <div v-else class="vx-error-thumb-ph">
                 <VxGlassIcon name="forum" :size="40" />
               </div>
             </div>
             <div class="vx-row-title vx-error-card-title">{{ item.title }}</div>
-            <div class="vx-caption">{{ item.commentCount || 0 }} 条评论</div>
+            <div class="vx-caption">{{ nameOf(item.userId, item.nickName || item.userName) }} · {{ item.commentCount || 0 }} 条评论</div>
           </button>
         </div>
       </section>
     </div>
 
-    <!-- 正常帖子详情（AppPost 1:1 复刻） -->
+    <!-- 正常帖子详情 -->
     <template v-else-if="post">
-      <!-- 全宽头图（有图附件时呈现） -->
+      <!-- 全宽头图 -->
       <div v-if="heroImage" class="vx-post-hero" @click="openLightbox(0)">
-        <img :src="heroImage" alt="" />
+        <img :src="thumbOf(heroImage, 'l')" alt="" decoding="async" />
       </div>
 
       <article class="vx-post-sheet" :class="{ 'has-hero': Boolean(heroImage) }">
         <h1 class="vx-post-title">{{ post.title }}</h1>
 
-        <!-- 作者行 + 发消息 / 编辑按钮 -->
+        <!-- 作者行 -->
         <div class="vx-post-author">
-          <button type="button" class="vx-post-author-left vx-tap" @click="openAuthorProfile">
-            <VxAvatar :src="post.avatar" :name="authorName" :size="44" />
+          <button type="button" class="vx-post-author-left vx-tap" @click="openUserCard(post.userId, $event)">
+            <VxAvatar :src="post.avatar || post.authorAvatar" :name="authorName" :size="44" />
             <div class="vx-post-author-meta">
               <strong class="vx-row-title">{{ authorName }}</strong>
               <span class="vx-caption">{{ formatTime(post.createTime) }} 发布</span>
@@ -97,24 +97,44 @@
           </button>
         </div>
 
-        <!-- 正文段落 -->
-        <div v-if="paragraphs.length" class="vx-post-prose">
-          <p v-for="(para, idx) in paragraphs" :key="idx" class="vx-body">{{ para }}</p>
+        <!-- 正文段落与 ## / ### 节标题锚点（G3） -->
+        <div v-if="readingBlocks.length" class="vx-post-prose">
+          <component
+            :is="block.tag"
+            v-for="(block, idx) in readingBlocks"
+            :id="block.id"
+            :key="idx"
+            :tabindex="block.id ? -1 : undefined"
+            :class="block.tag === 'p' ? 'vx-body vx-prose-p' : `vx-prose-${block.tag}`"
+          >
+            {{ block.text }}
+          </component>
         </div>
 
-        <!-- 其余图片 & 视频附件 -->
-        <div v-if="restImages.length" class="vx-post-gallery" :class="{ 'is-single': restImages.length === 1 }">
+        <!-- 其余图片：超过 6 张折叠并提供「展开全部 N 张」（G2） -->
+        <div v-if="restImages.length" class="vx-post-gallery-wrap">
+          <div class="vx-post-gallery" :class="{ 'is-single': visibleRestImages.length === 1 }">
+            <button
+              v-for="(att, idx) in visibleRestImages"
+              :key="att.url + idx"
+              type="button"
+              class="vx-gallery-item vx-tap"
+              @click="openLightbox(idx + 1)"
+            >
+              <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async" />
+            </button>
+          </div>
           <button
-            v-for="(att, idx) in restImages"
-            :key="att.url"
+            v-if="hasHiddenImages"
             type="button"
-            class="vx-gallery-item vx-tap"
-            @click="openLightbox(idx + 1)"
+            class="vx-btn-soft sm vx-expand-gallery"
+            @click="galleryExpanded = !galleryExpanded"
           >
-            <img :src="resolveMediaUrl(att.url)" alt="" loading="lazy" />
+            {{ galleryExpanded ? '收起图片' : `展开全部 ${imageAttachments.length} 张` }}
           </button>
         </div>
 
+        <!-- 视频附件 -->
         <div v-if="videoAttachments.length" class="vx-post-videos">
           <video
             v-for="vid in videoAttachments"
@@ -127,7 +147,7 @@
           />
         </div>
 
-        <!-- 点赞与评论计数 -->
+        <!-- 点赞与评论计数（F14：区分总评论数与分页楼层数） -->
         <div class="vx-post-stats">
           <button
             type="button"
@@ -139,7 +159,7 @@
             <VxIcon name="flame" :size="16" />
             <span>{{ liked ? '已赞' : '赞一下' }}{{ likeCount > 0 ? ` · ${likeCount}` : '' }}</span>
           </button>
-          <span class="vx-caption">{{ totalComments }} 条评论</span>
+          <span class="vx-caption">{{ postCommentTotal }} 条评论</span>
         </div>
 
         <!-- 评论列表 -->
@@ -150,12 +170,22 @@
             <div v-for="i in 3" :key="i" class="vx-skel" style="height: 76px; border-radius: 20px;"></div>
           </div>
 
+          <VxStateView
+            v-else-if="commentsError && !comments.length"
+            icon="cloud"
+            :icon-size="110"
+            title="评论加载失败"
+            :desc="commentsError"
+            primary-label="重试"
+            @primary="loadComments(true)"
+          />
+
           <p v-else-if="!comments.length" class="vx-callout vx-comments-empty">还没有评论，来说两句吧</p>
 
           <div v-else class="vx-comment-list">
             <div v-for="c in comments" :key="c.commentId" class="vx-comment-floor">
-              <button type="button" class="vx-tap" @click="c.userId && router.push(`/moments/${c.userId}`)">
-                <VxAvatar :src="c.avatar" :name="nameOf(c.userId, c.nickName || c.userName)" :size="36" />
+              <button type="button" class="vx-avatar-tap vx-tap" aria-label="查看用户资料" @click="openUserCard(c.userId, $event)">
+                <VxAvatar :src="c.avatar" :name="nameOf(c.userId, c.nickName || c.userName)" :size="38" />
               </button>
               <div class="vx-comment-main">
                 <div class="vx-comment-head">
@@ -165,40 +195,62 @@
                 </div>
                 <p v-if="c.content" class="vx-body vx-comment-text">{{ c.content }}</p>
 
-                <div v-if="c.attachments?.length" class="vx-comment-media">
-                  <img
-                    v-for="att in c.attachments.filter((a) => a.kind === 'image')"
-                    :key="att.url"
-                    :src="resolveMediaUrl(att.url)"
-                    alt=""
-                    class="vx-comment-img"
-                    @click="openCustomLightbox(c.attachments, att.url)"
-                  />
+                <div v-if="commentImages(c).length" class="vx-comment-media">
+                  <button
+                    v-for="(imgUrl, iIdx) in commentImages(c)"
+                    :key="imgUrl + iIdx"
+                    type="button"
+                    class="vx-comment-img-btn"
+                    aria-label="预览评论图片"
+                    @click="openCustomLightbox(commentImages(c), iIdx)"
+                  >
+                    <img :src="thumbOf(imgUrl, 's')" alt="" class="vx-comment-img" loading="lazy" decoding="async" />
+                  </button>
                 </div>
 
                 <div class="vx-comment-ops">
                   <button v-if="auth.isLoggedIn" type="button" class="vx-text-op" @click="startReply(c, c)">回复</button>
-                  <button v-if="canDeleteComment(c)" type="button" class="vx-text-op is-danger" @click="removeComment(c)">删除</button>
+                  <button v-if="canDeleteComment(c)" type="button" class="vx-text-op is-danger" @click="askDeleteComment(c, null)">删除</button>
                 </div>
 
-                <!-- 楼内回复 -->
+                <!-- 楼内回复（F6：支持展示回复带图；F22：过多时折叠） -->
                 <div v-if="c.replies?.length" class="vx-reply-box">
-                  <div v-for="r in c.replies" :key="r.commentId" class="vx-reply-item">
+                  <div v-for="r in visibleReplies(c)" :key="r.commentId" class="vx-reply-item">
                     <div class="vx-reply-head">
-                      <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">
+                      <button type="button" class="vx-reply-author" @click="openUserCard(r.userId, $event)">
                         {{ nameOf(r.userId, r.nickName || r.userName) }}
-                      </strong>
+                      </button>
                       <span v-if="r.replyToNickName" class="vx-caption">
                         回复 {{ nameOf(r.replyToUserId, r.replyToNickName) }}
                       </span>
                       <span class="vx-caption">{{ formatTime(r.createTime) }}</span>
                     </div>
                     <p v-if="r.content" class="vx-callout vx-reply-text">{{ r.content }}</p>
+                    <div v-if="commentImages(r).length" class="vx-comment-media">
+                      <button
+                        v-for="(imgUrl, rIdx) in commentImages(r)"
+                        :key="imgUrl + rIdx"
+                        type="button"
+                        class="vx-comment-img-btn"
+                        aria-label="预览回复图片"
+                        @click="openCustomLightbox(commentImages(r), rIdx)"
+                      >
+                        <img :src="thumbOf(imgUrl, 's')" alt="" class="vx-comment-img is-reply" loading="lazy" decoding="async" />
+                      </button>
+                    </div>
                     <div class="vx-comment-ops">
                       <button v-if="auth.isLoggedIn" type="button" class="vx-text-op" @click="startReply(c, r)">回复</button>
-                      <button v-if="canDeleteComment(r)" type="button" class="vx-text-op is-danger" @click="removeComment(r, c)">删除</button>
+                      <button v-if="canDeleteComment(r)" type="button" class="vx-text-op is-danger" @click="askDeleteComment(r, c)">删除</button>
                     </div>
                   </div>
+                  <button
+                    v-if="c.replies.length > REPLY_FOLD_LIMIT && !expandedFloors.has(String(c.commentId))"
+                    type="button"
+                    class="vx-expand-replies"
+                    @click="expandFloor(c.commentId)"
+                  >
+                    展开其余 {{ c.replies.length - REPLY_FOLD_LIMIT }} 条回复
+                  </button>
                 </div>
               </div>
             </div>
@@ -212,65 +264,16 @@
         </section>
       </article>
 
-      <!-- 底部悬浮液态玻璃评论条（AppPost 1:1 复刻） -->
-      <div class="vx-post-dock">
-        <div v-if="replyTarget" class="vx-reply-banner">
-          <span class="vx-caption">回复 {{ replyTarget.label }}</span>
-          <button type="button" class="vx-tap" aria-label="取消回复" @click="replyTarget = null">
-            <VxIcon name="x" :size="14" />
-          </button>
-        </div>
-
-        <div v-if="pendingImages.length" class="vx-comment-pending">
-          <div v-for="(img, idx) in pendingImages" :key="img.url" class="vx-cp-thumb">
-            <img :src="resolveMediaUrl(img.url)" alt="" />
-            <button type="button" class="vx-cp-rm" aria-label="移除图片" @click="pendingImages.splice(idx, 1)">
-              <VxIcon name="x" :size="12" />
-            </button>
-          </div>
-        </div>
-
-        <VxGlass kind="thick" :radius="26" class="vx-comment-bar">
-          <input
-            ref="commentInputRef"
-            v-model="commentText"
-            type="text"
-            :placeholder="auth.isLoggedIn ? (replyTarget ? `回复 ${replyTarget.label}` : '写评论') : '登录后写评论'"
-            class="vx-comment-input"
-            @focus="!auth.isLoggedIn && goLogin()"
-            @keydown.enter.prevent="submitComment"
-          />
-          <button type="button" class="vx-bar-btn vx-tap" aria-label="添加图片" @click="pickImage">
-            <VxIcon name="image" :size="20" />
-          </button>
-          <button
-            v-if="commentText.trim() || pendingImages.length"
-            type="button"
-            class="vx-bar-send vx-tap"
-            :disabled="sendingComment"
-            @click="submitComment"
-          >
-            {{ sendingComment ? '…' : '发送' }}
-          </button>
-          <button v-else type="button" class="vx-bar-btn vx-tap" aria-label="插入表情" @click="emojiOpen = !emojiOpen">
-            <VxIcon name="smile" :size="20" />
-          </button>
-        </VxGlass>
-
-        <div v-if="emojiOpen" class="vx-emoji-tray">
-          <button
-            v-for="e in quickEmojis"
-            :key="e"
-            type="button"
-            class="vx-emoji-item vx-tap"
-            @click="commentText += e"
-          >
-            {{ e }}
-          </button>
-        </div>
-
-        <input ref="fileInputRef" type="file" accept="image/*" hidden @change="onPickImage" />
-      </div>
+      <!-- 独立评论输入子组件（F17：打字不再触发整页重渲染） -->
+      <VxCommentBar
+        ref="commentBarRef"
+        :post-id="postId"
+        :is-logged-in="auth.isLoggedIn"
+        :reply-target="replyTarget"
+        @clear-reply="replyTarget = null"
+        @require-login="goLogin"
+        @created="onCommentCreated"
+      />
     </template>
 
     <!-- 更多菜单 -->
@@ -284,22 +287,55 @@
           <VxIcon name="pencil" :size="20" />
           <span>编辑这篇帖子</span>
         </button>
-        <button v-if="isPostMine" type="button" class="vx-menu-row is-danger vx-tap" @click="confirmDeletePost">
+        <button v-if="isPostMine" type="button" class="vx-menu-row is-danger vx-tap" @click="requestDeletePost">
           <VxIcon name="x" :size="20" />
           <span>删除这篇帖子</span>
         </button>
       </div>
     </VxSheet>
 
-    <!-- 全屏灯箱 -->
-    <Teleport to="body">
-      <div v-if="lightbox.open" class="vx-lightbox" @click="lightbox.open = false">
-        <img :src="lightbox.urls[lightbox.index]" alt="" @click.stop />
-        <button type="button" class="vx-lb-close" aria-label="关闭预览" @click="lightbox.open = false">
-          <VxIcon name="x" :size="22" />
+    <!-- F1 P0：删帖二次确认 -->
+    <VxSheet :open="deletePostConfirmOpen" title="删除这篇帖子？" @close="deletePostConfirmOpen = false">
+      <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
+        删除后帖子与其下评论将不再展示，该操作不可恢复。
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="vx-btn-danger" style="width: 100%;" :disabled="deleteBusy" @click="executeDeletePost">
+          {{ deleteBusy ? '删除中…' : '确认删除' }}
         </button>
+        <button type="button" class="vx-btn-soft lg" style="width: 100%;" @click="deletePostConfirmOpen = false">取消</button>
       </div>
-    </Teleport>
+    </VxSheet>
+
+    <!-- F1 P0：删评论二次确认（带级联回复数量提示） -->
+    <VxSheet
+      :open="Boolean(deleteCommentTarget)"
+      :title="deleteCommentCascade > 0 ? '删除这条评论及其回复？' : '删除这条评论？'"
+      @close="deleteCommentTarget = null"
+    >
+      <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
+        {{ deleteCommentCascade > 0
+          ? `该楼层下还有 ${deleteCommentCascade} 条回复，将一并删除，该操作不可恢复。`
+          : '删除后将不再展示，该操作不可恢复。' }}
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="vx-btn-danger" style="width: 100%;" :disabled="deleteBusy" @click="executeDeleteComment">
+          {{ deleteBusy ? '删除中…' : '确认删除' }}
+        </button>
+        <button type="button" class="vx-btn-soft lg" style="width: 100%;" @click="deleteCommentTarget = null">取消</button>
+      </div>
+    </VxSheet>
+
+    <!-- F7 / F10：复用支持翻页、双指缩放、返回键关闭的 ImageLightbox -->
+    <VxLegacy>
+      <ImageLightbox
+        :visible="lightbox.open"
+        :urls="lightbox.urls"
+        :current="lightbox.index"
+        @close="lightbox.open = false"
+        @update:current="lightbox.index = $event"
+      />
+    </VxLegacy>
   </div>
 </template>
 
@@ -309,17 +345,20 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import {
-  createForumComment,
   deleteForumComment,
   deleteForumPost,
   fetchForumComments,
   fetchForumPost,
-  fetchHotForumPosts,
-  uploadForumFile
+  fetchHotForumPosts
 } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
-import { fetchLikedForumPostIds, likeForumPost, unlikeForumPost } from '../api'
+import { forumOrigin } from '@/screen/features/forum/forumReturn'
+import { openProfileCard } from '@/screen/features/im/profileCard'
+import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
+import { copyText } from '@/utils/clipboard'
+import { imageVariant } from '@/utils/imageVariant'
 import feedback from '@/utils/feedback'
+import { fetchLikedForumPostIds, likeForumPost, unlikeForumPost } from '../api'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -327,8 +366,13 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
+import VxLegacy from '../components/VxLegacy.vue'
+import VxCommentBar from '../components/VxCommentBar.vue'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
+
+const REPLY_FOLD_LIMIT = 3
+const COMMENTS_PAGE_SIZE = 10
 
 const route = useRoute()
 const router = useRouter()
@@ -350,43 +394,91 @@ const liking = ref(false)
 const comments = ref([])
 const commentsLoading = ref(false)
 const commentsLoadingMore = ref(false)
+const commentsError = ref('')
 const commentsPage = ref(1)
 const commentsHasMore = ref(false)
-const totalComments = ref(0)
+const floorTotal = ref(0)
+const postCommentTotal = ref(0)
+const expandedFloors = ref(new Set())
 
-const commentText = ref('')
-const pendingImages = ref([])
 const replyTarget = ref(null)
-const sendingComment = ref(false)
-const emojiOpen = ref(false)
 const menuOpen = ref(false)
-const commentInputRef = ref(null)
-const fileInputRef = ref(null)
+const deletePostConfirmOpen = ref(false)
+const deleteCommentTarget = ref(null) // { target, parentFloor }
+const deleteBusy = ref(false)
+const galleryExpanded = ref(false)
+const commentBarRef = ref(null)
 
 const lightbox = reactive({ open: false, urls: [], index: 0 })
-const quickEmojis = ['😀', '😂', '🥹', '👍', '🔥', '❤️', '🎉', '👏', '🤔', '🙏', '✨', '💯']
 
 const isPostMine = computed(() => Boolean(auth.userInfo?.userId && post.value && String(post.value.userId) === String(auth.userInfo.userId)))
 const authorName = computed(() => post.value ? nameOf(post.value.userId, post.value.nickName || post.value.userName) : '站友')
 
-const imageAttachments = computed(() => (post.value?.attachments || []).filter((a) => a.kind === 'image'))
-const videoAttachments = computed(() => (post.value?.attachments || []).filter((a) => a.kind === 'video'))
+const backLabel = computed(() => {
+  if (route.query.fromHome === '1') return '返回首页'
+  if (route.query.fromUser) return '返回动态'
+  return '返回论坛'
+})
+
+const imageAttachments = computed(() => (post.value?.attachments || []).filter((a) => a.kind === 'image' && a.url))
+const videoAttachments = computed(() => (post.value?.attachments || []).filter((a) => a.kind === 'video' && a.url))
 const heroImage = computed(() => imageAttachments.value[0] ? resolveMediaUrl(imageAttachments.value[0].url) : '')
 const restImages = computed(() => imageAttachments.value.slice(1))
+const hasHiddenImages = computed(() => imageAttachments.value.length > 6)
+const visibleRestImages = computed(() => (
+  hasHiddenImages.value && !galleryExpanded.value ? restImages.value.slice(0, 5) : restImages.value
+))
 
-const paragraphs = computed(() => {
+// G3: 解析正文中的 ## / ### 为标题并带 post-section-N 锚点
+const readingBlocks = computed(() => {
   const text = String(post.value?.content || '').trim()
   if (!text) return []
-  return text.split(/\n+/).map((p) => p.trim()).filter(Boolean)
+  const blocks = []
+  let para = []
+  let headingNo = 0
+  const flush = () => {
+    const raw = para.join('\n').trim()
+    if (raw) blocks.push({ tag: 'p', text: raw })
+    para = []
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^(#{2,3})[\t ]+(\S.*)$/.exec(line)
+    if (m) {
+      flush()
+      blocks.push({ tag: `h${m[1].length}`, id: `post-section-${++headingNo}`, text: m[2].trimEnd() })
+    } else if (!line.trim()) {
+      flush()
+    } else {
+      para.push(line)
+    }
+  }
+  flush()
+  return blocks
+})
+
+const deleteCommentCascade = computed(() => {
+  const item = deleteCommentTarget.value?.target
+  if (!item || item.rootCommentId) return 0
+  return item.replies?.length || 0
 })
 
 function nameOf(uid, fallback) {
-  return remarks.displayNameOf(uid, fallback) || fallback || '站友'
+  return (uid ? remarks.displayNameOf(uid, fallback) : '') || fallback || '站友'
 }
 
 function firstImage(item) {
-  const img = (item?.attachments || []).find((a) => a.kind === 'image')
+  const img = (item?.attachments || []).find((a) => a.kind === 'image' && a.url)
   return img ? resolveMediaUrl(img.url) : ''
+}
+
+function commentImages(item) {
+  return (item?.attachments || [])
+    .filter((a) => a.kind === 'image' && a.url)
+    .map((a) => resolveMediaUrl(a.url))
+}
+
+function thumbOf(url, size = 'm') {
+  return imageVariant(url, size) || url
 }
 
 function formatTime(val) {
@@ -408,8 +500,22 @@ function canDeleteComment(c) {
   return isPostMine.value || String(c.userId) === String(uid)
 }
 
-function openAuthorProfile() {
-  if (post.value?.userId) router.push(`/moments/${post.value.userId}`)
+function visibleReplies(floor) {
+  const list = floor.replies || []
+  if (list.length <= REPLY_FOLD_LIMIT || expandedFloors.value.has(String(floor.commentId))) return list
+  return list.slice(0, REPLY_FOLD_LIMIT)
+}
+
+function expandFloor(commentId) {
+  const next = new Set(expandedFloors.value)
+  next.add(String(commentId))
+  expandedFloors.value = next
+}
+
+function openUserCard(uid, event) {
+  if (!uid) return
+  if (auth.isLoggedIn) openProfileCard(uid, event)
+  else router.push(`/moments/${uid}`)
 }
 
 function openLightbox(index) {
@@ -420,35 +526,87 @@ function openLightbox(index) {
   lightbox.open = true
 }
 
-function openCustomLightbox(atts, targetUrl) {
-  const urls = (atts || []).filter((a) => a.kind === 'image').map((a) => resolveMediaUrl(a.url))
-  const idx = urls.indexOf(resolveMediaUrl(targetUrl))
+function openCustomLightbox(urls, idx) {
+  if (!urls?.length) return
   lightbox.urls = urls
-  lightbox.index = Math.max(0, idx)
+  lightbox.index = Math.max(0, Math.min(idx, urls.length - 1))
   lightbox.open = true
 }
 
 function goLogin() {
-  router.push({ name: 'UserLogin', query: { redirect: route.fullPath } })
+  const redirect = router.resolve({
+    name: 'PortalForumDetail',
+    params: route.params,
+    query: route.query,
+    hash: '#forum-comment-input'
+  }).fullPath
+  router.push({ name: 'UserLogin', query: { redirect } })
 }
+
+function handleBack() {
+  const back = history.state?.back
+  const origin = forumOrigin(router, route.query.fromForum)
+  if (route.query.fromHome === '1' && back === '/') {
+    router.back()
+    return
+  }
+  if (forumOrigin(router, back)) {
+    router.back()
+    return
+  }
+  if (route.query.fromUser && back && router.resolve(back).name === 'PortalUserMoments') {
+    router.back()
+    return
+  }
+  if (typeof route.query.fromUser === 'string' && /^\d+$/.test(route.query.fromUser)) {
+    router.push({ name: 'PortalUserMoments', params: { userId: route.query.fromUser } })
+    return
+  }
+  if (origin) {
+    router.push({ ...origin, state: { restoreForumList: true } })
+    return
+  }
+  goBack('/forum')
+}
+
+async function scrollToHashTarget() {
+  const hash = route.hash
+  if (!hash) return
+  await nextTick()
+  if (hash === '#forum-comment-input') {
+    commentBarRef.value?.focusInput?.()
+    return
+  }
+  const el = document.getElementById(hash.slice(1))
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+let loadSeq = 0
 
 async function load() {
   if (!postId.value) return
+  const seq = ++loadSeq
   loading.value = true
   notFound.value = false
   loadError.value = ''
+  galleryExpanded.value = false
+  expandedFloors.value = new Set()
   try {
     const data = await fetchForumPost(postId.value)
+    if (seq !== loadSeq) return
     post.value = data
     likeCount.value = Number(data?.likeCount || 0)
-    totalComments.value = Number(data?.commentCount || 0)
+    postCommentTotal.value = Number(data?.commentCount || 0)
     if (auth.isLoggedIn) {
       fetchLikedForumPostIds([data.postId]).then((ids) => {
+        if (seq !== loadSeq) return
         liked.value = Array.isArray(ids) && ids.some((id) => String(id) === String(data.postId))
       }).catch(() => {})
     }
     loadComments(true)
+    scrollToHashTarget()
   } catch (err) {
+    if (seq !== loadSeq) return
     const status = err?.response?.status ?? err?.code
     if (status === 404 || /不存在|已删/.test(err?.message || '')) {
       notFound.value = true
@@ -459,25 +617,34 @@ async function load() {
       loadError.value = err?.message || '请稍后再试'
     }
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
 async function loadComments(reset = true) {
+  const nextPage = reset ? 1 : commentsPage.value + 1
   if (reset) {
     commentsLoading.value = true
-    commentsPage.value = 1
+    commentsError.value = ''
   } else {
     commentsLoadingMore.value = true
   }
   try {
-    const res = await fetchForumComments(postId.value, { pageNum: commentsPage.value, pageSize: 20 })
+    const res = await fetchForumComments(postId.value, { pageNum: nextPage, pageSize: COMMENTS_PAGE_SIZE })
     const records = res?.records || res?.rows || []
-    comments.value = reset ? records : [...comments.value, ...records]
-    totalComments.value = Number(res?.total ?? comments.value.length)
-    commentsHasMore.value = comments.value.length < totalComments.value
-  } catch { /* ignore */ }
-  finally {
+    if (reset) {
+      comments.value = records
+      commentsPage.value = 1
+    } else {
+      comments.value = [...comments.value, ...records]
+      commentsPage.value = nextPage
+    }
+    floorTotal.value = Number(res?.total ?? comments.value.length)
+    commentsHasMore.value = comments.value.length < floorTotal.value
+  } catch (err) {
+    if (reset) commentsError.value = err?.message || '加载评论失败，请重试'
+    else feedback.error(err?.message || '加载更多评论失败')
+  } finally {
     commentsLoading.value = false
     commentsLoadingMore.value = false
   }
@@ -485,7 +652,6 @@ async function loadComments(reset = true) {
 
 function loadMoreComments() {
   if (commentsLoadingMore.value || !commentsHasMore.value) return
-  commentsPage.value += 1
   loadComments(false)
 }
 
@@ -521,87 +687,58 @@ function startReply(floor, target) {
     replyToCommentId: target.commentId,
     label: nameOf(target.userId, target.nickName || target.userName)
   }
-  nextTick(() => commentInputRef.value?.focus())
 }
 
-function pickImage() {
-  if (!auth.isLoggedIn) return goLogin()
-  fileInputRef.value?.click()
-}
-
-async function onPickImage(e) {
-  const file = e.target.files?.[0]
-  e.target.value = ''
-  if (!file) return
-  try {
-    const res = await uploadForumFile(file)
-    if (res?.url) {
-      pendingImages.value.push({ kind: 'image', url: res.url, name: res.name || file.name, size: file.size })
-    }
-  } catch (err) {
-    feedback.error(err?.message || '图片上传失败')
-  }
-}
-
-async function submitComment() {
-  if (!auth.isLoggedIn) return goLogin()
-  const text = commentText.value.trim()
-  if (!text && !pendingImages.value.length) return
-  if (sendingComment.value) return
-  sendingComment.value = true
-  try {
-    const payload = {
-      content: text,
-      attachments: pendingImages.value,
-      replyToCommentId: replyTarget.value?.replyToCommentId || undefined
-    }
-    const created = await createForumComment(postId.value, payload)
-    if (replyTarget.value) {
-      const floor = comments.value.find((c) => c.commentId === replyTarget.value.floorId)
-      if (floor) {
-        if (!Array.isArray(floor.replies)) floor.replies = []
-        floor.replies.push(created)
-      } else {
-        await loadComments(true)
-      }
+function onCommentCreated({ comment: created, replyTarget: target }) {
+  if (target) {
+    const floor = comments.value.find((c) => c.commentId === target.floorId)
+    if (floor) {
+      if (!Array.isArray(floor.replies)) floor.replies = []
+      floor.replies.push(created)
+      expandFloor(floor.commentId)
     } else {
-      comments.value.push(created)
+      loadComments(true)
     }
-    totalComments.value += 1
-    commentText.value = ''
-    pendingImages.value = []
-    replyTarget.value = null
-    emojiOpen.value = false
-  } catch (err) {
-    feedback.error(err?.message || '发送评论失败')
-  } finally {
-    sendingComment.value = false
+  } else {
+    comments.value.push(created)
+    floorTotal.value += 1
   }
+  postCommentTotal.value += 1
+  replyTarget.value = null
 }
 
-async function removeComment(target, parentFloor = null) {
+function askDeleteComment(target, parentFloor) {
+  deleteCommentTarget.value = { target, parentFloor }
+}
+
+async function executeDeleteComment() {
+  if (!deleteCommentTarget.value || deleteBusy.value) return
+  const { target, parentFloor } = deleteCommentTarget.value
+  const cascade = deleteCommentCascade.value
+  deleteBusy.value = true
   try {
     await deleteForumComment(postId.value, target.commentId)
     if (parentFloor) {
       parentFloor.replies = (parentFloor.replies || []).filter((r) => r.commentId !== target.commentId)
     } else {
       comments.value = comments.value.filter((c) => c.commentId !== target.commentId)
+      floorTotal.value = Math.max(0, floorTotal.value - 1)
     }
-    totalComments.value = Math.max(0, totalComments.value - 1)
+    postCommentTotal.value = Math.max(0, postCommentTotal.value - 1 - cascade)
+    deleteCommentTarget.value = null
     feedback.success('评论已删除')
   } catch (err) {
     feedback.error(err?.message || '删除失败')
+  } finally {
+    deleteBusy.value = false
   }
 }
 
 async function copyLink() {
   menuOpen.value = false
-  try {
-    await navigator.clipboard.writeText(window.location.href)
-    feedback.success('链接已复制')
-  } catch {
-    feedback.info(window.location.href)
-  }
+  const ok = await copyText(window.location.href)
+  if (ok) feedback.success('链接已复制')
+  else feedback.info(window.location.href)
 }
 
 function editPost() {
@@ -609,14 +746,23 @@ function editPost() {
   router.push({ path: '/forum', query: { edit: String(post.value.postId) } })
 }
 
-async function confirmDeletePost() {
+function requestDeletePost() {
   menuOpen.value = false
+  deletePostConfirmOpen.value = true
+}
+
+async function executeDeletePost() {
+  if (!post.value || deleteBusy.value) return
+  deleteBusy.value = true
   try {
     await deleteForumPost(post.value.postId)
+    deletePostConfirmOpen.value = false
     feedback.success('帖子已删除')
-    goBack('/forum')
+    handleBack()
   } catch (err) {
     feedback.error(err?.message || '删帖失败')
+  } finally {
+    deleteBusy.value = false
   }
 }
 
@@ -638,7 +784,7 @@ watch(postId, () => load())
 
 .vx-post-hero {
   width: 100%;
-  height: 368px;
+  height: 320px;
   overflow: hidden;
   background: var(--fill);
   cursor: pointer;
@@ -653,25 +799,24 @@ watch(postId, () => load())
 
 .vx-post-sheet {
   position: relative;
-  z-index: 2;
-  padding: calc(var(--vx-safe-top) + 64px) 20px calc(var(--vx-safe-bottom) + 116px);
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(74px + var(--vx-safe-top)) 20px calc(118px + var(--vx-safe-bottom));
 }
 
 .vx-post-sheet.has-hero {
-  margin-top: -32px;
-  padding-top: 26px;
-  border-radius: 32px 32px 0 0;
+  margin-top: -28px;
+  padding-top: 24px;
+  border-radius: 28px 28px 0 0;
   background: var(--bg);
 }
 
 .vx-post-title {
-  margin: 0 0 18px;
-  font-size: 26px;
-  line-height: 35px;
+  margin: 0 0 16px;
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 700;
-  letter-spacing: -0.02em;
   color: var(--ink);
-  word-break: break-word;
 }
 
 .vx-post-author {
@@ -679,44 +824,57 @@ watch(postId, () => load())
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .vx-post-author-left {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: 10px;
   text-align: left;
+  min-width: 0;
 }
 
 .vx-post-author-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
 .vx-post-prose {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
-.vx-post-prose p {
-  margin: 0;
+.vx-prose-p {
+  margin: 0 0 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.vx-prose-h2 {
+  margin: 20px 0 10px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
   color: var(--ink);
-  line-height: 27px;
-  white-space: pre-wrap;
-  word-break: break-word;
+}
+
+.vx-prose-h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vx-post-gallery-wrap {
+  margin-bottom: 18px;
 }
 
 .vx-post-gallery {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
 .vx-post-gallery.is-single {
@@ -724,7 +882,7 @@ watch(postId, () => load())
 }
 
 .vx-gallery-item {
-  border-radius: 20px;
+  border-radius: 18px;
   overflow: hidden;
   background: var(--fill);
   aspect-ratio: 4 / 3;
@@ -737,17 +895,22 @@ watch(postId, () => load())
   display: block;
 }
 
+.vx-expand-gallery {
+  margin-top: 10px;
+  width: 100%;
+}
+
 .vx-post-videos {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 18px;
 }
 
 .vx-post-video {
   width: 100%;
   max-height: 360px;
-  border-radius: 22px;
+  border-radius: 18px;
   background: #000;
 }
 
@@ -755,53 +918,58 @@ watch(postId, () => load())
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 22px 0 28px;
+  padding: 12px 0 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .vx-like-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
+  min-height: 44px;
   padding: 0 16px;
-  border-radius: 19px;
-  background: var(--fill);
+  border-radius: 22px;
+  background: var(--card);
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
+  box-shadow: var(--vx-sh-card);
 }
 
 .vx-like-pill.is-liked {
   background: var(--btn);
-  color: var(--on);
+  color: var(--btnT);
 }
 
 .vx-comments-sec {
-  margin-top: 8px;
-}
-
-.vx-comments-skel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  margin-top: 20px;
 }
 
 .vx-comments-empty {
   color: var(--sub);
   text-align: center;
-  padding: 28px 0;
+  padding: 24px 0;
 }
 
 .vx-comment-list {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .vx-comment-floor {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
+}
+
+.vx-avatar-tap {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
 }
 
 .vx-comment-main {
@@ -818,46 +986,61 @@ watch(postId, () => load())
 }
 
 .vx-lz-tag {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--btn);
-  color: var(--on);
   font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--btnT);
   font-weight: 600;
 }
 
 .vx-comment-text {
-  margin: 0;
-  color: var(--ink);
-  word-break: break-word;
+  margin: 0 0 8px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .vx-comment-media {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.vx-comment-img-btn {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--fill);
 }
 
 .vx-comment-img {
-  width: 96px;
-  height: 96px;
-  border-radius: 14px;
+  width: 88px;
+  height: 88px;
   object-fit: cover;
+  display: block;
+}
+
+.vx-comment-img.is-reply {
+  width: 72px;
+  height: 72px;
 }
 
 .vx-comment-ops {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 6px;
+  gap: 4px;
 }
 
 .vx-text-op {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 500;
   color: var(--sub);
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .vx-text-op.is-danger {
@@ -865,13 +1048,13 @@ watch(postId, () => load())
 }
 
 .vx-reply-box {
-  margin-top: 10px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--card);
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--fill);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .vx-reply-head {
@@ -879,155 +1062,81 @@ watch(postId, () => load())
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 2px;
+}
+
+.vx-reply-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .vx-reply-text {
-  margin: 3px 0 0;
-  color: var(--ink);
+  margin: 0 0 4px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.vx-expand-replies {
+  min-height: 44px;
+  color: var(--on);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
 }
 
 .vx-load-more {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 18px;
 }
 
-/* 底部悬浮玻璃评论框 */
-.vx-post-dock {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: calc(var(--vx-safe-bottom) + 12px);
-  z-index: 40;
+.vx-menu-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.vx-reply-banner {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: var(--vx-shadow-card);
-}
-
-.vx-comment-pending {
-  display: flex;
-  gap: 8px;
-}
-
-.vx-cp-thumb {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.vx-cp-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.vx-cp-rm {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.vx-comment-bar {
-  height: 52px;
-  padding: 0 8px 0 18px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.vx-comment-input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  font-size: 15px;
-  color: var(--ink);
-}
-
-.vx-comment-input::placeholder {
-  color: var(--sub);
-}
-
-.vx-bar-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: var(--ink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.vx-bar-send {
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 18px;
-  background: var(--brand);
-  color: var(--onbrand);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.vx-emoji-tray {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
-  padding: 12px;
-  border-radius: 22px;
-  background: var(--card);
-  box-shadow: var(--vx-shadow-hero);
 }
 
-.vx-emoji-item {
-  height: 40px;
-  font-size: 22px;
-  border-radius: 12px;
+.vx-menu-row {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 12px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--ink);
 }
 
-/* 错误回退页热帖推荐 */
+.vx-menu-row.is-danger {
+  color: var(--err);
+}
+
 .vx-error-hot {
   margin-top: 24px;
 }
 
 .vx-error-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
 
 .vx-error-card {
   text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: var(--card);
+  border-radius: 20px;
+  padding: 10px;
+  box-shadow: var(--vx-sh-card);
 }
 
 .vx-error-thumb {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: 20px;
+  height: 96px;
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--card);
+  margin-bottom: 8px;
+  background: var(--fill);
 }
 
 .vx-error-thumb img {
@@ -1043,7 +1152,6 @@ watch(postId, () => load())
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--own);
 }
 
 .vx-error-card-title {
@@ -1051,61 +1159,6 @@ watch(postId, () => load())
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.vx-menu-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.vx-menu-row {
-  width: 100%;
-  height: 52px;
-  padding: 0 16px;
-  border-radius: 20px;
-  background: var(--card);
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.vx-menu-row.is-danger {
-  color: var(--err);
-}
-
-.vx-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgba(0, 0, 0, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.vx-lightbox img {
-  max-width: 100%;
-  max-height: 90vh;
-  border-radius: 16px;
-  object-fit: contain;
-}
-
-.vx-lb-close {
-  position: fixed;
-  top: calc(var(--vx-safe-top) + 12px);
-  right: 16px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin-bottom: 4px;
 }
 </style>
