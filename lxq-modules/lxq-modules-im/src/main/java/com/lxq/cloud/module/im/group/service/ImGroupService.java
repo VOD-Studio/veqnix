@@ -535,7 +535,7 @@ public class ImGroupService
             boolean localOnline = onlineIds.contains(item.getUserId());
             boolean remoteOnline = item.getFederationId() != null
                     && federation.isRemoteUserOnline(groupId, item.getUserId());
-            item.setBot(room != null && room.isBotAddress(item.getFederationId()));
+            item.setBot(item.isBot() || room != null && room.isBotAddress(item.getFederationId()));
             item.setOnline(item.isBot() ? !room.archived() && ImGroupMember.STATUS_ACTIVE.equals(item.getStatus())
                     : localOnline || remoteOnline);
             if (item.getNickName() == null || item.getNickName().isBlank())

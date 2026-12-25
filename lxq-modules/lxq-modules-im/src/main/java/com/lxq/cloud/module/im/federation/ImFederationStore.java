@@ -270,7 +270,7 @@ public class ImFederationStore
     }
 
     private record Shadow(long userId, String address, String name, String avatar, String avatarMediaId, String bio,
-                          boolean anonymized, String updatedAt) {}
+                          boolean anonymized, String updatedAt, boolean bot) {}
 
     private record Message(long messageId, long groupId, long senderId, String federationId, Long seq,
                            String txn, String type, JsonNode content, String fallback, String replyTo,
@@ -308,7 +308,8 @@ public class ImFederationStore
                 view.setSenderFederationId(sender.address());
                 view.setSenderDisplayName(sender.name());
                 view.setSenderAvatar(sender.avatar());
-                if (sender.address().startsWith(ImFederatedBot.PREFIX))
+                if (sender.bot()) view.setSenderBot(true);
+                else if (sender.address().startsWith(ImFederatedBot.PREFIX))
                 {
                     Room room = findRoom(view.getGroupId());
                     view.setSenderBot(room != null && room.isBotAddress(sender.address()));
@@ -354,6 +355,7 @@ public class ImFederationStore
         if (shadow != null)
         {
             view.setFederationId(shadow.address());
+            view.setBot(shadow.bot());
             view.setNickName(shadow.name());
             if (view.getRemark() == null || view.getRemark().isBlank())
             {
@@ -1346,8 +1348,23 @@ public class ImFederationStore
         append(room, ImGroupBotService.BOT_USER_ID, "kizuna.user.profile", null, payload, "[群机器人资料已更新]");
     }
 
+    private static final Map<String, Object> BOT_ACCESS = Map.of("join_rule", "invite", "listed", false, "bot_admission", true);
+    private static final String BOT_ACCESS_TXN = "lxq-bot-admission-v1";
+
+    /**
+     * 边车升级前建立的房间默认不接纳机器人，邀请或加入前先放行，每群一次。
+     * 不在启动时统一发送：尚未升级的对端会把这个事件当作聊天文字显示。
+     */
+    private void admitBots(Room room)
+    {
+        String type = "kizuna.room.access";
+        if (!room.isOwner() || room.isDirect() || outboxTxn(room.groupId(), type, BOT_ACCESS_TXN) != null) return;
+        append(room, groups.selectById(room.groupId()).getOwnerId(), type, BOT_ACCESS_TXN, BOT_ACCESS, "[本群允许邀请机器人]");
+    }
+
     private void appendBotMembership(Room room, boolean joining)
     {
+        if (joining) admitBots(room);
         append(room, ImGroupBotService.BOT_USER_ID, joining ? "kizuna.member.join" : "kizuna.member.leave", null,
                 Map.of("target_local_user_id", ImFederatedBot.localId(room.federationRoomId()), "role", "member"),
                 joining ? "[群机器人已加入]" : "[群机器人已退出]");
@@ -1528,6 +1545,7 @@ public class ImFederationStore
         }
         validateAddress(targetFederationId, USER_ADDRESS);
         if (domain.equals(addressDomain(targetFederationId))) throw ImFederationFailure.invalid("请从群成员列表添加本站用户");
+        admitBots(room);
         return appendInvite(room, actorId, targetFederationId, txnId);
     }
 
@@ -1765,14 +1783,16 @@ public class ImFederationStore
         if (!USER_ADDRESS.matcher(mediaId).matches() || !addressDomain(mediaId).equals(addressDomain(address))) mediaId = "";
         ShadowAvatar avatar = resolveShadowAvatar(previous, mediaId, avatarUrl);
         jdbc.update("""
-                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio) VALUES (?,?,?,?,?)
+                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio, is_bot) VALUES (?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE display_name=IF(anonymized, display_name, VALUES(display_name)),
                   avatar_url=IF(anonymized, avatar_url, VALUES(avatar_url)),
-                  avatar_media_id=IF(anonymized, avatar_media_id, VALUES(avatar_media_id)), bio=IF(anonymized, bio, VALUES(bio))
+                  avatar_media_id=IF(anonymized, avatar_media_id, VALUES(avatar_media_id)), bio=IF(anonymized, bio, VALUES(bio)),
+                  is_bot=VALUES(is_bot)
                 """, address, name, avatar.url(), avatar.mediaId(),
-                shorten(request.path("bio").asText(""), 500));
+                shorten(request.path("bio").asText(""), 500), request.path("is_bot").asBoolean(false));
         Shadow shadow = required(shadowByAddress(address), "影子身份不存在");
-        if (previous != null && (!previous.name().equals(shadow.name()) || !previous.avatar().equals(shadow.avatar())))
+        if (previous != null && (!previous.name().equals(shadow.name()) || !previous.avatar().equals(shadow.avatar())
+                || previous.bot() != shadow.bot()))
             publishIdentity(shadow);
         return shadowResponse(shadow);
     }
@@ -1849,7 +1869,7 @@ public class ImFederationStore
             if (initial != null ? initial : activeBot(room) != null)
             {
                 rows.add(Map.of("local_user_id", ImFederatedBot.localId(room.federationRoomId()),
-                        "is_shadow", false, "role", "member", "active", true, "muted", false));
+                        "is_shadow", false, "is_bot", true, "role", "member", "active", true, "muted", false));
             }
         }
         return Map.of("items", rows);
@@ -1879,6 +1899,8 @@ public class ImFederationStore
         else if ("join".equals(action))
         {
             int role = roleValue(request.path("role").asText("member"));
+            if (isShadowId(userId) && request.path("is_bot").asBoolean(false))
+                jdbc.update("UPDATE im_federation_shadow_user SET is_bot=TRUE WHERE user_id=? AND anonymized=FALSE", userId);
             if (room.isDirect() && previous == null) checkDirectMember(room, group, userId, address);
             if (previous == null || !"0".equals(previous.getStatus()))
             {
@@ -2765,7 +2787,7 @@ public class ImFederationStore
     {
         return new Shadow(r.getLong("user_id"), r.getString("federation_id"), r.getString("display_name"),
                 r.getString("avatar_url"), r.getString("avatar_media_id"), r.getString("bio"),
-                r.getBoolean("anonymized"), timestamp(r, "updated_at"));
+                r.getBoolean("anonymized"), timestamp(r, "updated_at"), r.getBoolean("is_bot"));
     }
 
     private static Room room(ResultSet r, int index) throws SQLException
@@ -2790,9 +2812,11 @@ public class ImFederationStore
 
     private static Map<String, Object> roomResponse(String name, Room room)
     {
-        return Map.of("local_room_id", room.groupId().toString(), "federation_room_id", room.federationRoomId(),
-                "owner_domain", room.ownerDomain(), "name", name, "kind", room.kind(), "role", room.role(),
-                "federated", !room.archived(), "read_only", room.isReadOnly());
+        Map<String, Object> result = new LinkedHashMap<>(Map.of("local_room_id", room.groupId().toString(),
+                "federation_room_id", room.federationRoomId(), "owner_domain", room.ownerDomain(), "name", name,
+                "kind", room.kind(), "role", room.role(), "federated", !room.archived(), "read_only", room.isReadOnly()));
+        if (room.isOwner() && !room.isDirect()) result.put("access", BOT_ACCESS);
+        return result;
     }
 
     private static Map<String, Object> mirrorResponse(String name, Room room, String updated)
@@ -2805,7 +2829,7 @@ public class ImFederationStore
     {
         return Map.of("local_user_id", Long.toString(s.userId()), "federation_id", s.address(),
                 "display_name", s.name(), "avatar_url", s.avatar(), "avatar_media_id", s.avatarMediaId(), "bio", s.bio(), "can_login", false,
-                "anonymized", s.anonymized(), "updated_at", s.updatedAt());
+                "anonymized", s.anonymized(), "is_bot", s.bot(), "updated_at", s.updatedAt());
     }
 
     private static Map<String, Object> memberResponse(long userId, String address, ImGroupMember member)

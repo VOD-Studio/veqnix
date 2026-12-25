@@ -221,6 +221,46 @@ class GroupBotFederationIT
         assertThrows(ImFederationFailure.class,()->peer.store.upsertMirror(mirror.deepCopy().put("owner_domain","peer.test")));
     }
 
+    @Test void remoteBotIsMarkedAndAdmitted() throws Exception
+    {
+        String address="mofu@peer.test";
+        var profile=json.createObjectNode().put("federation_id",address).put("display_name","Mofu");
+        assertEquals(false,home.store.upsertShadow(profile).get("is_bot"));
+        profile.put("is_bot",true);
+        assertEquals(true,home.store.upsertShadow(profile).get("is_bot"));
+        home.db.update("UPDATE im_federation_shadow_user SET is_bot=FALSE WHERE federation_id=?",address);
+
+        // 资料还没同步时，入群事件也会带上标识。
+        var join=json.createObjectNode().put("action","join").put("role","member").put("is_bot",true)
+                .put("actor_federation_id",home.user+"@home.test").put("seq",++seq);
+        home.store.applyMemberChange(home.group,address,join);
+        long bot=Long.parseLong(home.store.shadow(address).get("local_user_id").toString());
+        var member=home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==bot).findFirst().orElseThrow();
+        assertTrue(member.isBot());
+        assertTrue(member.isOnline());
+        assertFalse(home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==shadow).findFirst().orElseThrow().isBot());
+
+        var message=json.createObjectNode().put("seq",++seq).put("federation_id","M"+homeId+"@home.test")
+                .put("event_type",ImFederationStore.TEXT).put("sender_federation_id",address).put("fallback_text","@云小助 你好");
+        message.putObject("content").put("body","@云小助 你好");
+        long id=Long.parseLong(home.store.writeMessage(home.group,message).get("local_message_id").toString());
+        assertTrue(home.view(id).isSenderBot());
+        // 两个机器人不会互相回答。
+        verify(home.model,after(1500).never()).generateReply(any(),any());
+
+        // 房间默认不接纳机器人，邀请前先放行，且只发一次。
+        assertEquals(true,((Map<?,?>)home.store.getRoom(home.group).get("access")).get("bot_admission"));
+        assertFalse(peer.store.getRoom(peer.group).containsKey("access"));
+        home.store.invite(home.group,home.user,"other-bot@peer.test","invite-1");
+        home.store.invite(home.group,home.user,"another@peer.test","invite-2");
+        assertEquals(List.of("kizuna.room.access","kizuna.room.invite","kizuna.room.invite"),home.db.queryForList("""
+                SELECT event_type FROM im_federation_outbox
+                 WHERE group_id=? AND event_type IN ('kizuna.room.access','kizuna.room.invite') ORDER BY cursor_id
+                """,String.class,home.group));
+        var own=home.store.botProfile("lxq-bot-g"+homeId);
+        assertEquals(true,own.get("is_bot"));
+    }
+
     @Test void sharedTools() throws Exception
     {
         var ctx = new ImGroupBotCapability.BotActionContext(home.group,"群",home.user,"群主",1,123L,null,true);

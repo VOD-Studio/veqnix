@@ -24,7 +24,9 @@ export function buildGroupMemberActions({ myRole, member, currentUserId, federat
   const mine = String(member.userId) === String(currentUserId)
   const mirror = federation?.role === 'mirror'
   const actions = []
-  if (mine || targetRole === 1 || isBotMember(member) || federation?.kind === 'direct' || isArchivedFederationMirror(federation)
+  const bot = isBotMember(member)
+  // 本站机器人在机器人设置里管理，其他站点的机器人和普通成员一样可以禁言、移出。
+  if (mine || targetRole === 1 || (bot && !member.federationId) || federation?.kind === 'direct' || isArchivedFederationMirror(federation)
       || (mirror && member.federationId)) return actions
   if (myRole === 1 || (myRole === 2 && targetRole === 3)) {
     actions.push(member.muted
@@ -32,7 +34,7 @@ export function buildGroupMemberActions({ myRole, member, currentUserId, federat
       : { key: 'mute', label: '禁言', pendingLabel: '禁言中…', successLabel: '已禁言' })
   }
   if (myRole === 1 && !mirror) {
-    actions.push(targetRole === 2
+    if (!bot) actions.push(targetRole === 2
       ? { key: 'revoke-admin', label: '取消管理员', pendingLabel: '取消中…', successLabel: '已取消管理员' }
       : { key: 'grant-admin', label: '设为管理员', pendingLabel: '设置中…', successLabel: '已设为管理员' })
     actions.push({ key: 'remove', label: '移出群聊', pendingLabel: '移出中…', successLabel: '已移出群聊', danger: true })

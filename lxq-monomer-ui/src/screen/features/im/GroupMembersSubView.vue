@@ -34,7 +34,7 @@
           <ImTitleStrip v-if="!preview" :titles="imAppearance.appearanceFor(member.userId)?.titles" />
           <em v-if="!preview && member.muted" class="group-drawer__role is-muted">已禁言</em>
         </component>
-        <button v-if="member.federationId && !isBotMember(member)" type="button"
+        <button v-if="member.federationId && (!isBotMember(member) || memberActions(member).length)" type="button"
                 class="group-drawer__member-settings"
                 :title="memberActions(member).length ? '管理或设置备注' : '查看资料与备注'"
                 :aria-label="`${memberActions(member).length ? '管理' : '查看资料'} ${groupMemberName(member, remarkStore)}`"
