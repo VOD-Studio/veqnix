@@ -1,10 +1,10 @@
 <template>
   <div class="vx-page is-form vx-login auth-frame__body">
     <div class="vx-auth-top">
-      <VxGlass tag="button" type="button" kind="thin" class="vx-auth-home vx-tap" :radius="22" aria-label="返回首页" @click="router.push('/')">
+      <router-link to="/" class="vx-auth-home site-header__brand vx-tap" aria-label="返回首页">
         <VxIcon name="home" :size="18" />
         <span>回到此刻</span>
-      </VxGlass>
+      </router-link>
     </div>
 
     <!-- 顶部照片拼图 + 居中玻璃气泡图标 -->
@@ -151,7 +151,6 @@ import { completeSocialLogin, useAppAuthorization } from '@/screen/features/user
 import { getToken } from '@/screen/shared/api/token'
 import { supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
-import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 
@@ -309,12 +308,15 @@ onMounted(async () => {
 .vx-auth-home {
   height: 44px;
   padding: 0 14px;
+  border-radius: 22px;
+  background: var(--fill);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
+  text-decoration: none;
 }
 
 .vx-login-collage {

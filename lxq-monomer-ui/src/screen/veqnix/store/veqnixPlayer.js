@@ -1,7 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
   fetchLikedIds,
+  fetchMusicConfig,
   fetchPlayerLyrics,
   fetchPlayerPlaylist,
   fetchPlayerTrack,
@@ -9,9 +10,25 @@ import {
   fetchPublicTrack,
   likeSong
 } from '@/screen/entities/music/api'
+import {
+  QUALITY_LABELS,
+  QUALITY_LEVELS,
+  absoluteUrl,
+  createLxqMusicSource,
+  effectiveQuality,
+  getLxqMusicPlayer,
+  getQualityCap,
+  guardIdentity,
+  resetMusicSource,
+  setPreferredQuality,
+  setQualityCap,
+  toPlayerTrack
+} from '@/screen/features/music-player/musicSource'
 import { useAuthStore } from '@/screen/app/store/auth'
 
-function parseLrc(raw) {
+export { QUALITY_LABELS, QUALITY_LEVELS }
+
+function parseLrcText(raw) {
   if (!raw) return []
   const lines = []
   const regex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g
@@ -24,10 +41,58 @@ function parseLrc(raw) {
       const min = Number(m[1])
       const sec = Number(m[2])
       const ms = m[3] ? Number(m[3].padEnd(3, '0')) : 0
-      lines.push({ time: min * 60 + sec + ms / 1000, text })
+      lines.push({ time: min * 60 + sec + ms / 1000, text, translation: '' })
     }
   }
   return lines.sort((a, b) => a.time - b.time)
+}
+
+/** 将后端 MusicLyricsVO（{ lines: [{ time(ms), text, translation }], chorus, instrumental }）或 LRC 文本统一为秒级数组 */
+export function normalizeLyrics(lrcRes) {
+  if (!lrcRes) return { lines: [], instrumental: false }
+  if (typeof lrcRes === 'string') return { lines: parseLrcText(lrcRes), instrumental: false }
+  if (Array.isArray(lrcRes.lines)) {
+    const lines = lrcRes.lines
+      .filter((item) => item && (item.text != null || item.translation != null))
+      .map((item) => ({
+        time: Number(item.time || 0) / 1000,
+        text: String(item.text || ''),
+        translation: String(item.translation || '')
+      }))
+      .sort((a, b) => a.time - b.time)
+    return { lines, instrumental: Boolean(lrcRes.instrumental) }
+  }
+  const raw = lrcRes.lyric || lrcRes.lrc || ''
+  return { lines: parseLrcText(raw), instrumental: Boolean(lrcRes.instrumental) }
+}
+
+/** 将后端 MusicTrackVO / 搜索项 / 分享项统一规范为展示与播放字段 */
+export function normalizeTrack(song) {
+  if (!song) return null
+  const artistsList = Array.isArray(song.artists)
+    ? song.artists.map((a) => (typeof a === 'string' ? { id: '', name: a } : a)).filter((a) => a?.name)
+    : []
+  const artistText = artistsList.map((a) => a.name).join(' / ') || song.artist || song.singer || ''
+  const albumObj = song.album && typeof song.album === 'object'
+    ? song.album
+    : { id: '', name: typeof song.album === 'string' ? song.album : (song.albumName || ''), cover: song.cover || song.coverUrl || song.picUrl || '' }
+  const cover = albumObj.cover || song.cover || song.coverUrl || song.picUrl || ''
+  const title = song.title || song.name || '未知歌曲'
+  return {
+    ...song,
+    id: String(song.id),
+    title,
+    name: title,
+    artists: artistsList.length ? artistsList : (artistText ? [{ id: '', name: artistText }] : []),
+    artist: artistText,
+    album: { id: albumObj.id || '', name: albumObj.name || '', cover },
+    albumName: albumObj.name || '',
+    cover,
+    durationMs: Number(song.durationMs || song.duration || 0),
+    playable: song.playable !== false,
+    access: song.access || 'free',
+    stream: song.stream || ''
+  }
 }
 
 export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
@@ -41,38 +106,70 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   const duration = ref(0)
   const repeatMode = ref('list') // list | single | shuffle
   const lyrics = ref([])
+  const instrumental = ref(false)
   const likedSet = ref(new Set())
   const error = ref('')
+  const volume = ref(1)
+  const quality = ref(effectiveQuality())
+  const qualityCap = ref(getQualityCap())
+  const publicEnabled = ref(false)
+  const publicConfigLoaded = ref(false)
 
-  let audio = null
+  let subscribed = false
   let reqSeq = 0
+  let lyricsTrackId = ''
 
-  function ensureAudio() {
-    if (audio) return audio
-    audio = new Audio()
-    audio.preload = 'metadata'
-    audio.addEventListener('timeupdate', () => {
-      currentTime.value = audio.currentTime || 0
-    })
-    audio.addEventListener('loadedmetadata', () => {
-      duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
-    })
-    audio.addEventListener('play', () => { playing.value = true })
-    audio.addEventListener('pause', () => { playing.value = false })
-    audio.addEventListener('ended', () => {
-      if (repeatMode.value === 'single') {
-        audio.currentTime = 0
-        audio.play().catch(() => {})
-      } else {
-        next()
-      }
-    })
-    audio.addEventListener('error', () => {
-      playing.value = false
-      error.value = '这首歌暂时播不了'
-    })
-    return audio
+  function syncFromKite(state) {
+    if (!state) return
+    const nextQueue = Array.isArray(state.queue) ? state.queue.map(normalizeTrack).filter(Boolean) : []
+    queue.value = nextQueue
+    currentIndex.value = typeof state.index === 'number' ? state.index : -1
+    currentTrack.value = state.current ? normalizeTrack(state.current) : null
+    playing.value = Boolean(state.playing)
+    loading.value = Boolean(state.loading)
+    currentTime.value = Number(state.time || 0)
+    const dur = Number(state.duration || 0) || (Number(state.current?.durationMs || 0) / 1000)
+    duration.value = Number.isFinite(dur) ? dur : 0
+    if (typeof state.volume === 'number' && Number.isFinite(state.volume)) {
+      volume.value = state.volume
+    }
+    if (state.error) {
+      error.value = state.current?.playbackIssue?.message || state.error?.message || '这首歌暂时播不了'
+    }
+    if (currentTrack.value?.id && currentTrack.value.id !== lyricsTrackId) {
+      fetchLyricsFor(currentTrack.value.id)
+    }
+    if (!currentTrack.value) {
+      lyrics.value = []
+      instrumental.value = false
+      lyricsTrackId = ''
+    }
   }
+
+  function ensurePlayer() {
+    const p = getLxqMusicPlayer()
+    if (!p.hasSource()) p.setSource(createLxqMusicSource())
+    if (!subscribed) {
+      subscribed = true
+      p.subscribe(syncFromKite)
+      syncFromKite(p.state)
+    }
+    return p
+  }
+
+  // 登录态变化时按身份重置队列与音源，退出登录/换号自动停止播放
+  watch(() => auth.token, (next, prev) => {
+    if (next === prev) return
+    reqSeq++
+    ensurePlayer()
+    resetMusicSource()
+    likedSet.value = new Set()
+    lyrics.value = []
+    instrumental.value = false
+    lyricsTrackId = ''
+    error.value = ''
+    syncFromKite(getLxqMusicPlayer().state)
+  })
 
   const activeLyricIndex = computed(() => {
     const t = currentTime.value
@@ -89,67 +186,135 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     return Boolean(id && likedSet.value.has(String(id)))
   })
 
+  async function initPublicConfig() {
+    if (publicConfigLoaded.value) return publicEnabled.value
+    try {
+      const cfg = await fetchMusicConfig()
+      publicEnabled.value = Boolean(cfg?.enabled)
+      if (cfg?.quality) {
+        setQualityCap(cfg.quality)
+        qualityCap.value = getQualityCap()
+        quality.value = effectiveQuality()
+      }
+      publicConfigLoaded.value = true
+      if (publicEnabled.value) ensurePlayer()
+    } catch {
+      publicEnabled.value = false
+    }
+    return publicEnabled.value
+  }
+
   async function loadLikes() {
-    if (!auth.isLoggedIn) return
+    if (!auth.isLoggedIn) {
+      likedSet.value = new Set()
+      return
+    }
     try {
       const ids = await fetchLikedIds()
       if (Array.isArray(ids)) likedSet.value = new Set(ids.map(String))
     } catch { /* optional */ }
   }
 
-  async function playTrack(song, list = null) {
-    if (!song?.id) return
-    const seq = ++reqSeq
-    if (Array.isArray(list) && list.length) {
-      queue.value = list
-      currentIndex.value = list.findIndex((s) => String(s.id) === String(song.id))
-    } else {
-      const existingIdx = queue.value.findIndex((s) => String(s.id) === String(song.id))
-      if (existingIdx >= 0) currentIndex.value = existingIdx
-      else {
-        queue.value = [...queue.value, song]
-        currentIndex.value = queue.value.length - 1
+  async function fetchLyricsFor(trackId) {
+    if (!trackId) return
+    lyricsTrackId = String(trackId)
+    try {
+      const fetchLyricsFn = auth.isLoggedIn ? fetchPlayerLyrics : fetchPublicLyrics
+      const lrcRes = await fetchLyricsFn(trackId)
+      if (lyricsTrackId !== String(trackId)) return
+      const parsed = normalizeLyrics(lrcRes)
+      lyrics.value = parsed.lines
+      instrumental.value = parsed.instrumental
+    } catch {
+      if (lyricsTrackId === String(trackId)) {
+        lyrics.value = []
+        instrumental.value = false
       }
     }
+  }
 
-    currentTrack.value = {
-      id: song.id,
-      name: song.name || song.title || '未知歌曲',
-      artist: song.artist || song.artists?.map((a) => a.name).join(' / ') || song.singer || '',
-      album: song.album || song.albumName || '',
-      cover: song.cover || song.coverUrl || song.picUrl || ''
-    }
+  async function playTrack(rawSong, list = null) {
+    const song = normalizeTrack(rawSong)
+    if (!song?.id) return
+    guardIdentity()
+    const p = ensurePlayer()
+    const seq = ++reqSeq
+
+    // J10：切歌前立即暂停旧音频，防止旧歌在新地址就绪前或失败后继续播放
+    p.pause()
     error.value = ''
     loading.value = true
     lyrics.value = []
-    currentTime.value = 0
-    duration.value = 0
+    instrumental.value = false
+    lyricsTrackId = ''
+
+    const normalizedList = Array.isArray(list) && list.length
+      ? list.map(normalizeTrack).filter(Boolean)
+      : null
 
     try {
-      const fetchTrackFn = auth.isLoggedIn ? fetchPlayerTrack : fetchPublicTrack
+      const q = effectiveQuality()
+      const fetchTrackFn = auth.isLoggedIn
+        ? (id) => fetchPlayerTrack(id, { checkPlayback: true, quality: q })
+        : (id) => fetchPublicTrack(id)
       const fetchLyricsFn = auth.isLoggedIn ? fetchPlayerLyrics : fetchPublicLyrics
+
       const [detail, lrcRes] = await Promise.all([
         fetchTrackFn(song.id),
         fetchLyricsFn(song.id).catch(() => null)
       ])
       if (seq !== reqSeq) return
-      const url = detail?.url || detail?.playUrl || song.url
-      if (detail?.cover || detail?.picUrl) currentTrack.value.cover = detail.cover || detail.picUrl
-      if (detail?.name) currentTrack.value.name = detail.name
-      if (detail?.artist) currentTrack.value.artist = detail.artist
-      const rawLrc = typeof lrcRes === 'string' ? lrcRes : (lrcRes?.lyric || lrcRes?.lrc || '')
-      lyrics.value = parseLrc(rawLrc)
-      if (!url) {
-        error.value = '没有拿到播放地址'
-        playing.value = false
+
+      const merged = normalizeTrack({ ...song, ...(detail || {}) })
+      if (merged.playable === false && merged.playbackIssue?.message) {
+        error.value = merged.playbackIssue.message
+        loading.value = false
         return
       }
-      const el = ensureAudio()
-      el.src = url
-      await el.play()
-    } catch {
+      if (!merged.stream) {
+        error.value = merged.playbackIssue?.message || '没有拿到播放地址'
+        loading.value = false
+        return
+      }
+
+      const playerTrack = toPlayerTrack(merged)
+      const parsedLrc = normalizeLyrics(lrcRes)
+      lyricsTrackId = String(playerTrack.id)
+      lyrics.value = parsedLrc.lines
+      instrumental.value = parsedLrc.instrumental
+
+      let nextQueue
+      let targetIdx
+      if (normalizedList) {
+        nextQueue = normalizedList.map((item) => (
+          String(item.id) === String(playerTrack.id)
+            ? playerTrack
+            : toPlayerTrack({ ...item, stream: item.stream ? absoluteUrl(item.stream) : '' })
+        ))
+        targetIdx = nextQueue.findIndex((item) => String(item.id) === String(playerTrack.id))
+        if (targetIdx < 0) {
+          nextQueue.unshift(playerTrack)
+          targetIdx = 0
+        }
+      } else {
+        const curQueue = (p.state.queue || []).slice()
+        const existingIdx = curQueue.findIndex((item) => String(item.id) === String(playerTrack.id))
+        if (existingIdx >= 0) {
+          curQueue[existingIdx] = playerTrack
+          nextQueue = curQueue
+          targetIdx = existingIdx
+        } else {
+          curQueue.push(playerTrack)
+          nextQueue = curQueue
+          targetIdx = curQueue.length - 1
+        }
+      }
+
+      p.setQueue(nextQueue, targetIdx, p.state.playlist || null, false)
+      await p.play()
+    } catch (err) {
       if (seq === reqSeq) {
-        error.value = '播放失败，换一首试试'
+        error.value = err?.message || '播放失败，换一首试试'
         playing.value = false
       }
     } finally {
@@ -159,32 +324,53 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
 
   async function playPlaylist(playlistId) {
     loading.value = true
+    error.value = ''
     try {
       const res = await fetchPlayerPlaylist(playlistId)
-      const tracks = res?.tracks || res?.songs || (Array.isArray(res) ? res : [])
-      if (tracks.length) await playTrack(tracks[0], tracks)
-    } catch {
-      error.value = '歌单加载失败'
+      const tracks = (res?.tracks || res?.songs || (Array.isArray(res) ? res : [])).map(normalizeTrack).filter(Boolean)
+      const firstPlayable = tracks.find((t) => t.playable !== false) || tracks[0]
+      if (firstPlayable) await playTrack(firstPlayable, tracks)
+      else error.value = '这个歌单暂时没有可播歌曲'
+    } catch (err) {
+      error.value = err?.message || '歌单加载失败'
     } finally {
       loading.value = false
     }
   }
 
   function togglePlay() {
+    const p = ensurePlayer()
     if (!currentTrack.value) return
-    const el = ensureAudio()
-    if (!el.src) {
-      playTrack(currentTrack.value)
+    if (p.state.playing) {
+      p.pause()
       return
     }
-    if (el.paused) el.play().catch(() => {})
-    else el.pause()
+    if (!p.state.current?.stream) {
+      playTrack(currentTrack.value, queue.value)
+      return
+    }
+    p.play().catch(() => {})
   }
 
   function seek(seconds) {
-    if (!audio || !Number.isFinite(seconds)) return
-    audio.currentTime = Math.max(0, Math.min(duration.value || seconds, seconds))
-    currentTime.value = audio.currentTime
+    if (!Number.isFinite(seconds)) return
+    const p = ensurePlayer()
+    const target = Math.max(0, Math.min(duration.value || seconds, seconds))
+    p.seek(target)
+    currentTime.value = target
+  }
+
+  function setVolume(val) {
+    const clamped = Math.max(0, Math.min(1, Number(val)))
+    if (!Number.isFinite(clamped)) return
+    const p = ensurePlayer()
+    if (typeof p.setVolume === 'function') p.setVolume(clamped)
+    volume.value = clamped
+  }
+
+  function setQuality(level) {
+    ensurePlayer()
+    quality.value = setPreferredQuality(level)
   }
 
   function next() {
@@ -228,12 +414,14 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   }
 
   function pause() {
-    audio?.pause()
+    if (subscribed) getLxqMusicPlayer().pause()
   }
 
   return {
     queue, currentIndex, currentTrack, playing, loading, currentTime, duration,
-    repeatMode, lyrics, activeLyricIndex, likedSet, isCurrentLiked, error,
-    loadLikes, playTrack, playPlaylist, togglePlay, seek, next, prev, cycleRepeat, toggleLike, pause
+    repeatMode, lyrics, instrumental, activeLyricIndex, likedSet, isCurrentLiked,
+    error, volume, quality, qualityCap, publicEnabled,
+    ensurePlayer, initPublicConfig, loadLikes, playTrack, playPlaylist,
+    togglePlay, seek, setVolume, setQuality, next, prev, cycleRepeat, toggleLike, pause
   }
 })

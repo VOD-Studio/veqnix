@@ -7,15 +7,15 @@
     <VxWashBg :disabled="isGameTable" />
 
     <!-- 主内容滚动视图（聊天室/游戏牌桌/播放器自带全屏容器，其他页走统一滚动画布） -->
-    <div
+    <main
       v-if="usesOwnScroller"
       class="vx-fullscreen-host"
     >
       <Transition :name="transitionName" :mode="transitionName ? 'out-in' : undefined">
         <component :is="activePageComponent" :key="pageInstanceKey" />
       </Transition>
-    </div>
-    <div
+    </main>
+    <main
       v-else
       ref="scrollerRef"
       class="vx-scroller"
@@ -28,12 +28,18 @@
           :edge-fade="edgeFade"
         />
       </Transition>
-    </div>
+    </main>
 
     <!-- 全局搜索覆盖层（浮于当前页面之上，不卸载原页面，关闭后保留滚动与表单状态） -->
     <div v-if="isSearchOpen" class="vx-search-overlay">
       <VxSearchPage @close="closeSearch" />
     </div>
+
+    <!-- 跨页悬浮迷你播放条（认证页、全屏播放器、牌桌、键盘与搜索态隐藏） -->
+    <VxMiniPlayer
+      :suppressed="suppressMiniPlayer"
+      :above-tab-bar="showTabBar"
+    />
 
     <!-- 全局悬浮小岛标签栏（仅 5 个根标签页挂载，键盘或搜索时仅隐藏不销毁） -->
     <VxTabBar
@@ -121,6 +127,7 @@ import VxStateView from './components/VxStateView.vue'
 import VxLegacy from './components/VxLegacy.vue'
 import VxNotifySheet from './components/VxNotifySheet.vue'
 import VxAllServicesSheet from './components/VxAllServicesSheet.vue'
+import VxMiniPlayer from './components/VxMiniPlayer.vue'
 
 const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
 
@@ -316,8 +323,22 @@ const activePageComponent = computed(() => pageView.value.comp)
 const pageInstanceKey = computed(() => `${pageView.value.id}:${route.params.id || route.params.userId || route.params.roomId || route.params.flowId || ''}`)
 const usesOwnScroller = computed(() => Boolean(pageView.value.ownScroller))
 const isGameTable = computed(() => Boolean(pageView.value.gameTable))
+const isAuthPage = computed(() => ['login', 'signup', 'reset'].includes(pageView.value.id))
 const activeTabIndex = computed(() => pageView.value.tab)
 const showTabBar = computed(() => activeTabIndex.value >= 0 && !keyboard.value && !isSearchOpen.value)
+const suppressMiniPlayer = computed(() => (
+  isAuthPage.value
+  || isGameTable.value
+  || pageView.value.id === 'music'
+  || pageView.value.id === 'player'
+  || keyboard.value
+  || isSearchOpen.value
+))
+
+// 进入登录/注册/找回页时强制暂停音乐播放（J8）
+watch(isAuthPage, (authNow) => {
+  if (authNow) vxPlayer.pause()
+}, { immediate: true })
 
 // 壳层轻量转场方向（只用 transform/opacity，不触发 document.startViewTransition）
 const transitionName = ref('')
@@ -569,6 +590,7 @@ function scheduleTabPrefetch() {
 
 onMounted(() => {
   vxTheme.applyToDocument()
+  vxPlayer.initPublicConfig()
   if (!props.appManaged) {
     loadPublicSiteConfig()
     nativeRequest('ready').catch(() => {})

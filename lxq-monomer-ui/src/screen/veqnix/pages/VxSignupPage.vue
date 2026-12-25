@@ -4,10 +4,10 @@
       <VxGlass tag="button" type="button" class="vx-back-circle vx-tap" :radius="23" aria-label="返回" @click="handleBack">
         <VxIcon name="chevron-left" :size="24" />
       </VxGlass>
-      <VxGlass tag="button" type="button" kind="thin" class="vx-auth-home vx-tap" :radius="22" aria-label="返回首页" @click="router.push('/')">
+      <router-link to="/" class="vx-auth-home site-header__brand vx-tap" aria-label="返回首页">
         <VxIcon name="home" :size="18" />
         <span>首页</span>
-      </VxGlass>
+      </router-link>
     </div>
 
     <!-- 3 段顶部步骤条 -->
@@ -484,12 +484,15 @@ onBeforeUnmount(() => clearInterval(timer))
 .vx-auth-home {
   height: 44px;
   padding: 0 14px;
+  border-radius: 22px;
+  background: var(--fill);
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
+  text-decoration: none;
 }
 
 .vx-steps {

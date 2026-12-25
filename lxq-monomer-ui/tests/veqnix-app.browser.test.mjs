@@ -988,3 +988,162 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
 
   assert.deepEqual(aErrors, [])
 })
+
+test('veqnix APP 机会刊/订阅/云音乐修复与筛选流程、简历原生保存、智能助手回挂', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  await context.addInitScript(() => {
+    window.nativeSaves = []
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const msg = JSON.parse(raw)
+        if (msg.type?.startsWith('save')) window.nativeSaves.push(msg.type)
+        const reply = { id: msg.id, type: msg.type, ok: true }
+        if (msg.type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'saveFile'] })
+        if (msg.type === 'saveBegin') reply.handle = 'h-1'
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+    const origPlay = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      window.__lastAudioSrc = this.src
+      return origPlay.apply(this).catch(() => {})
+    }
+  })
+
+  // 构造最小可用 WAV 响应，确保 <audio> 播放成功
+  const wav = Buffer.alloc(44 + 8000)
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40)
+
+  let subscribeBody = null
+  await context.route('**/screen-api/resume/api/positions/enabled**', (r) => {
+    const p = new URL(r.request().url()).pathname
+    if (p.endsWith('/41')) {
+      return r.fulfill({ json: { id: 41, name: '前端架构师', company: 'veqnix', city: '上海', salaryRange: '30-45K', requirements: '负责性能优化与工程架构' } })
+    }
+    return r.fulfill({ json: [{ id: 41, name: '前端架构师', company: 'veqnix', city: '上海', salaryRange: '30-45K', requirements: '负责性能优化与工程架构' }] })
+  })
+  await context.route('**/screen-api/resume/api/positions/popular', (r) => r.fulfill({ json: [{ id: 41, name: '前端架构师', applicationCount: 12, salaryRange: '30-45K' }] }))
+  await context.route('**/screen-api/email/api/recipient/list', (r) => r.fulfill({ json: { code: 200, data: [] } }))
+  await context.route('**/screen-api/email/api/recipient/add', (r) => {
+    subscribeBody = r.request().postDataJSON()
+    return r.fulfill({ json: { code: 200, data: { id: 9 } } })
+  })
+  await context.route('**/screen-api/api/music/account', (r) => r.fulfill({ json: { code: 200, data: { serviceEnabled: true, bound: false, bindable: true, providerName: '网易云音乐' } } }))
+  await context.route('**/screen-api/api/music/recommend/new-songs**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: [{
+        id: '777', title: '晴天测试曲', artists: [{ id: 'a1', name: '测试乐队' }],
+        album: { id: 'al1', name: '晴朗专辑', cover: '/statics/motion-fixture-cover.svg' },
+        playable: true, access: 'free', durationMs: 20000
+      }]
+    }
+  }))
+  await context.route('**/screen-api/api/music/player/tracks/777**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: {
+        id: '777', title: '晴天测试曲', artists: [{ id: 'a1', name: '测试乐队' }],
+        album: { id: 'al1', name: '晴朗专辑', cover: '/statics/motion-fixture-cover.svg' },
+        playable: true, access: 'free', durationMs: 20000,
+        stream: '/api/music/stream/777?sign=ok'
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/music/player/tracks/777/lyrics**', (r) => r.fulfill({
+    json: {
+      code: 200,
+      data: { lines: [{ time: 0, text: '第一句测试歌词' }, { time: 5000, text: '第二句测试歌词' }], chorus: [], instrumental: false }
+    }
+  }))
+  await context.route('**/screen-api/api/music/stream/777**', (r) => r.fulfill({ body: wav, contentType: 'audio/wav' }))
+  await context.route('**/screen-api/resume/api/flow/flow-demo-1', (r) => r.fulfill({
+    json: {
+      flow: { flowId: 'flow-demo-1', status: 'RUNNING', currentNode: 'resumeExtract', createdAt: '2026-12-25T08:00:00' },
+      candidate: { name: '林清', targetPosition: '前端架构师' },
+      nodes: []
+    }
+  }))
+  await context.route('**/screen-api/resume/api/candidates/mine', (r) => r.fulfill({
+    json: [{ id: 88, name: '林清', targetPosition: '前端架构师', fileName: 'resume.pdf', hasResume: true }]
+  }))
+  await context.route('**/screen-api/resume/api/candidates/88/resume', (r) => r.fulfill({
+    status: 200,
+    headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="resume.pdf"' },
+    body: Buffer.from('%PDF-1.4 fixture')
+  }))
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 机会刊点职位进入 /job/41（不再进 404 /jobs/41），仍在壳层内
+  await page.goto(run.baseUrl + '/jobs', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-jobs-hero').waitFor({ timeout: 15000 })
+  await page.locator('.vx-jobs-hero').click()
+  await page.waitForURL(/\/job\/41/, { timeout: 10000 })
+  await page.locator('.vx-job-detail-page .vx-jd-title').waitFor({ timeout: 10000 })
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixApp), '1')
+
+  // 2. 订阅非本人邮箱请求体字段为 verifyCode（J3）
+  await page.goto(run.baseUrl + '/subscribe', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '添加第一座城市' }).click()
+  await page.getByLabel('省份', { exact: true }).selectOption('上海')
+  await page.getByLabel('城市', { exact: true }).selectOption('上海')
+  await page.getByPlaceholder('接收早安天气的邮箱').fill('friend-other@example.com')
+  await page.getByLabel('邮箱验证码').fill('123456')
+  await page.getByRole('button', { name: '确认订阅' }).click()
+  await page.getByRole('button', { name: '确认添加' }).click()
+  await page.waitForFunction(() => true)
+  assert.equal(subscribeBody?.verifyCode, '123456')
+  assert.equal(subscribeBody?.code, undefined)
+
+  // 3. 云音乐曲目正确展示 title / album.name，点击播放拿到绝对地址并渲染 MusicLyricsVO 歌词
+  await page.goto(run.baseUrl + '/music', { waitUntil: 'domcontentloaded' })
+  const row = page.locator('.vx-track-row', { hasText: '晴天测试曲' }).first()
+  await row.waitFor({ timeout: 15000 })
+  const rowText = await row.innerText()
+  assert.ok(rowText.includes('晴朗专辑'), `副标题应显示 album.name, got: ${rowText}`)
+  assert.equal(rowText.includes('[object Object]'), false)
+  await row.locator('.vx-track-main').click()
+  await page.waitForURL(/\/music\?player=1/, { timeout: 10000 })
+  await page.getByText('第一句测试歌词').waitFor({ timeout: 10000 })
+  const audioSrc = await page.evaluate(() => window.__lastAudioSrc || '')
+  assert.match(audioSrc, /^https?:\/\/.+\/api\/music\/stream\/777/, `audio.src 应为绝对地址, got: ${audioSrc}`)
+
+  // 4. 退出登录后音乐自动停止且队列清空（J8）
+  await page.goto(run.baseUrl + '/me', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-me-logout').click()
+  await page.getByRole('button', { name: '退出', exact: true }).click()
+  await page.waitForURL(/\/login/, { timeout: 10000 })
+  assert.equal(await page.locator('.site-music-dock').count(), 0)
+
+  // 5. /flow/flow-demo-1、/my-resumes（含原生附件保存）、/assistant 渲染旧实现且无 pageerror
+  await context.addCookies([{ name: 'Admin-Token', value: 'portal-motion-fixture', url: run.baseUrl }])
+  await page.goto(run.baseUrl + '/flow/flow-demo-1', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-layout').first().waitFor({ timeout: 15000 })
+  await page.goto(run.baseUrl + '/my-resumes', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-layout .resume-card').first().waitFor({ timeout: 15000 })
+  await page.locator('.resume-card__btns button', { hasText: '附件' }).click()
+  await page.waitForFunction(() => (window.nativeSaves || []).includes('saveEnd'), { timeout: 10000 })
+  const saves = await page.evaluate(() => window.nativeSaves)
+  assert.ok(saves.includes('saveBegin') && saves.includes('saveChunk') && saves.includes('saveEnd'), `简历下载应走原生文件保存, got: ${saves}`)
+  await page.goto(run.baseUrl + '/assistant', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-layout .assistant-page').first().waitFor({ timeout: 15000 })
+
+  assert.deepEqual(errors, [])
+})
