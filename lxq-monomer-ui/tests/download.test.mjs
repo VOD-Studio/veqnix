@@ -93,7 +93,7 @@ test('移动浏览器下载提示与 App 内部边界', { timeout: 90000 }, asyn
       } else {
         for (const path of ['/admin', '/hr/login', '/admin/index', '/hr', '/download', '/?ssoToken=old']) {
           await page.goto(baseUrl + path)
-          await page.locator('#home-title').waitFor()
+          await page.locator('#home-title, .vx-now-page').first().waitFor()
           assert.equal(new URL(page.url()).pathname, '/')
           assert.equal(await page.locator('.download-entry, a[href="/download"], a[href="/admin"], a[href="/hr"]').count(), 0)
           assert.ok(!(await context.cookies()).some(c => c.name === 'Admin-Token'))

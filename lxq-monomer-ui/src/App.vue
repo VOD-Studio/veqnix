@@ -1,19 +1,19 @@
 <template>
   <div v-if="initialRouteState" class="initial-route">
     <div>
-      <b><AppLogo :size="52" alt="" />云门户</b>
+      <b><AppLogo v-if="!inApp" :size="52" alt="" />{{ inApp ? 'veqnix' : '云门户' }}</b>
       <p role="status">{{ initialRouteMessages[initialRouteState] }}</p>
       <button v-if="initialRouteState !== 'loading'" type="button" @click="reloadInitialRoute">重新加载</button>
     </div>
   </div>
   <router-view v-else />
-  <ChatWorkspace v-if="chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
-  <SiteMotionScene />
+  <ChatWorkspace v-if="!inApp && chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
+  <SiteMotionScene v-if="!inApp" />
   <FeedbackHost />
   <ImNotifyHost v-if="desktopAlerts" />
-  <ReleaseNotesHost />
+  <ReleaseNotesHost v-if="!inApp" />
   <!-- 全站悬浮 2D 卡通 AI 助手：所有登录页面常驻靠边悬浮，可自由拖动，与智能问数共用持久化会话 -->
-  <FloatingAiAssistant v-if="auth.token" :key="'ai-' + sessionRevision" />
+  <FloatingAiAssistant v-if="!inApp && auth.token" :key="'ai-' + sessionRevision" />
 </template>
 
 <script setup>
@@ -155,7 +155,7 @@ watch(() => auth.token, (token, previousToken) => {
 // 原生恢复、浏览器转到前台和网络恢复可能连续到达，合并同一轮刷新。
 let resumeTimer
 function resumePortal() {
-  if (document.hidden || !navigator.onLine || !auth.token || !document.documentElement.classList.contains('portal-shell')) return
+  if (document.hidden || !navigator.onLine || !auth.token || (!inApp && !document.documentElement.classList.contains('portal-shell'))) return
   const account = auth.token
   clearTimeout(resumeTimer)
   resumeTimer = setTimeout(() => {

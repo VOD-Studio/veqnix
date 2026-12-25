@@ -19,6 +19,20 @@
   <script>
     // Must run before the boot screen can paint. Keep this contract aligned with shared/theme/appearance.js.
     (function () {
+      var root = document.documentElement;
+      var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (/\bYunmenhuApp\b/.test(navigator.userAgent || '')) {
+        var vx = {};
+        try { vx = JSON.parse(localStorage.getItem('veqnix-theme:v1') || '{}'); } catch (e) {}
+        var vxMode = vx.mode === 'light' || vx.mode === 'dark' ? vx.mode : 'system';
+        var vxDark = vxMode === 'dark' || (vxMode === 'system' && systemDark);
+        root.setAttribute('data-veqnix-app', '1');
+        if (vx.solidGlass) root.setAttribute('data-veqnix-solid-glass', '1');
+        root.style.setProperty('--lxq-boot-bg', vxDark ? '#0B0F14' : '#F4F7FA');
+        root.style.setProperty('--lxq-boot-fg', vxDark ? '#EEF1F5' : '#151A22');
+        root.style.colorScheme = vxDark ? 'dark' : 'light';
+        return;
+      }
       function isTheme(value) {
         return value === 'porcelain' || value === 'ink' || value === 'tech';
       }
@@ -40,9 +54,7 @@
           }
         } catch (e) { /* Use the defaults. */ }
       }
-      var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       var dark = theme === 'tech' || mode === 'dark' || (mode === 'system' && systemDark);
-      var root = document.documentElement;
       if (theme === 'ink') root.removeAttribute('data-portal-theme');
       else root.setAttribute('data-portal-theme', theme);
       root.setAttribute('data-appearance', mode);

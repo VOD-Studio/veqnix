@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { startBrowserTestServer } from './browser-test-server.mjs'
+import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
+
+let run
+before(async () => {
+  run = await startBrowserTestServer('veqnix-app')
+})
+after(async () => {
+  await run?.browser.close()
+  await run?.server.close()
+})
+
+const SHOT_DIR = process.env.VEQNIX_SHOTS || ''
+async function maybeShot(page, name) {
+  if (!SHOT_DIR) return
+  fs.mkdirSync(SHOT_DIR, { recursive: true })
+  await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) })
+}
+
+async function installExtraVeqnixFixtures(context) {
+  const ok = (route, data) => route.fulfill({ json: { code: 200, data } })
+  await context.route('**/screen-api/forum/posts/likes**', (r) => ok(r, []))
+  await context.route('**/screen-api/api/im/music/shares**', (r) => ok(r, [
+    { trackId: '1001', title: '夜航', artist: '苗苗', duration: '3:34', sharerName: '苗苗', msgId: 1 }
+  ]))
+  await context.route('**/screen-api/api/im/messages/search/global**', (r) => ok(r, []))
+  await context.route('**/screen-api/email/api/weather/tomorrow**', (r) => ok(r, {
+    province: '云南', city: '大理', date: '2026-12-25', text: '多云转晴', icon: '101', tempMax: 14, tempMin: 3
+  }))
+  await context.route('**/screen-api/resume/api/candidates/mine/flows**', (r) => ok(r, [
+    { flowId: 'flow-demo-1', targetPosition: '产品设计师', status: 'WAITING_HUMAN', currentNode: 'writtenExam', createdAt: '2026-12-21T10:00:00' }
+  ]))
+  await context.route('**/screen-api/resume/api/positions/favorites**', (r) => ok(r, []))
+  await context.route('**/screen-api/auth/sessions**', (r) => ok(r, [
+    { id: 'sess-1', deviceName: 'Android veqnix', app: true, current: true, signInTime: '2026-12-25T08:00:00', ip: '127.0.0.1' }
+  ]))
+  await context.route('**/screen-api/auth/social/methods**', (r) => ok(r, {
+    email: 'yihe@example.com', emailVerified: true, hasPassword: true,
+    qqAvailable: true, qqBound: true, canUnbindQq: true,
+    googleAvailable: true, googleBound: false, canUnbindGoogle: true
+  }))
+  await context.route('**/screen-api/auth/social/providers**', (r) => ok(r, [
+    { id: 'qq', name: 'QQ', available: true },
+    { id: 'google', name: 'Google', available: true }
+  ]))
+  await context.route('**/screen-api/api/game/**/stats/leaderboard**', (r) => ok(r, [
+    { userId: 101, nickName: '林澈', winGames: 14, totalGames: 20, winRate: 0.7 }
+  ]))
+  await context.route('**/screen-api/api/game/**/history**', (r) => ok(r, {
+    total: 2,
+    records: [
+      { roomId: 901, roomNo: '882014', myWinner: true, myScoreDelta: 24, ruleSummary: '自摸', settledAt: '2026-12-24T19:20:00' },
+      { roomId: 902, roomNo: '774210', myWinner: false, myScoreDelta: -8, ruleSummary: '点炮', settledAt: '2026-12-23T21:10:00' }
+    ]
+  }))
+  await context.route('**/screen-api/api/game/**/rooms/open**', (r) => ok(r, [
+    { roomId: 801, roomNo: '619420', seatedCount: 3, ruleSummary: '红中麻将 · 8 局' }
+  ]))
+  await context.route('**/screen-api/api/game/**/rooms/active**', (r) => ok(r, []))
+  await context.route('**/screen-api/api/game/**/invites/pending**', (r) => ok(r, []))
+  await context.route('**/screen-api/api/im/federation/me**', (r) => ok(r, { discoverable: true }))
+}
+
+test('PC 桌面端完全隔离不受 veqnix APP 改造影响', { timeout: 60000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-header').first().waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => Boolean(document.documentElement.dataset.veqnixApp)), false)
+  assert.equal(await page.locator('.vx-shell').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务二级页无报错无溢出', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  const assertClean = async (label) => {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    assert.equal(overflow, false, `横向溢出: ${label}`)
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixApp), '1', `缺少 data-veqnix-app: ${label}`)
+  }
+
+  // 1. 首页「此刻」 + 5 枚悬浮小岛底栏
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-shell').waitFor({ timeout: 15000 })
+  await page.locator('.vx-tabbar-wrap').waitFor({ timeout: 15000 })
+  assert.equal(await page.locator('.vx-tabbar-wrap .vx-tab-btn').count(), 5)
+  assert.equal(await page.locator('.site-header__dock').count(), 0)
+  await assertClean('now')
+  await maybeShot(page, '01-now-light')
+
+  // 2. 切换其余 4 个主标签：消息 / 论坛 / 游戏 / 我的
+  for (const [label, selector, shot] of [
+    ['消息', '.vx-inbox-page', '02-inbox-light'],
+    ['论坛', '.vx-forum-page', '03-forum-light'],
+    ['游戏', '.vx-games-page', '04-games-light'],
+    ['我的', '.vx-me-page', '05-me-light']
+  ]) {
+    await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: label }).click()
+    await page.locator(selector).waitFor({ timeout: 15000 })
+    await assertClean(label)
+    await maybeShot(page, shot)
+  }
+
+  // 3. 外观设置：6 预设 + 自定义十六进制色 + 深色模式切换与持久化
+  await page.goto(run.baseUrl + '/me?tab=theme', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-theme-page').waitFor({ timeout: 15000 })
+  assert.equal(await page.locator('.vx-preset-btn').count(), 6)
+  await maybeShot(page, '06-theme-light')
+
+  // 切换到深色 + 自定义紫罗兰色
+  await page.locator('.vx-mode-btn', { hasText: '深色' }).click()
+  const hexField = page.locator('.vx-hex-card input')
+  await hexField.fill('#7C3AED')
+  await page.waitForFunction(() => document.documentElement.dataset.veqnixMode === 'dark')
+  const savedTheme = await page.evaluate(() => JSON.parse(localStorage.getItem('veqnix-theme:v1') || '{}'))
+  assert.equal(savedTheme.mode, 'dark')
+  assert.equal(savedTheme.seed, '#7C3AED')
+  assert.equal(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v1')), null)
+  await assertClean('theme-dark')
+  await maybeShot(page, '07-theme-dark')
+
+  // 切回浅色清透蓝继续检查业务页
+  await page.locator('.vx-mode-btn', { hasText: '浅色' }).click()
+  await page.locator('.vx-preset-btn').first().click()
+
+  // 4. 遍历关键业务二级页（确认无崩溃、无横向溢出、顶栏返回键可用）
+  const innerRoutes = [
+    ['/jobs', '.vx-jobs-page', '08-jobs'],
+    ['/progress', '.vx-apply-page', '09-progress'],
+    ['/my-resumes', '.vx-resume-page', '10-resume'],
+    ['/music', '.vx-music-page', '11-music'],
+    ['/subscribe', '.vx-sub-page', '12-subscribe'],
+    ['/assistant', '.vx-helper-page', '13-helper'],
+    ['/game/mahjong', '.vx-lobby-page', '14-lobby'],
+    ['/game/mahjong/history', '.vx-record-page', '15-record'],
+    ['/me?tab=profile', '.vx-profile-page', '16-profile'],
+    ['/me?tab=notice', '.vx-notice-page', '17-notice'],
+    ['/me?tab=settings', '.vx-settings-page', '18-settings'],
+    ['/me?tab=security', '.vx-security-page', '19-security'],
+    ['/me?tab=updates', '.vx-legal-page', null]
+  ]
+  for (const [url, selector, shot] of innerRoutes) {
+    await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
+    await page.locator(selector).waitFor({ timeout: 15000 })
+    assert.equal(await page.locator('.vx-tabbar-wrap').count(), 0, `二级页不应显示底栏: ${url}`)
+    await assertClean(url)
+    if (shot) await maybeShot(page, shot)
+  }
+
+  // 5. 账户安全页确认不含微信绑定入口，包含 QQ、Google 与登录设备
+  const secText = await page.locator('.vx-security-page').textContent().catch(() => '')
+  if (!secText) {
+    await page.goto(run.baseUrl + '/me?tab=security', { waitUntil: 'domcontentloaded' })
+    await page.locator('.vx-security-page').waitFor({ timeout: 15000 })
+  }
+  const securityBody = await page.locator('.vx-security-page').innerText()
+  assert.ok(securityBody.includes('QQ'))
+  assert.ok(securityBody.includes('Google'))
+  assert.ok(securityBody.includes('登录设备'))
+  assert.equal(securityBody.includes('微信'), false, '安全页不应包含微信')
+
+  assert.deepEqual(errors, [])
+})
+
+test('veqnix APP 登录页品牌为 veqnix，仅含 QQ 登录与 Google 登录（不含微信）', { timeout: 60000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, guest: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  await page.goto(run.baseUrl + '/login', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-login').waitFor({ timeout: 15000 })
+  const text = await page.locator('.vx-login').innerText()
+  assert.ok(text.includes('veqnix'))
+  assert.ok(text.includes('QQ 登录'))
+  assert.ok(text.includes('Google 登录'))
+  assert.equal(text.includes('微信'), false, '登录页不应包含微信登录')
+  await maybeShot(page, '00-login-light')
+  assert.deepEqual(errors, [])
+})

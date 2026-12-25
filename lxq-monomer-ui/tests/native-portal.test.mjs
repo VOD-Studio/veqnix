@@ -25,7 +25,7 @@ test('客户端协议按能力协商，就绪、返回与旧 APK 降级', { time
     }, protocol)
     const page = await context.newPage()
     await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' })
-    await page.locator('#home-title').waitFor()
+    await page.locator('.vx-now-page').waitFor()
     const result = await page.evaluate(async () => {
       const { supports } = await import('/src/screen/shared/native.js')
       return [await supports('ready'), await supports('oauth')]
@@ -34,10 +34,10 @@ test('客户端协议按能力协商，就绪、返回与旧 APK 降级', { time
     if (protocol === 1) {
       await page.waitForFunction(() => outbox.some(m => m.type === 'ready'))
       assert.ok(await page.evaluate(() => outbox.some(m => m.type === 'theme' && /^#[0-9a-f]{6}$/i.test(m.color))))
-      await page.getByRole('button', { name: '更多服务', exact: true }).click()
-      await page.locator('#site-more-services').waitFor()
+      await page.getByRole('button', { name: '搜索' }).click()
+      await page.locator('.vx-search-page').waitFor()
       await page.evaluate(() => Yunmenhu.onmessage({ data: JSON.stringify({ type: 'back', id: 'n1' }) }))
-      await page.locator('#site-more-services').waitFor({ state: 'hidden', timeout: 3000 })
+      await page.locator('.vx-now-page').waitFor({ timeout: 3000 })
       assert.deepEqual(await page.evaluate(() => outbox.filter(m => m.type === 'backResult')),
         [{ type: 'backResult', id: 'n1', handled: true }])
     }
