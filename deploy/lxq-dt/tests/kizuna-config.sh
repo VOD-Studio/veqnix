@@ -55,3 +55,9 @@ if sync 2>/dev/null; then echo '行内列表应当报错' >&2; exit 1; fi
 cmp "$tmp/before" "$config"
 [[ -z $(find "${config%/*}" -name '.config-streaming.*') ]]
 echo 'kizuna 配置合并测试通过'
+
+# 只读容器必须给 SQLite 可写的临时目录，否则较大的批次整批失败，跨站消息堵住。
+awk '/^  kizuna:/ {on=1; next} on && /^  [a-z]/ {exit} on' "$script_dir/../compose.yml" > "$tmp/service"
+if grep -q '^    read_only: true' "$tmp/service"; then
+    grep -q '^      SQLITE_TMPDIR: /var/lib/kizuna$' "$tmp/service"
+fi

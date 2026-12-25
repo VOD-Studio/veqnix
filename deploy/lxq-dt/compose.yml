@@ -72,6 +72,9 @@ services:
     restart: unless-stopped
     stop_grace_period: 1m
     read_only: true
+    # 根文件系统只读，SQLite 写入较大的批次时需要临时文件；没有可写目录会让整批失败，跨站消息从此堵住。
+    environment:
+      SQLITE_TMPDIR: /var/lib/kizuna
     security_opt:
       - no-new-privileges:true
     volumes:
