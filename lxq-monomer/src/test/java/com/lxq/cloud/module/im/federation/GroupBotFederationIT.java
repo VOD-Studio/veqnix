@@ -88,7 +88,7 @@ class GroupBotFederationIT
             app.register(Tx.class, ImDbConfig.class,ImGroupService.class,ImGroupBotService.class,
                     ImMessageContentValidator.class,ImGroupMessageService.class,ImGroupPinService.class,
                     ImGroupTaskService.class,ImGroupBotResponder.class,ImGroupBotCapabilityRegistry.class,
-                    ImGroupBotAttachmentReader.class,ImBotFederatedVideoReader.class,
+                    ImGroupBotAttachmentReader.class,ImBotFederatedMediaReader.class,
                     ImFederationStore.class,ImFederationMedia.class,ImAttachmentService.class,
                     ImFederationPreferenceService.class,ImFederationCollaboration.class,
                     ListGroupCollabCapability.class,CreateGroupTaskCapability.class,FinishGroupTaskCapability.class,

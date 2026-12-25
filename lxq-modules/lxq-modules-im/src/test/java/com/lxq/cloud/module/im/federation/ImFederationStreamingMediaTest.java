@@ -84,9 +84,9 @@ class ImFederationStreamingMediaTest
             assertEquals("video/mp4", imported.mimeType());
             assertEquals(0, requests.get());
             String token = imported.url().substring(ImFederationMedia.VIDEO_PREFIX.length());
-            var controller = new ImFederationVideoController(media);
+            var controller = new ImFederationPlaybackController(media);
             var head = new MockHttpServletResponse();
-            controller.video(token, new MockHttpServletRequest("HEAD", imported.url()), head);
+            controller.play(token, new MockHttpServletRequest("HEAD", imported.url()), head);
             assertEquals(200, head.getStatus());
             assertEquals(sample.length, head.getContentLength());
             assertArrayEquals(new byte[0], head.getContentAsByteArray());
@@ -94,7 +94,7 @@ class ImFederationStreamingMediaTest
             var range = new MockHttpServletRequest("GET", imported.url());
             range.addHeader("Range", "bytes=4-7");
             var part = new MockHttpServletResponse();
-            controller.video(token, range, part);
+            controller.play(token, range, part);
             assertEquals(206, part.getStatus());
             assertEquals("bytes 4-7/" + sample.length, part.getHeader("Content-Range"));
             assertArrayEquals(Arrays.copyOfRange(sample, 4, 8), part.getContentAsByteArray());
@@ -102,23 +102,23 @@ class ImFederationStreamingMediaTest
             var unsatisfied = new MockHttpServletRequest("GET", imported.url());
             unsatisfied.addHeader("Range", "bytes=900-");
             var unsatisfiedResponse = new MockHttpServletResponse();
-            controller.video(token, unsatisfied, unsatisfiedResponse);
+            controller.play(token, unsatisfied, unsatisfiedResponse);
             assertEquals(416, unsatisfiedResponse.getStatus());
             assertNull(unsatisfiedResponse.getHeader("Content-Range"));
 
             var wrong = new MockHttpServletResponse();
-            controller.video((token.charAt(0) == 'a' ? "b" : "a") + token.substring(1), range, wrong);
+            controller.play((token.charAt(0) == 'a' ? "b" : "a") + token.substring(1), range, wrong);
             assertEquals(404, wrong.getStatus());
             assertEquals(3, requests.get());
             var reader = new com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader(
-                    null, new ObjectMapper(), files.toString(), new ImBotFederatedVideoReader(media));
+                    null, new ObjectMapper(), files.toString(), new ImBotFederatedMediaReader(media));
             var message = new com.lxq.cloud.module.im.group.vo.ImGroupMessageVO();
             message.setMsgType(6);
             message.setContent(new ObjectMapper().writeValueAsString(java.util.Map.of("url", imported.url())));
             assertNull(reader.clip(message));
             message.setFederationStatus("confirmed");
             assertArrayEquals(sample, reader.clip(message).bytes());
-            assertNull(new ImBotFederatedVideoReader(media).read(imported.url() + "invalid"));
+            assertNull(new ImBotFederatedMediaReader(media).read(imported.url() + "invalid"));
             assertEquals(4, requests.get());
             attachment.put("url", path + "?exp=1&sig=invalid");
             assertNull(media.importMedia(attachment, Duration.ofSeconds(3)));

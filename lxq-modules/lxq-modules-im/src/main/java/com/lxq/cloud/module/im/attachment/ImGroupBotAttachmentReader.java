@@ -1,7 +1,7 @@
 package com.lxq.cloud.module.im.attachment;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.lxq.cloud.module.im.federation.ImBotFederatedVideoReader;
+import com.lxq.cloud.module.im.federation.ImBotFederatedMediaReader;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotAttachments;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotImage;
@@ -32,12 +32,12 @@ public class ImGroupBotAttachmentReader
     private final ImAttachmentService storage;
     private final ObjectMapper json;
     private final Path publicRoot;
-    private final ImBotFederatedVideoReader federatedVideos;
+    private final ImBotFederatedMediaReader federatedMedia;
 
     public ImGroupBotAttachmentReader(ImAttachmentService storage, ObjectMapper json, @Value("${file.path}") String root,
-                                      ImBotFederatedVideoReader federatedVideos)
+                                      ImBotFederatedMediaReader federatedMedia)
     {
-        this.federatedVideos = federatedVideos;
+        this.federatedMedia = federatedMedia;
         this.storage = storage;
         this.json = json;
         this.publicRoot = Path.of(root).toAbsolutePath().normalize();
@@ -92,8 +92,8 @@ public class ImGroupBotAttachmentReader
         try
         {
             String url = json.readTree(source.getContent()).path("url").asText();
-            if (video && "confirmed".equals(source.getFederationStatus()) && url.startsWith("/file/statics/kizuna-video/"))
-                return federatedVideos.read(url);
+            if (url.startsWith(video ? "/file/statics/kizuna-video/" : "/file/statics/kizuna-audio/"))
+                return "confirmed".equals(source.getFederationStatus()) ? federatedMedia.read(url) : null;
             Path path = publicFile(url);
             if (path == null || Files.size(path) > (video ? 50L : 20L) * 1024 * 1024) return null;
             String ext = url.substring(url.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
