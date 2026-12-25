@@ -20,6 +20,11 @@ let nextId = 0
 let handshake
 let features = new Set()
 
+// 模块加载即挂接原生消息回调，避免首次 supports() 之前到达的原生事件被丢弃（非 App 下 host 为 falsy，零影响）
+if (host && typeof host.postMessage === 'function') {
+  host.onmessage = receive
+}
+
 function receive({ data }) {
   let message
   try { message = JSON.parse(data) } catch { return }
@@ -72,7 +77,7 @@ export async function supports(name) {
 
 export async function nativeRequest(type, payload = {}, timeoutMs = type === 'qqShare' ? 180000 : 5000) {
   if (!Object.hasOwn(operations, type) || !await supports(operations[type])) {
-    throw new Error('当前客户端不支持此操作，请更新云门户')
+    throw new Error(`当前客户端不支持此操作，请更新${inApp ? ' veqnix' : '云门户'}`)
   }
   return send(type, payload, timeoutMs)
 }
@@ -92,7 +97,7 @@ export function cookiesChanged() {
 export async function checkUpdate() {
   try { await nativeRequest('checkUpdate') }
   catch {
-    feedback.warning('当前客户端无法检查更新，请使用系统浏览器访问云门户下载页。')
+    feedback.warning(`当前客户端无法检查更新，请使用系统浏览器访问${inApp ? ' veqnix ' : '云门户'}下载页。`)
   }
 }
 

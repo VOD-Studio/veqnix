@@ -1,9 +1,9 @@
 <template>
-  <div class="share-page">
+  <div class="share-page" :class="{ 'screen-scope vx-legacy-scope': inApp }">
     <header class="share-page__bar">
       <router-link to="/" class="share-page__brand">
-        <AppLogo :size="28" alt="" />
-        <span>云门户简历分享</span>
+        <AppLogo v-if="!inApp" :size="28" alt="" />
+        <span>{{ inApp ? 'veqnix 简历分享' : '云门户简历分享' }}</span>
       </router-link>
       <div class="share-page__tools">
         <button v-if="resume && hasAttachment" type="button" class="share-page__att-btn" :disabled="openingFile" @click="openAttachment">
@@ -160,6 +160,8 @@ import { useRoute } from 'vue-router'
 import { saveResume } from '@/screen/shared/nativeFiles'
 import { inApp, mountPortalShell } from '@/screen/shared/native'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
+import '@/screen/veqnix/design/legacyBridge.css'
 import { fetchSharedResume, fetchSharedResumeAttachment, unlockSharedResume } from '@/screen/entities/candidate/api'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -169,6 +171,7 @@ import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
 
 const route = useRoute()
 const theme = useThemeStore()
+const vxTheme = inApp ? useVeqnixThemeStore() : null
 const loading = ref(true)
 const loadError = ref('')
 const requiresPassword = ref(false)
@@ -192,7 +195,10 @@ const remainingAttempts = ref(5)
 const openingFile = ref(false)
 const fileError = ref('')
 const localDark = ref(document.documentElement.getAttribute('data-resolved-appearance') === 'dark')
-const isDark = computed(() => theme.isPorcelain ? theme.isDark : localDark.value)
+const isDark = computed(() => {
+  if (inApp && vxTheme) return vxTheme.isDark
+  return theme.isPorcelain ? theme.isDark : localDark.value
+})
 const colorModeLabel = computed(() => {
   if (theme.isTech) return '科技终端固定为深色视图'
   return isDark.value ? '切换浅色模式' : '切换深色模式'
@@ -262,6 +268,10 @@ function formatDate(value) {
 
 function toggleColorMode() {
   const next = isDark.value ? 'light' : 'dark'
+  if (inApp && vxTheme) {
+    vxTheme.setMode(next)
+    return
+  }
   if (theme.isPorcelain) {
     theme.setAppearance(next)
     return
@@ -359,11 +369,15 @@ function printResume() {
 watch(() => route.params.token, load)
 let cleanupShell
 onMounted(() => {
-  if (inApp) cleanupShell = mountPortalShell()
+  if (inApp) {
+    vxTheme?.applyToDocument({ markShell: false })
+    cleanupShell = mountPortalShell()
+  }
   load()
 })
 onBeforeUnmount(() => {
   cleanupShell?.()
+  if (inApp) vxTheme?.clearFromDocument()
   stopCooldownTimer()
 })
 </script>

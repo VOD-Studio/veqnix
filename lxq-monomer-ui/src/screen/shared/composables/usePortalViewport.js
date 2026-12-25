@@ -52,9 +52,10 @@ export function usePortalViewport() {
   onBeforeUnmount(() => {
     if (viewport) viewport.content = initial
   })
-  // App 已先交给输入法。复用网页弹层现有 cancel/Escape 和焦点恢复逻辑。
+  // App 已先交给输入法。仅在旧门户布局挂载时复用网页弹层 cancel/Escape 和焦点恢复逻辑。
   useEventListener(window, 'yunmenhu:back', event => {
     if (event.defaultPrevented) return
+    if (inApp && !document.querySelector('.site-layout.screen-scope')) return
     const current = document.activeElement
     const dialog = current?.closest('dialog[open]') || document.querySelector('dialog[open]:not([data-contained])')
     if (dialog) {

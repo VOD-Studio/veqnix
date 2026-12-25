@@ -37,6 +37,7 @@ let message = computed(() => {
 .wscn-http404-container{
   width: min(1200px, 100%);
   margin: clamp(28px, 16vh, 180px) auto;
+  color: var(--portal-text, var(--ink, #222));
 }
 .wscn-http404 {
   position: relative;
@@ -174,7 +175,7 @@ let message = computed(() => {
     &__headline {
       font-size: 20px;
       line-height: 24px;
-      color: var(--el-text-color-primary, #222);
+      color: var(--portal-text, var(--ink, var(--el-text-color-primary, #222)));
       font-weight: bold;
       opacity: 0;
       margin-bottom: 10px;
@@ -186,7 +187,7 @@ let message = computed(() => {
     &__info {
       font-size: 13px;
       line-height: 21px;
-      color: var(--el-text-color-secondary, grey);
+      color: var(--portal-muted, var(--sub, var(--el-text-color-secondary, grey)));
       opacity: 0;
       margin-bottom: 30px;
       animation-name: slideUp;

@@ -1,0 +1,132 @@
+/* 旧门户功能组件 / 交还给旧实现的路由在 veqnix APP 内的配色桥接。
+ * 将 --screen-* 与 --portal-* 核心变量映射到当前 veqnix 种子色与深浅色，
+ * 绝不往 html 上添加 data-portal-theme，避免污染 veqnix 壳层。
+ */
+
+.vx-legacy-scope,
+html[data-veqnix-legacy] {
+  --portal-sans: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
+  --portal-serif: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
+  --portal-brush: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
+  --portal-mono: var(--vx-mono, ui-monospace, Consolas, monospace);
+
+  --portal-bg: var(--bg, #f4f7fa);
+  --portal-surface: var(--card, #ffffff);
+  --portal-soft: var(--fill, #eef2f6);
+  --portal-text: var(--ink, #151a22);
+  --portal-muted: var(--sub, #525b69);
+  --portal-placeholder: var(--sub, #525b69);
+  --portal-accent: var(--on, #1e6fe8);
+  --portal-accent-soft: var(--btn, #e7f0fd);
+  --portal-accent-on: var(--solidT, #ffffff);
+  --portal-primary: var(--solid, #1e6fe8);
+  --portal-primary-hover: var(--a2, #1e6fe8);
+  --portal-on-primary: var(--solidT, #ffffff);
+  --portal-ember: var(--on, #1e6fe8);
+  --portal-border: color-mix(in srgb, var(--ink, #151a22) 12%, transparent);
+  --portal-hairline: color-mix(in srgb, var(--ink, #151a22) 8%, transparent);
+  --portal-control-border: color-mix(in srgb, var(--ink, #151a22) 22%, transparent);
+  --portal-paper-texture: none;
+  --portal-ink-wash: none;
+  --portal-shadow: var(--vx-sh-card, 0 10px 30px rgba(0, 0, 0, .06));
+
+  --screen-bg-page: var(--bg, #f4f7fa);
+  --screen-bg-card: var(--card, #ffffff);
+  --screen-bg-soft: var(--fill, #eef2f6);
+  --screen-bg-subtle: var(--fill, #eef2f6);
+  --screen-bg-wash: var(--fill, #eef2f6);
+  --screen-bg-header: color-mix(in srgb, var(--card, #ffffff) 90%, transparent);
+  --screen-bg-mask: rgba(var(--scrim, 18, 24, 32), .48);
+  --screen-paper-noise: none;
+
+  --screen-text-primary: var(--ink, #151a22);
+  --screen-text-regular: var(--ink, #151a22);
+  --screen-text-secondary: var(--sub, #525b69);
+  --screen-text-tertiary: var(--sub, #525b69);
+  --screen-text-muted: var(--sub, #525b69);
+  --screen-text-placeholder: var(--sub, #525b69);
+  --screen-text-on-primary: var(--solidT, #ffffff);
+
+  --screen-color-primary: var(--solid, #1e6fe8);
+  --screen-color-primary-hover: var(--a2, #1e6fe8);
+  --screen-color-primary-active: var(--a2, #1e6fe8);
+  --screen-color-primary-soft: var(--btn, #e7f0fd);
+  --screen-color-accent: var(--on, #1e6fe8);
+  --screen-color-accent-hover: var(--a2, #1e6fe8);
+  --screen-color-accent-soft: var(--btn, #e7f0fd);
+  --screen-color-cinnabar: var(--on, #1e6fe8);
+  --screen-color-cinnabar-hover: var(--a2, #1e6fe8);
+  --screen-color-cinnabar-soft: var(--btn, #e7f0fd);
+  --screen-color-indigo: var(--on, #1e6fe8);
+  --screen-color-indigo-soft: var(--btn, #e7f0fd);
+  --screen-color-success: var(--ok, #18a957);
+  --screen-color-success-soft: color-mix(in srgb, var(--ok, #18a957) 14%, var(--card, #ffffff));
+  --screen-color-danger: var(--err, #c2282b);
+  --screen-color-danger-soft: color-mix(in srgb, var(--err, #c2282b) 14%, var(--card, #ffffff));
+
+  --screen-border-color: color-mix(in srgb, var(--ink, #151a22) 12%, transparent);
+  --screen-border-color-light: color-mix(in srgb, var(--ink, #151a22) 8%, transparent);
+  --screen-border-base: color-mix(in srgb, var(--ink, #151a22) 12%, transparent);
+  --screen-border-light: color-mix(in srgb, var(--ink, #151a22) 8%, transparent);
+  --screen-border-hairline: color-mix(in srgb, var(--ink, #151a22) 8%, transparent);
+  --screen-border-hover: color-mix(in srgb, var(--ink, #151a22) 26%, transparent);
+  --screen-border-focus: var(--seed, #1e6fe8);
+  --screen-control-border: color-mix(in srgb, var(--ink, #151a22) 22%, transparent);
+
+  --screen-font-sans: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
+  --screen-font-serif: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
+  --screen-shadow-card: var(--vx-sh-card, 0 10px 30px rgba(0, 0, 0, .06));
+  --screen-shadow-subtle: var(--vx-sh-card, 0 4px 14px rgba(0, 0, 0, .04));
+
+  color: var(--screen-text-primary);
+  font-family: var(--screen-font-sans);
+}
+
+html[data-veqnix-mode="dark"] .vx-legacy-scope,
+html[data-veqnix-legacy][data-veqnix-mode="dark"] {
+  --portal-border: color-mix(in srgb, var(--ink, #eef1f5) 14%, transparent);
+  --portal-hairline: color-mix(in srgb, var(--ink, #eef1f5) 9%, transparent);
+  --portal-control-border: color-mix(in srgb, var(--ink, #eef1f5) 26%, transparent);
+  --screen-border-color: color-mix(in srgb, var(--ink, #eef1f5) 14%, transparent);
+  --screen-border-color-light: color-mix(in srgb, var(--ink, #eef1f5) 9%, transparent);
+  --screen-border-base: color-mix(in srgb, var(--ink, #eef1f5) 14%, transparent);
+  --screen-border-light: color-mix(in srgb, var(--ink, #eef1f5) 9%, transparent);
+  --screen-border-hairline: color-mix(in srgb, var(--ink, #eef1f5) 9%, transparent);
+  --screen-bg-mask: rgba(0, 0, 0, .62);
+}
+
+/* 对话框由 Teleport 挂到 body 时也承接 veqnix 配色 */
+html[data-veqnix-app] .app-modal__dialog.screen-scope,
+html[data-veqnix-app] .image-lightbox.screen-scope {
+  --screen-bg-page: var(--bg);
+  --screen-bg-card: var(--card);
+  --screen-bg-soft: var(--fill);
+  --screen-bg-subtle: var(--fill);
+  --screen-text-primary: var(--ink);
+  --screen-text-regular: var(--ink);
+  --screen-text-secondary: var(--sub);
+  --screen-text-muted: var(--sub);
+  --screen-text-on-primary: var(--solidT);
+  --screen-color-primary: var(--solid);
+  --screen-color-accent: var(--on);
+  --screen-color-danger: var(--err);
+  --screen-border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+  --screen-border-base: color-mix(in srgb, var(--ink) 14%, transparent);
+  --screen-border-light: color-mix(in srgb, var(--ink) 8%, transparent);
+  --screen-font-sans: var(--vx-font);
+  --portal-bg: var(--bg);
+  --portal-surface: var(--card);
+  --portal-soft: var(--fill);
+  --portal-text: var(--ink);
+  --portal-muted: var(--sub);
+  --portal-accent: var(--on);
+  --portal-primary: var(--solid);
+  --portal-on-primary: var(--solidT);
+  --portal-border: color-mix(in srgb, var(--ink) 14%, transparent);
+  --portal-paper-texture: none;
+  --portal-sans: var(--vx-font);
+}
+
+.vx-legacy-scope {
+  display: contents;
+}

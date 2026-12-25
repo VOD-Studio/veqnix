@@ -25,12 +25,22 @@
         var vx = {};
         try { vx = JSON.parse(localStorage.getItem('veqnix-theme:v1') || '{}'); } catch (e) {}
         var vxMode = vx.mode === 'light' || vx.mode === 'dark' ? vx.mode : 'system';
+        if (!vx.mode) {
+          try {
+            var oldApp = JSON.parse(localStorage.getItem('lxq-portal-appearance:v1') || 'null');
+            if (oldApp && oldApp.theme === 'tech') vxMode = 'dark';
+            else if (oldApp && (oldApp.appearance === 'light' || oldApp.appearance === 'dark' || oldApp.appearance === 'system')) vxMode = oldApp.appearance;
+          } catch (e) {}
+        }
         var vxDark = vxMode === 'dark' || (vxMode === 'system' && systemDark);
         root.setAttribute('data-veqnix-app', '1');
+        root.setAttribute('data-veqnix-mode', vxDark ? 'dark' : 'light');
+        root.setAttribute('data-resolved-appearance', vxDark ? 'dark' : 'light');
         if (vx.solidGlass) root.setAttribute('data-veqnix-solid-glass', '1');
         root.style.setProperty('--lxq-boot-bg', vxDark ? '#0B0F14' : '#F4F7FA');
         root.style.setProperty('--lxq-boot-fg', vxDark ? '#EEF1F5' : '#151A22');
         root.style.colorScheme = vxDark ? 'dark' : 'light';
+        document.title = 'veqnix';
         return;
       }
       function isTheme(value) {
@@ -144,12 +154,18 @@
   </div>
   <div id="lxq-boot" role="status" aria-live="polite">
     <div>
-      <b><img src="/img/hero-mascot-128.webp?v=cat1" width="52" height="52" alt="">云门户</b>
+      <b id="lxq-boot-brand"><img src="/img/hero-mascot-128.webp?v=cat1" width="52" height="52" alt="">云门户</b>
       <span id="lxq-boot-step">正在加载云门户…</span>
       <div><button id="lxq-boot-retry" type="button" hidden>重新加载</button></div>
     </div>
   </div>
   <script>
+    if (/\bYunmenhuApp\b/.test(navigator.userAgent || '')) {
+      var b = document.getElementById('lxq-boot-brand');
+      var s = document.getElementById('lxq-boot-step');
+      if (b) b.textContent = 'veqnix';
+      if (s) s.textContent = '正在加载 veqnix…';
+    }
     document.getElementById('lxq-boot-retry').addEventListener('click', window.__lxqBoot.retry);
   </script>
   <script type="module" src="/src/main.js"></script>

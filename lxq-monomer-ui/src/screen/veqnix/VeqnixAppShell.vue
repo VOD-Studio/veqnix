@@ -1,5 +1,8 @@
 <template>
   <div class="vx-shell" :class="{ 'is-dark': vxTheme.isDark, 'is-keyboard': keyboard }">
+    <!-- 供旧原生启动兜底探测 #app[data-v-app] .site-layout 命中，零视觉副作用 -->
+    <span class="site-layout vx-native-sentinel" hidden aria-hidden="true"></span>
+
     <!-- 流动晕染背景：五款牌桌页关闭 -->
     <VxWashBg :disabled="isGameTable" />
 
@@ -8,7 +11,9 @@
       v-if="usesOwnScroller"
       class="vx-fullscreen-host"
     >
-      <component :is="activePageComponent" :key="pageInstanceKey" />
+      <Transition :name="transitionName" mode="out-in">
+        <component :is="activePageComponent" :key="pageInstanceKey" />
+      </Transition>
     </div>
     <div
       v-else
@@ -16,19 +21,24 @@
       class="vx-scroller"
       @scroll.passive="onScroll"
     >
-      <component
-        :is="activePageComponent"
-        :key="pageInstanceKey"
-        :scroll-top="scrollTop"
-        :edge-fade="edgeFade"
-        :online="online"
-        @scroll-to-top="scrollToTop"
-      />
+      <Transition :name="transitionName" mode="out-in">
+        <component
+          :is="activePageComponent"
+          :key="pageInstanceKey"
+          :edge-fade="edgeFade"
+        />
+      </Transition>
     </div>
 
-    <!-- 全局悬浮小岛标签栏（仅 5 个根标签页且无键盘遮挡时显示） -->
+    <!-- 全局搜索覆盖层（浮于当前页面之上，不卸载原页面，关闭后保留滚动与表单状态） -->
+    <div v-if="isSearchOpen" class="vx-search-overlay">
+      <VxSearchPage @close="closeSearch" />
+    </div>
+
+    <!-- 全局悬浮小岛标签栏（仅 5 个根标签页挂载，键盘或搜索时仅隐藏不销毁） -->
     <VxTabBar
-      v-if="showTabBar"
+      v-if="activeTabIndex >= 0"
+      v-show="showTabBar"
       :items="tabItems"
       :active-index="activeTabIndex"
       :collapsed="tabCollapsed"
@@ -36,6 +46,25 @@
       @reselect="scrollToTop"
       @expand="onExpandTabBar"
     />
+
+    <!-- 离开未保存确认弹层（供 useLeaveGuard 统一调用） -->
+    <VxSheet
+      :open="leaveConfirm.state.open"
+      :title="leaveConfirm.state.title"
+      @close="leaveConfirm.resolve(false)"
+    >
+      <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
+        {{ leaveConfirm.state.desc }}
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="vx-btn-danger" style="width: 100%;" @click="leaveConfirm.resolve(true)">
+          {{ leaveConfirm.state.confirmLabel }}
+        </button>
+        <button type="button" class="vx-btn-soft lg" style="width: 100%;" @click="leaveConfirm.resolve(false)">
+          {{ leaveConfirm.state.cancelLabel }}
+        </button>
+      </div>
+    </VxSheet>
 
     <!-- 通知冲突提醒（沿用原生通道状态） -->
     <VxSheet :open="alerts.showConflict" title="消息通知被系统拦截" @close="alerts.showConflict = false">
@@ -51,31 +80,52 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useEventListener, useOnline } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import './design/veqnix.css'
 import { useVeqnixThemeStore } from './store/veqnixTheme'
 import { useVeqnixPlayerStore } from './store/veqnixPlayer'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
+import { useReleaseStore } from '@/screen/app/store/release'
 import { mobileNotifications as alerts, useMobileNotifications, messageSettings, notificationSettings } from '@/screen/features/im/mobileNotifications'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { nativeRequest } from '@/screen/shared/native'
+import { isPortalNavigationPending } from '@/screen/shared/utils/portalRouteProgress'
+import { isLegacyAppRouteName } from './legacyRoutes'
+import {
+  BACK_STACK_KEY,
+  LEAVE_GUARD_KEY,
+  createBackStack,
+  createLeaveConfirmController,
+  useBackLayer
+} from './composables/useBackLayer'
 import VxWashBg from './components/VxWashBg.vue'
 import VxTabBar from './components/VxTabBar.vue'
 import VxSheet from './components/VxSheet.vue'
+import VxStateView from './components/VxStateView.vue'
 
-// 全部 47 个原型页面（按需分块加载）
+const props = defineProps({
+  appManaged: { type: Boolean, default: false }
+})
+
+// 业务页面按需分块加载
+const loadNowPage = () => import('./pages/VxNowPage.vue')
+const loadInboxPage = () => import('./pages/VxInboxPage.vue')
+const loadForumPage = () => import('./pages/VxForumPage.vue')
+const loadGamesPage = () => import('./pages/VxGamesPage.vue')
+const loadMePage = () => import('./pages/VxMePage.vue')
+
 const VxLoginPage = defineAsyncComponent(() => import('./pages/VxLoginPage.vue'))
 const VxSignupPage = defineAsyncComponent(() => import('./pages/VxSignupPage.vue'))
 const VxResetPage = defineAsyncComponent(() => import('./pages/VxResetPage.vue'))
-const VxNowPage = defineAsyncComponent(() => import('./pages/VxNowPage.vue'))
-const VxInboxPage = defineAsyncComponent(() => import('./pages/VxInboxPage.vue'))
-const VxForumPage = defineAsyncComponent(() => import('./pages/VxForumPage.vue'))
-const VxGamesPage = defineAsyncComponent(() => import('./pages/VxGamesPage.vue'))
-const VxMePage = defineAsyncComponent(() => import('./pages/VxMePage.vue'))
+const VxNowPage = defineAsyncComponent(loadNowPage)
+const VxInboxPage = defineAsyncComponent(loadInboxPage)
+const VxForumPage = defineAsyncComponent(loadForumPage)
+const VxGamesPage = defineAsyncComponent(loadGamesPage)
+const VxMePage = defineAsyncComponent(loadMePage)
 const VxThemePage = defineAsyncComponent(() => import('./pages/VxThemePage.vue'))
 const VxSearchPage = defineAsyncComponent(() => import('./pages/VxSearchPage.vue'))
 const VxChatRoomPage = defineAsyncComponent(() => import('./pages/VxChatRoomPage.vue'))
@@ -109,9 +159,42 @@ const vxPlayer = useVeqnixPlayerStore()
 const auth = useAuthStore()
 const im = useImStore()
 const remarks = useRemarkStore()
-const online = useOnline()
+const release = useReleaseStore()
 
-useMobileNotifications(auth, im)
+// 未映射路由的 404 状态页，不再静默回落成「此刻」
+const VxNotFoundPage = {
+  name: 'VxNotFoundPage',
+  setup() {
+    return () => h('div', { class: 'vx-page is-inner vx-not-found-page' }, [
+      h(VxStateView, {
+        icon: 'home',
+        iconSize: 140,
+        title: '找不到这个页面',
+        desc: '链接可能已经变更，回首页看看吧',
+        primaryLabel: '回到此刻',
+        onPrimary: () => router.replace('/')
+      })
+    ])
+  }
+}
+
+// 统一返回键浮层栈 & 离开确认控制器（须在 useBackLayer 之前 provide）
+const backStack = createBackStack()
+const leaveConfirm = createLeaveConfirmController()
+provide(BACK_STACK_KEY, backStack)
+provide(LEAVE_GUARD_KEY, leaveConfirm)
+
+// 仅独立挂载时自行注册通知、好友备注与版本重置；由 AppSiteLayout 托管时避免重复注册
+if (!props.appManaged) {
+  useMobileNotifications(auth, im)
+  watch(() => auth.userInfo?.userId, (uid) => {
+    if (uid) remarks.load(uid).catch(() => {})
+    else remarks.reset()
+  }, { immediate: true })
+  watch(() => auth.token, (token, prev) => {
+    if (token !== prev) release.reset()
+  })
+}
 
 // 键盘显隐监听（来自原生 MainActivity）
 const keyboard = ref(false)
@@ -119,76 +202,85 @@ useEventListener(window, 'yunmenhu:keyboard', (e) => {
   keyboard.value = Boolean(e.detail?.visible)
 })
 
-// 同步好友备注
-watch(() => auth.userInfo?.userId, (uid) => {
-  if (uid) remarks.load(uid).catch(() => {})
-  else remarks.reset()
-}, { immediate: true })
+// 搜索作为覆盖层，不替换底层页面实例
+const isSearchOpen = computed(() => route.query.view === 'search')
 
-// 路由解析 → 具体原型页面
+function closeSearch() {
+  if (!isSearchOpen.value) return
+  if (window.history.length > 1 && window.history.state?.back && !String(window.history.state.back).includes('view=search')) {
+    router.back()
+    return
+  }
+  const nextQuery = { ...route.query }
+  delete nextQuery.view
+  router.replace({ path: route.path, query: nextQuery, hash: route.hash })
+}
+
+useBackLayer(isSearchOpen, closeSearch, backStack)
+
+// 路由解析 → 具体原型页面（不含 view=search，避免打开搜索销毁当前页面）
 const pageView = computed(() => {
   const name = route.name
   const q = route.query
-  if (q.view === 'search') return { id: 'search', comp: VxSearchPage, tab: -1 }
-  if (name === 'UserLogin' || name === 'SocialCallback') return { id: 'login', comp: VxLoginPage, tab: -1 }
-  if (name === 'UserRegister') return { id: 'signup', comp: VxSignupPage, tab: -1 }
-  if (name === 'ForgotPassword') return { id: 'reset', comp: VxResetPage, tab: -1 }
+  if (name === 'UserLogin' || name === 'SocialCallback') return { id: 'login', comp: VxLoginPage, tab: -1, backFallback: '/' }
+  if (name === 'UserRegister') return { id: 'signup', comp: VxSignupPage, tab: -1, backFallback: '/login' }
+  if (name === 'ForgotPassword') return { id: 'reset', comp: VxResetPage, tab: -1, backFallback: '/login' }
 
   if (name === 'Home') return { id: 'now', comp: VxNowPage, tab: 0 }
 
   if (name === 'PortalChat') {
-    if (q.panel === 'new-chat') return { id: 'new-chat', comp: VxNewChatPage, tab: -1 }
-    if (q.panel === 'info' && q.groupId) return { id: 'group-info', comp: VxGroupInfoPage, tab: -1, fadeStart: 200 }
-    if (q.panel === 'log' && (q.groupId || q.conversationId)) return { id: 'chat-log', comp: VxChatLogPage, tab: -1 }
+    if (q.panel === 'new-chat') return { id: 'new-chat', comp: VxNewChatPage, tab: -1, backFallback: '/chat' }
+    if (q.panel === 'info' && q.groupId) return { id: 'group-info', comp: VxGroupInfoPage, tab: -1, fadeStart: 200, backFallback: '/chat' }
+    if (q.panel === 'log' && (q.groupId || q.conversationId)) return { id: 'chat-log', comp: VxChatLogPage, tab: -1, backFallback: '/chat' }
     if (q.groupId || q.conversationId || q.userId || q.user) {
-      return { id: 'chat-room', comp: VxChatRoomPage, tab: -1, ownScroller: true }
+      return { id: 'chat-room', comp: VxChatRoomPage, tab: -1, ownScroller: true, backFallback: '/chat' }
     }
     return { id: 'inbox', comp: VxInboxPage, tab: 1 }
   }
 
   if (name === 'PortalForum') {
-    if (q.compose || q.edit) return { id: 'compose', comp: VxComposePage, tab: -1 }
+    if (q.compose || q.edit) return { id: 'compose', comp: VxComposePage, tab: -1, backFallback: '/forum' }
     return { id: 'forum', comp: VxForumPage, tab: 2 }
   }
-  if (name === 'PortalForumDetail') return { id: 'post', comp: VxPostDetailPage, tab: -1, fadeStart: 330 }
+  if (name === 'PortalForumDetail') return { id: 'post', comp: VxPostDetailPage, tab: -1, fadeStart: 330, backFallback: '/forum' }
 
   if (name === 'PortalGame') return { id: 'games', comp: VxGamesPage, tab: 3 }
-  if (/^Portal.*Hall$/.test(String(name || ''))) return { id: 'lobby', comp: VxGameLobbyPage, tab: -1 }
-  if (/^Portal.*History$/.test(String(name || ''))) return { id: 'record', comp: VxGameRecordPage, tab: -1 }
+  if (/^Portal.*Hall$/.test(String(name || ''))) return { id: 'lobby', comp: VxGameLobbyPage, tab: -1, backFallback: '/game' }
+  if (/^Portal.*History$/.test(String(name || ''))) return { id: 'record', comp: VxGameRecordPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*Room$/.test(String(name || ''))) {
     const isWerewolf = name === 'PortalWerewolfRoom'
-    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, fixedDark: isWerewolf }
+    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, fixedDark: isWerewolf, backFallback: '/game' }
   }
 
   if (name === 'UserCenter') {
     const tab = String(q.tab || '')
-    if (tab === 'theme') return { id: 'theme', comp: VxThemePage, tab: -1 }
-    if (tab === 'profile') return { id: 'profile', comp: VxProfilePage, tab: -1 }
-    if (tab === 'notice' || tab === 'notifications') return { id: 'notice', comp: VxNoticePage, tab: -1 }
-    if (tab === 'settings') return { id: 'settings', comp: VxSettingsPage, tab: -1 }
-    if (tab === 'security') return { id: 'security', comp: VxSecurityPage, tab: -1 }
-    if (['updates', 'privacy', 'terms'].includes(tab)) return { id: `legal-${tab}`, comp: VxLegalUpdatesPage, tab: -1 }
+    if (tab === 'theme') return { id: 'theme', comp: VxThemePage, tab: -1, backFallback: '/me' }
+    if (tab === 'profile') return { id: 'profile', comp: VxProfilePage, tab: -1, backFallback: '/me' }
+    if (tab === 'notice' || tab === 'notifications') return { id: 'notice', comp: VxNoticePage, tab: -1, backFallback: '/me' }
+    if (tab === 'settings') return { id: 'settings', comp: VxSettingsPage, tab: -1, backFallback: '/me' }
+    if (tab === 'security') return { id: 'security', comp: VxSecurityPage, tab: -1, backFallback: '/me' }
+    if (['updates', 'privacy', 'terms'].includes(tab)) return { id: `legal-${tab}`, comp: VxLegalUpdatesPage, tab: -1, backFallback: '/me' }
     return { id: 'me', comp: VxMePage, tab: 4 }
   }
 
   if (name === 'PortalUserMoments') {
     const isSelf = String(route.params.userId) === String(auth.userInfo?.userId || '')
-    return { id: isSelf ? 'feed' : 'friend', comp: VxMomentsPage, tab: -1, fadeStart: isSelf ? 170 : 150 }
+    return { id: isSelf ? 'feed' : 'friend', comp: VxMomentsPage, tab: -1, fadeStart: isSelf ? 170 : 150, backFallback: '/me' }
   }
   if (name === 'PortalMusic') {
-    if (q.player) return { id: 'player', comp: VxPlayerPage, tab: -1, ownScroller: true }
-    return { id: 'music', comp: VxMusicPage, tab: -1 }
+    if (q.player) return { id: 'player', comp: VxPlayerPage, tab: -1, ownScroller: true, backFallback: '/music' }
+    return { id: 'music', comp: VxMusicPage, tab: -1, backFallback: '/' }
   }
-  if (name === 'AiAssistant') return { id: 'helper', comp: VxHelperPage, tab: -1, ownScroller: true }
-  if (name === 'Subscribe') return { id: 'subscribe', comp: VxSubscribePage, tab: -1 }
-  if (name === 'PositionList') return { id: 'jobs', comp: VxJobsPage, tab: -1 }
-  if (name === 'JobDetail') return { id: 'job', comp: VxJobDetailPage, tab: -1 }
+  if (name === 'AiAssistant') return { id: 'helper', comp: VxHelperPage, tab: -1, ownScroller: true, backFallback: '/' }
+  if (name === 'Subscribe') return { id: 'subscribe', comp: VxSubscribePage, tab: -1, backFallback: '/' }
+  if (name === 'PositionList') return { id: 'jobs', comp: VxJobsPage, tab: -1, backFallback: '/' }
+  if (name === 'JobDetail') return { id: 'job', comp: VxJobDetailPage, tab: -1, backFallback: '/jobs' }
   if (name === 'ProgressQuery' || name === 'ScreeningFlow' || name === 'ApplySuccess') {
-    return { id: 'apply', comp: VxApplyPage, tab: -1 }
+    return { id: 'apply', comp: VxApplyPage, tab: -1, backFallback: '/' }
   }
-  if (name === 'MyResumes') return { id: 'resume', comp: VxResumePage, tab: -1 }
+  if (name === 'MyResumes') return { id: 'resume', comp: VxResumePage, tab: -1, backFallback: '/me' }
 
-  return { id: 'now', comp: VxNowPage, tab: 0 }
+  return { id: 'not-found', comp: VxNotFoundPage, tab: -1, backFallback: '/' }
 })
 
 const activePageComponent = computed(() => pageView.value.comp)
@@ -196,7 +288,41 @@ const pageInstanceKey = computed(() => `${pageView.value.id}:${route.params.id |
 const usesOwnScroller = computed(() => Boolean(pageView.value.ownScroller))
 const isGameTable = computed(() => Boolean(pageView.value.gameTable))
 const activeTabIndex = computed(() => pageView.value.tab)
-const showTabBar = computed(() => activeTabIndex.value >= 0 && !keyboard.value)
+const showTabBar = computed(() => activeTabIndex.value >= 0 && !keyboard.value && !isSearchOpen.value)
+
+// 壳层轻量转场方向（只用 transform/opacity，不触发 document.startViewTransition）
+const transitionName = ref('')
+let prevTab = activeTabIndex.value
+
+watch([pageInstanceKey, activeTabIndex], ([nextKey, nextTab], [oldKey]) => {
+  if (!oldKey || nextKey === oldKey) {
+    transitionName.value = ''
+    prevTab = nextTab
+    return
+  }
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (reduced) {
+    transitionName.value = ''
+  } else if (prevTab >= 0 && nextTab >= 0) {
+    transitionName.value = nextTab > prevTab ? 'vx-route-forward' : 'vx-route-back'
+  } else if (prevTab >= 0 && nextTab < 0) {
+    transitionName.value = 'vx-route-push'
+  } else if (prevTab < 0 && nextTab >= 0) {
+    transitionName.value = 'vx-route-pop'
+  } else {
+    transitionName.value = 'vx-route-push'
+  }
+  prevTab = nextTab
+})
+
+// 同步 Toast 底部偏移（有底栏避让底栏，无底栏贴近底边；牌桌避让手牌）
+watch([showTabBar, isGameTable], ([dock, table]) => {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  if (table) root.style.setProperty('--vx-toast-bottom', 'calc(76vh - 30px)')
+  else if (dock) root.style.setProperty('--vx-toast-bottom', 'calc(98px + var(--vx-safe-bottom))')
+  else root.style.setProperty('--vx-toast-bottom', 'calc(24px + var(--vx-safe-bottom))')
+}, { immediate: true })
 
 // 狼人杀牌桌固定深色
 watch(() => Boolean(pageView.value.fixedDark), (dark) => {
@@ -212,23 +338,41 @@ const tabItems = computed(() => [
   { key: 'me', label: '我的', path: '/me', unread: 0 }
 ])
 
-// 滚动状态：标签栏收起/展开规则（SPEC §6.1）+ 顶部渐隐（SPEC §4）
+// 滚动状态：使用 rAF 合并，不将 scrollTop 透传到页面组件，滚动过渐隐区后零响应式写入
 const scrollerRef = ref(null)
-const scrollTop = ref(0)
+const edgeFade = ref(0)
 const tabCollapsed = ref(false)
 const tabOffsets = [0, 0, 0, 0, 0]
+let currentScrollY = 0
 let turningPoint = 0
 let lockedUntil = 0
+let scrollRaf = 0
 
-function lockScrollMorph() {
-  lockedUntil = performance.now() + 400
+function computeFade(y) {
+  const raw = pageView.value.fadeStart != null
+    ? (y - pageView.value.fadeStart) / 60
+    : activeTabIndex.value >= 0
+      ? y / 40
+      : y / 30
+  return Math.round(Math.max(0, Math.min(1, raw)) * 100) / 100
 }
 
-function onScroll() {
+function lockScrollMorph(ms = 240) {
+  lockedUntil = performance.now() + ms
+}
+
+function flushScroll() {
+  scrollRaf = 0
   const el = scrollerRef.value
   if (!el) return
   const y = Math.max(0, el.scrollTop)
-  scrollTop.value = y
+  currentScrollY = y
+
+  const nextFade = computeFade(y)
+  if (nextFade !== edgeFade.value) {
+    edgeFade.value = nextFade
+  }
+
   if (activeTabIndex.value >= 0) tabOffsets[activeTabIndex.value] = y
   if (performance.now() < lockedUntil) {
     turningPoint = y
@@ -236,86 +380,126 @@ function onScroll() {
   }
   if (y < 24) {
     turningPoint = y
-    tabCollapsed.value = false
+    if (tabCollapsed.value) tabCollapsed.value = false
     return
   }
   const delta = y - turningPoint
   if (Math.abs(delta) < 8) return
   turningPoint = y
-  tabCollapsed.value = delta > 0
+  const nextCollapsed = delta > 0
+  if (tabCollapsed.value !== nextCollapsed) {
+    tabCollapsed.value = nextCollapsed
+  }
 }
 
-const edgeFade = computed(() => {
-  const y = scrollTop.value
-  if (pageView.value.fadeStart != null) {
-    return Math.max(0, Math.min(1, (y - pageView.value.fadeStart) / 60))
-  }
-  if (activeTabIndex.value >= 0) {
-    return Math.max(0, Math.min(1, y / 40))
-  }
-  return Math.max(0, Math.min(1, y / 30))
-})
+function onScroll() {
+  if (scrollRaf) return
+  scrollRaf = window.requestAnimationFrame(flushScroll)
+}
 
 function onSelectTab(idx, item) {
-  lockScrollMorph()
+  lockScrollMorph(260)
   tabCollapsed.value = false
   router.push(item.path)
 }
 
 function onExpandTabBar() {
-  lockScrollMorph()
+  lockScrollMorph(260)
   tabCollapsed.value = false
 }
 
 function scrollToTop() {
-  lockScrollMorph()
+  lockScrollMorph(300)
   tabCollapsed.value = false
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
   scrollerRef.value?.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' })
 }
 
 watch(pageInstanceKey, () => {
-  lockScrollMorph()
-  tabCollapsed.value = false
   const nextY = activeTabIndex.value >= 0 ? (tabOffsets[activeTabIndex.value] || 0) : 0
-  scrollTop.value = nextY
+  currentScrollY = nextY
   turningPoint = nextY
+  tabCollapsed.value = false
+  edgeFade.value = computeFade(nextY)
+  lockScrollMorph(160)
   requestAnimationFrame(() => {
     if (scrollerRef.value) scrollerRef.value.scrollTop = nextY
   })
 })
 
-// 向上提供安全返回工具（所有二级页统一复用）
-function goBack(fallback = '/') {
+// 向上提供安全返回与滚动控制工具
+function goBack(fallback) {
+  const targetFallback = typeof fallback === 'string' && fallback ? fallback : (pageView.value.backFallback || '/')
   if (window.history.length > 1 && window.history.state?.back) {
     router.back()
   } else {
-    router.replace(fallback)
+    router.replace(targetFallback)
   }
 }
 provide('vx-go-back', goBack)
+provide('vx-scroll-to-top', scrollToTop)
+provide('vx-scroller-ref', scrollerRef)
 provide('vx-open-search', () => {
+  if (isSearchOpen.value) return
   router.push({ path: route.path, query: { ...route.query, view: 'search' } })
 })
+provide('vx-close-search', closeSearch)
 
-// 原生返回键（MainActivity 发送 yunmenhu:back）
+// 统一返回键分发（同步决策以配合 native.js 的 backResult，严格按浮层栈 → 旧 dialog → 冲突提示 → 导航回退）
+let lastBackNavAt = 0
+
 useEventListener(window, 'yunmenhu:back', (event) => {
   if (event.defaultPrevented) return
+
+  // 1. 最上层浮层（所有 VxSheet、搜索覆盖层、灯箱、面板、步骤回退等，严格 LIFO 只关顶层）
+  if (backStack.handleTop()) {
+    event.preventDefault()
+    return
+  }
+
+  // 2. 嵌入在 VxLegacy 中的旧 <dialog open>（如 ImageLightbox / AppModal）
+  const openDialog = document.querySelector('.vx-shell dialog[open], dialog[open].image-lightbox, dialog[open].app-modal__dialog')
+  if (openDialog) {
+    event.preventDefault()
+    openDialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+    return
+  }
+
+  // 3. 通知冲突提示（如未通过 backStack 时兜底）
   if (alerts.showConflict) {
     alerts.showConflict = false
     event.preventDefault()
     return
   }
-  // 二级页直接返回上一页
-  if (activeTabIndex.value < 0 && route.name !== 'UserLogin') {
+
+  // 4. 连按返回节流，避免第一次 router.back() 尚未提交时连退两级
+  const now = performance.now()
+  if (isPortalNavigationPending() || now - lastBackNavAt < 120) {
     event.preventDefault()
+    return
+  }
+
+  // 5. 登录页（含 SocialCallback）：无上一页时用 replace('/')，避免原生 fallbackBack 整页重载
+  if (pageView.value.id === 'login') {
+    event.preventDefault()
+    lastBackNavAt = now
     goBack('/')
     return
   }
-  // 非首页根标签返回此刻
+
+  // 6. 其他二级页返回上一页（无历史时落回对应父页如 /me）
+  if (activeTabIndex.value < 0) {
+    event.preventDefault()
+    lastBackNavAt = now
+    goBack(pageView.value.backFallback || '/')
+    return
+  }
+
+  // 7. 非首页根标签返回「此刻」，使用 replace 避免历史栈无限堆积
   if (activeTabIndex.value > 0) {
     event.preventDefault()
-    router.push('/')
+    lastBackNavAt = now
+    router.replace('/')
   }
 })
 
@@ -324,16 +508,48 @@ function openConflictSettings() {
   else notificationSettings()
 }
 
+// 首屏空闲后预取其余根标签分包（仅代码分包，不提前发接口请求）
+let idlePrefetchHandle = 0
+function scheduleTabPrefetch() {
+  const runPrefetch = () => {
+    idlePrefetchHandle = 0
+    if (document.hidden) return
+    const loaders = [loadForumPage, loadGamesPage, loadMePage]
+    if (isLegacyAppRouteName('PortalChat')) {
+      loaders.push(() => import('@/screen/features/im/ChatWorkspace.vue'))
+    } else {
+      loaders.push(loadInboxPage)
+    }
+    for (const fn of loaders) {
+      fn().catch(() => {})
+    }
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    idlePrefetchHandle = window.requestIdleCallback(runPrefetch, { timeout: 2000 })
+  } else {
+    idlePrefetchHandle = window.setTimeout(runPrefetch, 600)
+  }
+}
+
 onMounted(() => {
   vxTheme.applyToDocument()
-  loadPublicSiteConfig()
-  nativeRequest('ready').catch(() => {})
+  if (!props.appManaged) {
+    loadPublicSiteConfig()
+    nativeRequest('ready').catch(() => {})
+  }
+  scheduleTabPrefetch()
 })
 
 onBeforeUnmount(() => {
+  if (scrollRaf) window.cancelAnimationFrame(scrollRaf)
+  if (idlePrefetchHandle) {
+    if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idlePrefetchHandle)
+    else window.clearTimeout(idlePrefetchHandle)
+  }
   vxTheme.setForceDark(false)
   vxPlayer.pause()
-  delete document.documentElement.dataset.veqnixApp
+  document.documentElement.style.removeProperty('--vx-toast-bottom')
+  vxTheme.clearFromDocument({ keepMode: props.appManaged })
 })
 </script>
 

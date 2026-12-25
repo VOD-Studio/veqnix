@@ -85,8 +85,8 @@ html[data-veqnix-app] body {
   opacity: 1;
 }
 
-.vx-shell img {
-  filter: brightness(var(--ph, 1));
+html[data-veqnix-mode="dark"] .vx-shell img {
+  filter: brightness(var(--ph, .9));
 }
 
 .vx-shell :is(button, a, [tabindex]):focus-visible {
@@ -121,20 +121,24 @@ html[data-veqnix-app] body {
   pointer-events: none;
 }
 
+/* 单层 backdrop-filter 液态玻璃：高光边用渐变 + mask 合成，不再叠加第二层 backdrop-filter */
 .vx-gE {
   inset: 0;
-  padding: 5px;
-  -webkit-backdrop-filter: blur(2px) saturate(1.9) brightness(var(--gbr, 1.06));
-  backdrop-filter: blur(2px) saturate(1.9) brightness(var(--gbr, 1.06));
+  padding: 1.5px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .08) 48%, rgba(255, 255, 255, .42));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
+html[data-veqnix-mode="dark"] .vx-gE {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .03) 48%, rgba(255, 255, 255, .14));
+}
+
 .vx-gC {
-  inset: 5px;
-  -webkit-backdrop-filter: blur(14px) saturate(1.8);
-  backdrop-filter: blur(14px) saturate(1.8);
+  inset: 0;
+  -webkit-backdrop-filter: blur(14px) saturate(1.7);
+  backdrop-filter: blur(14px) saturate(1.7);
 }
 
 .vx-gS {
@@ -249,9 +253,10 @@ html[data-veqnix-solid-glass] .vx-gC {
 }
 
 .vx-btn-solid.sm {
-  height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 18px;
-  border-radius: 20px;
+  border-radius: 22px;
   font-size: 15px;
 }
 
@@ -279,10 +284,11 @@ html[data-veqnix-solid-glass] .vx-gC {
 }
 
 .vx-btn-soft.sm {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  font-size: 15px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 14px;
 }
 
 .vx-btn-soft.lg {
@@ -448,13 +454,20 @@ textarea.vx-field {
   to { opacity: .55; }
 }
 
-/* 全局 Toast 适配 veqnix（仅 html[data-veqnix-app]） */
-html[data-veqnix-app] .feedback-host {
-  bottom: calc(98px + var(--vx-safe-bottom)) !important;
+/* 全局 Toast 适配 veqnix（真实根节点为 .feedback-stack，仅 html[data-veqnix-app] 生效） */
+html[data-veqnix-app] .feedback-stack {
+  top: auto !important;
+  bottom: var(--vx-toast-bottom, calc(98px + var(--vx-safe-bottom))) !important;
+  transform: translateX(-50%) !important;
   z-index: 900 !important;
+  font-family: var(--vx-font) !important;
 }
 
-html[data-veqnix-app] .feedback-card {
+html[data-veqnix-app] .feedback-stack .feedback-card {
+  flex-direction: row !important;
+  gap: 10px !important;
+  padding: 12px 14px 12px 16px !important;
+  text-align: left !important;
   background: var(--card) !important;
   color: var(--ink) !important;
   border: 0 !important;
@@ -462,6 +475,87 @@ html[data-veqnix-app] .feedback-card {
   box-shadow: var(--gsh) !important;
   font-family: var(--vx-font) !important;
   font-size: 15px !important;
+}
+
+html[data-veqnix-app] .feedback-stack .feedback-mark {
+  --mark: 28px;
+  border-radius: 50% !important;
+  transform: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+html[data-veqnix-app] .feedback-stack .feedback-card[data-tone='success'] { --tone: var(--ok, #18A957); }
+html[data-veqnix-app] .feedback-stack .feedback-card[data-tone='error'] { --tone: var(--err, #C2282B); }
+html[data-veqnix-app] .feedback-stack .feedback-card[data-tone='warning'] { --tone: #D9822B; }
+html[data-veqnix-app] .feedback-stack .feedback-card[data-tone='info'] { --tone: var(--solid, #1E6FE8); }
+
+html[data-veqnix-app] .feedback-stack .feedback-close {
+  position: static !important;
+  color: var(--sub) !important;
+}
+
+html[data-veqnix-app] .feedback-stack .feedback-copy {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: var(--ink) !important;
+}
+
+/* 列表项离屏渲染优化 */
+.vx-cv-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+
+/* 壳层轻量页面转场（仅 transform / opacity，<= 240ms，底栏保持静止） */
+.vx-route-forward-enter-active,
+.vx-route-forward-leave-active,
+.vx-route-back-enter-active,
+.vx-route-back-leave-active,
+.vx-route-push-enter-active,
+.vx-route-push-leave-active,
+.vx-route-pop-enter-active,
+.vx-route-pop-leave-active {
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+  will-change: transform, opacity;
+}
+
+.vx-route-forward-enter-from { opacity: 0; transform: translate3d(28px, 0, 0); }
+.vx-route-forward-leave-to { opacity: 0; transform: translate3d(-18px, 0, 0); }
+.vx-route-back-enter-from { opacity: 0; transform: translate3d(-28px, 0, 0); }
+.vx-route-back-leave-to { opacity: 0; transform: translate3d(18px, 0, 0); }
+.vx-route-push-enter-from { opacity: 0; transform: translate3d(36px, 0, 0); }
+.vx-route-push-leave-to { opacity: 0; transform: translate3d(-16px, 0, 0); }
+.vx-route-pop-enter-from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+.vx-route-pop-leave-to { opacity: 0; transform: translate3d(28px, 0, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-route-forward-enter-active,
+  .vx-route-forward-leave-active,
+  .vx-route-back-enter-active,
+  .vx-route-back-leave-active,
+  .vx-route-push-enter-active,
+  .vx-route-push-leave-active,
+  .vx-route-pop-enter-active,
+  .vx-route-pop-leave-active {
+    transition: none !important;
+  }
+}
+
+/* 键盘弹出态：收缩底部安全区避免输入区域偏移 */
+.vx-shell.is-keyboard {
+  --vx-safe-bottom: 0px;
+}
+
+/* 搜索覆盖层：浮于当前页面之上，不销毁原页面状态 */
+.vx-search-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 减弱动态 */
@@ -474,11 +568,6 @@ html[data-veqnix-app] .feedback-card {
     transition: none !important;
     animation: none !important;
   }
-}
-
-html[data-veqnix-still] .vx-shell * {
-  transition-duration: 0.001ms !important;
-  animation-duration: 0.001ms !important;
 }
 
 /* 页面内容标准边距与底栏避让 */

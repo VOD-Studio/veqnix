@@ -2,7 +2,7 @@
   <div class="vx-page is-inner vx-search-page">
     <!-- 顶部返回 + 液态玻璃搜索框（严格复刻 AppSearch） -->
     <header class="vx-search-bar">
-      <VxGlass tag="button" type="button" class="vx-s-back vx-tap" :radius="23" aria-label="返回" @click="goBack('/')">
+      <VxGlass tag="button" type="button" class="vx-s-back vx-tap" :radius="23" aria-label="返回" @click="handleBack">
         <VxIcon name="chevron-left" :size="24" />
       </VxGlass>
       <VxGlass class="vx-s-pill" :radius="23">
@@ -206,11 +206,21 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 
+const emit = defineEmits(['close'])
 const RECENT_KEY = 'veqnix-recent-search:v1'
 const goBack = inject('vx-go-back', () => {})
+const closeSearch = inject('vx-close-search', null)
 const router = useRouter()
 const auth = useAuthStore()
 const vxPlayer = useVeqnixPlayerStore()
+
+function handleBack() {
+  if (closeSearch) closeSearch()
+  else {
+    emit('close')
+    goBack('/')
+  }
+}
 
 const inputRef = ref(null)
 const keyword = ref('')

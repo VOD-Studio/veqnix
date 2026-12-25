@@ -27,14 +27,14 @@
       @click="router.push(`/forum/${heroPost.postId}`)"
     >
       <div class="vx-hero-media">
-        <img v-if="heroCover" :src="heroCover" alt="" />
+        <img v-if="heroCover" :src="heroCover" alt="" loading="lazy" decoding="async" />
         <div v-else class="vx-hero-fallback">
           <VxGlassIcon name="forum" :size="76" />
         </div>
       </div>
       <h2 class="vx-headline vx-hero-title">{{ heroPost.title }}</h2>
       <p class="vx-callout vx-hero-meta">
-        {{ heroPost.authorNickName || heroPost.authorName || '站友' }}发在论坛，{{ heroPost.commentCount || 0 }} 条回复
+        {{ postAuthorName(heroPost) }}发在论坛，{{ heroPost.commentCount || 0 }} 条回复
       </p>
     </button>
 
@@ -116,29 +116,44 @@
           v-for="post in morePosts"
           :key="post.postId"
           type="button"
-          class="vx-card vx-talk-card vx-tap"
+          class="vx-card vx-talk-card vx-tap vx-cv-item"
           @click="router.push(`/forum/${post.postId}`)"
         >
           <div class="vx-talk-body">
             <div class="vx-row-title vx-talk-title">{{ post.title }}</div>
             <p v-if="post.content" class="vx-caption vx-talk-desc">{{ stripText(post.content) }}</p>
             <div class="vx-talk-foot">
-              <VxAvatar :src="post.authorAvatar" :name="post.authorNickName || post.authorName" :size="20" />
-              <span class="vx-caption">{{ post.authorNickName || post.authorName || '站友' }} · {{ post.commentCount || 0 }} 条回复</span>
+              <VxAvatar :src="postAuthorAvatar(post)" :name="postAuthorName(post)" :size="20" />
+              <span class="vx-caption">{{ postAuthorName(post) }} · {{ post.commentCount || 0 }} 条回复</span>
             </div>
           </div>
-          <img v-if="firstImage(post)" :src="firstImage(post)" alt="" class="vx-talk-thumb" />
+          <img v-if="firstImage(post)" :src="firstImage(post)" alt="" class="vx-talk-thumb" loading="lazy" decoding="async" />
         </button>
       </div>
     </section>
   </div>
 </template>
 
+<script>
+const CACHE_TTL = 60_000
+let hotCache = { ts: 0, data: null }
+let todosCache = { ts: 0, uid: '', data: null }
+
+export function invalidateVxNowCache() {
+  hotCache = { ts: 0, data: null }
+  todosCache = { ts: 0, uid: '', data: null }
+}
+</script>
+
 <script setup>
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { fetchHotForumPosts } from '@/screen/entities/forum/api'
+import { resolveMediaUrl } from '@/screen/entities/forum/media'
+import { imageVariant } from '@/utils/imageVariant'
 import { fetchActiveGameRooms, fetchPendingInvites } from '@/screen/entities/game/api'
 import { fetchMahjongActiveRooms, fetchMahjongOpenRooms, fetchMahjongPendingInvites, joinMahjongRoom } from '@/screen/entities/game/mahjong'
 import { fetchDdzActiveRooms, fetchDdzPendingInvites } from '@/screen/entities/game/ddz'
@@ -158,14 +173,28 @@ defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const router = useRouter()
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 const openSearch = inject('vx-open-search', () => {})
 
-const loadingHot = ref(true)
-const hotPosts = ref([])
+const loadingHot = ref(!(hotCache.data && Date.now() - hotCache.ts < CACHE_TTL))
+const hotPosts = ref(hotCache.data ? [...hotCache.data] : [])
 const todos = ref([])
 
-function firstImage(post) {
-  return (post?.attachments || []).find((a) => a.kind === 'image' && a.url)?.url || ''
+function postAuthorName(post) {
+  if (!post) return '站友'
+  const base = post.nickName || post.userName || post.authorNickName || post.authorName || '站友'
+  return post.userId ? remarks.displayNameOf(post.userId, base) : base
+}
+
+function postAuthorAvatar(post) {
+  return post?.avatar || post?.authorAvatar || ''
+}
+
+function firstImage(post, size = 's') {
+  const raw = (post?.attachments || []).find((a) => a.kind === 'image' && a.url)?.url || ''
+  if (!raw) return ''
+  const resolved = resolveMediaUrl(raw)
+  return imageVariant(resolved, size) || resolved
 }
 
 function stripText(s) {
@@ -173,24 +202,37 @@ function stripText(s) {
 }
 
 const heroPost = computed(() => hotPosts.value[0] || null)
-const heroCover = computed(() => firstImage(heroPost.value))
+const heroCover = computed(() => firstImage(heroPost.value, 'm'))
 const morePosts = computed(() => hotPosts.value.slice(1, 7))
 
-async function loadHot() {
-  loadingHot.value = true
+async function loadHot(force = false) {
+  const fresh = !force && hotCache.data && Date.now() - hotCache.ts < CACHE_TTL
+  if (fresh) {
+    hotPosts.value = [...hotCache.data]
+    loadingHot.value = false
+    return
+  }
+  if (!hotPosts.value.length) loadingHot.value = true
   try {
     const list = await fetchHotForumPosts()
-    hotPosts.value = Array.isArray(list) ? list : []
+    const next = Array.isArray(list) ? list : []
+    hotPosts.value = next
+    hotCache = { ts: Date.now(), data: next }
   } catch {
-    hotPosts.value = []
+    if (!hotPosts.value.length) hotPosts.value = []
   } finally {
     loadingHot.value = false
   }
 }
 
-async function loadTodos() {
+async function loadTodos(force = false) {
   if (!auth.isLoggedIn) {
     todos.value = []
+    return
+  }
+  const uid = String(auth.userInfo?.userId || auth.token || '')
+  if (!force && todosCache.data && todosCache.uid === uid && Date.now() - todosCache.ts < CACHE_TTL) {
+    todos.value = [...todosCache.data]
     return
   }
   const items = []
@@ -237,12 +279,15 @@ async function loadTodos() {
     })
   } else if (mjOpen?.length) {
     const r = mjOpen[0]
-    const need = Math.max(1, (r.maxPlayers || 4) - (r.playerCount || 1))
+    const seated = Array.isArray(r.seats) ? r.seats.filter((s) => s && (s.userId || s.nickName)).length : (r.seatedCount || r.playerCount || 1)
+    const maxP = r.maxPlayers || 4
+    const need = Math.max(1, maxP - seated)
+    const hostName = r.seats?.[0]?.nickName || r.ownerNickName || '朋友'
     items.push({
       key: `open-mj-${r.roomId}`,
       icon: 'tile',
-      title: need === 1 ? '红中麻将，三缺一' : `红中麻将，${r.playerCount || 1} 人在等`,
-      sub: `${r.ownerNickName || '朋友'}开的房间，都在等你`,
+      title: need === 1 ? '红中麻将，三缺一' : `红中麻将，${seated} 人在等`,
+      sub: `${hostName}开的房间，都在等你`,
       avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: s.nickName || '牌友', avatar: s.avatar || '' })),
       cta: '加入',
       action: async () => {
@@ -301,7 +346,21 @@ async function loadTodos() {
   }
 
   todos.value = items
+  todosCache = { ts: Date.now(), uid, data: items }
 }
+
+function handleResume() {
+  invalidateVxNowCache()
+  loadHot(true)
+  loadTodos(true)
+}
+
+useEventListener(window, ['yunmenhu:resume', 'online'], handleResume)
+
+watch(() => auth.userInfo?.userId, () => {
+  todosCache = { ts: 0, uid: '', data: null }
+  loadTodos(true)
+})
 
 onMounted(() => {
   loadHot()

@@ -9,7 +9,9 @@
     :disabled="disabled"
     @click="toggle"
   >
-    <span class="vx-switch__knob mv" aria-hidden="true"></span>
+    <span class="vx-switch__track" aria-hidden="true">
+      <span class="vx-switch__knob mv"></span>
+    </span>
   </button>
 </template>
 
@@ -33,15 +35,26 @@ function toggle() {
 .vx-switch {
   position: relative;
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 7px 0;
+  background: transparent;
+}
+
+.vx-switch__track {
+  position: relative;
+  display: block;
   width: 52px;
   height: 30px;
   border-radius: 15px;
   background: var(--sw);
   transition: background .3s var(--vx-ease-switch);
-  padding: 0;
 }
 
-.vx-switch.is-on {
+.vx-switch.is-on .vx-switch__track {
   background: var(--seed);
 }
 

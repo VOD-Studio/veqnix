@@ -218,3 +218,107 @@ test('veqnix APP 登录页品牌为 veqnix，仅含 QQ 登录与 Google 登录�
   await maybeShot(page, '00-login-light')
   assert.deepEqual(errors, [])
 })
+
+test('veqnix APP 壳层基础设施：路由懒加载隔离、无滚动重渲染、无旧视图转场、返回键浮层栈、搜索覆盖保活与 SVG 唯一 ID', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'no-preference',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, richForumPost: true })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  const page = await context.newPage()
+  const errors = []
+  const loadedUrls = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (req) => loadedUrls.push(new URL(req.url()).pathname))
+
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+
+  // 1.15 检查所有 VxGlassIcon 的 clipPath id 全局唯一
+  const dupIds = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('.vx-glass-icon clipPath[id]')].map((el) => el.id)
+    return ids.length - new Set(ids).size
+  })
+  assert.equal(dupIds, 0, 'VxGlassIcon clipPath id 不应重复')
+
+  // 1.1 & 1.4 路由导航不触发旧视图转场，不请求旧页面分包（未交还旧实现的路由）
+  let sawPortalTransition = false
+  await page.evaluate(() => {
+    window.__sawPortalTransition = false
+    const mo = new MutationObserver(() => {
+      if (document.documentElement.dataset.portalRouteTransition) window.__sawPortalTransition = true
+    })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-portal-route-transition'] })
+  })
+
+  for (const [label, sel] of [
+    ['论坛', '.vx-forum-page'],
+    ['游戏', '.vx-games-page'],
+    ['我的', '.vx-me-page'],
+    ['此刻', '.vx-now-page']
+  ]) {
+    await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: label }).click()
+    await page.locator(sel).waitFor({ timeout: 15000 })
+  }
+
+  sawPortalTransition = await page.evaluate(() => Boolean(window.__sawPortalTransition))
+  assert.equal(sawPortalTransition, false, 'App 内不应激活旧 document.startViewTransition')
+
+  // 确认未加载任何非交还的旧页面模块（ForumListPage / GameCenterPage / UserCenter / PositionList）
+  const leakedLegacyPages = loadedUrls.filter((u) => /\/src\/screen\/pages\/(?:candidate\/HomePage|candidate\/PositionList|forum\/ForumListPage|forum\/PostDetailPage|game\/GameCenterPage|UserCenter)\.vue/.test(u))
+  assert.deepEqual(leakedLegacyPages, [], `不应下载旧门户页面分包: ${leakedLegacyPages.join(', ')}`)
+
+  // 1.8 打开 VxSheet 弹层后按返回键只关弹层，URL 不退回上一页
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '游戏' }).click()
+  await page.locator('.vx-games-page').waitFor({ timeout: 15000 })
+  await page.getByRole('button', { name: '输入房间号加入' }).click()
+  await page.locator('.vx-sheet-panel').waitFor({ timeout: 5000 })
+  const prevented = await page.evaluate(() => !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  assert.equal(prevented, true, '弹层应拦截返回键')
+  await page.locator('.vx-sheet-panel').waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(new URL(page.url()).pathname, '/game', '关闭弹层后不应退回上一页')
+
+  // 1.9 搜索作为覆盖层，打开并关闭后底层页面保持挂载不重建
+  await page.locator('.vx-tabbar-wrap .vx-tab-btn', { hasText: '此刻' }).click()
+  await page.locator('.vx-now-page').waitFor({ timeout: 15000 })
+  await page.evaluate(() => { document.querySelector('.vx-now-page').dataset.vxKeepMarker = 'alive' })
+  await page.getByRole('button', { name: '搜索' }).click()
+  await page.locator('.vx-search-page').waitFor({ timeout: 5000 })
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await page.locator('.vx-search-page').waitFor({ state: 'hidden', timeout: 5000 })
+  assert.equal(await page.evaluate(() => document.querySelector('.vx-now-page')?.dataset.vxKeepMarker), 'alive', '关闭搜索后原页面不应重建')
+
+  // 1.2 滚动不透传 scroll-top / online 属性，不触发多余重渲染
+  await page.goto(run.baseUrl + '/jobs', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-jobs-page').waitFor({ timeout: 15000 })
+  const scrollCheck = await page.evaluate(async () => {
+    const scroller = document.querySelector('.vx-scroller')
+    const pageEl = document.querySelector('.vx-jobs-page')
+    let attrMutations = 0
+    const mo = new MutationObserver(() => { attrMutations++ })
+    mo.observe(pageEl, { attributes: true })
+    for (let i = 1; i <= 40; i++) {
+      scroller.scrollTop = 100 + i * 5
+      scroller.dispatchEvent(new Event('scroll'))
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    mo.disconnect()
+    return {
+      hasScrollTopAttr: pageEl.hasAttribute('scroll-top'),
+      hasOnlineAttr: pageEl.hasAttribute('online'),
+      attrMutations
+    }
+  })
+  assert.equal(scrollCheck.hasScrollTopAttr, false, '.vx-page 不应出现透传的 scroll-top 属性')
+  assert.equal(scrollCheck.hasOnlineAttr, false, '.vx-page 不应出现透传的 online 属性')
+  assert.equal(scrollCheck.attrMutations, 0, '滚动不应修改页面根元素属性')
+
+  assert.deepEqual(errors, [])
+})

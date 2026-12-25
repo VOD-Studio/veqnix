@@ -4,17 +4,14 @@
     :class="{ 'is-mini': collapsed }"
     aria-label="主导航"
   >
+    <!-- 展开态玻璃栏：固定尺寸，仅用 transform / opacity 切换，避免每帧触发布局重排与模糊重建 -->
     <VxGlass
-      class="vx-tabbar-glass mv"
-      :class="{ 'is-mini': collapsed }"
-      :radius="collapsed ? 24 : 32"
+      class="vx-tabbar-glass is-full mv"
+      :class="{ 'is-hidden': collapsed }"
+      :radius="32"
+      :inert="collapsed || undefined"
     >
-      <!-- 展开态：5 个标签 + 液态滑块 -->
-      <div
-        class="vx-tabbar-full mv"
-        :class="{ 'is-hidden': collapsed }"
-        :inert="collapsed || undefined"
-      >
+      <div class="vx-tabbar-full">
         <div
           class="vx-tabbar-lens mv"
           :class="{ 'is-moving': moving }"
@@ -43,20 +40,24 @@
           <VxBadge v-if="item.unread > 0" :count="item.unread" class="vx-tab-badge" />
         </button>
       </div>
+    </VxGlass>
 
-      <!-- 收起态小岛：136 × 48 -->
-      <button
-        type="button"
-        class="vx-tabbar-mini mv"
-        :class="{ 'is-shown': collapsed }"
-        :inert="!collapsed || undefined"
-        :aria-label="`${currentItem.label}${currentItem.unread > 0 ? `，${currentItem.unread} 条未读` : ''}，点一下展开标签栏`"
-        @click="onExpand"
-      >
+    <!-- 收起态小岛：136 × 48，独立合成层，transform/opacity 切换 -->
+    <VxGlass
+      tag="button"
+      type="button"
+      class="vx-tabbar-glass is-mini-pill mv"
+      :class="{ 'is-shown': collapsed }"
+      :radius="24"
+      :inert="!collapsed || undefined"
+      :aria-label="`${currentItem.label}${currentItem.unread > 0 ? `，${currentItem.unread} 条未读` : ''}，点一下展开标签栏`"
+      @click="onExpand"
+    >
+      <span class="vx-tabbar-mini-inner">
         <VxGlassIcon :name="currentItem.key" :size="28" />
         <span class="vx-mini-label">{{ currentItem.label }}</span>
         <VxBadge v-if="currentItem.unread > 0" :count="currentItem.unread" />
-      </button>
+      </span>
     </VxGlass>
   </nav>
 </template>
@@ -91,14 +92,12 @@ const currentItem = computed(() => props.items[props.activeIndex] || props.items
 
 const lensStyle = computed(() => {
   const n = props.items.length || 5
-  const pad = 5
   const idx = Math.max(0, Math.min(n - 1, props.activeIndex))
-  const slotW = `(100% - ${pad * 2}px) / ${n}`
-  const baseLeft = `${pad}px + (${slotW}) * ${idx}`
-  const expand = moving.value && idx > 0 && idx < n - 1 ? 8 : 0
+  const scaleX = moving.value && idx > 0 && idx < n - 1 ? 1.12 : 1
+  const scaleY = moving.value ? 0.86 : 1
   return {
-    left: `calc(${baseLeft} - ${expand}px)`,
-    width: `calc(${slotW} + ${expand * 2}px)`
+    width: `calc((100% - 10px) / ${n})`,
+    transform: `translate3d(${idx * 100}%, 0, 0) scale(${scaleX}, ${scaleY})`
   }
 })
 
@@ -117,27 +116,46 @@ function onExpand() {
   position: fixed;
   left: 50%;
   bottom: calc(20px + var(--vx-safe-bottom));
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
   z-index: 40;
-  transition: bottom .46s var(--vx-ease-morph);
-}
-
-.vx-tabbar-wrap.is-mini {
-  bottom: calc(22px + var(--vx-safe-bottom));
+  display: grid;
+  place-items: center;
+  width: min(342px, calc(100vw - 24px));
+  height: 64px;
+  pointer-events: none;
 }
 
 .vx-tabbar-glass {
-  width: min(342px, calc(100vw - 24px));
-  height: 64px;
-  transition:
-    width .46s var(--vx-ease-morph),
-    height .46s var(--vx-ease-morph),
-    border-radius .46s var(--vx-ease-morph);
+  grid-area: 1 / 1;
+  transition: transform .34s var(--vx-ease-morph), opacity .22s ease;
 }
 
-.vx-tabbar-glass.is-mini {
+.vx-tabbar-glass.is-full {
+  width: 100%;
+  height: 64px;
+  pointer-events: auto;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.vx-tabbar-glass.is-full.is-hidden {
+  opacity: 0;
+  transform: scale(.72, .8);
+  pointer-events: none;
+}
+
+.vx-tabbar-glass.is-mini-pill {
   width: 136px;
   height: 48px;
+  opacity: 0;
+  transform: scale(.82);
+  pointer-events: none;
+}
+
+.vx-tabbar-glass.is-mini-pill.is-shown {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
 }
 
 .vx-tabbar-full {
@@ -148,40 +166,26 @@ function onExpand() {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  transition: opacity .2s ease, transform .4s var(--vx-ease-morph);
-}
-
-.vx-tabbar-full.is-hidden {
-  opacity: 0;
-  transform: scale(.6);
-  pointer-events: none;
 }
 
 .vx-tabbar-lens {
   position: absolute;
+  left: 5px;
   top: 5px;
   height: 54px;
   border-radius: 27px;
   background: var(--lens);
   box-shadow: var(--lsh);
   pointer-events: none;
-  transition:
-    left .44s var(--vx-ease-lens),
-    width .22s ease,
-    height .22s ease,
-    top .22s ease;
-}
-
-.vx-tabbar-lens.is-moving {
-  top: 9px;
-  height: 46px;
-  border-radius: 23px;
+  will-change: transform;
+  transition: transform .36s var(--vx-ease-lens);
 }
 
 .vx-tab-btn {
   position: relative;
   z-index: 1;
   height: 54px;
+  min-width: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -211,7 +215,7 @@ function onExpand() {
   justify-content: center;
   opacity: 0;
   transform: scale(.8);
-  transition: opacity .22s ease, transform .42s var(--vx-ease-pop);
+  transition: opacity .22s ease, transform .38s var(--vx-ease-pop);
 }
 
 .vx-tab-icon-glass.is-on {
@@ -245,21 +249,13 @@ function onExpand() {
   right: 8px;
 }
 
-.vx-tabbar-mini {
-  position: absolute;
-  inset: 0;
+.vx-tabbar-mini-inner {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .2s ease;
-}
-
-.vx-tabbar-mini.is-shown {
-  opacity: 1;
-  pointer-events: auto;
+  width: 100%;
+  height: 100%;
 }
 
 .vx-mini-label {

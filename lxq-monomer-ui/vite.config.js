@@ -54,10 +54,35 @@ export default defineConfig(({ mode, command }) => {
           terms: path.resolve(__dirname, 'terms.html')
         },
         output: {
-      // 门户 AI 页重库独立分包（自 screen 工程迁入），避免拖慢首屏
-      manualChunks: {
-        'ai-charts': ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers']
-      },
+          // 拆出独立缓存分包：AI 图表 / 框架基础 / Element Plus / 旧门户公共件
+          manualChunks(id) {
+            if (
+              id.includes('/echarts/core') ||
+              id.includes('/echarts/charts') ||
+              id.includes('/echarts/components') ||
+              id.includes('/echarts/renderers') ||
+              id.includes('\\echarts\\core') ||
+              id.includes('\\echarts\\charts') ||
+              id.includes('\\echarts\\components') ||
+              id.includes('\\echarts\\renderers')
+            ) {
+              return 'ai-charts'
+            }
+            if (id.includes('node_modules')) {
+              if (
+                id.includes('vue-router') ||
+                id.includes('pinia') ||
+                id.includes('@vue/') ||
+                id.includes('@vue\\') ||
+                id.includes('/vue/') ||
+                id.includes('\\vue\\') ||
+                id.includes('axios') ||
+                id.includes('dayjs')
+              ) {
+                return 'vendor'
+              }
+            }
+          },
           chunkFileNames: 'static/js/[name]-[hash].js',
           entryFileNames: 'static/js/[name]-[hash].js',
           assetFileNames: 'static/[ext]/[name]-[hash].[ext]'
