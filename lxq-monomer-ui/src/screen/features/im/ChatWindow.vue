@@ -202,6 +202,11 @@
                          :members="mentionCandidates" :can-mention-all="canMentionAll" :query="mentionQuery"
                          :autofocus="false" @pick="insertMention" @close="closeMention()" />
         </Transition>
+        <!-- 其他站点机器人的命令：消息开头键入 / 触发 -->
+        <Transition name="chat-picker" :css="!contained" @before-leave="disableComposerPicker">
+          <CommandPicker v-if="commandVisible" ref="commandPicker" class="chat-window__mention"
+                         :items="commandCandidates" @pick="insertCommand" />
+        </Transition>
         <!-- 群协作菜单（仅群聊）：发起群任务 / 群投票 -->
         <Transition name="chat-picker" :css="!contained" @before-leave="disableComposerPicker">
           <div v-if="collabMenuVisible && canUseGroupTools" ref="collabMenu" v-sliding-highlight="{ items: 'button' }"
@@ -358,6 +363,8 @@
                   enterkeyhint="enter"
                   aria-label="消息内容"
                   :aria-describedby="composerStatus ? 'chat-composer-status' : undefined"
+                  :aria-controls="commandVisible ? commandPicker?.listId : undefined"
+                  :aria-activedescendant="commandVisible ? commandPicker?.activeOptionId : undefined"
                   :disabled="isMuted || isArchived || !draftKey"
                   :placeholder="isArchived ? '该群已归档' : isMuted ? '你已被群主或管理员禁言' : phoneComposer ? '' : '输入消息'"
                   @focus="onEditorFocus"
@@ -474,6 +481,7 @@ import EmojiPicker from '@/screen/features/im/EmojiPicker.vue'
 import GroupAvatar from '@/screen/features/im/GroupAvatar.vue'
 import GroupAnnouncementBar from '@/screen/features/im/GroupAnnouncementBar.vue'
 import GroupPinBar from '@/screen/features/im/GroupPinBar.vue'
+import CommandPicker from '@/screen/features/im/CommandPicker.vue'
 import MentionPicker from '@/screen/features/im/MentionPicker.vue'
 import MessageBubble from '@/screen/features/im/MessageBubble.vue'
 import ProfileCard from '@/screen/features/im/ProfileCard.vue'
@@ -502,6 +510,7 @@ import {
 } from '@/screen/entities/im/mentions'
 import { isFederatedDirectConversation, usesFederatedGroupRules } from '@/screen/entities/im/federation'
 import { clearRecalledText, conversationDraftKey, readConversationDraft, recalledText, writeConversationDraft } from '@/screen/features/im/drafts'
+import { useBotCommands } from '@/screen/features/im/useBotCommands'
 import { useChatScroll } from '@/screen/features/im/useChatScroll'
 import { useGroupReadReceipts } from '@/screen/features/im/useGroupReadReceipts'
 import { useMicrophonePermission } from '@/screen/features/im/useMicrophonePermission'
@@ -966,6 +975,35 @@ const mentionCandidates = computed(() => {
   return list.sort((a, b) => Number(isBotMember(b)) - Number(isBotMember(a)))
 })
 
+// ---- 其他站点机器人的 / 命令 ----
+const commandPicker = ref(null)
+const { trigger: commandTrigger, candidates: commandCandidates, update: updateCommands, dismiss: dismissCommands,
+  reset: resetCommands } = useBotCommands({
+  groupId: () => isFederated.value && !isArchived.value && !isMuted.value ? props.conversation?.groupId : null,
+  bots: () => mentionCandidates.value.filter((member) => isBotMember(member) && member.federationId)
+})
+const commandVisible = computed(() => commandCandidates.value.length > 0 && !mentionVisible.value && !emojiVisible.value)
+
+/** 选中命令：补全名称，需要 @ 机器人才生效的一并补上提及 */
+function insertCommand({ member, command }) {
+  const { start, query, mentioned } = commandTrigger.value
+  const needsMention = command.requiresMention && !isFederatedDirect.value && !mentioned.includes(String(member.userId))
+  const label = needsMention ? mentionLabel(member, remarkStore) : ''
+  const text = `${label && `${label} `}/${command.name} `
+  replaceDraftRange(start, start + 1 + query.length, text)
+  if (label) {
+    trackedMentions.push({ userId: member.userId, nickName: publicMentionName(member), label, start, end: start + label.length, bot: true })
+  }
+  resetCommands()
+  nextTick(() => {
+    const element = inputEl.value
+    if (!element) return
+    element.focus()
+    element.selectionStart = element.selectionEnd = start + text.length
+    resizeInput()
+  })
+}
+
 /** @所有人 仅群主/管理员可见（后端 resolveMentions 同权限兜底） */
 const canMentionAll = computed(() =>
   isGroup.value && [1, 2].includes(Number(props.conversation?.myRole)))
@@ -1009,6 +1047,7 @@ function onTextareaKeyup(event) {
 }
 
 function updateMentionTrigger() {
+  updateCommands(input.value.slice(0, inputEl.value?.selectionStart ?? input.value.length), effectiveMentions)
   if (!canUseGroupTools.value) {
     mentionVisible.value = false
     dismissedMentionAt.value = -1
@@ -1100,6 +1139,9 @@ function onDocumentPointerdown(event) {
   } else if (mentionVisible.value && !path.includes(mentionPicker.value?.$el) && !path.includes(inputBox.value)) {
     target = inputEl.value
     dismissCurrentMentionTrigger()
+  } else if (commandVisible.value && !path.includes(commandPicker.value?.$el) && !path.includes(inputBox.value)) {
+    target = inputEl.value
+    dismissCommands()
   }
   // Respect intentional focus on an outside control; return focus from a blank backdrop.
   if (target && !doc.hidden) doc.defaultView?.requestAnimationFrame(() => {
@@ -1112,7 +1154,7 @@ function onDocumentPointerdown(event) {
 
 function onDocumentKeydown(event) {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
-      (!toolsOpen.value && !emojiVisible.value && !mentionVisible.value && !collabMenuVisible.value) || event.currentTarget.querySelector('dialog:modal')) return
+      (!toolsOpen.value && !emojiVisible.value && !mentionVisible.value && !commandVisible.value && !collabMenuVisible.value) || event.currentTarget.querySelector('dialog:modal')) return
   event.preventDefault()
   if (collabMenuVisible.value) {
     toggleCollabMenu()
@@ -1122,7 +1164,8 @@ function onDocumentKeydown(event) {
     toolsOpen.value = false
     mobileToolTrigger()?.focus({ preventScroll: true })
   } else if (emojiVisible.value) closeEmoji()
-  else closeMention()
+  else if (mentionVisible.value) closeMention()
+  else dismissCommands()
 }
 
 watch([chatWindowElement, () => props.windowMode], ([element, mode], _, onCleanup) => {
@@ -2015,7 +2058,7 @@ async function submit() {
 function onKeydown(event) {
   if (event.defaultPrevented || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
       event.isComposing || event.keyCode === 229) return
-  const picker = mentionVisible.value ? mentionPicker.value : null
+  const picker = mentionVisible.value ? mentionPicker.value : commandVisible.value ? commandPicker.value : null
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (picker?.moveActive(event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault()
     return
@@ -2052,6 +2095,7 @@ watch(draftKey, (key, previousKey) => {
   mentionVisible.value = false
   mentionQuery.value = ''
   dismissedMentionAt.value = -1
+  resetCommands()
   trackedMentions = restoreDraftMentions(input.value, draft?.mentions || [])
   quotedMessage.value = draft?.quote || null
   // 换会话后上一条语音不再继续播。
@@ -2804,7 +2848,7 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
 .chat-window.is-floating .chat-window__emoji,
 .chat-window.is-floating .chat-window__mention { left:8px;max-width:calc(100% - 16px); }
 .chat-window.is-floating :deep(.emoji-picker__pane),
-.chat-window.is-floating :deep(.mention-picker__list) { max-height:clamp(64px,calc(100cqh - 188px),220px); }
+.chat-window.is-floating :deep(:is(.mention-picker__list,.command-picker__list)) { max-height:clamp(64px,calc(100cqh - 188px),220px); }
 
 /* 群消息导航始终保持命中区固定，不继承全站按钮和头像的缩放。 */
 .chat-window :deep(:is(.group-announcement-bar,.group-pin-bar__toggle,.group-pin-list__jump):is(:hover,:active,:focus-visible)),

@@ -2,6 +2,7 @@ package com.lxq.cloud.module.im.group.controller;
 
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.federation.ImFederationFailure;
+import com.lxq.cloud.module.im.group.entity.ImGroupMember;
 import com.lxq.cloud.module.im.group.service.ImFederationControlClient;
 import com.lxq.cloud.module.im.group.service.ImGroupService;
 import com.lxq.cloud.module.im.group.vo.ImGroupFederationVO;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -33,6 +35,7 @@ import java.util.regex.Pattern;
 public class ImGroupFederationController
 {
     private static final Pattern ADDRESS = Pattern.compile("[A-Za-z0-9._-]{1,64}@[A-Za-z0-9][A-Za-z0-9.-]{0,252}");
+    private static final int MAX_COMMAND_BOTS = 5;
     private static final Pattern REQUEST_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{7,63}");
 
     private final ImGroupService groups;
@@ -111,6 +114,21 @@ public class ImGroupFederationController
         {
             throw new ServiceException(exception.getMessage());
         }
+    }
+
+    public record BotCommands(Long userId, List<ImFederationControlClient.BotCommand> commands) {}
+
+    /** 本群其他站点机器人的命令，供输入框的 / 菜单使用。没有命令的机器人不返回。 */
+    @GetMapping("/bot-commands")
+    public R<List<BotCommands>> botCommands(@PathVariable Long groupId)
+    {
+        // members 会校验当前用户仍在群内。
+        return R.ok(groups.members(SecurityUtils.getUserId(), groupId).stream()
+                .filter(member -> member.isBot() && member.getFederationId() != null
+                        && ImGroupMember.STATUS_ACTIVE.equals(member.getStatus()))
+                .limit(MAX_COMMAND_BOTS).parallel()
+                .map(member -> new BotCommands(member.getUserId(), control.botCommands(groupId, member.getFederationId())))
+                .filter(bot -> !bot.commands().isEmpty()).toList());
     }
 
     private static void requireManage(ImGroupFederationVO state)
