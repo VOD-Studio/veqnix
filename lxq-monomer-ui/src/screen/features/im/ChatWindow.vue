@@ -5,91 +5,95 @@
       <header ref="conversationHeader" class="chat-window__header" tabindex="-1" :aria-label="conversationTitle">
         <span v-if="draftKey" :key="draftKey" class="chat-window__channel-trace" aria-hidden="true"></span>
         <button class="chat-window__back" type="button" aria-label="返回会话列表" @click="$emit('back')">
-          <AppIcon name="arrow-left" :size="19" />
+          <AppIcon :name="inApp ? 'chevron-left' : 'arrow-left'" :size="inApp ? 22 : 19" />
         </button>
-        <template v-if="isFederatedDirect">
-          <button v-if="federatedDirectPeerId" type="button" class="chat-window__peer-avatar" aria-label="查看对方资料"
-                  @click="openProfile(federatedDirectPeerId, $event)">
-            <AppAvatar :name="federatedDirectTitle" :src="conversation.groupAvatar" :size="40" />
-          </button>
-          <span v-else class="chat-window__direct-avatar">
-            <AppAvatar :name="federatedDirectTitle" :src="conversation.groupAvatar" :size="40" />
-          </span>
-          <div class="chat-window__identity">
-            <strong>{{ federatedDirectTitle }}</strong>
-            <div class="chat-window__identity-meta">
-              <span>{{ isArchived ? '跨站私聊已归档' : '跨站私聊' }}</span>
-              <span v-if="isFederatedTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
-                对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              </span>
-              <ImPresence v-else-if="!isArchived && (Boolean(conversation.online) || members.some((member) => member.federationId && member.online))" :online="true" />
+        <div class="chat-window__title-pill">
+          <template v-if="isFederatedDirect">
+            <button v-if="federatedDirectPeerId" type="button" class="chat-window__peer-avatar" aria-label="查看对方资料"
+                    @click="openProfile(federatedDirectPeerId, $event)">
+              <AppAvatar :name="federatedDirectTitle" :src="conversation.groupAvatar" :size="40" />
+            </button>
+            <span v-else class="chat-window__direct-avatar">
+              <AppAvatar :name="federatedDirectTitle" :src="conversation.groupAvatar" :size="40" />
+            </span>
+            <div class="chat-window__identity" @click="phoneComposer && federatedDirectPeerId && openProfile(federatedDirectPeerId, $event)">
+              <strong>{{ federatedDirectTitle }}</strong>
+              <div class="chat-window__identity-meta">
+                <span>{{ isArchived ? '跨站私聊已归档' : '跨站私聊' }}</span>
+                <span v-if="isFederatedTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
+                  对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                </span>
+                <ImPresence v-else-if="!isArchived && (Boolean(conversation.online) || members.some((member) => member.federationId && member.online))" :online="true" />
+              </div>
             </div>
-          </div>
-        </template>
-        <!-- 群聊头部：头像打开群资料卡；右侧管理按钮仍直达管理抽屉。 -->
-        <template v-else-if="isGroup">
-          <button type="button" class="chat-window__peer-avatar" aria-label="查看群资料"
-                  @click="emit('group-profile', conversation.groupId, $event)">
-          <GroupAvatar
-            :name="conversation.groupName"
-            :src="conversation.groupAvatar"
-            :members="groupMemberAvatars"
-            :size="40"
-          />
-          </button>
-          <div class="chat-window__identity">
-            <strong>{{ conversation.groupName }}</strong>
-            <div class="chat-window__identity-meta">
-              <span>共 {{ conversation.memberCount || 0 }} 人<template v-if="myRoleText"> · {{ myRoleText }}</template><template v-if="isFederated"> · {{ isArchived ? '跨站群已归档' : '跨站群' }}</template></span>
-              <span v-if="isFederatedTyping" class="chat-window__typing chat-window__typing-group chat-feedback" data-tone="active" role="status">
-                <span class="chat-window__typing-text">{{ groupTypingText }}</span><span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              </span>
-            </div>
-          </div>
-        </template>
-        <!-- 单聊头部 -->
-        <template v-else>
-          <button type="button" class="chat-window__peer-avatar" aria-label="查看对方资料"
-                  v-shared="{ name: MOMENT_AVATAR_NAME, id: conversation.peerUserId, instance: `chat-peer:${conversation.conversationId}`, optOut: windowMode !== 'full' }"
-                  @click="openProfile(conversation.peerUserId, $event)">
-            <AvatarPendant
-              :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
-              :src="conversation.peerAvatar"
+          </template>
+          <!-- 群聊头部：头像打开群资料卡；右侧管理按钮仍直达管理抽屉。 -->
+          <template v-else-if="isGroup">
+            <button type="button" class="chat-window__peer-avatar" aria-label="查看群资料"
+                    @click="emit('group-profile', conversation.groupId, $event)">
+            <GroupAvatar
+              :name="conversation.groupName"
+              :src="conversation.groupAvatar"
+              :members="groupMemberAvatars"
               :size="40"
-              :frame="peerAppearance?.avatarFrameId"
-              :grayscale="!conversation.online"
             />
-          </button>
-          <div class="chat-window__identity">
-            <strong>{{ conversation.peerRemark || conversation.peerNickName || conversation.peerUserName }}</strong>
-            <div class="chat-window__identity-meta">
-              <ImPresence :online="conversation.online" />
-              <span v-if="peerTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
-                对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              </span>
-              <span v-else-if="!canInvite(conversation) && conversation.peerUserName" class="chat-window__peer-handle">@{{ conversation.peerUserName }}</span>
+            </button>
+            <div class="chat-window__identity" @click="phoneComposer && emit('group-profile', conversation.groupId, $event)">
+              <strong>{{ conversation.groupName }}</strong>
+              <div class="chat-window__identity-meta">
+                <span>共 {{ conversation.memberCount || 0 }} 人<template v-if="myRoleText"> · {{ myRoleText }}</template><template v-if="isFederated"> · {{ isArchived ? '跨站群已归档' : '跨站群' }}</template></span>
+                <span v-if="isFederatedTyping" class="chat-window__typing chat-window__typing-group chat-feedback" data-tone="active" role="status">
+                  <span class="chat-window__typing-text">{{ groupTypingText }}</span><span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                </span>
+              </div>
             </div>
-            <ImTitleStrip class="chat-window__peer-titles" :titles="peerAppearance?.titles" />
-          </div>
-          <QqInviteButton v-if="canInvite(conversation)" class="chat-window__invite" :peer="conversation" variant="compact" />
-        </template>
-        <button v-if="sharedPlaybackRequested && canControlMusic" class="chat-window__music-btn"
-                :class="{ 'is-playing': musicCanPause }" type="button"
-                :title="musicControlLabel" :aria-label="musicControlLabel" @click="toggleChatMusic">
-          <AppIcon :name="musicCanPause ? 'pause' : 'play'" :size="16" />
-        </button>
-        <button class="chat-window__search-btn" type="button" title="查找聊天记录" aria-label="查找聊天记录"
-                aria-haspopup="dialog" @click="$emit('search-history', $event.currentTarget)">
-          <AppIcon name="search" :size="17" />
-        </button>
-        <button v-if="isGroup && !isFederatedDirect" class="chat-window__group-manage" type="button" title="群管理" aria-label="群管理"
-                @click="$emit('group-manage', $event.currentTarget)">
-          <AppIcon name="users" :size="17" />
-        </button>
-        <span class="chat-window__connection" :class="`is-${connectionState}`" :title="connectionLabel" role="status">
-          <span>{{ connectionLabel }}</span>
-        </span>
-        <slot name="header-actions" />
+          </template>
+          <!-- 单聊头部 -->
+          <template v-else>
+            <button type="button" class="chat-window__peer-avatar" aria-label="查看对方资料"
+                    v-shared="{ name: MOMENT_AVATAR_NAME, id: conversation.peerUserId, instance: `chat-peer:${conversation.conversationId}`, optOut: windowMode !== 'full' }"
+                    @click="openProfile(conversation.peerUserId, $event)">
+              <AvatarPendant
+                :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
+                :src="conversation.peerAvatar"
+                :size="40"
+                :frame="peerAppearance?.avatarFrameId"
+                :grayscale="!conversation.online"
+              />
+            </button>
+            <div class="chat-window__identity" @click="phoneComposer && openProfile(conversation.peerUserId, $event)">
+              <strong>{{ conversation.peerRemark || conversation.peerNickName || conversation.peerUserName }}</strong>
+              <div class="chat-window__identity-meta">
+                <ImPresence :online="conversation.online" />
+                <span v-if="peerTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
+                  对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                </span>
+                <span v-else-if="!canInvite(conversation) && conversation.peerUserName" class="chat-window__peer-handle">@{{ conversation.peerUserName }}</span>
+              </div>
+              <ImTitleStrip class="chat-window__peer-titles" :titles="peerAppearance?.titles" />
+            </div>
+            <QqInviteButton v-if="canInvite(conversation)" class="chat-window__invite" :peer="conversation" variant="compact" />
+          </template>
+        </div>
+        <div class="chat-window__header-actions">
+          <button v-if="sharedPlaybackRequested && canControlMusic" class="chat-window__music-btn"
+                  :class="{ 'is-playing': musicCanPause }" type="button"
+                  :title="musicControlLabel" :aria-label="musicControlLabel" @click="toggleChatMusic">
+            <AppIcon :name="musicCanPause ? 'pause' : 'play'" :size="16" />
+          </button>
+          <button class="chat-window__search-btn" type="button" title="查找聊天记录" aria-label="查找聊天记录"
+                  aria-haspopup="dialog" @click="$emit('search-history', $event.currentTarget)">
+            <AppIcon name="search" :size="17" />
+          </button>
+          <button v-if="isGroup && !isFederatedDirect" class="chat-window__group-manage" type="button" title="群管理" aria-label="群管理"
+                  @click="$emit('group-manage', $event.currentTarget)">
+            <AppIcon name="users" :size="17" />
+          </button>
+          <span class="chat-window__connection" :class="`is-${connectionState}`" :title="connectionLabel" role="status">
+            <span>{{ connectionLabel }}</span>
+          </span>
+          <slot name="header-actions" />
+        </div>
       </header>
 
       <GroupAnnouncementBar v-if="showAnnouncement"
@@ -341,10 +345,10 @@
             </ul>
             <div class="chat-window__input-row">
               <!-- 键盘 / 语音切换（仅手机全屏输入栏），上次选的模式会记住 -->
-              <button v-if="phoneComposer && !isArchived" type="button" class="chat-window__quick" :disabled="recording || !!voicePreview"
+              <button v-if="phoneComposer && !isArchived" type="button" class="chat-window__quick chat-window__voice-toggle" :disabled="recording || !!voicePreview"
                       :title="voiceMode ? '切换到键盘' : '切换到语音'" :aria-label="voiceMode ? '切换到键盘' : '切换到语音'"
                       :aria-pressed="voiceMode" @click="toggleComposerVoice">
-                <AppIcon :name="voiceMode ? 'keyboard' : 'voice-circle'" :size="27" :stroke-width="1.65" />
+                <AppIcon :name="voiceMode ? 'keyboard' : (inApp ? 'mic' : 'voice-circle')" :size="inApp ? 22 : 27" :stroke-width="inApp ? 1.7 : 1.65" />
               </button>
               <div ref="inputBox" class="chat-window__input-box">
                 <!-- 语音模式：输入位整条换成「按住 说话」，按住即录、松手即发（与微信一致） -->
@@ -366,7 +370,7 @@
                   :aria-controls="commandVisible ? commandPicker?.listId : undefined"
                   :aria-activedescendant="commandVisible ? commandPicker?.activeOptionId : undefined"
                   :disabled="isMuted || isArchived || !draftKey"
-                  :placeholder="isArchived ? '该群已归档' : isMuted ? '你已被群主或管理员禁言' : phoneComposer ? '' : '输入消息'"
+                  :placeholder="isArchived ? '该群已归档' : isMuted ? '你已被群主或管理员禁言' : phoneComposer ? '发消息' : '输入消息'"
                   @focus="onEditorFocus"
                   @beforeinput="captureMentionEdit"
                   @input="onInput"
@@ -375,14 +379,14 @@
                   @keyup="onTextareaKeyup"
                   @paste="onPaste" @dragover.prevent @drop="onPaste"
                 ></textarea>
-                <button v-if="phoneComposer && !isArchived" class="chat-window__quick" ref="emojiToggle" type="button" data-emoji-toggle :disabled="!chatEnabled"
+                <button v-if="phoneComposer && !isArchived" class="chat-window__quick chat-window__emoji-btn" ref="emojiToggle" type="button" data-emoji-toggle :disabled="!chatEnabled"
                         :aria-label="showKeyboardToggle ? '切换到键盘' : '选择表情'"
                         :aria-expanded="emojiVisible" @click="showKeyboardToggle ? returnToKeyboard() : openEmoji()">
-                  <AppIcon :name="showKeyboardToggle ? 'keyboard' : 'smile'" :size="27" :stroke-width="1.65" />
+                  <AppIcon :name="showKeyboardToggle ? 'keyboard' : 'smile'" :size="inApp ? 23 : 27" :stroke-width="1.65" />
                 </button>
                 <button v-if="phoneComposer && !isArchived && !hasContent" ref="toolsToggle" type="button" class="chat-window__quick chat-window__more"
                         aria-label="更多聊天功能" :aria-expanded="toolsOpen" :disabled="!chatEnabled" @click="toggleTools">
-                  <AppIcon name="plus-circle" :size="27" :stroke-width="1.65" />
+                  <AppIcon :name="inApp ? 'plus' : 'plus-circle'" :size="inApp ? 21 : 27" :stroke-width="inApp ? 2.1 : 1.65" />
                 </button>
                 <button v-else-if="!phoneComposer || !isArchived" type="button" class="chat-window__send" :disabled="!canSend" aria-label="发送消息" @mousedown.prevent @click="submit">
                   <AppIcon v-if="!phoneComposer" name="send" :size="18" />
@@ -2189,6 +2193,8 @@ defineExpose({
 .chat-window__idle-tools { position:absolute; top:12px; right:16px; }
 .chat-window { --conversation-width: 900px; display:flex;min-width:0;min-height:0;flex-direction:column;background:var(--portal-bg,var(--screen-bg-page)); }
 .chat-window__header { position:relative;display:flex;min-height:65px;padding:8px clamp(12px,2.1vw,28px);align-items:center;gap:10px;border-bottom:1px solid var(--screen-border-hairline); }
+.chat-window__title-pill,
+.chat-window__header-actions { display:contents; }
 .chat-window__channel-trace {
   position: absolute;
   inset: auto 0 -1px;

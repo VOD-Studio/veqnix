@@ -364,7 +364,8 @@ import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
 const props = defineProps({
   authPage: { type: Boolean, default: false },
   ownBar: Boolean,
-  workspacePage: { type: Boolean, default: false }
+  workspacePage: { type: Boolean, default: false },
+  hideDock: { type: Boolean, default: false }
 })
 
 const mainHighlight = {
@@ -428,7 +429,7 @@ const phoneTitle = computed(() => {
   if (route.name === 'Home' || props.authPage) return '云门户'
   return [...phoneTabs, ...phoneServices].find(isActive)?.title || '云门户'
 })
-const showPhoneDock = computed(() => isPhone.value && !props.authPage && !props.workspacePage
+const showPhoneDock = computed(() => !props.hideDock && isPhone.value && !props.authPage && !props.workspacePage
   && !route.path.startsWith('/game/mahjong/room/')
   && !route.path.startsWith('/game/werewolf/room/'))
 

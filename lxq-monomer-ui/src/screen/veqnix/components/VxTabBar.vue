@@ -80,10 +80,11 @@ const emit = defineEmits(['select', 'reselect', 'expand'])
 const moving = ref(false)
 let moveTimer = 0
 
-watch(() => props.activeIndex, () => {
+watch(() => props.activeIndex, (next, prev) => {
+  if (typeof prev !== 'number' || prev < 0 || next < 0 || next === prev) return
   moving.value = true
   clearTimeout(moveTimer)
-  moveTimer = window.setTimeout(() => { moving.value = false }, 200)
+  moveTimer = window.setTimeout(() => { moving.value = false }, 210)
 })
 
 onBeforeUnmount(() => clearTimeout(moveTimer))
@@ -93,7 +94,7 @@ const currentItem = computed(() => props.items[props.activeIndex] || props.items
 const lensStyle = computed(() => {
   const n = props.items.length || 5
   const idx = Math.max(0, Math.min(n - 1, props.activeIndex))
-  const scaleX = moving.value && idx > 0 && idx < n - 1 ? 1.12 : 1
+  const scaleX = moving.value ? (idx > 0 && idx < n - 1 ? 1.16 : 1.06) : 1
   const scaleY = moving.value ? 0.86 : 1
   return {
     width: `calc((100% - 10px) / ${n})`,
@@ -115,7 +116,7 @@ function onExpand() {
 .vx-tabbar-wrap {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + var(--vx-safe-bottom));
+  bottom: calc(20px + var(--vx-safe-bottom, env(safe-area-inset-bottom, 0px)));
   transform: translate3d(-50%, 0, 0);
   z-index: 40;
   display: grid;
@@ -123,11 +124,28 @@ function onExpand() {
   width: min(342px, calc(100vw - 24px));
   height: 64px;
   pointer-events: none;
+  font-family: var(--vx-font, inherit);
+}
+
+.vx-tabbar-wrap *,
+.vx-tabbar-wrap *::before,
+.vx-tabbar-wrap *::after {
+  box-sizing: border-box;
+}
+
+.vx-tabbar-wrap button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .vx-tabbar-glass {
   grid-area: 1 / 1;
-  transition: transform .34s var(--vx-ease-morph), opacity .22s ease;
+  transition: transform .42s var(--vx-ease-morph, cubic-bezier(.3, 1.25, .4, 1)), opacity .22s ease;
 }
 
 .vx-tabbar-glass.is-full {
@@ -178,7 +196,7 @@ function onExpand() {
   box-shadow: var(--lsh);
   pointer-events: none;
   will-change: transform;
-  transition: transform .36s var(--vx-ease-lens);
+  transition: transform .42s var(--vx-ease-lens, cubic-bezier(.3, 1.35, .45, 1));
 }
 
 .vx-tab-btn {

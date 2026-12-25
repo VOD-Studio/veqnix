@@ -1,12 +1,37 @@
 <template>
+  <!-- 流动晕染背景：五款游戏牌桌关闭，新旧布局共享同一张底图避免切换闪烁 -->
+  <VxWashBg :disabled="isGameTable" />
+
   <LegacySiteLayout v-if="isLegacy" :app-managed="true" />
   <VeqnixAppShell v-else :app-managed="true" />
+
+  <!-- 跨页悬浮迷你播放条：在论坛/消息等标签页切换时保持常驻不中断，支持收起与隐藏 -->
+  <VxMiniPlayer
+    :suppressed="suppressMiniPlayer"
+    :above-tab-bar="showTabBar"
+    :tab-collapsed="tabCollapsed"
+  />
+
+  <!-- 全局持久化液态玻璃小岛底栏：覆盖全部 5 个根标签页（含消息），切换不重建、顺序恒定、滑块顺滑弹性移动 -->
+  <VxTabBar
+    v-if="activeTabIndex >= 0"
+    v-show="showTabBar"
+    :items="tabItems"
+    :active-index="activeTabIndex"
+    :collapsed="tabCollapsed"
+    @select="onSelectTab"
+    @reselect="onReselectTab"
+    @expand="onExpandTabBar"
+  />
+
   <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
+import '@/screen/veqnix/design/veqnix.css'
 import '@/screen/veqnix/design/legacyBridge.css'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
@@ -19,7 +44,11 @@ import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { useLegacyLayout } from '@/screen/veqnix/legacyRoutes'
 import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
+import { useVeqnixPlayerStore } from '@/screen/veqnix/store/veqnixPlayer'
 import VeqnixAppShell from '@/screen/veqnix/VeqnixAppShell.vue'
+import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
+import VxTabBar from '@/screen/veqnix/components/VxTabBar.vue'
+import VxMiniPlayer from '@/screen/veqnix/components/VxMiniPlayer.vue'
 
 // 仅当路由命中交还给旧实现的分流表时才按需加载旧门户布局及其样式/顶栏依赖
 const LegacySiteLayout = defineAsyncComponent(() => import('./SiteLayout.vue'))
@@ -31,9 +60,113 @@ const im = useImStore()
 const remarks = useRemarkStore()
 const release = useReleaseStore()
 const vxTheme = useVeqnixThemeStore()
+const vxPlayer = useVeqnixPlayerStore()
 const { confirmState, confirm, settle } = useConfirm()
 
 const isLegacy = computed(() => useLegacyLayout(route))
+const isGameTable = computed(() => /^Portal.*Room$/.test(String(route.name || '')))
+const isAuthPage = computed(() => ['UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'].includes(String(route.name || '')))
+const isSearchOpen = computed(() => route.query.view === 'search')
+
+// 键盘显隐监听（来自原生 MainActivity）
+const keyboard = ref(false)
+useEventListener(window, 'yunmenhu:keyboard', (e) => {
+  keyboard.value = Boolean(e.detail?.visible)
+})
+
+// 5 个底栏标签（顺序严格按 UED 原型：此刻、消息、论坛、游戏、我的，跨壳层完全一致）
+const tabItems = computed(() => [
+  { key: 'home', label: '此刻', path: '/', unread: 0 },
+  { key: 'chat', label: '消息', path: '/chat', unread: im.unreadTotal || 0 },
+  { key: 'forum', label: '论坛', path: '/forum', unread: 0 },
+  { key: 'game', label: '游戏', path: '/game', unread: 0 },
+  { key: 'me', label: '我的', path: '/me', unread: 0 }
+])
+
+const isChatConversationOpen = computed(() => (
+  route.name === 'PortalChat'
+  && Boolean(
+    im.currentConversation
+    || route.query.groupId
+    || route.query.conversationId
+    || route.query.userId
+    || route.query.user
+    || route.query.panel
+  )
+))
+
+const activeTabIndex = computed(() => {
+  const name = route.name
+  const q = route.query
+  if (name === 'Home') return 0
+  if (name === 'PortalChat') return isChatConversationOpen.value ? -1 : 1
+  if (name === 'PortalForum') return (q.compose || q.edit) ? -1 : 2
+  if (name === 'PortalGame') return 3
+  if (name === 'UserCenter') return q.tab ? -1 : 4
+  return -1
+})
+
+const showTabBar = computed(() => activeTabIndex.value >= 0 && !keyboard.value && !isSearchOpen.value)
+const suppressMiniPlayer = computed(() => (
+  isAuthPage.value
+  || isGameTable.value
+  || route.name === 'PortalMusic'
+  || isChatConversationOpen.value
+  || keyboard.value
+  || isSearchOpen.value
+))
+
+// 进入登录/注册/找回页时强制暂停音乐播放
+watch(isAuthPage, (authNow) => {
+  if (authNow) vxPlayer.pause()
+}, { immediate: true })
+
+// 共享底栏收起态与滚动回顶信号（供 VeqnixAppShell 协作）
+const tabCollapsed = ref(false)
+const scrollTopSeq = ref(0)
+let morphLockUntil = 0
+
+function lockTabMorph(ms = 260) {
+  morphLockUntil = performance.now() + ms
+}
+
+function isTabMorphLocked() {
+  return performance.now() < morphLockUntil
+}
+
+provide('vx-tabbar-control', {
+  collapsed: tabCollapsed,
+  scrollTopSeq,
+  lockMorph: lockTabMorph,
+  isMorphLocked: isTabMorphLocked
+})
+
+function onSelectTab(_idx, item) {
+  lockTabMorph(280)
+  tabCollapsed.value = false
+  router.push(item.path)
+}
+
+function onExpandTabBar() {
+  lockTabMorph(260)
+  tabCollapsed.value = false
+}
+
+function onReselectTab(idx) {
+  lockTabMorph(300)
+  tabCollapsed.value = false
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (idx === 1) {
+    document.querySelector('.chat-sidebar__content')?.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' })
+  } else {
+    scrollTopSeq.value += 1
+  }
+}
+
+watch(activeTabIndex, () => {
+  tabCollapsed.value = false
+  lockTabMorph(180)
+})
 
 let gameLeavePrompting = false
 async function onGameBackConfirm(event) {
@@ -68,6 +201,15 @@ watch(() => auth.token, (token, prev) => {
   if (token !== prev) release.reset()
 })
 
+// 同步 Toast 底部偏移（有底栏避让底栏，无底栏贴近底边；牌桌避让手牌）
+watch([showTabBar, isGameTable], ([dock, table]) => {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  if (table) root.style.setProperty('--vx-toast-bottom', 'calc(76vh - 30px)')
+  else if (dock) root.style.setProperty('--vx-toast-bottom', 'calc(98px + var(--vx-safe-bottom))')
+  else root.style.setProperty('--vx-toast-bottom', 'calc(24px + var(--vx-safe-bottom))')
+}, { immediate: true })
+
 // 同步新旧布局边界的主题属性：
 // - 旧布局路由：设 data-portal-theme="porcelain" + data-veqnix-legacy="1" + veqnix 色板变量（由 mountPortalShell 唯一发 theme）
 // - 新壳层路由：清掉旧布局属性与 data-game-shell，由 VeqnixAppShell 唯一设 data-veqnix-app 并发送 theme
@@ -91,14 +233,17 @@ watch([isLegacy, () => vxTheme.isDark, () => vxTheme.seed, () => vxTheme.mode], 
 // 冷启动挂载后即发 ready，不等页面级异步分包加载完成
 onMounted(() => {
   window.addEventListener('veqnix:game-back-confirm', onGameBackConfirm)
+  vxPlayer.initPublicConfig()
   loadPublicSiteConfig()
   nativeRequest('ready').catch(() => {})
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('veqnix:game-back-confirm', onGameBackConfirm)
+  vxPlayer.pause()
   if (typeof document === 'undefined') return
   const root = document.documentElement
+  root.style.removeProperty('--vx-toast-bottom')
   delete root.dataset.veqnixLegacy
   delete root.dataset.portalTheme
   delete root.dataset.appearance

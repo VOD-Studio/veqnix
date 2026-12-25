@@ -25,7 +25,7 @@
                 aria-haspopup="dialog" :aria-expanded="settingsOpen" @click="$emit('settings', $event.currentTarget)">
           <AppIcon name="sliders" :size="19" />
         </button>
-        <button v-if="phoneList" class="chat-sidebar__tool" type="button" aria-label="打开导航" @click="more.emit($event.currentTarget)">
+        <button v-if="phoneList" class="chat-sidebar__tool chat-sidebar__nav-btn" type="button" aria-label="打开导航" @click="more.emit($event.currentTarget)">
           <AppIcon name="grid" :size="20" />
         </button>
       </div>
