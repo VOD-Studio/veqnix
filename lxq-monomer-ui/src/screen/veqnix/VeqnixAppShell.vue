@@ -6,29 +6,30 @@
     <!-- 流动晕染背景：托管模式下由 AppSiteLayout 统一常驻提供，独立挂载时自行渲染 -->
     <VxWashBg v-if="!appManaged" :disabled="isGameTable" />
 
-    <!-- 主内容滚动视图（聊天室/游戏牌桌/播放器自带全屏容器，其他页走统一滚动画布） -->
-    <main
-      v-if="usesOwnScroller"
-      class="vx-fullscreen-host"
-    >
-      <Transition :name="transitionName" :mode="transitionName ? 'out-in' : undefined">
-        <component :is="activePageComponent" :key="pageInstanceKey" />
-      </Transition>
-    </main>
-    <main
-      v-else
-      ref="scrollerRef"
-      class="vx-scroller"
-      @scroll.passive="onScroll"
-    >
-      <Transition :name="transitionName" :mode="transitionName ? 'out-in' : undefined">
-        <component
-          :is="activePageComponent"
+    <!-- 主内容滚动视图：每个页面独立滚动画布，切换时新旧页同时灵动滑页，保留各自滚动位置 -->
+    <div class="vx-stage">
+      <Transition :name="transitionName" @enter="onPaneEnter">
+        <main
+          v-if="usesOwnScroller"
           :key="pageInstanceKey"
-          :edge-fade="edgeFade"
-        />
+          class="vx-fullscreen-host vx-pane"
+        >
+          <component :is="activePageComponent" />
+        </main>
+        <main
+          v-else
+          :key="pageInstanceKey"
+          :ref="(el) => setActiveScroller(el, pageInstanceKey)"
+          class="vx-scroller vx-pane"
+          @scroll.passive="onScroll"
+        >
+          <component
+            :is="activePageComponent"
+            :edge-fade="edgeFade"
+          />
+        </main>
       </Transition>
-    </main>
+    </div>
 
     <!-- 全局搜索覆盖层（浮于当前页面之上，不卸载原页面，关闭后保留滚动与表单状态） -->
     <div v-if="isSearchOpen" class="vx-search-overlay">
@@ -341,7 +342,7 @@ watch(isAuthPage, (authNow) => {
   if (authNow) vxPlayer.pause()
 }, { immediate: true })
 
-// 壳层轻量转场方向（只用 transform/opacity，不触发 document.startViewTransition）
+// 壳层灵动滑页转场方向（只用 transform/opacity，不触发 document.startViewTransition，同步求值确保 Transition 首帧命中）
 const transitionName = ref('')
 let prevTab = activeTabIndex.value
 
@@ -364,7 +365,7 @@ watch([pageInstanceKey, activeTabIndex], ([nextKey, nextTab], [oldKey]) => {
     transitionName.value = 'vx-route-push'
   }
   prevTab = nextTab
-})
+}, { flush: 'sync' })
 
 // 同步 Toast 底部偏移（有底栏避让底栏，无底栏贴近底边；牌桌避让手牌）
 watch([showTabBar, isGameTable], ([dock, table]) => {
@@ -449,7 +450,22 @@ if (tabBarControl?.scrollTopSeq) {
   watch(tabBarControl.scrollTopSeq, () => scrollToTop())
 }
 
-function onScroll() {
+function setActiveScroller(el, key) {
+  if (el && key === pageInstanceKey.value) {
+    scrollerRef.value = el
+  } else if (!el && scrollerRef.value && !scrollerRef.value.isConnected) {
+    scrollerRef.value = null
+  }
+}
+
+function onPaneEnter(el) {
+  if (!el || !el.classList?.contains('vx-scroller')) return
+  const nextY = activeTabIndex.value >= 0 ? (tabOffsets[activeTabIndex.value] || 0) : 0
+  el.scrollTop = nextY
+}
+
+function onScroll(event) {
+  if (event?.currentTarget && scrollerRef.value && event.currentTarget !== scrollerRef.value) return
   if (scrollRaf) return
   scrollRaf = window.requestAnimationFrame(flushScroll)
 }
@@ -589,7 +605,10 @@ function scheduleTabPrefetch() {
     if (document.hidden) return
     const loaders = [loadForumPage, loadGamesPage, loadMePage]
     if (isLegacyAppRouteName('PortalChat')) {
-      loaders.push(() => import('@/screen/features/im/ChatWorkspace.vue'))
+      loaders.push(
+        () => import('@/screen/app/layouts/SiteLayout.vue'),
+        () => import('@/screen/features/im/ChatWorkspace.vue')
+      )
     } else {
       loaders.push(loadInboxPage)
     }

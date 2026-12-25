@@ -66,7 +66,9 @@
         </div>
 
         <div class="vx-method-row">
-          <span class="vx-m-ic" :class="{ 'is-on': methods.qqBound }"><VxIcon name="message-circle" :size="20" /></span>
+          <span class="vx-m-ic is-brand" :class="{ 'is-on': methods.qqBound }">
+            <img :src="qqLogo" width="22" height="22" alt="" class="vx-brand-logo" />
+          </span>
           <div class="vx-m-copy">
             <h3 class="vx-row-title vx-m-title">QQ 绑定</h3>
             <span class="vx-caption">{{ qqSummary }}</span>
@@ -83,7 +85,9 @@
         </div>
 
         <div class="vx-method-row">
-          <span class="vx-m-ic" :class="{ 'is-on': methods.googleBound }"><VxIcon name="messages-square" :size="20" /></span>
+          <span class="vx-m-ic is-brand" :class="{ 'is-on': methods.googleBound }">
+            <img :src="googleLogo" width="22" height="22" alt="" class="vx-brand-logo" />
+          </span>
           <div class="vx-m-copy">
             <h3 class="vx-row-title vx-m-title">Google 绑定</h3>
             <span class="vx-caption">{{ socialSummary('google', 'Google') }}</span>
@@ -274,6 +278,8 @@ import WelcomeGuideBubble from '@/screen/features/user-auth/WelcomeGuideBubble.v
 import { handleUnauthorized } from '@/screen/shared/api/request'
 import { inApp, supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
+import googleLogo from '@/assets/logo/google-connect.svg'
+import qqLogo from '@/assets/logo/qq-login-small.png'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
@@ -742,6 +748,23 @@ onBeforeUnmount(stopCodeTimer)
 .vx-m-ic.is-on {
   background: var(--own);
   color: var(--on);
+}
+
+.vx-m-ic.is-brand {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .08);
+}
+
+.vx-m-ic.is-brand.is-on {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--seed) 52%, transparent);
+}
+
+.vx-brand-logo {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .vx-m-copy {

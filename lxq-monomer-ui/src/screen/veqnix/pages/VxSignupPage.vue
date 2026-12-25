@@ -74,18 +74,23 @@
         {{ busy ? '正在发验证码…' : '下一步' }}
       </button>
 
-      <!-- 第三方快捷注册/登录 -->
+      <!-- 第三方快捷注册/登录（保留第三方官方专属 logo） -->
       <nav v-if="visibleProviders.length || oauthWaiting || socialNotice" class="vx-signup-social social-sign-in" aria-label="其他登录方式">
+        <p v-if="visibleProviders.length" class="vx-social-label" aria-hidden="true">其他登录方式</p>
         <div v-if="visibleProviders.length" class="vx-social-row">
           <button
             v-for="p in visibleProviders"
             :key="p.id"
             type="button"
-            class="vx-btn-soft lg vx-social-btn"
+            class="vx-social-btn vx-tap"
             :disabled="oauthWaiting"
             @click="loginWithProvider(p)"
           >
-            {{ p.demo ? `${p.name} 登录演示` : p.id === 'qq' ? 'QQ 网页登录' : `${p.name} 登录` }}
+            <span v-if="p.id === 'qq' || p.id === 'qqandroid' || p.id === 'google'" class="vx-brand-logo-wrap" :class="`is-${p.id === 'google' ? 'google' : 'qq'}`" aria-hidden="true">
+              <img v-if="p.id === 'qq' || p.id === 'qqandroid'" :src="qqLogo" width="18" height="18" alt="" class="vx-brand-logo" />
+              <img v-else-if="p.id === 'google'" :src="googleLogo" width="18" height="18" alt="" class="vx-brand-logo" />
+            </span>
+            <span>{{ p.demo ? `${p.name} 登录演示` : p.id === 'qq' ? 'QQ 网页登录' : `${p.name} 登录` }}</span>
           </button>
         </div>
         <div v-if="oauthWaiting" role="status" class="vx-oauth-wait">
@@ -219,6 +224,8 @@ import { checkRegisterAvailability, getSocialProviders, register, sendEmailCode 
 import { completeSocialLogin, useAppAuthorization } from '@/screen/features/user-auth/appAuth'
 import { supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
+import googleLogo from '@/assets/logo/google-connect.svg'
+import qqLogo from '@/assets/logo/qq-login-small.png'
 import { useBackLayer } from '../composables/useBackLayer'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -621,10 +628,28 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 
 .vx-signup-social {
-  margin-top: 16px;
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.vx-social-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vx-social-label::before,
+.vx-social-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 .vx-social-row {
@@ -635,6 +660,45 @@ onBeforeUnmount(() => clearInterval(timer))
 
 .vx-social-btn {
   flex: 1 1 130px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--vx-sh-card);
+}
+
+.vx-social-btn:disabled {
+  opacity: .55;
+}
+
+.vx-brand-logo-wrap {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.vx-brand-logo {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+:global(html[data-veqnix-mode="dark"]) .vx-brand-logo-wrap.is-qq {
+  background: rgba(255, 255, 255, .94);
+  padding: 2px;
 }
 
 .vx-oauth-wait {

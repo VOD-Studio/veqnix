@@ -114,10 +114,12 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   const qualityCap = ref(getQualityCap())
   const publicEnabled = ref(false)
   const publicConfigLoaded = ref(false)
+  const userActivated = ref(false)
 
   let subscribed = false
   let reqSeq = 0
   let lyricsTrackId = ''
+  let publicPlaylistIds = []
 
   function syncFromKite(state) {
     if (!state) return
@@ -126,6 +128,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     currentIndex.value = typeof state.index === 'number' ? state.index : -1
     currentTrack.value = state.current ? normalizeTrack(state.current) : null
     playing.value = Boolean(state.playing)
+    if (playing.value) userActivated.value = true
     loading.value = Boolean(state.loading)
     currentTime.value = Number(state.time || 0)
     const dur = Number(state.duration || 0) || (Number(state.current?.durationMs || 0) / 1000)
@@ -136,7 +139,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     if (state.error) {
       error.value = state.current?.playbackIssue?.message || state.error?.message || '这首歌暂时播不了'
     }
-    if (currentTrack.value?.id && currentTrack.value.id !== lyricsTrackId) {
+    if (currentTrack.value?.id && currentTrack.value.id !== lyricsTrackId && (playing.value || userActivated.value)) {
       fetchLyricsFor(currentTrack.value.id)
     }
     if (!currentTrack.value) {
@@ -157,18 +160,22 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     return p
   }
 
-  // 登录态变化时按身份重置队列与音源，退出登录/换号自动停止播放
+  // 登录态变化时按身份重置队列与音源，退出登录/换号自动停止播放，并重新预载站点歌单封面
   watch(() => auth.token, (next, prev) => {
     if (next === prev) return
     reqSeq++
     ensurePlayer()
     resetMusicSource()
+    userActivated.value = false
     likedSet.value = new Set()
     lyrics.value = []
     instrumental.value = false
     lyricsTrackId = ''
     error.value = ''
     syncFromKite(getLxqMusicPlayer().state)
+    if (publicEnabled.value && publicPlaylistIds.length) {
+      preloadFirstPlaylist()
+    }
   })
 
   const activeLyricIndex = computed(() => {
@@ -186,18 +193,36 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     return Boolean(id && likedSet.value.has(String(id)))
   })
 
+  /** 首次进站无曲目时静默预载第一张站点歌单（暂停态），让音乐悬浮头像直接展示真实歌曲封面 */
+  async function preloadFirstPlaylist() {
+    if (!publicEnabled.value || !publicPlaylistIds.length) return
+    const p = ensurePlayer()
+    if (p.state?.current || p.state?.queue?.length) return
+    const token = auth.token
+    try {
+      const playlist = await createLxqMusicSource().playlist(String(publicPlaylistIds[0]))
+      if (auth.token === token && !p.state?.current && playlist?.tracks?.length) {
+        p.setQueue(playlist.tracks, 0, { id: playlist.id, name: playlist.name }, false)
+      }
+    } catch { /* 预载失败时回退为默认唱片外观，不影响其他页面功能 */ }
+  }
+
   async function initPublicConfig() {
     if (publicConfigLoaded.value) return publicEnabled.value
     try {
       const cfg = await fetchMusicConfig()
       publicEnabled.value = Boolean(cfg?.enabled)
+      publicPlaylistIds = Array.isArray(cfg?.playlists) ? cfg.playlists.map(String).filter(Boolean) : []
       if (cfg?.quality) {
         setQualityCap(cfg.quality)
         qualityCap.value = getQualityCap()
         quality.value = effectiveQuality()
       }
       publicConfigLoaded.value = true
-      if (publicEnabled.value) ensurePlayer()
+      if (publicEnabled.value) {
+        ensurePlayer()
+        preloadFirstPlaylist()
+      }
     } catch {
       publicEnabled.value = false
     }
@@ -236,6 +261,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   async function playTrack(rawSong, list = null) {
     const song = normalizeTrack(rawSong)
     if (!song?.id) return
+    userActivated.value = true
     guardIdentity()
     const p = ensurePlayer()
     const seq = ++reqSeq
@@ -341,9 +367,13 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   function togglePlay() {
     const p = ensurePlayer()
     if (!currentTrack.value) return
+    userActivated.value = true
     if (p.state.playing) {
       p.pause()
       return
+    }
+    if (currentTrack.value.id && !lyrics.value.length && lyricsTrackId !== String(currentTrack.value.id)) {
+      fetchLyricsFor(currentTrack.value.id)
     }
     if (!p.state.current?.stream) {
       playTrack(currentTrack.value, queue.value)
@@ -420,8 +450,8 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   return {
     queue, currentIndex, currentTrack, playing, loading, currentTime, duration,
     repeatMode, lyrics, instrumental, activeLyricIndex, likedSet, isCurrentLiked,
-    error, volume, quality, qualityCap, publicEnabled,
-    ensurePlayer, initPublicConfig, loadLikes, playTrack, playPlaylist,
+    error, volume, quality, qualityCap, publicEnabled, userActivated,
+    ensurePlayer, initPublicConfig, loadLikes, fetchLyricsFor, playTrack, playPlaylist,
     togglePlay, seek, setVolume, setQuality, next, prev, cycleRepeat, toggleLike, pause
   }
 })

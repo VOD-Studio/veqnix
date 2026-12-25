@@ -419,7 +419,8 @@
           <!-- 音乐平台账号状态卡 -->
           <section v-if="auth.isLoggedIn && account" class="vx-music-sec">
             <button type="button" class="vx-card vx-acct-card vx-tap" @click="accountSheet = true">
-              <VxAvatar :src="account.avatarUrl" :name="account.nickname || '音乐'" :size="42" />
+              <VxAvatar v-if="account.bound && account.avatarUrl" :src="account.avatarUrl" :name="account.nickname || '音乐'" :size="42" />
+              <VxGlassIcon v-else name="music" :size="42" />
               <div class="vx-track-copy">
                 <strong class="vx-row-title">
                   {{ account.bound ? (account.nickname || `已绑定${account.providerName || '音乐账号'}`) : `绑定${account.providerName || '音乐平台'}账号` }}

@@ -149,7 +149,7 @@ async function enterVoiceMode(page) {
   await page.getByRole('button', { name: '按住 说话' }).waitFor()
 }
 
-test('手机端切到语音模式即预热麦克风，按住说话松手即发，麦克风保持待命', async (t) => {
+test('手机端切到语音模式即预热麦克风，按住说话松手进入试听，确认后才发送，麦克风保持待命', async (t) => {
   const { page, frames } = await openChat(t, { mobile: true })
   await page.getByRole('button', { name: '切换到语音' }).waitFor()
   assert.equal(await page.getByRole('button', { name: '切换到语音' }).count(), 1)
@@ -165,10 +165,30 @@ test('手机端切到语音模式即预热麦克风，按住说话松手即发�
   // 用的是预热的那一路：没有第二次申请，按下即开始计时。
   assert.equal((await page.locator('.chat-window__hold-card strong').textContent()).trim(), '0:00')
   assert.equal(await page.locator('.chat-window__hold-panel').getAttribute('class'), 'chat-window__hold-panel')
-  assert.equal(await page.getByRole('button', { name: '结束录音' }).count(), 0, '手机端按住说话没有试听和结束按钮')
+  assert.equal(await page.getByRole('button', { name: '结束录音' }).count(), 0, '按住期间不显示桌面端点按结束按钮')
   await delay(1000)
   await release()
   await page.locator('.chat-window__hold-panel').waitFor({ state: 'hidden' })
+
+  // 松手后先进入试听条，不能直接发送。
+  await page.locator('.chat-window__voice-preview').waitFor({ state: 'visible' })
+  await delay(300)
+  assert.equal(frames.filter((frame) => frame.msgType === 3).length, 0, '松手后应先试听，不应直接发送')
+
+  // 支持试听并暂停试听，以及取消丢弃录音。
+  const previewBtn = page.getByRole('button', { name: '试听录音' })
+  await previewBtn.click()
+  await page.locator('.chat-window__voice-play.is-playing').waitFor()
+  await page.getByRole('button', { name: '暂停试听' }).click()
+  await page.locator('.chat-window__voice-preview .chat-window__voice-cancel').click()
+  await page.locator('.chat-window__voice-preview').waitFor({ state: 'hidden' })
+  assert.equal(frames.filter((frame) => frame.msgType === 3).length, 0, '取消试听不应发送语音')
+
+  // 再录一段并点击发送。
+  const release2 = await hold(page, { holdMs: 1200 })
+  await release2()
+  await page.locator('.chat-window__voice-preview').waitFor({ state: 'visible' })
+  await page.locator('.chat-window__voice-preview .chat-window__voice-send').click()
 
   const deadline = Date.now() + 8000
   let sent
@@ -176,11 +196,11 @@ test('手机端切到语音模式即预热麦克风，按住说话松手即发�
     sent = frames.find((frame) => frame.msgType === 3)
     if (!sent) await delay(50)
   }
-  assert.ok(sent, '松手后应直接发出语音')
+  assert.ok(sent, '确认发送后应发出语音')
   const content = JSON.parse(sent.content)
   assert.equal(content.url, '/file/statics/voice/sent.webm')
   assert.ok(content.duration >= 1, `录音时长 ${content.duration}`)
-  assert.equal(await page.getByRole('button', { name: '试听录音' }).count(), 0)
+  assert.equal(await page.locator('.chat-window__voice-preview').count(), 0)
   // 发完之后麦克风仍留给下一次按住说话。
   assert.deepEqual(await liveTracks(page), ['live'])
 
@@ -195,9 +215,9 @@ test('上滑取消不发送；说话太短有提示；语音模式会被记住',
   await enterVoiceMode(page)
 
   const cancel = await hold(page, { move: -90, holdMs: 1300 })
-  assert.equal((await page.locator('.chat-window__hold-cancel').textContent()).trim(), '松开手指，取消发送')
-  assert.equal((await page.locator('.chat-window__hold-card strong').textContent()).trim(), '取消发送')
-  assert.equal((await page.locator(HELD).textContent()).trim(), '松开手指，取消发送')
+  assert.equal((await page.locator('.chat-window__hold-cancel').textContent()).trim(), '松开手指，取消录音')
+  assert.equal((await page.locator('.chat-window__hold-card strong').textContent()).trim(), '取消录音')
+  assert.equal((await page.locator(HELD).textContent()).trim(), '松开手指，取消录音')
   await cancel()
   await delay(600)
   assert.equal(frames.filter((frame) => frame.msgType === 3).length, 0, '上滑松手不应发送')

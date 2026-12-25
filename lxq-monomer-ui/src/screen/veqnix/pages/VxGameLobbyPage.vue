@@ -254,7 +254,7 @@
 
     <!-- 收到的对战邀请 -->
     <section v-if="invites.length" class="vx-rooms-sec">
-      <h2 class="vx-section-title">有人叫你打牌</h2>
+      <h2 class="vx-section-title">{{ inviteSectionTitle }}</h2>
       <div class="vx-room-list">
         <div v-for="inv in invites" :key="inv.id" class="vx-card vx-room-card">
           <VxAvatar :src="inv.inviterAvatar" :name="inv.inviterNickName || '好友'" :size="40" />
@@ -499,10 +499,24 @@ let removeFrameListener = () => {}
 
 function seatedOf(room) {
   if (Array.isArray(room?.seats)) return room.seats.filter((s) => s && (s.userId || s.nickName || s.bot)).length
+  if (selectedType.value === 'werewolf') return Number(room?.seatedCount || 0)
   return Number(room?.seatedCount || room?.playerCount || 1)
 }
 
+const inviteSectionTitle = computed(() => {
+  if (selectedType.value === 'gomoku') return '有人约你下棋'
+  if (selectedType.value === 'werewolf') return '有人叫你组局'
+  if (selectedType.value === 'nms') return '有人叫你开黑'
+  return '有人叫你打牌'
+})
+
 const mergedRooms = computed(() => {
+  const myUid = String(auth.userInfo?.userId || '')
+  const isMine = (r) => Boolean(
+    r.mySeat >= 0
+    || (myUid && r.ownerId != null && String(r.ownerId) === myUid)
+    || (myUid && Array.isArray(r.seats) && r.seats.some((s) => s && s.userId != null && String(s.userId) === myUid))
+  )
   const seen = new Set()
   const out = []
   for (const r of activeRooms.value) {
@@ -512,7 +526,7 @@ const mergedRooms = computed(() => {
   }
   for (const r of openRooms.value) {
     const id = String(r.roomId || r.id)
-    if (!seen.has(id)) out.push({ ...r, _mine: r.mySeat >= 0 })
+    if (!seen.has(id)) out.push({ ...r, _mine: isMine(r) })
   }
   return out.slice(0, 8)
 })
@@ -666,20 +680,32 @@ async function enterOrJoin(r) {
     if (joinFn) await joinFn(roomId)
     goRoom(t, roomId)
   } catch (err) {
+    if (/已在该房间|已在房间/.test(err?.message || '')) {
+      goRoom(t, roomId)
+      return
+    }
     feedback.error(err?.message || '加入失败')
   }
 }
 
 async function submitJoinByNo() {
   if (!roomNoInput.value || joiningNo.value) return
+  const code = roomNoInput.value
+  const existing = mergedRooms.value.find((r) => String(r.roomNo || r.roomId || r.id) === String(code) && r._mine)
+  if (existing) {
+    joinNoOpen.value = false
+    roomNoInput.value = ''
+    goRoom(selectedType.value, existing.roomId || existing.id)
+    return
+  }
   joiningNo.value = true
   try {
     const t = selectedType.value
     let res
-    if (t === 'mahjong') res = await joinMahjongByNo(roomNoInput.value)
-    else if (t === 'ddz') res = await joinDdzByNo(roomNoInput.value)
-    else if (t === 'werewolf') res = await joinWerewolfByNo(roomNoInput.value)
-    else if (t === 'nms') res = await joinNmsByNo(roomNoInput.value)
+    if (t === 'mahjong') res = await joinMahjongByNo(code)
+    else if (t === 'ddz') res = await joinDdzByNo(code)
+    else if (t === 'werewolf') res = await joinWerewolfByNo(code)
+    else if (t === 'nms') res = await joinNmsByNo(code)
     else {
       feedback.info('五子棋请从邀请或房间列表进入')
       return
@@ -689,6 +715,15 @@ async function submitJoinByNo() {
     roomNoInput.value = ''
     if (roomId) goRoom(t, roomId)
   } catch (err) {
+    if (/已在该房间|已在房间/.test(err?.message || '')) {
+      const matched = mergedRooms.value.find((r) => String(r.roomNo || r.roomId || r.id) === String(code))
+      if (matched) {
+        joinNoOpen.value = false
+        roomNoInput.value = ''
+        goRoom(selectedType.value, matched.roomId || matched.id)
+        return
+      }
+    }
     feedback.error(err?.message || '找不到这个房间号')
   } finally {
     joiningNo.value = false

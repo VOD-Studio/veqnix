@@ -3,8 +3,8 @@
     <a href="#portal-main" class="site-layout__skip" @click.prevent="skipToContent">跳到主要内容</a>
     <SiteHeader :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
     <main id="portal-main" ref="main" class="site-layout__main" tabindex="-1"
-          :data-app-tab-direction="route.meta.appTabDirection" :data-app-tab-fallback="route.meta.appTabFallback">
-      <router-view />
+          :data-app-tab-direction="activeRoute.meta.appTabDirection" :data-app-tab-fallback="activeRoute.meta.appTabFallback">
+      <router-view :route="activeRoute" />
     </main>
     <SiteFooter v-if="!hideFooter" />
     <SiteMusicPlayer v-if="!appManaged && (musicConfig || sharedPlaybackRequested)" :config="musicConfig"
@@ -28,6 +28,7 @@ import { useImStore } from '@/screen/app/store/im'
 import { mobileNotifications as alerts, useMobileNotifications } from '@/screen/features/im/mobileNotifications'
 import NotificationConflict from '@/screen/features/im/NotificationConflict.vue'
 import { useRoute } from 'vue-router'
+import { useLegacyLayout } from '@/screen/veqnix/legacyRoutes'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { fetchMusicConfig } from '@/screen/entities/music/api'
@@ -45,6 +46,14 @@ const SiteMusicPlayer = defineAsyncComponent(() => import('@/screen/features/mus
 const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
 
 const route = useRoute()
+// 托管模式下跨壳层滑出期间冻结旧布局内的路由对象，避免离开时 <router-view> 误加载新壳层对应的旧页面分包或提前卸载聊天出口
+const frozenLegacyRoute = shallowRef({ ...route })
+watch(() => route.fullPath, () => {
+  if (!props.appManaged || useLegacyLayout(route)) {
+    frozenLegacyRoute.value = { ...route }
+  }
+}, { flush: 'sync' })
+const activeRoute = computed(() => (props.appManaged ? frozenLegacyRoute.value : route))
 const auth = useAuthStore()
 const im = useImStore()
 if (!props.appManaged) useMobileNotifications(auth, im)
@@ -63,7 +72,8 @@ watch(() => profile.visible, (visible) => {
 })
 // 只切换游戏区域的色域，保留用户的门户主题和明暗偏好。
 const appPhone = useMediaQuery('(max-width: 767px)')
-watch([() => route.path, appPhone], ([path, phone]) => {
+watch([() => activeRoute.value.path, appPhone], ([path, phone]) => {
+  if (props.appManaged && !useLegacyLayout(route)) return
   const [, domain, game] = path.split('/')
   const root = document.documentElement
   if (domain === 'game' && (game || !inApp || !phone)) root.dataset.gameShell = game || 'hub'
@@ -84,19 +94,19 @@ if (!props.appManaged) {
 
 const authPage = computed(() => [
   'UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'
-].includes(route.name))
+].includes(activeRoute.value.name))
 const workspacePage = computed(() => [
   'PortalChat', 'AiAssistant', 'PortalGameRoom', 'PortalDdzRoom', 'PortalNmsRoom', 'PortalMahjongRoom', 'PortalWerewolfRoom'
-].includes(route.name))
-const ownBar = computed(() => ['PortalChat', 'AiAssistant', 'PortalForumDetail'].includes(route.name) ||
-  (inApp && (['PortalUserMoments', 'JobDetail'].includes(route.name) || /^Portal.*Hall$/.test(route.name))))
+].includes(activeRoute.value.name))
+const ownBar = computed(() => ['PortalChat', 'AiAssistant', 'PortalForumDetail'].includes(activeRoute.value.name) ||
+  (inApp && (['PortalUserMoments', 'JobDetail'].includes(activeRoute.value.name) || /^Portal.*Hall$/.test(String(activeRoute.value.name || '')))))
 const hideFooter = computed(() => inApp || authPage.value || workspacePage.value)
 
-const primaryPage = computed(() => phoneTabs.some(tab => tab.path === route.path) &&
-  !(route.name === 'UserCenter' && route.query.tab))
+const primaryPage = computed(() => phoneTabs.some(tab => tab.path === activeRoute.value.path) &&
+  !(activeRoute.value.name === 'UserCenter' && activeRoute.value.query.tab))
 const showDock = computed(() => (!inApp || primaryPage.value) && !authPage.value && !keyboard.value && !playerExpanded.value &&
-  (!workspacePage.value || (route.name === 'PortalChat' && !im.currentConversation &&
-    !route.query.conversationId && !route.query.groupId && !route.query.userId)))
+  (!workspacePage.value || (activeRoute.value.name === 'PortalChat' && !im.currentConversation &&
+    !activeRoute.value.query.conversationId && !activeRoute.value.query.groupId && !activeRoute.value.query.userId)))
 
 function skipToContent() {
   main.value?.focus({ preventScroll: true })

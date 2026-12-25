@@ -76,47 +76,55 @@
     </div>
   </Transition>
 
-  <!-- 收起态侧边悬浮液态玻璃小唱片（支持上下拖动调整位置，轻点恢复，暂停时右滑隐藏） -->
+  <!-- 收起态圆形专辑头像悬浮球（支持全屏自由拖动，外圈展示播放进度弧，轻点展开播放条） -->
   <Transition name="vx-mini-orb-tr">
     <div
       v-if="visible && effectiveMode === 'orb'"
       class="vx-mini-orb-wrap site-music-dock is-orb"
-      :class="{ 'is-dragging': orbDrag.active }"
+      :class="{ 'is-dragging': orbDrag.active, 'is-playing': player.playing }"
       :style="orbWrapStyle"
       @pointerdown="onOrbPointerDown"
-      @pointermove="onOrbPointerMove"
-      @pointerup="onOrbPointerEnd"
-      @pointercancel="onOrbPointerEnd"
     >
-      <VxGlass
-        tag="button"
+      <button
         type="button"
-        kind="thick"
-        :radius="23"
         class="vx-mini-orb vx-tap"
+        :class="{ 'is-playing': player.playing }"
         :aria-label="player.currentTrack ? `${player.currentTrack.title}，展开音乐播放器` : '打开云音乐'"
         @click="onOrbClick"
       >
-        <span class="vx-orb-inner" :class="{ 'is-playing': player.playing }">
+        <svg class="vx-orb-ring" viewBox="0 0 54 54" aria-hidden="true">
+          <circle class="vx-orb-ring-bg" cx="27" cy="27" r="24.5" />
+          <circle
+            v-if="ringVisible"
+            class="vx-orb-ring-arc"
+            cx="27"
+            cy="27"
+            r="24.5"
+            :stroke-dasharray="RING_CIRC"
+            :stroke-dashoffset="ringDashOffset"
+          />
+        </svg>
+        <span class="vx-orb-disc" :class="{ 'is-playing': player.playing }">
           <img
             v-if="player.currentTrack?.cover"
             :src="imageVariant(player.currentTrack.cover, 's')"
             alt=""
             class="vx-orb-cov"
+            draggable="false"
             referrerpolicy="no-referrer"
           />
-          <VxIcon v-else name="music" :size="18" />
-          <span v-if="player.playing" class="vx-orb-bars" aria-hidden="true">
-            <i></i><i></i><i></i>
+          <span v-else class="vx-orb-vinyl" aria-hidden="true">
+            <span class="vx-orb-vinyl-groove"></span>
+            <span class="vx-orb-vinyl-core"></span>
           </span>
         </span>
-      </VxGlass>
+      </button>
     </div>
   </Transition>
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
 import { useVeqnixPlayerStore } from '../store/veqnixPlayer'
@@ -125,6 +133,10 @@ import VxGlassIcon from './VxGlassIcon.vue'
 import VxIcon from './VxIcon.vue'
 
 const STORAGE_KEY = 'veqnix-mini-player:v1'
+const ORB_SIZE = 52
+const ORB_EDGE = 8
+const RING_RADIUS = 24.5
+const RING_CIRC = 2 * Math.PI * RING_RADIUS
 
 const props = defineProps({
   suppressed: { type: Boolean, default: false },
@@ -139,40 +151,57 @@ function readSaved() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
     if (raw && typeof raw === 'object') {
+      const pos = raw.orbPos && typeof raw.orbPos.x === 'number' && typeof raw.orbPos.y === 'number'
+        && Number.isFinite(raw.orbPos.x) && Number.isFinite(raw.orbPos.y)
+        ? { x: raw.orbPos.x, y: raw.orbPos.y }
+        : null
       return {
         pref: raw.pref === 'orb' ? 'orb' : 'bar',
-        orbY: typeof raw.orbY === 'number' && Number.isFinite(raw.orbY) ? raw.orbY : null
+        orbPos: pos
       }
     }
   } catch { /* ignore */ }
-  return { pref: 'bar', orbY: null }
+  return { pref: 'bar', orbPos: null }
 }
 
 const saved = readSaved()
 // 'bar' | 'orb' | 'hidden'
 const displayMode = ref(saved.pref)
 const preferredMode = ref(saved.pref)
-const orbTop = ref(saved.orbY)
+const orbPos = ref(saved.orbPos)
+const orbExpanded = ref(false)
 
 function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       pref: preferredMode.value,
-      orbY: orbTop.value
+      orbPos: orbPos.value
     }))
   } catch { /* ignore */ }
 }
 
-// 存在当前曲目或站内启用公共歌单时可挂起；无曲目时自动收为右侧小唱片不挡底部操作
+// 存在当前曲目或站内启用公共歌单时可挂起；首次静默预载未主动播放时以圆形头像悬浮球呈现，避免一进页就遮挡底部内容
 const visible = computed(() => !props.suppressed && Boolean(player.currentTrack || player.publicEnabled) && displayMode.value !== 'hidden')
-const effectiveMode = computed(() => (player.currentTrack ? displayMode.value : 'orb'))
+const effectiveMode = computed(() => {
+  if (!player.currentTrack) return 'orb'
+  if (!player.userActivated && !orbExpanded.value) return 'orb'
+  return displayMode.value
+})
 
 const progressPct = computed(() => {
   if (!player.duration || player.duration <= 0) return 0
   return Math.max(0, Math.min(100, (player.currentTime / player.duration) * 100))
 })
 
-// 当用户重新播放新歌或恢复播放时，若先前处于完全隐藏态，则平滑唤回（尊重用户偏好的条状/侧边态）
+const ringVisible = computed(() => progressPct.value > 0 || player.playing)
+const ringDashOffset = computed(() => {
+  const ratio = progressPct.value > 0
+    ? Math.max(0.04, progressPct.value / 100)
+    : (player.playing ? 0.06 : 0)
+  return RING_CIRC * (1 - ratio)
+})
+
+// 当用户重新播放新歌或恢复播放时，若先前处于完全隐藏态，则平滑唤回（尊重用户偏好的条状/悬浮头像态）
 watch(() => [player.currentTrack?.id, player.playing], ([id, playing], [prevId, prevPlaying] = []) => {
   if (!id) {
     return
@@ -189,6 +218,7 @@ function collapseToOrb() {
 }
 
 function expandToBar() {
+  orbExpanded.value = true
   displayMode.value = 'bar'
   preferredMode.value = 'bar'
   persist()
@@ -284,82 +314,105 @@ function onBarClick() {
   openTarget()
 }
 
-// ---- 侧边小圆钮拖动（沿右侧上下拖动避免挡住按钮；暂停态右滑彻底隐藏） ----
+// ---- 圆形专辑头像悬浮球全屏自由拖动（支持任意 X / Y 位置并记忆，挂 window 监听防止快速滑动脱手） ----
 const orbDrag = reactive({
   active: false,
   pointerId: null,
   startX: 0,
   startY: 0,
-  originTop: 0,
-  dx: 0,
+  originX: 0,
+  originY: 0,
   moved: false
 })
+let orbDragEl = null
 
-function clampOrbTop(y) {
+function unbindOrbWindowListeners() {
+  window.removeEventListener('pointermove', onOrbPointerMove)
+  window.removeEventListener('pointerup', onOrbPointerEnd)
+  window.removeEventListener('pointercancel', onOrbPointerEnd)
+}
+
+function getSafeInsets() {
+  if (typeof window === 'undefined' || typeof getComputedStyle === 'undefined') {
+    return { top: 0, bottom: 0 }
+  }
+  const root = getComputedStyle(document.documentElement)
+  const top = parseFloat(root.getPropertyValue('--vx-safe-top')) || 0
+  const bottom = parseFloat(root.getPropertyValue('--vx-safe-bottom')) || 0
+  return { top, bottom }
+}
+
+function clampOrbPos(x, y) {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390
   const vh = typeof window !== 'undefined' ? window.innerHeight : 844
-  const minY = 96
-  const maxY = Math.max(minY + 40, vh - (props.aboveTabBar ? 156 : 88))
-  return Math.round(Math.max(minY, Math.min(maxY, y)))
+  const safe = getSafeInsets()
+  const minX = ORB_EDGE
+  const maxX = Math.max(minX, vw - ORB_SIZE - ORB_EDGE)
+  const minY = Math.max(12, Math.round(safe.top) + 8)
+  const maxY = Math.max(minY, vh - ORB_SIZE - Math.round(safe.bottom) - 12)
+  return {
+    x: Math.round(Math.max(minX, Math.min(maxX, x))),
+    y: Math.round(Math.max(minY, Math.min(maxY, y)))
+  }
 }
 
 const orbWrapStyle = computed(() => {
-  const style = {}
-  if (orbTop.value != null) {
-    style.top = `${clampOrbTop(orbTop.value)}px`
-    style.bottom = 'auto'
+  if (!orbPos.value) return undefined
+  const pos = clampOrbPos(orbPos.value.x, orbPos.value.y)
+  return {
+    left: `${pos.x}px`,
+    top: `${pos.y}px`,
+    right: 'auto',
+    bottom: 'auto',
+    transition: orbDrag.active ? 'none' : undefined
   }
-  if (orbDrag.active && orbDrag.dx > 0) {
-    style.transform = `translate3d(${Math.min(48, orbDrag.dx)}px, 0, 0)`
-    style.transition = 'none'
-  }
-  return style
 })
 
 function onOrbPointerDown(e) {
-  if (e.button !== 0 && e.pointerType === 'mouse') return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
   const rect = e.currentTarget.getBoundingClientRect()
+  orbDragEl = e.currentTarget
   orbDrag.pointerId = e.pointerId
   orbDrag.startX = e.clientX
   orbDrag.startY = e.clientY
-  orbDrag.originTop = rect.top
-  orbDrag.dx = 0
+  orbDrag.originX = rect.left
+  orbDrag.originY = rect.top
   orbDrag.active = false
   orbDrag.moved = false
+  unbindOrbWindowListeners()
+  window.addEventListener('pointermove', onOrbPointerMove, { passive: false })
+  window.addEventListener('pointerup', onOrbPointerEnd)
+  window.addEventListener('pointercancel', onOrbPointerEnd)
 }
 
 function onOrbPointerMove(e) {
   if (orbDrag.pointerId !== e.pointerId) return
   const dx = e.clientX - orbDrag.startX
   const dy = e.clientY - orbDrag.startY
-  if (!orbDrag.active && Math.hypot(dx, dy) > 8) {
+  if (!orbDrag.active && Math.hypot(dx, dy) > 6) {
     orbDrag.active = true
     orbDrag.moved = true
-    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+    try { orbDragEl?.setPointerCapture(e.pointerId) } catch { /* ignore */ }
   }
   if (orbDrag.active) {
-    if (Math.abs(dy) >= Math.abs(dx) * 0.7) {
-      orbTop.value = clampOrbTop(orbDrag.originTop + dy)
-      orbDrag.dx = 0
-    } else if (dx > 0) {
-      orbDrag.dx = dx
-    }
+    e.preventDefault()
+    orbPos.value = clampOrbPos(orbDrag.originX + dx, orbDrag.originY + dy)
   }
 }
 
 function onOrbPointerEnd(e) {
   if (orbDrag.pointerId !== e.pointerId) return
   const wasActive = orbDrag.active
-  const dx = orbDrag.dx
+  const pid = orbDrag.pointerId
+  const el = orbDragEl
   orbDrag.pointerId = null
   orbDrag.active = false
-  orbDrag.dx = 0
+  orbDragEl = null
+  unbindOrbWindowListeners()
+  try { el?.releasePointerCapture(pid) } catch { /* ignore */ }
   if (wasActive) {
-    if (dx > 34 && !player.playing) {
-      hideCompletely()
-    } else {
-      persist()
-    }
-    window.setTimeout(() => { orbDrag.moved = false }, 80)
+    persist()
+    window.setTimeout(() => { orbDrag.moved = false }, 120)
   }
 }
 
@@ -371,6 +424,20 @@ function onOrbClick() {
   }
   expandToBar()
 }
+
+function onWindowResize() {
+  if (!orbPos.value) return
+  orbPos.value = clampOrbPos(orbPos.value.x, orbPos.value.y)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', onWindowResize, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  unbindOrbWindowListeners()
+  window.removeEventListener('resize', onWindowResize)
+})
 </script>
 
 <style scoped>
@@ -534,32 +601,93 @@ function onOrbClick() {
   transition: width .25s linear;
 }
 
-/* 侧边收起态小唱片 */
+/* 圆形专辑头像悬浮球（全屏可拖动 + 外圈播放进度弧） */
 .vx-mini-orb-wrap {
   position: fixed;
   right: 12px;
   bottom: calc(106px + var(--vx-safe-bottom, env(safe-area-inset-bottom, 0px)));
   z-index: 38;
+  width: 52px;
+  height: 52px;
   touch-action: none;
-  transition: transform .28s var(--vx-ease-morph, cubic-bezier(.3, 1.25, .4, 1)), opacity .2s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform .24s var(--vx-ease-morph, cubic-bezier(.3, 1.25, .4, 1)), opacity .2s ease;
+}
+
+.vx-mini-orb-wrap.is-dragging {
+  z-index: 46;
 }
 
 .vx-mini-orb {
-  width: 46px;
-  height: 46px;
-  color: var(--on);
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card, #ffffff);
+  box-shadow:
+    0 10px 26px rgba(var(--sh, 54, 57, 62), .24),
+    0 2px 8px rgba(var(--sh, 54, 57, 62), .12),
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: transform .22s var(--vx-ease-morph, cubic-bezier(.3, 1.25, .4, 1)), box-shadow .22s ease;
 }
 
-.vx-orb-inner {
+.vx-mini-orb-wrap.is-dragging .vx-mini-orb {
+  transform: scale(1.08);
+  box-shadow:
+    0 16px 34px rgba(var(--sh, 54, 57, 62), .34),
+    0 4px 12px rgba(var(--sh, 54, 57, 62), .18),
+    inset 0 0 0 1px color-mix(in srgb, var(--solid) 32%, transparent);
+}
+
+.vx-mini-orb.is-playing {
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--solid) 34%, rgba(var(--sh, 54, 57, 62), .22)),
+    0 2px 8px rgba(var(--sh, 54, 57, 62), .14);
+}
+
+.vx-orb-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.vx-orb-ring-bg {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 10%, transparent);
+  stroke-width: 2.5;
+}
+
+.vx-orb-ring-arc {
+  fill: none;
+  stroke: var(--solid);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset .28s linear;
+}
+
+.vx-orb-disc {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--own);
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--seed) 26%, #2a2438), #14121b 74%);
+  animation: vx-disc-spin 16s linear infinite;
+  animation-play-state: paused;
+}
+
+.vx-orb-disc.is-playing {
+  animation-play-state: running;
 }
 
 .vx-orb-cov {
@@ -567,43 +695,41 @@ function onOrbClick() {
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
-.vx-orb-inner.is-playing .vx-orb-cov {
-  filter: brightness(.78);
-}
-
-.vx-orb-bars {
-  position: absolute;
-  inset: 0;
+.vx-orb-vinyl {
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2.5px;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, .24) 0%, transparent 40%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .07) 0 1.5px, transparent 1.5px 4px),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--seed) 32%, #241f31), #121018 76%);
 }
 
-.vx-orb-bars i {
-  width: 2.5px;
-  height: 11px;
-  border-radius: 2px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
-  animation: vx-eq .9s ease-in-out infinite alternate;
+.vx-orb-vinyl-groove {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .14);
 }
 
-.vx-orb-bars i:nth-child(2) {
-  height: 15px;
-  animation-delay: -.35s;
+.vx-orb-vinyl-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--a1, #9b87f5), var(--solid, #6d5ce7));
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .86), 0 1px 4px rgba(0, 0, 0, .35);
 }
 
-.vx-orb-bars i:nth-child(3) {
-  height: 8px;
-  animation-delay: -.65s;
-}
-
-@keyframes vx-eq {
-  from { transform: scaleY(.38); }
-  to { transform: scaleY(1); }
+@keyframes vx-disc-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* 显隐动效 */
@@ -624,17 +750,18 @@ function onOrbClick() {
 .vx-mini-orb-tr-enter-from,
 .vx-mini-orb-tr-leave-to {
   opacity: 0;
-  transform: translate3d(20px, 0, 0) scale(.75);
+  transform: scale(.72);
 }
 
-:global(html:is([data-ambient-paused], [data-ambient-inactive])) .vx-orb-bars i {
-  animation: none;
+:global(html:is([data-ambient-paused], [data-ambient-inactive])) .vx-orb-disc {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vx-orb-bars i { animation: none; }
+  .vx-orb-disc { animation: none !important; }
   .vx-mini-dock,
   .vx-mini-orb-wrap,
+  .vx-mini-orb,
   .vx-mini-bar-tr-enter-active,
   .vx-mini-bar-tr-leave-active,
   .vx-mini-orb-tr-enter-active,

@@ -47,7 +47,7 @@ button.qq-invite {
   cursor: pointer;
   border-radius: 12px;
 }
-html:is([data-resolved-appearance='dark'], [data-portal-theme='tech'], .dark:not([data-resolved-appearance])) .qq-invite {
+html:is([data-resolved-appearance='dark'], [data-portal-theme='tech'], [data-veqnix-mode='dark'], .dark:not([data-resolved-appearance])) .qq-invite {
   --qq-ink: #8cdaff;
   --qq-icon: #52c4ff;
   --qq-wash: #119fef24;

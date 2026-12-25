@@ -2,8 +2,12 @@
   <!-- 流动晕染背景：五款游戏牌桌关闭，新旧布局共享同一张底图避免切换闪烁 -->
   <VxWashBg :disabled="isGameTable" />
 
-  <LegacySiteLayout v-if="isLegacy" :app-managed="true" />
-  <VeqnixAppShell v-else :app-managed="true" />
+  <div class="vx-shell-stage">
+    <Transition :name="shellTransitionName">
+      <LegacySiteLayout v-if="isLegacy" key="legacy" :app-managed="true" class="vx-shell-pane vx-legacy-host" />
+      <VeqnixAppShell v-else key="veqnix" :app-managed="true" class="vx-shell-pane" />
+    </Transition>
+  </div>
 
   <!-- 跨页悬浮迷你播放条：在论坛/消息等标签页切换时保持常驻不中断，支持收起与隐藏 -->
   <VxMiniPlayer
@@ -115,6 +119,30 @@ const suppressMiniPlayer = computed(() => (
   || keyboard.value
   || isSearchOpen.value
 ))
+
+// 跨新旧壳层（如 此刻/论坛 <-> 消息）同步按页签方向滑动，与 VeqnixAppShell 内部转场无缝衔接
+const shellTransitionName = ref('')
+let prevShellTab = activeTabIndex.value
+
+watch([isLegacy, activeTabIndex], ([nextLegacy, nextTab], [oldLegacy]) => {
+  if (nextLegacy === oldLegacy) {
+    prevShellTab = nextTab
+    return
+  }
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (reduced) {
+    shellTransitionName.value = ''
+  } else if (prevShellTab >= 0 && nextTab >= 0 && prevShellTab !== nextTab) {
+    shellTransitionName.value = nextTab > prevShellTab ? 'vx-route-forward' : 'vx-route-back'
+  } else if (prevShellTab >= 0 && nextTab < 0) {
+    shellTransitionName.value = 'vx-route-push'
+  } else if (prevShellTab < 0 && nextTab >= 0) {
+    shellTransitionName.value = 'vx-route-pop'
+  } else {
+    shellTransitionName.value = 'vx-route-push'
+  }
+  prevShellTab = nextTab
+}, { flush: 'sync' })
 
 // 进入登录/注册/找回页时强制暂停音乐播放
 watch(isAuthPage, (authNow) => {
