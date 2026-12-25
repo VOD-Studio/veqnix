@@ -81,6 +81,15 @@ export function usePortalViewport() {
     if (back && phone.value) {
       event.preventDefault()
       back.click()
+      return
+    }
+    if (inApp) {
+      const activeGame = document.querySelector('.site-layout .match-stage.is-running, .site-layout .match-stage.is-playing, .site-layout .nms-room .nms-room__plays')
+      if (activeGame) {
+        event.preventDefault()
+        const game = activeGame.closest('[data-game]')?.dataset?.game || ''
+        window.dispatchEvent(new CustomEvent('veqnix:game-back-confirm', { detail: { game } }))
+      }
     }
   })
   return { keyboard }

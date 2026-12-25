@@ -591,3 +591,201 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
 
   assert.deepEqual(errors, [])
 })
+
+test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌/战绩回挂旧实现', { timeout: 90000 }, async (t) => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+    userAgent: 'Android YunmenhuApp/1.5.0'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+
+  // 模拟五子棋活跃房延迟返回，测试快速从五子棋切麻将时不会串台
+  let releaseSlowGomoku
+  const slowGomoku = new Promise((resolve) => { releaseSlowGomoku = resolve })
+  await context.route('**/screen-api/api/game/rooms/active**', async (route) => {
+    await slowGomoku
+    return route.fulfill({ json: { code: 200, data: [{ roomId: 777, roomNo: 'GO-777' }] } })
+  })
+  await context.route('**/screen-api/api/game/mahjong/rooms/open**', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: [{
+        roomId: 801,
+        roomNo: 'MJ-801',
+        seats: [
+          { seatNo: 0, userId: 101, nickName: '阿哲', owner: true },
+          { seatNo: 1, userId: 102, nickName: '小满' },
+          { seatNo: 2, userId: 103, nickName: '林雾' }
+        ]
+      }]
+    }
+  }))
+  let nmsActionPayload = null
+  let resolveNmsAction
+  const nmsActionReady = new Promise((resolve) => { resolveNmsAction = resolve })
+  await context.routeWebSocket('**/ws/game**', (ws) => {
+    ws.onMessage((raw) => {
+      try {
+        const msg = JSON.parse(String(raw))
+        if (msg?.type === 'nms_action') {
+          nmsActionPayload = msg.data || msg
+          resolveNmsAction?.(nmsActionPayload)
+        }
+      } catch { /* ignore */ }
+    })
+  })
+  await context.route('**/screen-api/api/game/rooms/41', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        roomId: 41, roomNo: 'GO41', status: 'PLAYING', blackPlayerId: 501, whitePlayerId: 502, myColor: 1, currentTurn: 1, moveCount: 0,
+        board: Array.from({ length: 15 }, () => Array(15).fill(0))
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/game/mahjong/rooms/42', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        roomId: 42, roomNo: 'MJ42', status: 'PLAYING', phase: 'PLAY', mySeat: 0, myTurn: true, poolSize: 112, rule: { includeHonors: false },
+        seats: [0, 1, 2, 3].map((i) => ({ seatNo: i, userId: 501 + i, nickName: `雀友${i}`, discards: [], melds: [], handCount: 13 })),
+        myHand: ['1m', '2m', '3m', 'zhong']
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/game/werewolf/rooms/43', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        roomId: 43, roomNo: 'WF43', status: 'PLAYING', phase: 'NIGHT_WOLF', phaseName: '狼人行动', day: 1, aliveCount: 6, mySeat: 0, myRole: 'VILLAGER',
+        rule: { playerCount: 6 },
+        seats: [0, 1, 2, 3, 4, 5].map((i) => ({ seatNo: i, userId: 501 + i, nickName: `玩家${i}`, alive: true }))
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/game/ddz/rooms/44', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        roomId: 44, roomNo: 'DDZ44', status: 'PLAYING', mySeat: 0, currentTurn: 0, playerMode: 3, landlordSeat: 0,
+        seats: [{ seatNo: 0, userId: 501, nickName: '我', cardCount: 4 }, { seatNo: 1, userId: 502, nickName: '甲', cardCount: 5 }, { seatNo: 2, userId: 503, nickName: '乙', cardCount: 5 }],
+        myHand: [0, 1, 2, 3] // 0=♦3(红), 1=♣3(黑), 2=♥3(红), 3=♠3(黑)
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/game/nms/rooms/45', (route) => route.fulfill({
+    json: {
+      code: 200,
+      data: {
+        roomId: 45, roomNo: 'NMS45', status: 'PLAYING', playerMode: 4, round: 1, phase: 'PLAY', mySeat: 0, myTurn: true,
+        myRole: 'EMPLOYEE', myHp: 3, myMoney: 2000,
+        seats: [0, 1, 2, 3].map((i) => ({ seatNo: i, userId: 501 + i, nickName: `同事${i}`, alive: true, hp: 3, maxHp: 3, handCount: 4 })),
+        myHand: [{ uid: 'c-101', code: 'MO_YU', name: '摸鱼', category: 'BASIC', suit: 'HEARTS', rank: 'A' }],
+        prompt: { kind: 'PLAY', seatNo: 0, playableCardUids: ['c-101'], targetsByCard: { 'c-101': [] } }
+      }
+    }
+  }))
+  await context.route('**/screen-api/api/game/nms/rooms/45/action', async (route) => {
+    nmsActionPayload = route.request().postDataJSON()
+    resolveNmsAction?.(nmsActionPayload)
+    return route.fulfill({
+      json: {
+        code: 200,
+        data: {
+          roomId: 45, roomNo: 'NMS45', status: 'PLAYING', playerMode: 4, round: 1, phase: 'PLAY', mySeat: 0, myTurn: true,
+          myRole: 'EMPLOYEE', myHp: 3, myMoney: 2000,
+          seats: [0, 1, 2, 3].map((i) => ({ seatNo: i, userId: 501 + i, nickName: `同事${i}`, alive: true, hp: 3, maxHp: 3, handCount: 3 })),
+          myHand: [], prompt: { kind: 'PLAY', seatNo: 0, playableCardUids: [], targetsByCard: {} }
+        }
+      }
+    })
+  })
+
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  // 1. 游戏中心：等人的房间按 seats 显示真实人数与房主名；战绩入口随所选榜单游戏走
+  await page.goto(run.baseUrl + '/game', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-games-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-open-room').first().waitFor({ timeout: 10000 })
+  const openRoomText = await page.locator('.vx-open-room').first().innerText()
+  assert.ok(openRoomText.includes('3/4 人'), `应根据 seats 计算真实人数, got: ${openRoomText}`)
+  assert.ok(openRoomText.includes('阿哲'), `应显示真实房主昵称而非朋友, got: ${openRoomText}`)
+
+  await page.locator('.vx-lb-chips button', { hasText: '斗地主' }).click()
+  await page.locator('.vx-history-link').click()
+  await page.waitForURL(/\/game\/ddz\/history/)
+  await page.locator('.site-layout .game-archive').waitFor({ timeout: 15000 })
+
+  // 2. 大厅：快速从五子棋切到麻将，URL 同步且慢返回的五子棋房间不会串入麻将列表
+  await page.goto(run.baseUrl + '/game/gomoku', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-lobby-page').waitFor({ timeout: 15000 })
+  await page.locator('.vx-game-switcher button[aria-label="红中麻将"]').click()
+  await page.waitForURL(/\/game\/mahjong/)
+  releaseSlowGomoku()
+  await page.locator('.vx-room-card', { hasText: 'MJ-801' }).waitFor({ timeout: 10000 })
+  assert.equal(await page.locator('.vx-room-card', { hasText: 'GO-777' }).count(), 0, '旧游戏的慢请求不应污染新游戏的房间列表')
+
+  // 3. 切到牛马杀：确认 5 人与 7 人模式可选
+  await page.locator('.vx-game-switcher button[aria-label="牛马杀"]').click()
+  await page.waitForURL(/\/game\/nms/)
+  assert.equal(await page.locator('.vx-seg-pill', { hasText: '5 人' }).count(), 1)
+  assert.equal(await page.locator('.vx-seg-pill', { hasText: '7 人' }).count(), 1)
+
+  // 4. 斗地主牌桌在 App 内走旧实现，牌面花色红黑与 DdzCards 一致，对局中按返回键先出确认
+  await page.goto(run.baseUrl + '/game/ddz/room/44', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-layout .ddz-cards--hand .ddz-cards__card').first().waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell), 'ddz')
+  const cardColors = await page.locator('.site-layout .ddz-cards--hand .ddz-cards__card').evaluateAll((els) =>
+    els.map((el) => ({ suit: el.querySelector('.ddz-cards__suit')?.textContent?.trim(), red: el.classList.contains('is-red') }))
+  )
+  assert.deepEqual(cardColors, [
+    { suit: '♦', red: true },
+    { suit: '♣', red: false },
+    { suit: '♥', red: true },
+    { suit: '♠', red: false }
+  ])
+  // 对局中触发安卓返回键：应拦截并弹出离桌确认框，不直接离开房间
+  const backPrevented = await page.evaluate(() => !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  assert.equal(backPrevented, true, '对局中按系统返回键应拦截并弹出离桌确认')
+  await page.locator('dialog[open]', { hasText: '离开当前牌桌' }).waitFor({ timeout: 5000 })
+  await page.locator('dialog[open] button', { hasText: '取消' }).click()
+  assert.match(page.url(), /\/game\/ddz\/room\/44/)
+
+  // 5. 牛马杀出牌走 play_card 且 cardUids 为数组
+  await page.goto(run.baseUrl + '/game/nms/room/45', { waitUntil: 'domcontentloaded' })
+  await page.locator('.site-layout .nms-room__hand').waitFor({ timeout: 15000 })
+  await page.locator('.site-layout .nms-room__hand button').first().click()
+  await page.locator('.site-layout .nms-room__acts .is-play').click()
+  await Promise.race([nmsActionReady, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout waiting nms_action')), 5000))])
+  assert.equal(nmsActionPayload?.action, 'play_card')
+  assert.ok(Array.isArray(nmsActionPayload?.cardUids) && nmsActionPayload.cardUids[0] === 'c-101')
+
+  // 6. 其余 3 个牌桌（五子棋、麻将、狼人杀）与其余 4 个战绩页均在 App 内走旧实现且无 pageerror
+  for (const [path, sel] of [
+    ['/game/gomoku/room/41', '.site-layout .game-room'],
+    ['/game/mahjong/room/42', '.site-layout .mahjong-room'],
+    ['/game/werewolf/room/43', '.site-layout .werewolf-room'],
+    ['/game/gomoku/history', '.site-layout .game-archive'],
+    ['/game/mahjong/history', '.site-layout .game-archive'],
+    ['/game/werewolf/history', '.site-layout .game-archive'],
+    ['/game/nms/history', '.site-layout .game-archive']
+  ]) {
+    await page.goto(run.baseUrl + path, { waitUntil: 'domcontentloaded' })
+    await page.locator(sel).waitFor({ timeout: 15000 })
+  }
+
+  // 返回游戏中心后应清掉 data-game-shell 并恢复新壳层
+  await page.goto(run.baseUrl + '/game', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-games-page').waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell || ''), '')
+
+  assert.deepEqual(errors, [])
+})
