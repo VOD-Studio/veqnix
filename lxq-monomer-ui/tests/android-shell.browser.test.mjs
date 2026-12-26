@@ -560,9 +560,11 @@ test('Android 壳层返回键矩阵、握手就绪、邀请深链、卸载清理
   const childrenBlock = routerSrc.match(/children:\s*adaptPortalRoutes\(\[([\s\S]*?)\]\)/)?.[1] || ''
   const routeNames = [...childrenBlock.matchAll(/name:\s*'([^']+)'/g)].map(m => m[1])
   assert.ok(routeNames.length >= 18)
+  const gameShellMapped = shellSrc.includes("/^Portal.*History$/") && shellSrc.includes("/^Portal.*Room$/")
   for (const name of routeNames) {
     if (name === 'PortalDownload') continue // App 内由 permission.js 重定向回 /
     const mapped = legacySrc.includes(`'${name}'`) || shellSrc.includes(`'${name}'`)
+      || (gameShellMapped && /^Portal.*(?:History|Room)$/.test(name))
     assert.equal(mapped, true, `门户子路由 ${name} 未在 LEGACY_APP_ROUTES 或 VeqnixAppShell 中显式映射`)
   }
 

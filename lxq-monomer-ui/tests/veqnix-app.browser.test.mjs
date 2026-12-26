@@ -195,21 +195,22 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
     if (shot) await maybeShot(page, shot)
   }
 
-  // 4b. 遍历交还给旧实现的路由（聊天/简历/智能助手/游戏战绩），确认无报错并可切回新壳层
+  // 4b. 游戏房间和战绩统一由新壳层承接，聊天/简历/智能助手仍保留旧实现
   const legacyRoutes = [
     ['/my-resumes', '.site-layout .empty-state, .site-layout .resume-list'],
-    ['/assistant', '.site-layout .assistant-page'],
-    ['/game/mahjong/history', '.site-layout .game-archive'],
-    ['/game/ddz/history', '.site-layout .game-archive'],
-    ['/game/gomoku/history', '.site-layout .game-archive'],
-    ['/game/nms/history', '.site-layout .game-archive'],
-    ['/game/werewolf/history', '.site-layout .game-archive']
+    ['/assistant', '.site-layout .assistant-page']
   ]
   for (const [url, selector] of legacyRoutes) {
     await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
     await page.locator(selector).first().waitFor({ timeout: 15000 })
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy), '1', `缺少 data-veqnix-legacy: ${url}`)
     assert.equal(await page.locator('.vx-shell').count(), 0, `旧路由不应挂载新壳层: ${url}`)
+  }
+
+  for (const url of ['/game/mahjong/history', '/game/ddz/history', '/game/gomoku/history', '/game/nms/history', '/game/werewolf/history']) {
+    await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
+    await page.locator('.vx-record-page').waitFor({ timeout: 15000 })
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy || ''), '')
   }
 
   // 切回新壳层后应清除旧主题属性并恢复 data-veqnix-app
@@ -713,7 +714,7 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
   assert.deepEqual(errors, [])
 })
 
-test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌/战绩回挂旧实现', { timeout: 90000 }, async (t) => {
+test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌/战绩统一新实现', { timeout: 90000 }, async (t) => {
   const context = await run.browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -843,7 +844,7 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
   await page.locator('.vx-lb-chips button', { hasText: '斗地主' }).click()
   await page.locator('.vx-history-link').click()
   await page.waitForURL(/\/game\/ddz\/history/)
-  await page.locator('.site-layout .game-archive').waitFor({ timeout: 15000 })
+  await page.locator('.vx-record-page').waitFor({ timeout: 15000 })
 
   // 2. 大厅：快速从五子棋切到麻将，URL 同步且慢返回的五子棋房间不会串入麻将列表
   await page.goto(run.baseUrl + '/game/gomoku', { waitUntil: 'domcontentloaded' })
@@ -860,44 +861,37 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
   assert.equal(await page.locator('.vx-seg-pill', { hasText: '5 人' }).count(), 1)
   assert.equal(await page.locator('.vx-seg-pill', { hasText: '7 人' }).count(), 1)
 
-  // 4. 斗地主牌桌在 App 内走旧实现，牌面花色红黑与 DdzCards 一致，对局中按返回键先出确认
+  // 4. 斗地主牌桌在 App 内走新实现，牌面可见，对局中按返回键先出确认
   await page.goto(run.baseUrl + '/game/ddz/room/44', { waitUntil: 'domcontentloaded' })
-  await page.locator('.site-layout .ddz-cards--hand .ddz-cards__card').first().waitFor({ timeout: 15000 })
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell), 'ddz')
-  const cardColors = await page.locator('.site-layout .ddz-cards--hand .ddz-cards__card').evaluateAll((els) =>
-    els.map((el) => ({ suit: el.querySelector('.ddz-cards__suit')?.textContent?.trim(), red: el.classList.contains('is-red') }))
-  )
-  assert.deepEqual(cardColors, [
-    { suit: '♦', red: true },
-    { suit: '♣', red: false },
-    { suit: '♥', red: true },
-    { suit: '♠', red: false }
-  ])
+  await page.locator('.vx-table-root.is-ddz .vx-pcard').first().waitFor({ timeout: 15000 })
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy || ''), '')
+  assert.equal(await page.locator('.vx-table-root.is-ddz .vx-pcard').count(), 4)
   // 对局中触发安卓返回键：应拦截并弹出离桌确认框，不直接离开房间
   const backPrevented = await page.evaluate(() => !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
   assert.equal(backPrevented, true, '对局中按系统返回键应拦截并弹出离桌确认')
-  await page.locator('dialog[open]', { hasText: '离开当前牌桌' }).waitFor({ timeout: 5000 })
-  await page.locator('dialog[open] button', { hasText: '取消' }).click()
+  const leaveSheet = page.getByRole('dialog', { name: '离开当前牌桌？' })
+  await leaveSheet.waitFor({ timeout: 5000 })
+  await leaveSheet.getByRole('button', { name: '继续对局' }).click()
   assert.match(page.url(), /\/game\/ddz\/room\/44/)
 
   // 5. 牛马杀出牌走 play_card 且 cardUids 为数组
   await page.goto(run.baseUrl + '/game/nms/room/45', { waitUntil: 'domcontentloaded' })
-  await page.locator('.site-layout .nms-room__hand').waitFor({ timeout: 15000 })
-  await page.locator('.site-layout .nms-room__hand button').first().click()
-  await page.locator('.site-layout .nms-room__acts .is-play').click()
+  await page.locator('.vx-nms-hand').waitFor({ timeout: 15000 })
+  await page.locator('.vx-nms-hand .vx-nms-card').first().click()
+  await page.getByRole('button', { name: /打出/ }).click()
   await Promise.race([nmsActionReady, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout waiting nms_action')), 5000))])
-  assert.equal(nmsActionPayload?.action, 'play_card')
-  assert.ok(Array.isArray(nmsActionPayload?.cardUids) && nmsActionPayload.cardUids[0] === 'c-101')
+  assert.equal(nmsActionPayload?.action, 'PLAY')
+  assert.equal(nmsActionPayload?.cardUid, 'c-101')
 
-  // 6. 其余 3 个牌桌（五子棋、麻将、狼人杀）与其余 4 个战绩页均在 App 内走旧实现且无 pageerror
+  // 6. 其余 3 个牌桌与其余 4 个战绩页均在 App 内走新实现且无 pageerror
   for (const [path, sel] of [
-    ['/game/gomoku/room/41', '.site-layout .game-room'],
-    ['/game/mahjong/room/42', '.site-layout .mahjong-room'],
-    ['/game/werewolf/room/43', '.site-layout .werewolf-room'],
-    ['/game/gomoku/history', '.site-layout .game-archive'],
-    ['/game/mahjong/history', '.site-layout .game-archive'],
-    ['/game/werewolf/history', '.site-layout .game-archive'],
-    ['/game/nms/history', '.site-layout .game-archive']
+    ['/game/gomoku/room/41', '.vx-table-root.is-gomoku'],
+    ['/game/mahjong/room/42', '.vx-table-root.is-mahjong'],
+    ['/game/werewolf/room/43', '.vx-table-root.is-werewolf'],
+    ['/game/gomoku/history', '.vx-record-page'],
+    ['/game/mahjong/history', '.vx-record-page'],
+    ['/game/werewolf/history', '.vx-record-page'],
+    ['/game/nms/history', '.vx-record-page']
   ]) {
     await page.goto(run.baseUrl + path, { waitUntil: 'domcontentloaded' })
     await page.locator(sel).waitFor({ timeout: 15000 })

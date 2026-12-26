@@ -210,7 +210,7 @@
         <VxGlass tag="button" type="button" kind="thick" :radius="24" class="vx-gm-pill vx-tap" @click="boardZoomed = !boardZoomed">
           <VxIcon name="maximize-2" :size="18" /><span>{{ boardZoomed ? '还原' : '放大' }}</span>
         </VxGlass>
-        <VxGlass tag="button" type="button" kind="thick" :radius="24" class="vx-gm-pill vx-tap" @click="doResign">
+        <VxGlass tag="button" type="button" kind="thick" :radius="24" class="vx-gm-pill vx-tap" :disabled="actionBusy" @click="doResign">
           <VxIcon name="flag" :size="18" /><span>认输</span>
         </VxGlass>
       </div>
@@ -258,7 +258,8 @@
           :key="act.key"
           type="button"
           class="vx-act-circle vx-tap"
-          :class="{ 'is-primary': act.primary }"
+          :class="{ 'is-primary': act.primary, 'is-busy': actionBusy }"
+          :disabled="actionBusy"
           @click="act.run()"
         >
           {{ act.label }}
@@ -272,7 +273,8 @@
           :key="`${tile}-${idx}`"
           type="button"
           class="vx-mj-tile vx-tap"
-          :class="{ 'is-raised': selectedMjIdx === idx }"
+          :class="{ 'is-raised': selectedMjIdx === idx, 'is-busy': actionBusy }"
+          :disabled="actionBusy"
           @click="tapMjTile(idx, tile)"
         >
           <TileFace :tile="tile" />
@@ -326,15 +328,15 @@
       <!-- 叫分 / 出牌动作栏 -->
       <div v-if="room.myTurn" class="vx-ddz-btns">
         <template v-if="room.status === 'BIDDING'">
-          <button type="button" class="vx-btn-soft sm" @click="doDdzBid(0)">不叫</button>
-          <button v-for="sc in [1, 2, 3]" :key="sc" type="button" class="vx-btn-solid sm-cta" :disabled="(room.bidScore || 0) >= sc" @click="doDdzBid(sc)">
+          <button type="button" class="vx-btn-soft sm" :disabled="actionBusy" @click="doDdzBid(0)">不叫</button>
+          <button v-for="sc in [1, 2, 3]" :key="sc" type="button" class="vx-btn-solid sm-cta" :disabled="actionBusy || (room.bidScore || 0) >= sc" @click="doDdzBid(sc)">
             {{ sc }} 分
           </button>
         </template>
         <template v-else>
-          <button v-if="!room.mustLead" type="button" class="vx-btn-soft sm" @click="doDdzPass">不出</button>
-          <button type="button" class="vx-btn-soft sm" @click="doDdzHint">提示</button>
-          <button type="button" class="vx-btn-solid sm-cta" :disabled="!selectedDdz.length" @click="doDdzPlay">
+          <button v-if="!room.mustLead" type="button" class="vx-btn-soft sm" :disabled="actionBusy" @click="doDdzPass">不出</button>
+          <button type="button" class="vx-btn-soft sm" :disabled="actionBusy" @click="doDdzHint">提示</button>
+          <button type="button" class="vx-btn-solid sm-cta" :disabled="actionBusy || !selectedDdz.length" @click="doDdzPlay">
             出牌
           </button>
         </template>
@@ -347,7 +349,8 @@
           :key="c"
           type="button"
           class="vx-pcard vx-tap"
-          :class="{ 'is-red': isDdzRed(c), 'is-raised': selectedDdz.includes(c) }"
+          :class="{ 'is-red': isDdzRed(c), 'is-raised': selectedDdz.includes(c), 'is-busy': actionBusy }"
+          :disabled="actionBusy"
           @click="toggleDdzCard(c)"
         >
           <span class="vx-pc-r">{{ ddzRank(c) }}</span>
@@ -380,6 +383,7 @@
           type="button"
           class="vx-wolf-seat"
           :class="{ 'is-dead': s.alive === false, 'is-picked': selectedWolfSeat === s.seatNo }"
+          :disabled="actionBusy || !wolfActionSpec?.needTarget"
           :style="wolfSeatStyle(idx, (room.seats || []).length)"
           @click="pickWolfTarget(s.seatNo)"
         >
@@ -409,12 +413,12 @@
             type="button"
             class="vx-btn-solid"
             style="width: 100%;"
-            :disabled="wolfActionSpec.needTarget && selectedWolfSeat == null"
+            :disabled="actionBusy || (wolfActionSpec.needTarget && selectedWolfSeat == null)"
             @click="doWolfPrimary"
           >
             {{ wolfActionSpec.label }}
           </button>
-          <button v-if="wolfActionSpec.canSkip" type="button" class="vx-btn-soft lg" style="width: 100%;" @click="doWolfSkip">
+          <button v-if="wolfActionSpec.canSkip" type="button" class="vx-btn-soft lg" style="width: 100%;" :disabled="actionBusy" @click="doWolfSkip">
             本轮跳过
           </button>
         </div>
@@ -454,6 +458,7 @@
           type="button"
           class="vx-nms-player vx-tap"
           :class="{ 'is-picked': selectedNmsTarget === s.seatNo, 'is-dead': s.alive === false }"
+          :disabled="actionBusy || !selectedNmsCard"
           @click="selectedNmsTarget = (selectedNmsTarget === s.seatNo ? null : s.seatNo)"
         >
           <VxAvatar :src="s.avatar" :name="s.nickName || '同事'" :size="44" />
@@ -506,7 +511,8 @@
           :key="card.uid"
           type="button"
           class="vx-nms-card vx-tap"
-          :class="{ 'is-raised': selectedNmsCard?.uid === card.uid }"
+          :class="{ 'is-raised': selectedNmsCard?.uid === card.uid, 'is-busy': actionBusy }"
+          :disabled="actionBusy"
           @click="selectedNmsCard = (selectedNmsCard?.uid === card.uid ? null : card)"
         >
           <strong class="vx-row-title">{{ card.name }}</strong>
@@ -527,7 +533,7 @@
       </div>
       <form class="vx-tchat-form" @submit.prevent="sendTableChat">
         <input v-model.trim="chatDraft" type="text" placeholder="说句话" class="vx-field" />
-        <button type="submit" class="vx-btn-solid sm-cta" :disabled="!chatDraft">发</button>
+        <button type="submit" class="vx-btn-solid sm-cta" :disabled="!chatDraft || chatSending">{{ chatSending ? '…' : '发' }}</button>
       </form>
     </VxSheet>
 
@@ -546,7 +552,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useGameStore } from '@/screen/app/store/game'
@@ -579,6 +585,7 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
+import { useLeaveGuard } from '../composables/useBackLayer'
 
 const route = useRoute()
 const router = useRouter()
@@ -608,6 +615,8 @@ const gameIcon = computed(() => META[gameType.value].icon)
 const loading = ref(true)
 const room = ref(null)
 const busy = ref(false)
+const actionBusy = ref(false)
+const chatSending = ref(false)
 const rematching = ref(false)
 const nowTick = ref(Date.now())
 
@@ -631,10 +640,21 @@ const showReplay = ref(false)
 
 const starPoints = [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]
 const latestChat = computed(() => chatMessages.value[chatMessages.value.length - 1] || null)
+const interactionLocked = computed(() => busy.value || actionBusy.value || rematching.value)
 
 const isSettled = computed(() => ['SETTLED', 'FINISHED', 'OVER'].includes(String(room.value?.status || '')))
 const isSpectator = computed(() => (room.value?.mySeat ?? 0) < 0 && room.value?.myColor == null)
 const isRoomOwner = computed(() => Boolean(auth.userInfo?.userId && String(room.value?.ownerId) === String(auth.userInfo.userId)))
+
+useLeaveGuard(
+  () => Boolean(room.value && !loading.value && !isSettled.value && ['PLAYING', 'BIDDING', 'RUNNING'].includes(String(room.value.status || ''))),
+  {
+    title: '离开当前牌桌？',
+    desc: '对局仍在进行中，离开后可以从游戏大厅重新进入。',
+    confirmLabel: '离开牌桌',
+    cancelLabel: '继续对局'
+  }
+)
 
 const countdownSec = computed(() => {
   const dl = room.value?.deadline
@@ -877,27 +897,54 @@ async function placeGomoku(x, y) {
 }
 
 async function doResign() {
+  if (interactionLocked.value) return
+  actionBusy.value = true
   try {
     if (gameType.value === 'gomoku') await resignGame(roomId.value)
     else if (gameType.value === 'ddz') await resignDdz(roomId.value)
     await loadRoom(true)
   } catch (err) {
     feedback.error(err?.message || '认输失败')
+  } finally {
+    actionBusy.value = false
   }
 }
 
+let actionUnlockTimer = null
+function unlockAction() {
+  clearTimeout(actionUnlockTimer)
+  actionUnlockTimer = null
+  actionBusy.value = false
+}
+
+function holdActionUntilServerReply(sent) {
+  if (!sent) {
+    unlockAction()
+    return
+  }
+  clearTimeout(actionUnlockTimer)
+  actionUnlockTimer = setTimeout(unlockAction, 900)
+}
+
 async function dispatchMj(payload) {
+  if (interactionLocked.value) return
+  actionBusy.value = true
+  let sent = false
   try {
-    const sent = game.sendMahjongAction(roomId.value, payload)
+    sent = game.sendMahjongAction(roomId.value, payload)
     if (!sent) room.value = await sendMahjongActionRest(roomId.value, payload)
     selectedMjIdx.value = null
+    holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '操作失败')
+    unlockAction()
+  } finally {
+    if (!sent) unlockAction()
   }
 }
 
 function tapMjTile(idx, tile) {
-  if (!room.value?.myTurn) return
+  if (!room.value?.myTurn || interactionLocked.value) return
   if (selectedMjIdx.value === idx) {
     dispatchMj({ action: 'DISCARD', tile })
   } else {
@@ -906,18 +953,26 @@ function tapMjTile(idx, tile) {
 }
 
 function toggleDdzCard(c) {
+  if (interactionLocked.value) return
   const i = selectedDdz.value.indexOf(c)
   if (i >= 0) selectedDdz.value.splice(i, 1)
   else selectedDdz.value.push(c)
 }
 
 async function dispatchDdz(action, payload = {}) {
+  if (interactionLocked.value) return
+  actionBusy.value = true
+  let sent = false
   try {
-    const sent = game.sendDdzAction(roomId.value, action, payload)
+    sent = game.sendDdzAction(roomId.value, action, payload)
     if (!sent) room.value = await sendDdzActionRest(roomId.value, { action, ...payload })
     selectedDdz.value = []
+    holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '出牌失败')
+    unlockAction()
+  } finally {
+    if (!sent) unlockAction()
   }
 }
 
@@ -925,24 +980,38 @@ const doDdzBid = (score) => dispatchDdz('bid', { bidScore: score })
 const doDdzPass = () => dispatchDdz('pass')
 const doDdzPlay = () => dispatchDdz('play', { cards: [...selectedDdz.value] })
 async function doDdzHint() {
+  if (interactionLocked.value) return
+  actionBusy.value = true
   try {
     const res = await fetchDdzHint(roomId.value)
     if (res?.mustPass) feedback.info('这轮要不起，点不出吧')
     else if (res?.cards?.length) selectedDdz.value = [...res.cards]
-  } catch { /* ignore */ }
+  } catch (err) {
+    feedback.error(err?.message || '提示失败')
+  } finally {
+    actionBusy.value = false
+  }
 }
 
 function pickWolfTarget(seatNo) {
+  if (interactionLocked.value || !wolfActionSpec.value?.needTarget) return
   selectedWolfSeat.value = selectedWolfSeat.value === seatNo ? null : seatNo
 }
 
 async function dispatchWolf(payload) {
+  if (interactionLocked.value) return
+  actionBusy.value = true
+  let sent = false
   try {
-    const sent = game.sendWerewolfAction(roomId.value, payload)
+    sent = game.sendWerewolfAction(roomId.value, payload)
     if (!sent) room.value = await sendWerewolfActionRest(roomId.value, payload)
     selectedWolfSeat.value = null
+    holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '行动失败')
+    unlockAction()
+  } finally {
+    if (!sent) unlockAction()
   }
 }
 
@@ -960,31 +1029,45 @@ function doWolfSpeech() {
 }
 
 async function playNmsCard() {
-  if (!selectedNmsCard.value) return
+  if (!selectedNmsCard.value || interactionLocked.value) return
   const payload = { action: 'PLAY', cardUid: selectedNmsCard.value.uid }
   if (selectedNmsTarget.value != null) payload.targetSeat = selectedNmsTarget.value
+  let sent = false
   try {
-    const sent = game.sendNmsAct(roomId.value, payload)
+    actionBusy.value = true
+    sent = game.sendNmsAct(roomId.value, payload)
     if (!sent) room.value = await sendNmsActionRest(roomId.value, payload)
     selectedNmsCard.value = null
     selectedNmsTarget.value = null
+    holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '出牌失败')
+    unlockAction()
+  } finally {
+    if (!sent) unlockAction()
   }
 }
 
 async function replyNmsPrompt(choice) {
+  if (interactionLocked.value) return
+  let sent = false
   try {
+    actionBusy.value = true
     const payload = { choice }
-    const sent = game.sendNmsReply(roomId.value, payload)
+    sent = game.sendNmsReply(roomId.value, payload)
     if (!sent) room.value = await sendNmsReplyRest(roomId.value, payload)
+    holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '操作失败')
+    unlockAction()
+  } finally {
+    if (!sent) unlockAction()
   }
 }
 
 // ---- 等待室管理 ----
 async function doAddBot() {
+  if (busy.value) return
   busy.value = true
   try {
     if (gameType.value === 'mahjong') room.value = await addMahjongBot(roomId.value)
@@ -996,6 +1079,7 @@ async function doAddBot() {
 }
 
 async function doToggleReady() {
+  if (busy.value) return
   busy.value = true
   try {
     if (gameType.value === 'mahjong') room.value = await readyMahjongRoom(roomId.value, !myReady.value)
@@ -1006,6 +1090,7 @@ async function doToggleReady() {
 }
 
 async function doStartGame() {
+  if (busy.value) return
   busy.value = true
   try {
     if (gameType.value === 'mahjong') room.value = await startMahjongGame(roomId.value)
@@ -1017,6 +1102,8 @@ async function doStartGame() {
 }
 
 async function doLeaveOrCancel() {
+  if (busy.value) return
+  busy.value = true
   try {
     const t = gameType.value
     if (isRoomOwner.value) {
@@ -1029,10 +1116,13 @@ async function doLeaveOrCancel() {
     backHall()
   } catch (err) {
     feedback.error(err?.message || '退出失败')
+  } finally {
+    busy.value = false
   }
 }
 
 async function doRematch() {
+  if (rematching.value) return
   rematching.value = true
   try {
     const fn = { mahjong: rematchMahjong, ddz: rematchDdz, gomoku: rematchGame, werewolf: rematchWerewolf, nms: rematchNms }[gameType.value]
@@ -1045,9 +1135,10 @@ async function doRematch() {
 }
 
 async function sendTableChat() {
-  if (!chatDraft.value) return
+  if (!chatDraft.value || chatSending.value) return
   const text = chatDraft.value
   chatDraft.value = ''
+  chatSending.value = true
   try {
     const fn = {
       mahjong: sendMahjongRoomMessage, ddz: sendDdzRoomMessage, gomoku: sendGameRoomMessage,
@@ -1057,6 +1148,9 @@ async function sendTableChat() {
     if (msg) chatMessages.value.push(msg)
   } catch (err) {
     feedback.error(err?.message || '发送失败')
+    chatDraft.value = text
+  } finally {
+    chatSending.value = false
   }
 }
 
@@ -1079,37 +1173,63 @@ function formatMove(mv) {
 }
 
 async function loadRoom(silent = false) {
+  const requestId = ++roomRequestId
   if (!silent) loading.value = true
   try {
     const fn = { mahjong: fetchMahjongRoom, ddz: fetchDdzRoom, gomoku: fetchGameRoom, werewolf: fetchWerewolfRoom, nms: fetchNmsRoom }[gameType.value]
-    room.value = await fn(roomId.value)
+    const nextRoom = await fn(roomId.value)
+    if (requestId === roomRequestId) room.value = nextRoom
   } catch {
-    if (!silent) room.value = null
+    if (!silent && requestId === roomRequestId) room.value = null
   } finally {
-    if (!silent) loading.value = false
+    if (!silent && requestId === roomRequestId) loading.value = false
   }
 }
 
+let chatRequestId = 0
 async function loadChat() {
+  const requestId = ++chatRequestId
   try {
     const fn = {
       mahjong: fetchMahjongRoomMessages, ddz: fetchDdzRoomMessages, gomoku: fetchGameRoomMessages,
       werewolf: fetchWerewolfRoomMessages, nms: fetchNmsRoomMessages
     }[gameType.value]
     const res = await fn(roomId.value, { pageNum: 1, pageSize: 40 })
-    chatMessages.value = res?.records || []
+    if (requestId === chatRequestId) chatMessages.value = res?.records || []
   } catch { /* ignore */ }
 }
 
 let removeFrame = null
 let tickTimer = null
 let pollTimer = null
+let roomRequestId = 0
+
+function resetTransientState() {
+  boardZoomed.value = false
+  selectedMjIdx.value = null
+  selectedDdz.value = []
+  selectedWolfSeat.value = null
+  speechDraft.value = ''
+  selectedNmsCard.value = null
+  selectedNmsTarget.value = null
+  chatOpen.value = false
+  chatDraft.value = ''
+  replayOpen.value = false
+  replayLoading.value = false
+  replayMoves.value = []
+  showReplay.value = false
+  unlockAction()
+  chatSending.value = false
+}
 
 onMounted(async () => {
   await loadRoom(false)
   loadChat()
   removeFrame = game.addFrameListener((type, data) => {
     if (!data || String(data.roomId) !== String(roomId.value)) return
+    if (['mahjong.state', 'ddz.state', 'werewolf.state', 'nms.state', 'move.made', 'move.rejected', 'game.started', 'game.over', 'room.updated'].includes(type)) {
+      unlockAction()
+    }
     if (['mahjong.state', 'ddz.state', 'werewolf.state', 'nms.state'].includes(type)) {
       room.value = data
     } else if (['move.made', 'game.started', 'game.over', 'room.updated', 'mahjong.over', 'ddz.over', 'werewolf.over', 'nms.over'].includes(type)) {
@@ -1126,7 +1246,19 @@ onMounted(async () => {
   }, 4000)
 })
 
+watch([() => route.name, () => route.params.roomId], ([nextName, nextRoomId], [prevName, prevRoomId]) => {
+  if (!prevName && !prevRoomId) return
+  if (nextName === prevName && nextRoomId === prevRoomId) return
+  resetTransientState()
+  room.value = null
+  loadRoom(false)
+  loadChat()
+})
+
 onBeforeUnmount(() => {
+  roomRequestId += 1
+  chatRequestId += 1
+  unlockAction()
   removeFrame?.()
   clearInterval(tickTimer)
   clearInterval(pollTimer)
@@ -1141,6 +1273,15 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   background: var(--bg);
+}
+
+.vx-table-root button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.vx-table-root button.is-busy {
+  pointer-events: none;
 }
 
 .vx-table-root.is-werewolf-night {
@@ -1528,4 +1669,28 @@ onBeforeUnmount(() => {
 .vx-tchat-form .vx-field { flex: 1; min-width: 0; }
 .vx-replay-row { display: flex; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--card); }
 .vx-ellipsis { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .vx-result-scroll, .vx-wait-scroll { padding-top: calc(var(--vx-safe-top) + 58px); padding-bottom: calc(var(--vx-safe-bottom) + 18px); }
+  .vx-felt-stage { padding: calc(var(--vx-safe-top) + 8px) 16px calc(var(--vx-safe-bottom) + 8px); }
+  .vx-felt-pill { padding: 6px 14px; }
+  .vx-mj-seats { gap: 10px; }
+  .vx-mj-seat { padding: 6px 10px; }
+  .vx-table-mid { min-height: 82px; gap: 8px; }
+  .vx-turn-ring { width: 72px; height: 72px; }
+  .vx-mj-hand { padding-top: 8px; }
+  .vx-mj-tile { width: 34px; height: 48px; }
+  .vx-ddz-hand { padding-top: 8px; }
+  .vx-pcard { width: 42px; height: 62px; }
+  .vx-pcard.is-mid { width: 38px; height: 54px; }
+}
+
+@media (max-width: 360px) {
+  .vx-gomoku-stage, .vx-wolf-stage, .vx-nms-stage { padding-left: 12px; padding-right: 12px; }
+  .vx-gm-dock { gap: 6px; }
+  .vx-gm-pill { font-size: 13px; }
+  .vx-nms-grid { gap: 7px; }
+  .vx-nms-player { padding-inline: 5px; }
+  .vx-nms-card { width: 84px; }
+}
 </style>
