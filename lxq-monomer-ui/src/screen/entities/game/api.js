@@ -27,6 +27,9 @@ export const fetchActiveGameRooms = () => authApi.get('/api/game/rooms/active')
 /** 房间详情（断线重连恢复入口；含当前棋盘/双方玩家/myColor） → GameRoomVO */
 export const fetchGameRoom = (roomId) => authApi.get(`/api/game/rooms/${roomId}`)
 
+/** 加入机器人发布的开放五子棋房间 */
+export const joinGameRoom = (roomId) => authApi.post(`/api/game/rooms/${roomId}/join`)
+
 /** 房间落子记录（按步数升序，回放用） → [GameMoveVO] */
 export const fetchGameMoves = (roomId) => authApi.get(`/api/game/rooms/${roomId}/moves`)
 

@@ -12,7 +12,7 @@ export const fetchNmsOpenRooms = () => authApi.get('/api/game/nms/rooms/open')
 export const fetchNmsActiveRooms = () => authApi.get('/api/game/nms/rooms/active')
 
 /** 大厅直接加入 → NmsStateVO */
-export const joinNmsRoom = (roomId) => authApi.post(`/api/game/nms/rooms/${roomId}/join`)
+export const joinNmsRoom = (roomId, viaLink = false) => authApi.post(`/api/game/nms/rooms/${roomId}/join`, null, { params: viaLink ? { viaLink: true } : undefined })
 
 /** 房主添加机器人 { botLevel? } → NmsStateVO */
 export const addNmsBot = (roomId, botLevel) =>

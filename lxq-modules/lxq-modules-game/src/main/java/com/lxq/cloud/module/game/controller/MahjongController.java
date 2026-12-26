@@ -92,9 +92,10 @@ public class MahjongController
 
     @PostMapping("/rooms/{roomId}/join")
     @Operation(summary = "大厅直接加入")
-    public R<MahjongStateVO> join(@PathVariable Long roomId)
+    public R<MahjongStateVO> join(@PathVariable Long roomId,
+                                  @RequestParam(defaultValue = "false") boolean viaLink)
     {
-        MahjongRoomService.MahjongOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId);
+        MahjongRoomService.MahjongOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId, viaLink);
         return R.ok(outcome.states.get(SecurityUtils.getUserId()));
     }
 

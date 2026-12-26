@@ -214,8 +214,11 @@
     <!-- 叫上谁（支持全站搜索选人 OpponentPicker + 快捷常用好友） -->
     <section class="vx-invite-sec">
       <div class="vx-sec-head" style="margin-top: 0;">
-        <h2>叫上谁{{ pickedUsers.length ? `（已选 ${pickedUsers.length}/${maxInviteCount}）` : '' }}</h2>
-        <button type="button" @click="pickerOpen = true">搜索更多好友 <VxIcon name="chevron-right" :size="16" /></button>
+        <h2>叫上谁{{ pickedUsers.length ? `（已选 ${pickedUsers.length} 人）` : '' }}</h2>
+        <div class="vx-invite-actions">
+          <button type="button" @click="groupPickerOpen = true">发到群聊</button>
+          <button type="button" @click="pickerOpen = true">搜索更多好友 <VxIcon name="chevron-right" :size="16" /></button>
+        </div>
       </div>
       <div v-if="pickedUsers.length" class="vx-picked-chips">
         <button
@@ -226,6 +229,11 @@
           @click="removePicked(u.userId)"
         >
           {{ u.displayName }} ×
+        </button>
+      </div>
+      <div v-if="groupTargets.length" class="vx-picked-chips">
+        <button v-for="group in groupTargets" :key="group.groupId" type="button" class="vx-chip is-group" @click="removeGroupTarget(group.groupId)">
+          群聊：{{ group.groupName || group.name || '群聊' }} ×
         </button>
       </div>
       <div v-if="friends.length" class="vx-friends-strip">
@@ -331,6 +339,7 @@
         @picked="onPickedFromModal"
       />
     </VxLegacy>
+    <GameGroupPicker :visible="groupPickerOpen" @close="groupPickerOpen = false" @picked="onGroupsPicked" />
   </div>
 </template>
 
@@ -364,6 +373,8 @@ import {
 import { gameRegistry } from '@/screen/features/game/gameRegistry'
 import GameInviteLink from '@/screen/features/game/GameInviteLink.vue'
 import OpponentPicker from '@/screen/features/game/OpponentPicker.vue'
+import GameGroupPicker from '@/screen/features/game/GameGroupPicker.vue'
+import { sendImGroupGameInvite } from '@/screen/entities/im/api'
 import { createDdzRoomExt, joinDdzByNo, joinNmsByNo } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
@@ -472,18 +483,14 @@ function applyWerewolfPreset(count) {
   if (preset) Object.assign(wfRule, preset)
 }
 
-const maxInviteCount = computed(() => {
-  if (selectedType.value === 'gomoku') return 1
-  if (selectedType.value === 'ddz') return ddzPlayers.value - 1
-  if (selectedType.value === 'mahjong') return 3
-  if (selectedType.value === 'werewolf') return wfRule.playerCount - 1
-  if (selectedType.value === 'nms') return nmsPlayers.value - 1
-  return 3
-})
+// 邀请人数不在客户端截断，服务端仍会按房间座位与游戏规则返回逐项结果。
+const maxInviteCount = 0
 
 const friends = ref([])
 const pickedUsers = ref([])
 const pickerOpen = ref(false)
+const groupPickerOpen = ref(false)
+const groupTargets = ref([])
 const invites = ref([])
 const activeRooms = ref([])
 const openRooms = ref([])
@@ -534,7 +541,10 @@ const mergedRooms = computed(() => {
 const createBtnLabel = computed(() => {
   if (creating.value) return '正在开房…'
   if (withBots.value && ['mahjong', 'werewolf', 'nms'].includes(selectedType.value)) return '马上单人开一局'
-  if (pickedUsers.value.length > 0) return `开房，叫上 ${pickedUsers.value.length} 人`
+  if (pickedUsers.value.length > 0 || groupTargets.value.length > 0) {
+    const targetCount = pickedUsers.value.length + groupTargets.value.length
+    return `开房并发送邀请（${targetCount} 个目标）`
+  }
   return '开房间'
 })
 
@@ -548,19 +558,23 @@ function toggleFriend(u) {
     pickedUsers.value.splice(idx, 1)
     return
   }
-  if (pickedUsers.value.length >= maxInviteCount.value) {
-    if (maxInviteCount.value === 1) {
-      pickedUsers.value = [u]
-      return
-    }
-    feedback.warning(`最多选择 ${maxInviteCount.value} 位玩家`)
-    return
-  }
   pickedUsers.value.push(u)
 }
 
 function removePicked(uid) {
   pickedUsers.value = pickedUsers.value.filter((u) => String(u.userId) !== String(uid))
+}
+
+function removeGroupTarget(groupId) {
+  groupTargets.value = groupTargets.value.filter((group) => String(group.groupId) !== String(groupId))
+}
+
+function onGroupsPicked(groups) {
+  groupPickerOpen.value = false
+  const next = Array.isArray(groups) ? groups : []
+  const merged = new Map(groupTargets.value.map((group) => [String(group.groupId), group]))
+  next.forEach((group) => merged.set(String(group.groupId), group))
+  groupTargets.value = [...merged.values()]
 }
 
 function onPickedFromModal(selection) {
@@ -571,7 +585,7 @@ function onPickedFromModal(selection) {
     displayName: u.remark || remarks.displayNameOf(u.userId, u.nickName || u.userName) || '好友',
     avatar: u.avatar || ''
   }))
-  pickedUsers.value = next.slice(0, maxInviteCount.value)
+  pickedUsers.value = next
 }
 
 function selectGame(type) {
@@ -655,8 +669,22 @@ async function createRoom() {
         werewolf: inviteWerewolf,
         nms: inviteNms
       }[t]
-      const list = pickedUsers.value.slice(0, maxInviteCount.value)
+      const list = [...pickedUsers.value]
       await Promise.allSettled(list.map((u) => inviteFn(roomId, u.userId)))
+    }
+    if (groupTargets.value.length) {
+      const card = JSON.stringify({
+        roomId,
+        roomNo: res?.roomNo || res?.room?.roomNo || '',
+        gameType: t,
+        gameName: activeGame.value.name,
+        status: 'OPEN'
+      })
+      const sent = await Promise.allSettled(groupTargets.value.map((group) =>
+        sendImGroupGameInvite(group.groupId, card,
+          `game-group-${roomId}-${String(group.groupId)}-${Date.now()}`)))
+      const success = sent.filter((item) => item.status === 'fulfilled').length
+      if (success) feedback.success(`已把房间卡片发到 ${success} 个群聊`)
     }
     goRoom(t, roomId)
   } catch (err) {
@@ -1062,6 +1090,23 @@ onBeforeUnmount(() => {
 
 .vx-invite-sec {
   margin-top: 22px;
+}
+
+.vx-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vx-invite-actions button {
+  color: var(--brand);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.vx-picked-chips .is-group {
+  color: var(--brand);
 }
 
 .vx-picked-chips {

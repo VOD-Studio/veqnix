@@ -46,6 +46,8 @@ public class ImMessageContentValidator
     public static final int VOTE_MESSAGE_TYPE = 11;
     /** 群动态系统提醒（2026-12-13，仅群聊系统消息）：公告/群昵称/入退群/踢人/禁言/管理员等持久化记录 */
     public static final int GROUP_NOTICE_MESSAGE_TYPE = 12;
+    /** 群机器人待确认操作卡片：content 为 {token,title,preview,expiresAt}。 */
+    public static final int BOT_CONFIRMATION_MESSAGE_TYPE = 13;
     public static final int MAX_VOICE_DURATION_SECONDS = 120;
     public static final int MAX_CONTENT_LENGTH = 2000;
     public static final int MAX_GROUP_GALLERY_CONTENT_LENGTH = 4096;
@@ -147,6 +149,11 @@ public class ImMessageContentValidator
             }
             return;
         }
+        if (msgType == GAME_INVITE_MESSAGE_TYPE)
+        {
+            validateGameInviteContent(content);
+            return;
+        }
         if (msgType != IMAGE_MESSAGE_TYPE && msgType != VOICE_MESSAGE_TYPE && msgType != VIDEO_MESSAGE_TYPE)
         {
             throw new ServiceException("不支持的消息类型");
@@ -185,6 +192,28 @@ public class ImMessageContentValidator
         }
         // 视频消息 duration 可选（前端尽力从元数据读取，读取失败不带）；
         // 正则限定 1~3 位数字，上限 999 秒与 50MB 文件上限量级匹配
+    }
+
+    /** 校验群聊游戏邀请卡片，避免普通消息伪造不可解析的结构化内容。 */
+    public void validateGameInviteContent(String content)
+    {
+        try
+        {
+            JsonNode root = objectMapper.readTree(content);
+            if (root == null || !root.isObject()
+                    || root.path("roomId").asLong(0) <= 0
+                    || root.path("roomNo").asText("").isBlank()
+                    || root.path("gameType").asText("").isBlank()
+                    || root.path("gameName").asText("").isBlank()
+                    || !"OPEN".equals(root.path("status").asText("")))
+            {
+                throw new ServiceException("游戏邀请卡片内容不合法");
+            }
+        }
+        catch (JsonProcessingException ex)
+        {
+            throw new ServiceException("游戏邀请卡片内容不合法");
+        }
     }
 
     private boolean isImageGallery(String content)

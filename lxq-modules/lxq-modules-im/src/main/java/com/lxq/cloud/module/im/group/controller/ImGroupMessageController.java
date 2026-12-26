@@ -3,6 +3,7 @@ package com.lxq.cloud.module.im.group.controller;
 import com.lxq.cloud.module.im.dto.MessageReactionRequest;
 import com.lxq.cloud.module.im.group.dto.RevokeGroupMessageRequest;
 import com.lxq.cloud.module.im.group.dto.SendGroupMessageRequest;
+import com.lxq.cloud.module.im.group.dto.SendGameInviteRequest;
 import com.lxq.cloud.module.im.group.service.ImGroupMessageService;
 import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupReadAckVO;
@@ -53,6 +54,16 @@ public class ImGroupMessageController
     public R<ImGroupMessageVO> send(@Valid @RequestBody SendGroupMessageRequest request)
     {
         return R.ok(groupMessageService.send(SecurityUtils.getUserId(), request));
+    }
+
+    @PostMapping("/{groupId}/game-invites")
+    @RequiresLogin
+    @Operation(summary = "发送游戏开放房间卡片到群聊")
+    public R<ImGroupMessageVO> sendGameInvite(@PathVariable Long groupId,
+                                               @Valid @RequestBody SendGameInviteRequest request)
+    {
+        return R.ok(groupMessageService.sendGameInviteCard(SecurityUtils.getUserId(), groupId,
+                request.getContent(), request.getClientMsgId()));
     }
 
     @GetMapping(value = "/{groupId}/messages", params = "cursor")

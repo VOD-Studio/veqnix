@@ -275,6 +275,10 @@ export const readImGroupMessages = (groupId) => authApi.put(`/api/im/groups/${gr
 /** REST 发送群消息（WebSocket 不可用时供诊断和接口调用使用）。 */
 export const sendImGroupMessage = (payload) => authApi.post('/api/im/groups/messages', payload)
 
+/** 向群聊发送经过服务端校验的游戏开放房间卡片。 */
+export const sendImGroupGameInvite = (groupId, content, clientMsgId) =>
+  authApi.post(`/api/im/groups/${groupId}/game-invites`, { content, clientMsgId })
+
 /** 撤回自己发送的群消息（服务端限 2 分钟内）。 */
 export const revokeImGroupMessage = (messageId) =>
   authApi.post('/api/im/groups/messages/revoke', { messageId })

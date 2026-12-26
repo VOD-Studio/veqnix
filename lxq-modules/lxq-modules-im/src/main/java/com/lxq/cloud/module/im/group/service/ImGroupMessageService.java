@@ -231,6 +231,19 @@ public class ImGroupMessageService
                 ImMessageContentValidator.TEXT_MESSAGE_TYPE);
     }
 
+    /** 群机器人结构化卡片消息，沿用机器人虚拟发送者与正常推送链路。 */
+    @Transactional(value = "imTransactionManager", propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public ImGroupMessageVO sendBotCard(Long groupId, int msgType, String content, String clientMsgId,
+                                        Long sharedHistoryFloor)
+    {
+        if (msgType != ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE
+                && msgType != ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE)
+        {
+            throw new ServiceException("机器人卡片类型不支持");
+        }
+        return persistBot(groupId, content, List.of(), clientMsgId, sharedHistoryFloor, msgType);
+    }
+
     @Transactional(value = "imTransactionManager", propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void sendBotMedia(long groupId, long actor, String content, int type, String key, Long floor)
     {
@@ -334,6 +347,15 @@ public class ImGroupMessageService
     public ImGroupMessageVO sendSystemMessage(Long senderId, Long groupId, int msgType, String content, String clientMsgId)
     {
         return persistSystemMessage(senderId, groupId, msgType, content, clientMsgId, null);
+    }
+
+    /** 普通群成员发送游戏开放房间卡片。服务端校验结构后复用系统消息推送链路。 */
+    @Transactional(value = "imTransactionManager", propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public ImGroupMessageVO sendGameInviteCard(Long senderId, Long groupId, String content, String clientMsgId)
+    {
+        contentValidator.validateGameInviteContent(content == null ? "" : content.strip());
+        return persistSystemMessage(senderId, groupId, ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE,
+                content.strip(), clientMsgId, null);
     }
 
     /** 协作卡片与任务或投票在持有群行锁的同一事务中落库。 */

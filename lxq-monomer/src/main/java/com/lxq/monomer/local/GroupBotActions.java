@@ -11,6 +11,9 @@ import com.lxq.cloud.module.im.group.bot.ImGroupBotCapability;
 import com.lxq.cloud.module.im.group.dto.InviteMembersRequest;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupRequest;
 import com.lxq.cloud.module.im.group.service.ImGroupService;
+import com.lxq.cloud.module.im.group.service.ImGroupMessageService;
+import com.lxq.cloud.module.im.service.ImMessageContentValidator;
+import com.lxq.cloud.module.im.service.ImMessageService;
 import com.lxq.cloud.module.im.mapper.ImUserMapper;
 import com.lxq.common.core.exception.ServiceException;
 import org.springframework.ai.support.ToolCallbacks;
@@ -37,6 +40,8 @@ public class GroupBotActions
     private final NmsRealtimeService nms;
     private final WerewolfRealtimeService werewolf;
     private final GameRoomService gomoku;
+    private final ImGroupMessageService groupMessages;
+    private final ImMessageService directMessages;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ImGlobalBotService globalBotService;
@@ -46,6 +51,8 @@ public class GroupBotActions
             StringRedisTemplate redis,
             ObjectMapper json,
             GroupBotProviders media,
+            ImGroupMessageService groupMessages,
+            ImMessageService directMessages,
             DdzRealtimeService ddz,
             MahjongRealtimeService mahjong,
             NmsRealtimeService nms,
@@ -57,11 +64,31 @@ public class GroupBotActions
         this.redis = redis;
         this.json = json;
         this.media = media;
+        this.groupMessages = groupMessages;
+        this.directMessages = directMessages;
         this.ddz = ddz;
         this.mahjong = mahjong;
         this.nms = nms;
         this.werewolf = werewolf;
         this.gomoku = gomoku;
+    }
+
+    /**
+     * Backward-compatible constructor for isolated bot tool tests and integrations
+     * that do not publish IM cards.
+     */
+    public GroupBotActions(ImGroupService groups,
+            ImUserMapper users,
+            StringRedisTemplate redis,
+            ObjectMapper json,
+            GroupBotProviders media,
+            DdzRealtimeService ddz,
+            MahjongRealtimeService mahjong,
+            NmsRealtimeService nms,
+            WerewolfRealtimeService werewolf,
+            GameRoomService gomoku)
+    {
+        this(groups, users, redis, json, media, null, null, ddz, mahjong, nms, werewolf, gomoku);
     }
 
     record Plan(String action, Map<String,Object> args, boolean shared, long origin, Integer role) {}
@@ -77,6 +104,7 @@ public class GroupBotActions
         private final int role;
         private String outcome;
         private boolean consultedSources;
+        private String confirmationCard;
 
         void consultedSources() { consultedSources = true; }
 
@@ -103,7 +131,11 @@ public class GroupBotActions
                     }).toList();
         }
 
-        String result(String generated) { return outcome == null ? generated : outcome; }
+        String result(String generated)
+        {
+            if (confirmationCard != null) return "@@IM_BOT_CONFIRM_CARD@@" + confirmationCard;
+            return outcome == null ? generated : outcome;
+        }
 
         private String once(Supplier<String> run)
         {
@@ -130,6 +162,13 @@ public class GroupBotActions
                 {
                     var plan = new Plan(name,args,scope.shared(),request.actionContext().triggerMsgId(),role);
                     redis.opsForValue().set(key(token),json.writeValueAsString(plan),Duration.ofMinutes(3));
+                    var card = new LinkedHashMap<String,Object>();
+                    card.put("token", token);
+                    card.put("title", name);
+                    card.put("preview", preview);
+                    card.put("expiresAt", java.time.LocalDateTime.now().plusMinutes(3).toString());
+                    card.put("botName", request.botName());
+                    confirmationCard = json.writeValueAsString(card);
                 }
                 catch (Exception ex) { return "无法创建确认请求，本次未执行。"; }
                 return "待确认（尚未执行）\n" + preview + "\n仅发起人可在3分钟内发送 @" + request.botName() + " 确认 " + token + "，忽略即可取消。";
@@ -179,14 +218,16 @@ public class GroupBotActions
             return propose(cap.name(),args,cap.displayLabel() + " " + args);
         }
 
-        @Tool(name="group_administration", description="提议管理操作。action为mute/unmute/remove/rename。人员必须由提问者本条真实@，target填其ID，改名时target=0并填name。仅群主可移出。")
+        @Tool(name="group_administration", description="提议管理操作。action为mute/unmute/remove/rename。target填当前群成员ID。未加@时可按本群唯一匹配的备注、用户昵称、群昵称或账号识别，重名时必须要求用户点选或明确@。改名时target=0并填name。仅群主可移出。")
         public String administer(String action,long target,String name)
         {
             if (role > 2) return "权限不足";
             if ("rename".equals(action) && name != null && !name.isBlank() && name.length() <= 30)
                 return propose(action,Map.of("name",name),"群名改为 " + name);
             if (!Set.of("mute","unmute","remove").contains(action) || target == user
-                    || !scope.mentioned().contains(target) || !scope.active(target)) return "请在同一条消息明确 @目标成员。";
+                    || !scope.active(target)
+                    || (!scope.mentioned().contains(target) && !scope.namedInRequest(target)))
+                return "请在同一条消息 @目标成员，或使用本群唯一的备注、昵称、群昵称或账号名称。";
             var member = groups.requireActiveMember(group,target);
             if (member.getRole() <= role || ("remove".equals(action) && role != 1)) return "无权操作此成员。";
             String label = switch(action) { case "remove" -> "移出"; case "mute" -> "禁言"; default -> "解除禁言"; };
@@ -242,20 +283,43 @@ public class GroupBotActions
                 case "game" -> {
                     String game = (String)a.get("game");
                     int size = ((Number)a.get("players")).intValue();
-                    String room = switch (game)
+                    RoomLink room = switch (game)
                     {
-                        case "gomoku" -> gomoku.createRoom(user,"gomoku").getRoomNo();
-                        case "ddz" -> ddz.createRoom(user,size == 4 ? 4 : 3,null,null).getStates().get(user).getRoomNo();
-                        case "mahjong" -> mahjong.createRoom(user,null).states.get(user).getRoomNo();
-                        case "werewolf" -> werewolf.createRoom(user,null).states.get(user).getRoomNo();
+                        case "gomoku" -> {
+                            var state = gomoku.createRoom(user,"gomoku");
+                            gomoku.convertToBotOpenRoom(state.getRoomId());
+                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                        }
+                        case "ddz" -> {
+                            var created = ddz.createRoom(user,size == 4 ? 4 : 3,null,null);
+                            var state = created.getStates().get(user);
+                            ddz.convertToBotOpenRoom(state.getRoomId());
+                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                        }
+                        case "mahjong" -> {
+                            var created = mahjong.createRoom(user,null);
+                            var state = created.states.get(user);
+                            mahjong.convertToBotOpenRoom(state.getRoomId());
+                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                        }
+                        case "werewolf" -> {
+                            var created = werewolf.createRoom(user,null);
+                            var state = created.states.get(user);
+                            werewolf.convertToBotOpenRoom(state.getRoomId());
+                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                        }
                         case "nms" -> {
                             var dto = new NmsCreateRoomRequest();
                             dto.setPlayerMode(size >= 4 && size <= 8 ? size : 4);
-                            yield nms.createRoom(user,dto).states.get(user).getRoomNo();
+                            var created = nms.createRoom(user,dto);
+                            var state = created.states.get(user);
+                            nms.convertToBotOpenRoom(state.getRoomId());
+                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
                         }
                         default -> throw new IllegalArgumentException();
                     };
-                    return "已开好 " + game + " 房间，房间号 " + room + "，欢迎加入。";
+                    publishGroupGameCard(room, game, group, request.actionContext().triggerMsgId());
+                    return "已开好 " + game + " 房间，房间号 " + room.roomNo() + "，房间链接已发到群里。";
                 }
                 case "media" -> { return media.generate(request,scope,(String)a.get("kind"),(String)a.get("content")); }
                 default -> {
@@ -268,7 +332,7 @@ public class GroupBotActions
     }
 
     /** 供 1v1 全局机器人私聊直接代用户创建游戏房间（遵循后台 feature.group_bot.game.enabled 开关）。 */
-    String createGameRoomDirect(long userId, String game, int players)
+    String createGameRoomDirect(long userId, String game, int players, long triggerMsgId)
     {
         if (globalBotService != null && !globalBotService.isGroupGameEnabled())
         {
@@ -280,20 +344,43 @@ public class GroupBotActions
         }
         try
         {
-            String room = switch (game)
+            RoomLink room = switch (game)
             {
-                case "gomoku" -> gomoku.createRoom(userId, "gomoku").getRoomNo();
-                case "ddz" -> ddz.createRoom(userId, players == 4 ? 4 : 3, null, null).getStates().get(userId).getRoomNo();
-                case "mahjong" -> mahjong.createRoom(userId, null).states.get(userId).getRoomNo();
-                case "werewolf" -> werewolf.createRoom(userId, null).states.get(userId).getRoomNo();
+                case "gomoku" -> {
+                    var state = gomoku.createRoom(userId, "gomoku");
+                    gomoku.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "ddz" -> {
+                    var created = ddz.createRoom(userId, players == 4 ? 4 : 3, null, null);
+                    var state = created.getStates().get(userId);
+                    ddz.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "mahjong" -> {
+                    var created = mahjong.createRoom(userId, null);
+                    var state = created.states.get(userId);
+                    mahjong.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "werewolf" -> {
+                    var created = werewolf.createRoom(userId, null);
+                    var state = created.states.get(userId);
+                    werewolf.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
                 case "nms" -> {
                     var dto = new NmsCreateRoomRequest();
                     dto.setPlayerMode(players >= 4 && players <= 8 ? players : 4);
-                    yield nms.createRoom(userId, dto).states.get(userId).getRoomNo();
+                    var created = nms.createRoom(userId, dto);
+                    var state = created.states.get(userId);
+                    nms.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
                 }
                 default -> throw new IllegalArgumentException();
             };
-            return "已为你开好 " + game + " 房间，房间号：" + room + "，可以去游戏页输入房间号开玩啦。";
+            publishDirectGameCard(room, game, userId, triggerMsgId);
+            return "已为你开好 " + game + " 房间，房间号：" + room.roomNo() + "，房间链接已发到当前对话。";
         }
         catch (ServiceException ex)
         {
@@ -303,5 +390,47 @@ public class GroupBotActions
         {
             return "开房失败，请稍后重试。";
         }
+    }
+
+    private record RoomLink(Long roomId, String roomNo) {}
+
+    private void publishGroupGameCard(RoomLink room, String game, long groupId, long triggerMsgId)
+    {
+        try
+        {
+            String content = json.writeValueAsString(Map.of(
+                    "roomId", room.roomId(), "roomNo", room.roomNo(), "gameType", game,
+                    "gameName", gameName(game), "status", "OPEN"));
+            groupMessages.sendBotCard(groupId, ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE,
+                    content, "bot-game-" + triggerMsgId, null);
+        }
+        catch (Exception ignored) { }
+    }
+
+    private void publishDirectGameCard(RoomLink room, String game, long userId, long triggerMsgId)
+    {
+        try
+        {
+            Long botId = globalBotService == null ? null : globalBotService.getBotUserId();
+            if (botId == null) return;
+            String content = json.writeValueAsString(Map.of(
+                    "roomId", room.roomId(), "roomNo", room.roomNo(), "gameType", game,
+                    "gameName", gameName(game), "status", "OPEN"));
+            directMessages.sendSystemMessage(botId, userId, ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE,
+                    content, "gbot-game-" + triggerMsgId);
+        }
+        catch (Exception ignored) { }
+    }
+
+    private String gameName(String game)
+    {
+        return switch (game) {
+            case "gomoku" -> "五子棋";
+            case "ddz" -> "斗地主";
+            case "mahjong" -> "红中麻将";
+            case "werewolf" -> "狼人杀";
+            case "nms" -> "牛马杀";
+            default -> "游戏房间";
+        };
     }
 }

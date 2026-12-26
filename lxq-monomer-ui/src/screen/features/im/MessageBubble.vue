@@ -46,17 +46,33 @@
         </span>
         <!-- 游戏对局邀请卡片（msgType=7，持久化系统消息）：点击进入对局房间 -->
         <button v-if="gameInvite" type="button" class="message-row__game-card"
-                @click="openGameRoom(gameInvite.roomId, gameInvite.gameType)">
+                @click="openGameRoom(gameInvite.roomId, gameInvite.gameType, gameInvite.status)">
           <span class="message-row__game-icon"><AppIcon name="gamepad" :size="20" /></span>
           <span class="message-row__game-copy">
             <strong>{{ gameInvite.gameName || '对战邀请' }}</strong>
             <small>房间 {{ gameInvite.roomNo }} · {{ gameInviteStatusLabel }}</small>
           </span>
           <span class="message-row__game-cta">
-            {{ overlayTarget ? '复制链接' : gameInvite.status === 'PENDING' ? '接受并进入' : '进入对局' }}
+            {{ overlayTarget ? '复制链接' : gameInvite.status === 'OPEN' ? '加入房间' : gameInvite.status === 'PENDING' ? '接受并进入' : '进入对局' }}
             <AppIcon :name="overlayTarget ? 'copy' : 'arrow-right'" :size="12" />
           </span>
         </button>
+        <!-- 群机器人操作确认卡片（msgType=13）：确认指令作为消息发回当前群。 -->
+        <div v-else-if="botConfirmation" class="message-row__collab-card is-bot-confirm" role="group" aria-label="机器人操作确认">
+          <header>
+            <span class="message-row__collab-icon is-task"><AppIcon name="shield" :size="15" /></span>
+            <strong class="message-row__collab-title">{{ botConfirmation.title || '操作确认' }}</strong>
+            <em class="message-row__collab-chip">待确认</em>
+          </header>
+          <p class="message-row__collab-desc">{{ botConfirmation.preview }}</p>
+          <p v-if="botConfirmation.expiresAt" class="message-row__collab-meta"><AppIcon name="clock" :size="12" /> 3 分钟内有效</p>
+          <footer>
+            <button type="button" class="message-row__collab-action is-primary" @click.stop="confirmBotAction">
+              <AppIcon name="check" :size="12" /> 确认执行
+            </button>
+            <span class="message-row__collab-stats">忽略即可取消</span>
+          </footer>
+        </div>
         <!-- 群任务卡片（msgType=10，2026-12-09 群协作）：确认跟踪 + 到点提醒，点击看确认名单 -->
         <div v-else-if="taskCard" class="message-row__collab-card" role="group" aria-label="群任务卡片">
           <header @click="emit('open-task', { taskId: taskCard.taskId, groupId: message.groupId })">
@@ -551,7 +567,7 @@ const props = defineProps({
   nextVoiceMessage: Function
 })
 
-const emit = defineEmits(['retry', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat',
+const emit = defineEmits(['retry', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat', 'confirm-bot-action',
   'message-federated', 'group-readers', 'open-task', 'open-vote', 'favorite', 'pin', 'unpin'])
 
 const isBotMessage = computed(() => props.message.senderBot === true || Number(props.message.senderId) === -2 || props.senderRole === 4)
@@ -725,7 +741,7 @@ const patDisplayText = computed(() => {
 // ---- 游戏对局邀请卡片（msgType=7，系统消息）：content JSON，点击进入对局 ----
 const GAME_INVITE_STATUS_LABELS = {
   PENDING: '待对方响应', ACCEPTED: '已接受', REJECTED: '已拒绝',
-  CANCELED: '已取消', EXPIRED: '已过期'
+  CANCELED: '已取消', EXPIRED: '已过期', OPEN: '开放房间'
 }
 
 const gameInvite = computed(() => {
@@ -748,7 +764,32 @@ const gameInvite = computed(() => {
 const gameInviteStatusLabel = computed(() =>
   GAME_INVITE_STATUS_LABELS[gameInvite.value?.status] || '')
 
-async function openGameRoom(roomId, gameType) {
+const botConfirmation = computed(() => {
+  if (Number(props.message.msgType) !== 13) return null
+  try {
+    const data = JSON.parse(props.message.content)
+    if (!data || !data.token) return null
+    return {
+      token: String(data.token),
+      title: String(data.title || '操作确认'),
+      preview: String(data.preview || ''),
+      expiresAt: String(data.expiresAt || ''),
+      botName: String(data.botName || '')
+    }
+  } catch {
+    return null
+  }
+})
+
+function confirmBotAction() {
+  if (!botConfirmation.value?.token) return
+  emit('confirm-bot-action', {
+    token: botConfirmation.value.token,
+    botName: botConfirmation.value.botName
+  })
+}
+
+async function openGameRoom(roomId, gameType, status) {
   if (!roomId) return
   const { gameOf } = await import('@/screen/features/game/gameRegistry')
   const game = gameOf(gameType || 'gomoku')
@@ -758,6 +799,31 @@ async function openGameRoom(roomId, gameType) {
     const copied = await copyText(new URL(path, window.location.origin).href)
     emit('notice', copied ? { message: '已复制房间链接', tone: 'success' } : { message: '未能复制房间链接' })
     return
+  }
+  if (status === 'OPEN') {
+    try {
+      if (gameType === 'gomoku') {
+        const { joinGameRoom } = await import('@/screen/entities/game/api')
+        await joinGameRoom(roomId)
+      } else if (gameType === 'ddz') {
+        const { joinDdzRoom } = await import('@/screen/entities/game/ddz')
+        await joinDdzRoom(roomId, true)
+      } else if (gameType === 'mahjong') {
+        const { joinMahjongRoom } = await import('@/screen/entities/game/mahjong')
+        await joinMahjongRoom(roomId, true)
+      } else if (gameType === 'werewolf') {
+        const { joinWerewolfRoom } = await import('@/screen/entities/game/werewolf')
+        await joinWerewolfRoom(roomId, true)
+      } else if (gameType === 'nms') {
+        const { joinNmsRoom } = await import('@/screen/entities/game/nms')
+        await joinNmsRoom(roomId, true)
+      }
+    } catch (error) {
+      if (!/已在房间|已在该房间|房间已满/.test(String(error?.message || ''))) {
+        emit('notice', { message: error?.message || '加入房间失败' })
+        return
+      }
+    }
   }
   // 动态引入 router（与 notify.js 同款，规避组件与路由的静态循环依赖）
   const { default: router } = await import('@/router')

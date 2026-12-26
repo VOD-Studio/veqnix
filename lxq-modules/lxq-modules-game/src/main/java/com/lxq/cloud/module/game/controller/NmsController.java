@@ -93,9 +93,10 @@ public class NmsController
 
     @PostMapping("/rooms/{roomId}/join")
     @Operation(summary = "大厅直接加入")
-    public R<NmsStateVO> join(@PathVariable Long roomId)
+    public R<NmsStateVO> join(@PathVariable Long roomId,
+                              @RequestParam(defaultValue = "false") boolean viaLink)
     {
-        NmsRoomService.NmsOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId);
+        NmsRoomService.NmsOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId, viaLink);
         return R.ok(outcome.states.get(SecurityUtils.getUserId()));
     }
 

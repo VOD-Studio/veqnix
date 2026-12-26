@@ -7,7 +7,7 @@
         <strong class="release-note__stamp">v{{ note.version }}</strong>
         <div class="release-note__metadata">
           <p>更新说明</p>
-          <time v-if="note.releasedAt" :datetime="note.releasedAt">{{ note.releasedAt }}</time>
+          <time v-if="note.releasedAt" :datetime="releaseDateTime(note.releasedAt)">{{ releaseDateTime(note.releasedAt) }}</time>
         </div>
       </div>
       <h3 id="release-note-title" class="release-note__title">{{ note.title || `v${note.version}` }}</h3>
@@ -41,6 +41,11 @@ defineProps({
 })
 const emit = defineEmits(['dismiss', 'closed'])
 const router = useRouter()
+
+function releaseDateTime(value) {
+  const raw = String(value || '').trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw} 00:00:00` : raw
+}
 
 function dismiss() {
   emit('dismiss')

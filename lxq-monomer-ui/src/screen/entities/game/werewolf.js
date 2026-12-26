@@ -15,7 +15,7 @@ export const fetchWerewolfActiveRooms = () => authApi.get('/api/game/werewolf/ro
 export const joinWerewolfByNo = (roomNo) => authApi.post('/api/game/werewolf/rooms/join-by-no', { roomNo })
 
 /** 大厅直接加入 → WerewolfStateVO */
-export const joinWerewolfRoom = (roomId) => authApi.post(`/api/game/werewolf/rooms/${roomId}/join`)
+export const joinWerewolfRoom = (roomId, viaLink = false) => authApi.post(`/api/game/werewolf/rooms/${roomId}/join`, null, { params: viaLink ? { viaLink: true } : undefined })
 
 /** 准备/取消准备 { ready } → WerewolfStateVO（仅展示，满员房主即可开始） */
 export const readyWerewolfRoom = (roomId, ready = true) =>

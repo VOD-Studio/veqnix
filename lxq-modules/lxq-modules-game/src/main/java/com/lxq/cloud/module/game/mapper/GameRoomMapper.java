@@ -129,6 +129,16 @@ public interface GameRoomMapper extends BaseMapper<GameRoom>
             """)
     int expireStaleRooms(@Param("cutoff") LocalDateTime cutoff);
 
+    /** 机器人空房间五分钟内无人进入即解散。 */
+    @Update("""
+            UPDATE game_room
+               SET status = 'EXPIRED', update_time = CURRENT_TIMESTAMP(3)
+             WHERE status = 'WAITING' AND owner_id = -2
+               AND black_player_id IS NULL AND white_player_id IS NULL
+               AND create_time < #{cutoff}
+            """)
+    int expireBotOpenRooms(@Param("cutoff") LocalDateTime cutoff);
+
     /** 再来一局意愿置位（终局房间；返回 0 表示房间已非 FINISHED 或参数异常） */
     @Update("""
             UPDATE game_room
@@ -226,6 +236,41 @@ public interface GameRoomMapper extends BaseMapper<GameRoom>
                AND status = 'INVITING'
             """)
     int backToWaiting(@Param("roomId") Long roomId);
+
+    /** 机器人代开房间清空原创建者席位，-2 仅作为虚拟占位房主标识。 */
+    @Update("""
+            UPDATE game_room
+               SET owner_id = -2, black_player_id = NULL, white_player_id = NULL,
+                   status = 'WAITING', update_time = CURRENT_TIMESTAMP(3)
+             WHERE id = #{roomId} AND status = 'WAITING'
+            """)
+    int clearForBotOpen(@Param("roomId") Long roomId);
+
+    /** 开放链接首个进入者接管房主和黑方席位。 */
+    @Update("""
+            UPDATE game_room
+               SET owner_id = #{userId}, black_player_id = #{userId},
+                   update_time = CURRENT_TIMESTAMP(3)
+             WHERE id = #{roomId} AND status = 'WAITING'
+               AND owner_id = -2 AND black_player_id IS NULL AND white_player_id IS NULL
+            """)
+    int claimBotOpenRoom(@Param("roomId") Long roomId, @Param("userId") Long userId);
+
+    /** 开放链接补齐白方并直接开局，适用于普通等待房和机器人空房的第二位进入者。 */
+    @Update("""
+            UPDATE game_room
+               SET black_player_id = COALESCE(black_player_id, owner_id),
+                   white_player_id = #{userId}, status = 'PLAYING',
+                   current_turn = #{firstTurn}, start_time = #{startTime},
+                   update_time = CURRENT_TIMESTAMP(3)
+             WHERE id = #{roomId}
+               AND status IN ('WAITING', 'INVITING')
+               AND white_player_id IS NULL
+               AND owner_id > 0
+               AND (black_player_id IS NULL OR black_player_id <> #{userId})
+            """)
+    int joinOpenRoom(@Param("roomId") Long roomId, @Param("userId") Long userId,
+                     @Param("firstTurn") int firstTurn, @Param("startTime") LocalDateTime startTime);
 
     /** 按用户 ID 集合查昵称/头像（观战名单；JOIN sys_user 同库不建外键） */
     @Select("""

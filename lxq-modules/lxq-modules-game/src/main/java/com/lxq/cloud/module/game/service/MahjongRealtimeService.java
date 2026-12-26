@@ -79,8 +79,15 @@ public class MahjongRealtimeService implements ApplicationRunner
 
     public MahjongRoomService.MahjongOutcome joinRoom(Long userId, Long roomId)
     {
-        return dispatch(roomService.joinRoom(userId, roomId));
+        return joinRoom(userId, roomId, false);
     }
+
+    public MahjongRoomService.MahjongOutcome joinRoom(Long userId, Long roomId, boolean viaLink)
+    {
+        return dispatch(roomService.joinRoom(userId, roomId, viaLink));
+    }
+
+    public void convertToBotOpenRoom(Long roomId) { roomService.convertToBotOpenRoom(roomId); }
 
     public MahjongRoomService.MahjongOutcome ready(Long userId, Long roomId, boolean ready)
     {

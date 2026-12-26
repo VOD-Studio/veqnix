@@ -92,9 +92,10 @@ public class WerewolfController
 
     @PostMapping("/rooms/{roomId}/join")
     @Operation(summary = "大厅直接加入")
-    public R<WerewolfStateVO> join(@PathVariable Long roomId)
+    public R<WerewolfStateVO> join(@PathVariable Long roomId,
+                                   @RequestParam(defaultValue = "false") boolean viaLink)
     {
-        WerewolfRoomService.WerewolfOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId);
+        WerewolfRoomService.WerewolfOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId, viaLink);
         return R.ok(outcome.states.get(SecurityUtils.getUserId()));
     }
 

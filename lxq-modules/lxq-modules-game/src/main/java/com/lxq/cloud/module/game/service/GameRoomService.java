@@ -206,7 +206,62 @@ public class GameRoomService
         return detail(userId, room.getId());
     }
 
-    /** 邀请好友对战（同房间同时仅一个待响应邀请；发新邀请前旧的自动取消） */
+    /** 开放房间直接入座。机器人发布的空房间使用 ownerId=-2，首个进入者接管房主席位。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public GameRoomVO joinRoom(Long userId, Long roomId)
+    {
+        requireLogin(userId);
+        requireValidId(roomId, "房间ID不合法");
+        synchronized (lockFor(roomId))
+        {
+            GameRoom room = requireRoom(roomId);
+            if (!GameRoomStatus.WAITING.name().equals(room.getStatus()))
+            {
+                throw new ServiceException("房间当前不可加入");
+            }
+            if (Objects.equals(room.getOwnerId(), userId)
+                    || Objects.equals(room.getBlackPlayerId(), userId)
+                    || Objects.equals(room.getWhitePlayerId(), userId))
+            {
+                return detail(userId, roomId);
+            }
+            if (Objects.equals(room.getOwnerId(), -2L))
+            {
+                roomMapper.claimBotOpenRoom(roomId, userId);
+                room = requireRoom(roomId);
+            }
+            if (room.getWhitePlayerId() == null && room.getOwnerId() > 0
+                    && !Objects.equals(room.getBlackPlayerId(), userId))
+            {
+                int firstTurn = ruleRegistry.require(room.getGameType()).firstMoveColor();
+                if (roomMapper.joinOpenRoom(roomId, userId, firstTurn, LocalDateTime.now()) != 1)
+                {
+                    throw new ServiceException("房间已被其他玩家加入，请刷新");
+                }
+                inviteMapper.cancelPendingByRoom(roomId, LocalDateTime.now());
+                return detail(userId, roomId);
+            }
+            return detail(userId, roomId);
+        }
+    }
+
+    /** 将机器人代开的五子棋房间清空，首个通过开放链接进入的人接管房主和黑方席位。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public void convertToBotOpenRoom(Long roomId)
+    {
+        requireValidId(roomId, "房间ID不合法");
+        GameRoom room = requireRoom(roomId);
+        if (!GameRoomStatus.WAITING.name().equals(room.getStatus()))
+        {
+            throw new ServiceException("房间当前不可转换");
+        }
+        if (roomMapper.clearForBotOpen(roomId) != 1)
+        {
+            throw new ServiceException("房间当前不可转换");
+        }
+    }
+
+    /** 邀请好友对战。一个房间允许同时向多个用户发送邀请，首个接受者入座。 */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public GameInviteVO invite(Long userId, Long roomId, InviteRequest request)
     {
@@ -231,15 +286,13 @@ public class GameRoomService
             throw new ServiceException("受邀用户不存在或不可用");
         }
         expireStaleInvites();
-        GameInvite existing = inviteMapper.selectPendingByRoom(roomId);
+        // 先读取兼容旧实现的房间级待处理邀请，再精确检查当前受邀人，保留多用户并发邀请能力。
+        GameInvite latestPending = inviteMapper.selectPendingByRoom(roomId);
+        GameInvite existing = latestPending != null && Objects.equals(latestPending.getInviteeId(), inviteeId)
+                ? latestPending : (latestPending == null ? null : inviteMapper.selectPendingByRoomAndInvitee(roomId, inviteeId));
         if (existing != null)
         {
-            if (Objects.equals(existing.getInviteeId(), inviteeId))
-            {
-                throw new ServiceException("已向该用户发出邀请，请等待对方响应");
-            }
-            existing.setStatus(GameInviteStatus.CANCELED.name());
-            inviteMapper.updateById(existing);
+            throw new ServiceException("已向该用户发出邀请，请等待对方响应");
         }
         GameInvite invite = new GameInvite();
         invite.setRoomId(roomId);
@@ -300,6 +353,8 @@ public class GameRoomService
         {
             throw new ServiceException("开局失败，房间状态已变化，请刷新");
         }
+        // 首个接受者入座后，其他尚未响应的邀请全部失效，避免同一 2 人房被重复接受。
+        inviteMapper.cancelPendingByRoom(room.getId(), LocalDateTime.now());
         // game 域通知 relatedId=roomId（铃铛点击直达对局房间）
         eventPublisher.publishEvent(UserModifiedEvent.of(userId, invite.getInviterId(),
                 UserModifiedEvent.DOMAIN_GAME, room.getId(),
@@ -333,7 +388,10 @@ public class GameRoomService
         }
         invite.setStatus(GameInviteStatus.REJECTED.name());
         inviteMapper.updateById(invite);
-        roomMapper.backToWaiting(invite.getRoomId());
+        if (inviteMapper.countPendingByRoom(invite.getRoomId()) == 0)
+        {
+            roomMapper.backToWaiting(invite.getRoomId());
+        }
         GameRoom room = requireRoom(invite.getRoomId());
         eventPublisher.publishEvent(UserModifiedEvent.of(userId, invite.getInviterId(),
                 UserModifiedEvent.DOMAIN_GAME, room.getId(), "拒绝了你的对战邀请"));
@@ -360,13 +418,8 @@ public class GameRoomService
         room.setStatus(GameRoomStatus.CANCELED.name());
         roomMapper.updateById(room);
         GameInvite pending = inviteMapper.selectPendingByRoom(roomId);
-        Long notifyUserId = null;
-        if (pending != null)
-        {
-            pending.setStatus(GameInviteStatus.CANCELED.name());
-            inviteMapper.updateById(pending);
-            notifyUserId = pending.getInviteeId();
-        }
+        Long notifyUserId = pending == null ? null : pending.getInviteeId();
+        inviteMapper.cancelPendingByRoom(roomId, LocalDateTime.now());
         GameRoomEventVO event = buildRoomEvent(room, "canceled", userId);
         event.setTargetUserId(notifyUserId);
         if (pending != null)
@@ -704,7 +757,7 @@ public class GameRoomService
     /** 该用户是否为该房间当前待响应邀请的受邀人 */
     private boolean isPendingInvitee(Long roomId, Long userId)
     {
-        GameInvite pending = inviteMapper.selectPendingByRoom(roomId);
+        GameInvite pending = inviteMapper.selectPendingByRoomAndInvitee(roomId, userId);
         return pending != null && Objects.equals(pending.getInviteeId(), userId);
     }
 
@@ -936,6 +989,11 @@ public class GameRoomService
     {
         expireStaleInvites();
         roomMapper.expireStaleRooms(LocalDateTime.now().minusHours(STALE_ROOM_HOURS));
+    }
+
+    public void expireBotOpenRooms()
+    {
+        roomMapper.expireBotOpenRooms(LocalDateTime.now().minusMinutes(5));
     }
 
     private void expireStaleInvites()

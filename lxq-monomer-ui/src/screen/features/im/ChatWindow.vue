@@ -185,6 +185,7 @@
           @jump="(id, options) => emit('jump', id, options)"
           @open-task="$emit('open-task', $event)"
           @open-vote="$emit('open-vote', $event)"
+          @confirm-bot-action="$emit('confirm-bot-action', $event)"
         />
         </div>
         <div v-if="!isGroup && conversation.peerBot && messageRows.length <= 1 && chatEnabled" class="chat-window__bot-starters" role="group" aria-label="快捷开聊">
@@ -561,7 +562,7 @@ const props = defineProps({
 
 const emit = defineEmits(['send-video', 'send-voice', 'send-sticker', 'send-attachment', 'revoke', 'delete-message',
   'retry-message', 'notice', 'jump', 'load-more', 'load-newer', 'latest', 'back', 'read', 'group-profile', 'group-manage', 'pat', 'typing',
-  'profile-request', 'profile-saved', 'start-private', 'message-federated', 'create-task', 'create-vote', 'open-task', 'open-vote',
+  'profile-request', 'profile-saved', 'start-private', 'message-federated', 'create-task', 'create-vote', 'open-task', 'open-vote', 'confirm-bot-action',
   'open-announcement', 'jump-pin', 'favorite', 'pin', 'unpin', 'unpin-pin', 'appearance', 'search-history'])
 
 const canControlMusic = ref(false)

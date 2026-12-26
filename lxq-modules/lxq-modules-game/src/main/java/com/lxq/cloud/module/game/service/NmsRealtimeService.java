@@ -96,8 +96,15 @@ public class NmsRealtimeService implements ApplicationRunner
 
     public NmsRoomService.NmsOutcome joinRoom(Long userId, Long roomId)
     {
-        return dispatch(roomService.joinRoom(userId, roomId));
+        return joinRoom(userId, roomId, false);
     }
+
+    public NmsRoomService.NmsOutcome joinRoom(Long userId, Long roomId, boolean viaLink)
+    {
+        return dispatch(roomService.joinRoom(userId, roomId, viaLink));
+    }
+
+    public void convertToBotOpenRoom(Long roomId) { roomService.convertToBotOpenRoom(roomId); }
 
     public NmsRoomService.NmsOutcome leaveRoom(Long userId, Long roomId)
     {
