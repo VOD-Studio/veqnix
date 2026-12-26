@@ -46,6 +46,7 @@ public class GroupBotActions
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ImGlobalBotService globalBotService;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public GroupBotActions(ImGroupService groups,
             ImUserMapper users,
             StringRedisTemplate redis,
