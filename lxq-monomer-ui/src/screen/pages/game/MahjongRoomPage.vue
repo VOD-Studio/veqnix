@@ -752,7 +752,7 @@ function sendQuickMessage(content) {
 }
 
 function backHall() {
-  router.push('/game/mahjong')
+  router.replace('/game/mahjong')
 }
 
 // ==================== 帧监听与生命周期 ====================

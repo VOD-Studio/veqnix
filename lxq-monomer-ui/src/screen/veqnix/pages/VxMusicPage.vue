@@ -540,6 +540,7 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
+import { useBackLayer } from '../composables/useBackLayer'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -634,6 +635,11 @@ function clearSearch() {
   searchHasMore.value = false
   if (activeTab.value === 'search') activeTab.value = 'discover'
 }
+
+useBackLayer(searchOpen, () => {
+  searchOpen.value = false
+  clearSearch()
+})
 
 function quickSearch(kw) {
   searchOpen.value = true

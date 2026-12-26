@@ -91,7 +91,7 @@
 
     <section class="assistant-page__workspace" :class="{ 'is-start': showWelcome }" aria-label="智能问数工作区">
       <header class="assistant-page__topbar">
-        <button v-if="phone" type="button" class="icon-button" aria-label="返回上一页" @click="leaveAssistant">
+        <button v-if="phone" type="button" class="icon-button" aria-label="返回上一页" @click="requestLeave">
           <AppIcon v-if="appPhone" name="arrow-left" /><i v-else class="fa-solid fa-arrow-left" aria-hidden="true"></i>
         </button>
         <button v-if="compact || sidebarCollapsed" ref="drawerTrigger" class="icon-button" type="button"
@@ -257,6 +257,8 @@
         <AppButton type="danger" :loading="deleting" @click="confirmDelete">确认删除</AppButton>
       </template>
     </AppModal>
+
+    <AppConfirm :state="confirmState" @settle="settleConfirmation" />
   </div>
 </template>
 
@@ -267,7 +269,7 @@ import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useMediaQuery, useResizeObserver, useWindowSize } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useResizeObserver, useWindowSize } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import {
@@ -291,6 +293,8 @@ import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
 import AiAvatar from '@/screen/shared/ui/AiAvatar.vue'
 import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 
 const appPhone = useAppPhone()
 const sessionHighlight = {
@@ -320,6 +324,29 @@ const { currentJob, submitting, select, submit, stop, retry, restore } = useAiGe
 })
 const sending = computed(() => submitting.value || Boolean(currentJob.value))
 const phone = useMediaQuery('(max-width: 767px)')
+const { confirmState, confirm, settle: settleConfirmation } = useConfirm()
+
+function discardAssistantDraft() {
+  input.value = ''
+  attachments.value.forEach(removeAttachment)
+  attachments.value = []
+  resizeInput()
+}
+
+async function requestLeave() {
+  if (input.value.trim() || attachments.value.length) {
+    const ok = await confirm({
+      title: '放弃未发送内容？',
+      message: '离开后，尚未发送的问题和附件会丢失。',
+      danger: true,
+      confirmText: '放弃并离开'
+    })
+    if (!ok) return
+    discardAssistantDraft()
+  }
+  leaveAssistant()
+}
+
 function leaveAssistant() {
   if (window.history.state?.back) router.back()
   else router.replace('/')
@@ -385,6 +412,13 @@ const attachments = ref([])
 const fileInputEl = ref(null)
 const dragOver = ref(false)
 let attachUid = 0
+
+// 旧门户布局的原生返回先经过 usePortalViewport，再由这里决定是否需要确认。
+useEventListener(window, 'veqnix:assistant-back-confirm', (event) => {
+  if (!input.value.trim() && !attachments.value.length) return
+  event.preventDefault()
+  requestLeave()
+})
 
 // 深度思考计时：生成期间每秒刷新一次，用于状态行的“当前步骤 + 已耗时”展示
 const nowTick = ref(Date.now())

@@ -128,7 +128,18 @@ function focusInput() {
   nextTick(() => inputRef.value?.focus())
 }
 
-defineExpose({ focusInput })
+function discardDraft() {
+  text.value = ''
+  media.clear()
+  emojiOpen.value = false
+  if (inputRef.value) inputRef.value.style.height = 'auto'
+}
+
+defineExpose({
+  focusInput,
+  isDirty: () => hasContent.value,
+  discardDraft
+})
 
 function autoGrow() {
   const el = inputRef.value

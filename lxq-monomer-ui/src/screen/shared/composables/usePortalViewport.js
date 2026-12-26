@@ -63,6 +63,27 @@ export function usePortalViewport() {
       dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
       return
     }
+    // 旧牌桌中的聊天抽屉和邀请/建房窗口都属于当前页面浮层，先关闭浮层再考虑离开牌桌。
+    const overlay = document.querySelector('.site-layout .opponent-picker__mask, .site-layout .lobby__focus-mask')
+    if (overlay) {
+      event.preventDefault()
+      overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      return
+    }
+    const drawer = document.querySelector('.site-layout .table-room__drawer')
+    if (drawer) {
+      event.preventDefault()
+      drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      return
+    }
+    // AI 助手有未发送内容时由页面自己的确认框接管返回。
+    if (document.querySelector('.site-layout .assistant-page')) {
+      const assistantBack = new CustomEvent('veqnix:assistant-back-confirm', { cancelable: true })
+      if (!window.dispatchEvent(assistantBack)) {
+        event.preventDefault()
+        return
+      }
+    }
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     const compact = document.querySelector('.site-layout .compact-chat-panel')
     const target = compact || current || document.body

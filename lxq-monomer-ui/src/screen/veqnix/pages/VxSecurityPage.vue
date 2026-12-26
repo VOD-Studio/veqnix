@@ -170,7 +170,7 @@
     </VxSheet>
 
     <!-- 修改 / 设置 / 移除密码抽屉 -->
-    <VxSheet :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" @close="closeSheet">
+    <VxSheet :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" :before-close="beforeClosePassword" @close="closeSheet">
       <div v-if="needsEmailForPassword" class="vx-sec-form">
         <p class="vx-body" style="margin: 0; color: var(--sub);">请先绑定并验证邮箱，再设置账号密码。</p>
         <button type="button" class="vx-btn-solid" style="width: 100%;" @click="bindEmailForPassword">去绑定邮箱</button>
@@ -411,6 +411,14 @@ function toggleRemovePassword() {
   removingPassword.value = !removingPassword.value
   sheetNotice.value = ''
   Object.assign(form, { oldPassword: '', newPassword: '', confirmPassword: '' })
+}
+
+function beforeClosePassword(reason) {
+  if (reason === 'back' && removingPassword.value) {
+    toggleRemovePassword()
+    return false
+  }
+  return true
 }
 
 function stopCodeTimer() {

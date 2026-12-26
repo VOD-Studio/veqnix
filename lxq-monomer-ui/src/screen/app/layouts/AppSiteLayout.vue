@@ -209,7 +209,8 @@ async function onGameBackConfirm(event) {
     })
     if (!ok) return
     const game = event?.detail?.game
-    if (game) router.push(`/game/${game}`)
+    // 离开牌桌后把牌桌从当前返回链路中移除，避免回到大厅再侧滑时又回到已退出的牌桌。
+    if (game) router.replace(`/game/${game}`)
     else if (window.history.length > 1) router.back()
     else router.push('/game')
   } finally {
