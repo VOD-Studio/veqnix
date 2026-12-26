@@ -727,7 +727,7 @@ function sendQuickMessage(content) {
 }
 
 function backHall() {
-  router.push('/game/ddz')
+  router.replace('/game/ddz')
 }
 
 // ==================== 帧监听与生命周期 ====================

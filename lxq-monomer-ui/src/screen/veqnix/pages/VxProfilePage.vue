@@ -136,6 +136,7 @@ import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxLegacy from '../components/VxLegacy.vue'
+import { useLeaveGuard } from '../composables/useBackLayer'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -159,6 +160,27 @@ const form = reactive({
   sex: '2',
   signature: '',
   patSuffix: ''
+})
+const initialSnapshot = ref('')
+
+function profileSnapshot() {
+  return JSON.stringify({
+    avatar: form.avatar,
+    nickName: form.nickName,
+    phonenumber: form.phonenumber,
+    sex: form.sex,
+    signature: form.signature,
+    patSuffix: form.patSuffix
+  })
+}
+
+const isDirty = computed(() => !loading.value && initialSnapshot.value !== profileSnapshot())
+
+useLeaveGuard(() => isDirty.value, {
+  title: '放弃未保存的资料？',
+  desc: '离开后，刚才修改的个人资料不会保存。',
+  confirmLabel: '放弃并离开',
+  cancelLabel: '继续编辑'
 })
 
 const sexOptions = [
@@ -203,6 +225,7 @@ async function onPickAvatar(e) {
     const res = await uploadAvatar(cropped)
     form.avatar = res?.imgUrl || form.avatar
     await auth.fetchUser()
+    initialSnapshot.value = profileSnapshot()
     feedback.success('头像已更新')
     avatarPreview.value = false
   } catch (err) {
@@ -232,6 +255,7 @@ async function saveAll() {
       updateImUserProfile({ signature: form.signature, patSuffix: form.patSuffix })
     ])
     await auth.fetchUser()
+    initialSnapshot.value = profileSnapshot()
     savedFlash.value = true
     setTimeout(() => { savedFlash.value = false }, 1800)
   } catch (err) {
@@ -258,6 +282,7 @@ onMounted(async () => {
       form.signature = imRes.value.signature || ''
       form.patSuffix = imRes.value.patSuffix || ''
     }
+    initialSnapshot.value = profileSnapshot()
   } finally {
     loading.value = false
   }

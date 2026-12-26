@@ -59,6 +59,8 @@ const props = defineProps({
   container: { type: Object, default: null },
   closeOnMask: { type: Boolean, default: true },
   dismissible: { type: Boolean, default: true },
+  // 可选的关闭前检查。返回 false 会保留弹窗，也支持 Promise<boolean>。
+  beforeClose: { type: Function, default: null },
   entrance: {
     type: String,
     default: 'settle',
@@ -92,8 +94,13 @@ let composing = false
 let opener = null
 let closeTimer
 
-function requestClose() {
-  if (phase.value === 'open' && props.dismissible) emit('update:modelValue', false)
+async function requestClose(reason = 'button') {
+  if (phase.value !== 'open' || !props.dismissible) return
+  if (props.beforeClose) {
+    const allowed = await props.beforeClose(reason)
+    if (allowed === false) return
+  }
+  emit('update:modelValue', false)
 }
 
 function onPointerdown(event) {
@@ -101,7 +108,7 @@ function onPointerdown(event) {
 }
 
 function onBackdrop() {
-  if (startedOnBackdrop && props.closeOnMask) requestClose()
+  if (startedOnBackdrop && props.closeOnMask) requestClose('mask')
   startedOnBackdrop = false
 }
 
@@ -110,7 +117,7 @@ function onKeydown(event) {
   if (event.key === 'Escape' || phase.value === 'closing') {
     event.preventDefault()
     event.stopPropagation()
-    if (event.key === 'Escape') requestClose()
+    if (event.key === 'Escape') requestClose('escape')
   } else if (event.key === 'Tab') trapTab(event)
 }
 
@@ -131,7 +138,7 @@ function trapTab(event) {
 }
 
 function onCancel() {
-  if (!composing) requestClose()
+  if (!composing) requestClose('cancel')
 }
 
 function finishClose(notify = true) {

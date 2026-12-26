@@ -15,12 +15,19 @@ import { usePortalProfileCard } from '@/screen/features/im/profileCard'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
+import { useBackLayer } from '@/screen/veqnix/composables/useBackLayer'
 
 const state = usePortalProfileCard()
 const auth = useAuthStore()
 const im = useImStore()
 const remarks = useRemarkStore()
 const router = useRouter()
+
+// 资料卡属于当前页面上的浮层。原生返回键优先关闭它，避免直接离开论坛、动态或牌桌。
+useBackLayer(() => state.visible, () => {
+  state.visible = false
+  state.trigger = null
+})
 
 /** 资料卡保存（备注/签名/头像）：卡片与 IM 本地缓存、全局备注映射三处同步 */
 function onSaved(profile, message) {

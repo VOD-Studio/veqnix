@@ -368,6 +368,7 @@ import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
 import VxLegacy from '../components/VxLegacy.vue'
 import VxCommentBar from '../components/VxCommentBar.vue'
+import { useLeaveGuard } from '../composables/useBackLayer'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -410,6 +411,14 @@ const galleryExpanded = ref(false)
 const commentBarRef = ref(null)
 
 const lightbox = reactive({ open: false, urls: [], index: 0 })
+
+useLeaveGuard(() => Boolean(commentBarRef.value?.isDirty?.()), {
+  title: '放弃未发送的评论？',
+  desc: '离开后，已经输入的评论和待上传图片会丢失。',
+  confirmLabel: '放弃并离开',
+  cancelLabel: '继续编辑',
+  onConfirm: () => commentBarRef.value?.discardDraft?.()
+})
 
 const isPostMine = computed(() => Boolean(auth.userInfo?.userId && post.value && String(post.value.userId) === String(auth.userInfo.userId)))
 const authorName = computed(() => post.value ? nameOf(post.value.userId, post.value.nickName || post.value.userName) : '站友')

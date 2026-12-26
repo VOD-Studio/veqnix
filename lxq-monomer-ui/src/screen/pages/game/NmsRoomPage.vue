@@ -1108,7 +1108,7 @@ function sendQuickMessage(content) {
 }
 
 function backHall() {
-  router.push('/game/nms')
+  router.replace('/game/nms')
 }
 
 // ==================== 帧监听与生命周期 ====================

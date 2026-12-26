@@ -585,11 +585,11 @@ useEventListener(window, 'yunmenhu:back', (event) => {
     return
   }
 
-  // 7. 非首页根标签返回「此刻」，使用 replace 避免历史栈无限堆积
+  // 7. 根标签也按真实访问顺序返回。比如「论坛 → 游戏 → 返回」回到论坛，
+  // 冷启动时没有上一页才回到「此刻」。
   if (activeTabIndex.value > 0) {
     event.preventDefault()
-    lastBackNavAt = now
-    router.replace('/')
+    goBack('/')
   }
 })
 

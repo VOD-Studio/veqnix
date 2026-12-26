@@ -2,7 +2,7 @@
   <!-- 五子棋对战房间：全屏工作区布局。服务端权威——本地只在收到 move.made 确认后画子 -->
   <section data-game="gomoku" class="screen-scope match-stage table-room game-room" :class="{ 'is-expanded': expanded, 'is-running': room?.status === 'PLAYING', 'is-loading': loading }">
     <header class="table-room__head match-bar">
-      <button type="button" class="game-room__back" @click="$router.push('/game/gomoku')">
+      <button type="button" class="game-room__back" @click="$router.replace('/game/gomoku')">
         <AppIcon name="arrow-left" :size="16" /> 大厅
       </button>
       <div class="table-room__title game-room__title">
@@ -140,7 +140,7 @@
               {{ rematchSent ? '等待对方…' : '再来一局' }}
             </button>
             <button type="button" @click="overVisible = false">查看棋盘</button>
-            <button type="button" @click="$router.push('/game/gomoku')">返回大厅</button>
+            <button type="button" @click="$router.replace('/game/gomoku')">返回大厅</button>
           </div>
         </div>
       </div>

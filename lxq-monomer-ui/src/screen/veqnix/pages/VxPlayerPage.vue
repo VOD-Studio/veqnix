@@ -209,6 +209,7 @@ import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
+import { useBackLayer } from '../composables/useBackLayer'
 
 const router = useRouter()
 const player = useVeqnixPlayerStore()
@@ -219,6 +220,8 @@ const toolsOpen = ref(false)
 const barRef = ref(null)
 const fullLrcRef = ref(null)
 const lineEls = new Map()
+
+useBackLayer(fullLyrics, () => { fullLyrics.value = false })
 
 const scrubbing = ref(false)
 const scrubTime = ref(0)

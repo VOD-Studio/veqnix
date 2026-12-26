@@ -751,7 +751,7 @@ function sendQuickMessage(content) {
 }
 
 function backHall() {
-  router.push('/game/werewolf')
+  router.replace('/game/werewolf')
 }
 
 // ==================== 帧监听与生命周期 ====================

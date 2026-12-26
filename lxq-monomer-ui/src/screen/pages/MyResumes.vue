@@ -151,7 +151,7 @@
     </AppModal>
 
     <!-- 新建 / 编辑简历弹窗 -->
-    <AppModal v-model="editOpen" :title="draft.id ? '编辑简历档案' : '新建个人简历'" :placement="isMobile ? 'sheet' : 'dialog'" width="min(760px, 94vw)" :dismissible="!saving && !reparsing">
+    <AppModal v-model="editOpen" :title="draft.id ? '编辑简历档案' : '新建个人简历'" :placement="isMobile ? 'sheet' : 'dialog'" width="min(760px, 94vw)" :dismissible="!saving && !reparsing" :before-close="beforeEditClose">
       <form id="resume-edit-form" class="resume-form" @submit.prevent="saveResume">
         <div v-if="draft.id" class="resume-form__attach-bar">
           <div class="resume-form__attach-info">
@@ -217,6 +217,8 @@
         <AppButton native-type="submit" form="resume-edit-form" :loading="saving">{{ draft.id ? '保存修改' : '创建简历' }}</AppButton>
       </template>
     </AppModal>
+
+    <AppConfirm :state="confirmState" @settle="settle" />
 
     <!-- 分享设置弹窗 -->
     <AppModal v-model="shareOpen" title="简历分享链接与密码设置" :placement="isMobile ? 'sheet' : 'dialog'" width="min(560px, 94vw)" :dismissible="!shareSaving">
@@ -362,6 +364,8 @@ import { saveResume as saveResumeFile } from '@/screen/shared/nativeFiles'
 import { getToken } from '@/screen/shared/api/token'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import EmptyState from '@/screen/shared/ui/EmptyState.vue'
 import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
 import InkPageTitle from '@/screen/widgets/ink/InkPageTitle.vue'
@@ -395,6 +399,43 @@ const draft = reactive({
   hasResume: false,
   fileName: ''
 })
+const editInitialSnapshot = ref('')
+const { confirmState, confirm, settle } = useConfirm()
+
+function draftSnapshot() {
+  return JSON.stringify({
+    id: draft.id,
+    name: draft.name,
+    phone: draft.phone,
+    email: draft.email,
+    targetPosition: draft.targetPosition,
+    gender: draft.gender,
+    age: draft.age,
+    workYears: draft.workYears,
+    school: draft.school,
+    education: draft.education,
+    techStack: draft.techStack,
+    workExperience: draft.workExperience,
+    projectExperience: draft.projectExperience,
+    rawText: draft.rawText,
+    hasResume: draft.hasResume,
+    fileName: draft.fileName
+  })
+}
+
+const editDirty = computed(() => editOpen.value && editInitialSnapshot.value !== draftSnapshot())
+
+async function beforeEditClose() {
+  if (!editDirty.value) return true
+  const ok = await confirm({
+    title: '放弃未保存的简历？',
+    message: '关闭后，刚才填写的简历内容会丢失。',
+    danger: true,
+    confirmText: '放弃并关闭'
+  })
+  if (ok) editInitialSnapshot.value = ''
+  return ok
+}
 
 // 上传附件生成
 const uploadOpen = ref(false)
@@ -521,12 +562,14 @@ function fillDraft(resume) {
 
 function openCreateModal() {
   resetDraft()
+  editInitialSnapshot.value = draftSnapshot()
   editError.value = ''
   editOpen.value = true
 }
 
 function editResume(resume) {
   fillDraft(resume)
+  editInitialSnapshot.value = draftSnapshot()
   editError.value = ''
   editOpen.value = true
 }

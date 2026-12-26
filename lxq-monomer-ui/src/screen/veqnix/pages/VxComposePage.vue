@@ -310,8 +310,18 @@ async function submit() {
     media.clear()
     feedback.success(editId.value ? '已保存修改' : '发布成功')
     const targetId = saved?.postId || editId.value
-    if (targetId) router.replace(`/forum/${targetId}`)
-    else router.replace('/forum')
+    const previous = history.state?.back
+    const previousRoute = targetId && previous ? router.resolve(previous) : null
+    // 从帖子详情进入编辑时，回到原详情即可让下一次侧滑直接回论坛列表，
+    // 避免保存后留下一个重复的详情历史记录。
+    if (targetId && previousRoute?.name === 'PortalForumDetail' &&
+      String(previousRoute.params.id || '') === String(targetId)) {
+      await router.back()
+    } else if (targetId) {
+      await router.replace(`/forum/${targetId}`)
+    } else {
+      await router.replace('/forum')
+    }
   } catch (err) {
     // 上传失败时保留 media.staged 中的全部项目，用户可直接重试
     feedback.error(err?.message || '发布失败，请重试')

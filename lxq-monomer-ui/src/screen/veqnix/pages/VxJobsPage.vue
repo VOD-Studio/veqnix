@@ -190,6 +190,7 @@ import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
+import { useBackLayer } from '../composables/useBackLayer'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -279,6 +280,11 @@ function toggleSearch() {
   if (searchOpen.value) nextTick(() => searchRef.value?.focus())
   else kw.value = ''
 }
+
+useBackLayer(searchOpen, () => {
+  searchOpen.value = false
+  kw.value = ''
+})
 
 function saveViewState() {
   savedView = {
