@@ -34,7 +34,7 @@ public interface GameInviteMapper extends BaseMapper<GameInvite>
             """)
     List<GameInviteVO> selectPendingByInvitee(@Param("userId") Long userId);
 
-    /** 房间内唯一待响应邀请（发新邀请前判重） */
+    /** 房间内最新待响应邀请（兼容旧调用方；房间现在允许同时邀请多人） */
     @Select("""
             SELECT id, room_id, game_type, inviter_id, invitee_id, status, expire_time, create_time
               FROM game_invite
@@ -44,6 +44,24 @@ public interface GameInviteMapper extends BaseMapper<GameInvite>
              LIMIT 1
             """)
     GameInvite selectPendingByRoom(@Param("roomId") Long roomId);
+
+    /** 房间内指定用户的待响应邀请，避免多人邀请时误取其他人的卡片。 */
+    @Select("""
+            SELECT id, room_id, game_type, inviter_id, invitee_id, status, expire_time, create_time
+              FROM game_invite
+             WHERE room_id = #{roomId}
+               AND invitee_id = #{inviteeId}
+               AND status = 'PENDING'
+             ORDER BY id DESC
+             LIMIT 1
+            """)
+    GameInvite selectPendingByRoomAndInvitee(@Param("roomId") Long roomId, @Param("inviteeId") Long inviteeId);
+
+    @Select("""
+            SELECT COUNT(1) FROM game_invite
+             WHERE room_id = #{roomId} AND status = 'PENDING'
+            """)
+    int countPendingByRoom(@Param("roomId") Long roomId);
 
     /** 惰性过期：把已过期的 PENDING 置 EXPIRED（被邀人列表/接受前校验都会先调它） */
     @Update("""

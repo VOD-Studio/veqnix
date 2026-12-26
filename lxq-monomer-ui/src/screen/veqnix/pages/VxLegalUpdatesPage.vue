@@ -35,7 +35,7 @@
               <span v-if="note.version === release.currentVersion" class="vx-note-badge is-cur">当前</span>
               <span v-if="!note.read" class="vx-note-badge is-new">新</span>
             </div>
-            <time v-if="note.releasedAt" :datetime="note.releasedAt" class="vx-caption">{{ note.releasedAt }}</time>
+            <time v-if="note.releasedAt" :datetime="releaseDateTime(note.releasedAt)" class="vx-caption">{{ releaseDateTime(note.releasedAt) }}</time>
           </div>
           <h3 v-if="note.title" class="vx-callout vx-note-title">{{ note.title }}</h3>
           <VxLegacy>
@@ -102,6 +102,12 @@ const currentVersionLabel = computed(() => {
   const v = appVersion || release.currentVersion || release.latestVersion || ''
   return v ? (v.startsWith('v') ? v : `v${v}`) : ''
 })
+
+function releaseDateTime(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw} 00:00:00` : raw
+}
 
 const policyLoading = ref(false)
 const policyParagraphs = ref([])

@@ -378,6 +378,24 @@ public class DdzRoomService
         return buildOutcome(room.getId(), "created", userId, null);
     }
 
+    /** 将机器人代开的房间清空，首个入座者接管房主。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public void convertToBotOpenRoom(Long roomId)
+    {
+        GameDdzRoom room = requireRoom(roomId);
+        if (!DdzRoomStatus.WAITING.name().equals(room.getStatus())) throw new ServiceException("房间当前不可转换");
+        seatMapper.delete(new LambdaQueryWrapper<GameDdzSeat>().eq(GameDdzSeat::getRoomId, roomId));
+        room.setOwnerId(-2L);
+        roomMapper.updateById(room);
+    }
+
+    public void expireBotOpenRooms(LocalDateTime cutoff)
+    {
+        roomMapper.selectList(new LambdaQueryWrapper<GameDdzRoom>().eq(GameDdzRoom::getOwnerId, -2L)
+                .eq(GameDdzRoom::getStatus, DdzRoomStatus.WAITING.name()).lt(GameDdzRoom::getCreateTime, cutoff))
+                .forEach(room -> { room.setStatus(DdzRoomStatus.EXPIRED.name()); roomMapper.updateById(room); });
+    }
+
     /** 按房间号加入（WAITING 且未满员） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public DdzActionOutcome joinByNo(Long userId, String roomNo)
@@ -396,6 +414,7 @@ public class DdzRoomService
         synchronized (lockFor(room.getId()))
         {
             room = requireRoom(room.getId());
+            if (Objects.equals(room.getOwnerId(), -2L)) { room.setOwnerId(userId); roomMapper.updateById(room); }
             accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
             seatIn(userId, room, "加入");
             boolean started = !DdzRoomStatus.WAITING.name().equals(room.getStatus());
@@ -407,12 +426,20 @@ public class DdzRoomService
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public DdzActionOutcome joinRoom(Long userId, Long roomId)
     {
+        return joinRoom(userId, roomId, false);
+    }
+
+    /** 通过群聊游戏卡片加入时视为持有房间链接，跳过好友/房号模式限制。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public DdzActionOutcome joinRoom(Long userId, Long roomId, boolean viaLink)
+    {
         requireLogin(userId);
         requireValidId(roomId, "房间ID不合法");
         synchronized (lockFor(roomId))
         {
             GameDdzRoom room = requireRoom(roomId);
-            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
+            if (Objects.equals(room.getOwnerId(), -2L)) { room.setOwnerId(userId); roomMapper.updateById(room); }
+            if (!viaLink) accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room, "加入");
             boolean started = !DdzRoomStatus.WAITING.name().equals(room.getStatus());
             return buildOutcome(roomId, started ? "started" : "joined", userId, null);

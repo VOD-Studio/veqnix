@@ -12,7 +12,7 @@ export const fetchDdzOpenRooms = () => authApi.get('/api/game/ddz/rooms/open')
 export const fetchDdzActiveRooms = () => authApi.get('/api/game/ddz/rooms/active')
 
 /** 大厅直接加入（满员自动开局） → DdzStateVO */
-export const joinDdzRoom = (roomId) => authApi.post(`/api/game/ddz/rooms/${roomId}/join`)
+export const joinDdzRoom = (roomId, viaLink = false) => authApi.post(`/api/game/ddz/rooms/${roomId}/join`, null, { params: viaLink ? { viaLink: true } : undefined })
 
 /** 退出房间（等待期=释放座位/房主解散；叫分期=整房流局） */
 export const leaveDdzRoom = (roomId) => authApi.post(`/api/game/ddz/rooms/${roomId}/leave`)

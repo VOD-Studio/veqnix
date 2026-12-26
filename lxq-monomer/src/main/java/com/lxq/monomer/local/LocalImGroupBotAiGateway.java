@@ -772,7 +772,7 @@ public class LocalImGroupBotAiGateway implements ImGroupBotAiGateway
               description = "为对方创建游戏房间并返回房间号。game 为 gomoku、ddz、nms、mahjong 或 werewolf，players 仅斗地主 3/4、牛马杀 4-8，其余填 0。")
         public String createGame(String game, int players)
         {
-            return actions.createGameRoomDirect(request.triggerUserId(), game, players);
+            return actions.createGameRoomDirect(request.triggerUserId(), game, players, request.triggerMsgId());
         }
     }
 }

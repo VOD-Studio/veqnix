@@ -4,7 +4,7 @@
     <div v-if="visible" class="screen-scope opponent-picker__mask" @keydown.esc.stop="close" @mousedown.self="close">
       <div class="opponent-picker" role="dialog" v-game-dialog aria-modal="true" tabindex="-1" aria-label="选择对战对手">
         <header class="opponent-picker__header">
-          <strong>邀请对战 · {{ gameName }}<i v-if="multiple" class="opponent-picker__multi-count">已选 {{ selectedUsers.length }}<template v-if="maxCount">/{{ maxCount }}</template></i></strong>
+          <strong>邀请对战 · {{ gameName }}<i v-if="multiple" class="opponent-picker__multi-count">已选 {{ selectedUsers.length }} 人</i></strong>
           <button type="button" aria-label="关闭" @click="close">
             <AppIcon name="close" :size="15" />
           </button>
@@ -66,7 +66,7 @@ const props = defineProps({
   submitText: { type: String, default: '创建房间并邀请' },
   /** 多选模式（斗地主多人邀请）：可勾选多个用户，picked 事件回数组 */
   multiple: { type: Boolean, default: false },
-  /** 多选上限（0=不限；斗地主=剩余空位数） */
+  /** 多选上限（0=不限） */
   maxCount: { type: Number, default: 0 }
 })
 const emit = defineEmits(['close', 'picked'])
@@ -127,7 +127,7 @@ function isChecked(user) {
   return selected.value?.userId === user.userId
 }
 
-/** 单选=点谁选谁；多选=勾选/取消（超上限提示并拦截） */
+/** 单选=点谁选谁；多选=勾选/取消。房间座位由服务端在发送时校验。 */
 function pick(user) {
   if (!props.multiple) {
     selected.value = user
@@ -136,10 +136,6 @@ function pick(user) {
   const index = selectedList.value.findIndex((item) => item.userId === user.userId)
   if (index >= 0) {
     selectedList.value.splice(index, 1)
-    return
-  }
-  if (props.maxCount > 0 && selectedList.value.length >= props.maxCount) {
-    feedback.warning(`最多选择 ${props.maxCount} 位玩家`)
     return
   }
   selectedList.value.push(user)

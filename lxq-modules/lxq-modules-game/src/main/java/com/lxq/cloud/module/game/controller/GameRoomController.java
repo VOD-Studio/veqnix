@@ -12,6 +12,7 @@ import com.lxq.cloud.module.game.vo.GamePageResult;
 import com.lxq.cloud.module.game.vo.GameRematchVO;
 import com.lxq.cloud.module.game.vo.GameRoomEventVO;
 import com.lxq.cloud.module.game.vo.GameRoomVO;
+import com.lxq.cloud.module.game.vo.GameStartedVO;
 import com.lxq.cloud.module.game.websocket.GameSessionRegistry;
 import com.lxq.common.core.domain.R;
 import com.lxq.common.security.annotation.RequiresLogin;
@@ -127,6 +128,29 @@ public class GameRoomController
     public R<GameRoomVO> detail(@PathVariable Long roomId)
     {
         return R.ok(roomService.detail(SecurityUtils.getUserId(), roomId));
+    }
+
+    @PostMapping("/rooms/{roomId}/join")
+    @Operation(summary = "加入开放房间（机器人发布的空房间首个进入者成为房主）")
+    public R<GameRoomVO> join(@PathVariable Long roomId)
+    {
+        Long userId = SecurityUtils.getUserId();
+        GameRoomVO room = roomService.joinRoom(userId, roomId);
+        if ("PLAYING".equals(room.getStatus()))
+        {
+            GameStartedVO started = new GameStartedVO();
+            started.setRoomId(room.getRoomId());
+            started.setRoomNo(room.getRoomNo());
+            started.setGameType(room.getGameType());
+            started.setOwnerId(room.getOwnerId());
+            started.setBlackPlayerId(room.getBlackPlayerId());
+            started.setWhitePlayerId(room.getWhitePlayerId());
+            started.setBoardSize(room.getBoardSize());
+            started.setCurrentTurn(room.getCurrentTurn());
+            started.setStartTime(room.getStartTime());
+            pushService.pushGameStarted(room.getBlackPlayerId(), room.getWhitePlayerId(), started);
+        }
+        return R.ok(room);
     }
 
     @GetMapping("/rooms/{roomId}/moves")

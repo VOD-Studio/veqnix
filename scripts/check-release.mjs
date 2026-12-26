@@ -28,9 +28,13 @@ function isText(value) {
 }
 
 function isDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  if (typeof value !== 'string') return false
+  const match = value.match(/^(\d{4}-\d{2}-\d{2})(?: (\d{2}):(\d{2}):(\d{2}))?$/)
+  if (!match) return false
+  const [, day, hours = '00', minutes = '00', seconds = '00'] = match
+  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) return false
+  const date = new Date(`${day}T${hours}:${minutes}:${seconds}Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day
 }
 
 function compareVersions(left, right) {
@@ -52,7 +56,7 @@ function validateChangelog(changelog, pendingVersion) {
     requireValid(note && isVersion(note.version), '公告版本必须是 MAJOR.MINOR.PATCH，且不超过 32 个字符')
     requireValid(!versions.has(note.version), `公告版本重复：${note.version}`)
     requireValid(!previousVersion || compareVersions(previousVersion, note.version) > 0, '公告必须按版本号降序排列')
-    requireValid(isDate(note.releasedAt), `v${note.version} 的发布日期必须是有效的 YYYY-MM-DD`)
+    requireValid(isDate(note.releasedAt), `v${note.version} 的发布日期必须是有效的 YYYY-MM-DD 或 YYYY-MM-DD HH:mm:ss`)
     requireValid(isText(note.title) && isText(note.summary), `v${note.version} 缺少标题或摘要`)
     requireValid(Array.isArray(note.sections), `v${note.version} 的 sections 必须是数组`)
     for (const section of note.sections) {

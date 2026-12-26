@@ -79,10 +79,17 @@ public class DdzRealtimeService implements ApplicationRunner
     /** 大厅加入/邀请接受入座（满员自动开局；全员收新快照） */
     public DdzActionOutcome joinRoom(Long userId, Long roomId)
     {
-        DdzActionOutcome outcome = roomService.joinRoom(userId, roomId);
+        return joinRoom(userId, roomId, false);
+    }
+
+    public DdzActionOutcome joinRoom(Long userId, Long roomId, boolean viaLink)
+    {
+        DdzActionOutcome outcome = roomService.joinRoom(userId, roomId, viaLink);
         dispatch(outcome);
         return outcome;
     }
+
+    public void convertToBotOpenRoom(Long roomId) { roomService.convertToBotOpenRoom(roomId); }
 
     public DdzActionOutcome acceptInvite(Long userId, Long inviteId)
     {

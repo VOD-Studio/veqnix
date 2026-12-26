@@ -132,6 +132,8 @@ public interface ImGroupBotAiGateway
         Clip clip(long messageId);
         Set<Long> mentioned();
         boolean active(long memberId);
+        /** 当前请求正文中是否出现了该活跃成员的唯一可匹配称呼（备注、昵称、群昵称或账号）。 */
+        default boolean namedInRequest(long memberId) { return false; }
         boolean shared();
         void checkCaller();
         boolean originalRequestVisible(long messageId);

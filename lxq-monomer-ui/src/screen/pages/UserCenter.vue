@@ -126,7 +126,7 @@
               <article class="release-history__article">
                 <div class="release-history__meta">
                   <strong class="release-history__version">v{{ note.version }}</strong>
-                  <time v-if="note.releasedAt" :datetime="note.releasedAt">{{ note.releasedAt }}</time>
+                  <time v-if="note.releasedAt" :datetime="releaseDateTime(note.releasedAt)">{{ releaseDateTime(note.releasedAt) }}</time>
                   <span v-if="note.version === release.currentVersion" class="release-history__badge release-history__badge--current">当前</span>
                   <span v-if="!note.read" class="release-history__badge release-history__badge--new">新</span>
                 </div>
@@ -217,6 +217,11 @@ import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
+
+function releaseDateTime(value) {
+  const raw = String(value || '').trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw} 00:00:00` : raw
+}
 
 const pressedButtonHighlight = { items: 'button', selected: 'button[aria-pressed="true"]' }
 

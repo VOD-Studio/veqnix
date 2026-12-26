@@ -238,6 +238,24 @@ public class WerewolfRoomService
         return outcome;
     }
 
+    /** 将机器人代开的房间清空，首个入座者接管房主。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public void convertToBotOpenRoom(Long roomId)
+    {
+        GameWerewolfRoom room = requireRoom(roomId);
+        if (!GameWerewolfRoom.STATUS_WAITING.equals(room.getStatus())) throw new ServiceException("房间当前不可转换");
+        seatMapper.delete(new LambdaQueryWrapper<GameWerewolfSeat>().eq(GameWerewolfSeat::getRoomId, roomId));
+        room.setOwnerId(-2L);
+        roomMapper.updateById(room);
+    }
+
+    public void expireBotOpenRooms(LocalDateTime cutoff)
+    {
+        roomMapper.selectList(new LambdaQueryWrapper<GameWerewolfRoom>().eq(GameWerewolfRoom::getOwnerId, -2L)
+                .eq(GameWerewolfRoom::getStatus, GameWerewolfRoom.STATUS_WAITING).lt(GameWerewolfRoom::getCreateTime, cutoff))
+                .forEach(room -> { room.setStatus(GameWerewolfRoom.STATUS_EXPIRED); roomMapper.updateById(room); });
+    }
+
     /** 按房间号加入（WAITING 且未满员） */
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public WerewolfOutcome joinByNo(Long userId, String roomNo)
@@ -256,6 +274,7 @@ public class WerewolfRoomService
         synchronized (lockFor(room.getId()))
         {
             room = requireRoom(room.getId());
+            if (Objects.equals(room.getOwnerId(), -2L)) { room.setOwnerId(userId); roomMapper.updateById(room); }
             accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, true);
             seatIn(userId, room);
             return buildWaitingOutcome(room.getId(), "joined", userId);
@@ -266,12 +285,20 @@ public class WerewolfRoomService
     @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
     public WerewolfOutcome joinRoom(Long userId, Long roomId)
     {
+        return joinRoom(userId, roomId, false);
+    }
+
+    /** 通过群聊游戏卡片加入时视为持有房间链接，跳过好友/房号模式限制。 */
+    @Transactional(value = "gameTransactionManager", rollbackFor = Exception.class)
+    public WerewolfOutcome joinRoom(Long userId, Long roomId, boolean viaLink)
+    {
         requireLogin(userId);
         requireValidId(roomId, "房间ID不合法");
         synchronized (lockFor(roomId))
         {
             GameWerewolfRoom room = requireRoom(roomId);
-            accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
+            if (Objects.equals(room.getOwnerId(), -2L)) { room.setOwnerId(userId); roomMapper.updateById(room); }
+            if (!viaLink) accessService.requireAllowed(room.getAccessMode(), room.getOwnerId(), userId, false);
             seatIn(userId, room);
             return buildWaitingOutcome(roomId, "joined", userId);
         }

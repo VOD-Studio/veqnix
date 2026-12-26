@@ -89,9 +89,10 @@ public class DdzController
 
     @PostMapping("/rooms/{roomId}/join")
     @Operation(summary = "大厅直接加入（满员自动开局）")
-    public R<DdzStateVO> join(@PathVariable Long roomId)
+    public R<DdzStateVO> join(@PathVariable Long roomId,
+                              @RequestParam(defaultValue = "false") boolean viaLink)
     {
-        DdzActionOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId);
+        DdzActionOutcome outcome = realtimeService.joinRoom(SecurityUtils.getUserId(), roomId, viaLink);
         return R.ok(outcome.getStates().get(SecurityUtils.getUserId()));
     }
 

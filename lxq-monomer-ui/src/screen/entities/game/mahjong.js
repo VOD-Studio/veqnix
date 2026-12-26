@@ -15,7 +15,7 @@ export const fetchMahjongActiveRooms = () => authApi.get('/api/game/mahjong/room
 export const joinMahjongByNo = (roomNo) => authApi.post('/api/game/mahjong/rooms/join-by-no', { roomNo })
 
 /** 大厅直接加入 → MahjongStateVO */
-export const joinMahjongRoom = (roomId) => authApi.post(`/api/game/mahjong/rooms/${roomId}/join`)
+export const joinMahjongRoom = (roomId, viaLink = false) => authApi.post(`/api/game/mahjong/rooms/${roomId}/join`, null, { params: viaLink ? { viaLink: true } : undefined })
 
 /** 准备/取消准备 { ready } → MahjongStateVO（仅展示，满 4 人房主即可开始） */
 export const readyMahjongRoom = (roomId, ready = true) =>

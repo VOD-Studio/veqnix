@@ -105,7 +105,9 @@ public class ImGroupBotResponder
         {
             return;
         }
-        boolean mentioned = mentionsBot(msg.getMentionList());
+        String configuredBotName = botService.resolveBotName(msg.getGroupId());
+        boolean mentioned = mentionsBot(msg.getMentionList())
+                || isConfirmationMessage(msg.getContent(), configuredBotName);
         // 异步采集群成员发言风格样本（遵循后台 style_memory 开关，仅记录普通文字/引用正文）
         if (memoryService != null && botService.isEnabledForGroup(msg.getGroupId()))
         {
@@ -147,6 +149,14 @@ public class ImGroupBotResponder
             return false;
         }
         return mentions.stream().anyMatch(m -> m != null && ImGroupBotService.isBotUserId(m.getUserId()));
+    }
+
+    private static boolean isConfirmationMessage(String content, String botName)
+    {
+        String text = Objects.toString(content, "").strip();
+        if (text.matches("确认 [0-9a-f]{8}")) return true;
+        return botName != null && !botName.isBlank()
+                && text.matches("@" + java.util.regex.Pattern.quote(botName) + "\\s+确认 [0-9a-f]{8}");
     }
 
     private String extractSampleText(ImGroupMessageVO msg)
@@ -195,6 +205,7 @@ public class ImGroupBotResponder
                     || triggerMsgId <= floor)) return;
             String botName = botService.resolveBotName(groupId);
             Map<Long, String> memberNames = buildMemberNameMap(triggerUserId, groupId, botName);
+            Map<Long, List<String>> memberAliases = buildMemberAliasMap(triggerUserId, groupId);
             Set<Long> mentioned = mentionIds(triggerMsg);
             String triggerUserName = memberNames.getOrDefault(triggerUserId, "群成员");
 
@@ -203,7 +214,7 @@ public class ImGroupBotResponder
                     triggerUserId, groupId, CONTEXT_WINDOW_SIZE, triggerMsgId, floor);
             List<ImGroupBotAiGateway.ConversationTurn> historyTurns = buildConversationTurns(recentMessages, memberNames);
             var scopedTools = new ScopedGroupToolsImpl(
-                    groupId, triggerUserId, triggerMsgId, group, memberNames, floor, mentioned, triggerMsg.getContent(), parsed);
+                    groupId, triggerUserId, triggerMsgId, group, memberNames, memberAliases, floor, mentioned, triggerMsg.getContent(), parsed);
             ImGroupBotCapability.BotActionContext actionContext = new ImGroupBotCapability.BotActionContext(
                     groupId,
                     group.getGroupName(),
@@ -253,10 +264,18 @@ public class ImGroupBotResponder
                 reply = "模型暂时没有返回有效结果，我无法核实本次请求，请稍后重试。";
             }
             scopedTools.checkCaller();
-            String finalReply = sanitizeReply(reply, triggerUserName);
-            List<ImMentionVO> replyMentions = List.of(new ImMentionVO(triggerUserId, triggerUserName, 0, triggerUserName.length() + 1));
             String clientMsgId = "bot-reply-" + (triggerMsgId != null ? triggerMsgId : System.currentTimeMillis());
-            messageService.sendBotMessage(groupId, finalReply, replyMentions, clientMsgId, floor);
+            if (reply.startsWith("@@IM_BOT_CONFIRM_CARD@@"))
+            {
+                messageService.sendBotCard(groupId, ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE,
+                        reply.substring("@@IM_BOT_CONFIRM_CARD@@".length()), clientMsgId, floor);
+            }
+            else
+            {
+                String finalReply = sanitizeReply(reply, triggerUserName);
+                List<ImMentionVO> replyMentions = List.of(new ImMentionVO(triggerUserId, triggerUserName, 0, triggerUserName.length() + 1));
+                messageService.sendBotMessage(groupId, finalReply, replyMentions, clientMsgId, floor);
+            }
         }
         catch (Exception ex)
         {
@@ -393,9 +412,8 @@ public class ImGroupBotResponder
             for (ImGroupMemberVO m : groupService.members(viewerId, groupId))
             {
                 if (m.getUserId() == null || m.isBot() || !ImGroupMember.STATUS_ACTIVE.equals(m.getStatus())) continue;
-                String name = m.getGroupNickname() != null && !m.getGroupNickname().isBlank()
-                        ? m.getGroupNickname()
-                        : m.getNickName();
+                // 群内展示继续优先使用群名片，备注、昵称和账号名都保留在别名表中参与匹配。
+                String name = firstNonBlank(m.getGroupNickname(), m.getNickName(), m.getRemark(), m.getUserName());
                 map.put(m.getUserId(), name == null || name.isBlank() ? "成员" + m.getUserId() : name);
             }
         }
@@ -403,6 +421,35 @@ public class ImGroupBotResponder
         {
         }
         return map;
+    }
+
+    /** 当前群活跃成员的可匹配称呼。只返回唯一命中的人，重名时拒绝猜测。 */
+    private Map<Long, List<String>> buildMemberAliasMap(Long viewerId, Long groupId)
+    {
+        Map<Long, List<String>> aliases = new LinkedHashMap<>();
+        try
+        {
+            for (ImGroupMemberVO m : groupService.members(viewerId, groupId))
+            {
+                if (m.getUserId() == null || m.isBot() || !ImGroupMember.STATUS_ACTIVE.equals(m.getStatus())) continue;
+                LinkedHashSet<String> values = new LinkedHashSet<>();
+                for (String value : java.util.Arrays.asList(m.getRemark(), m.getGroupNickname(), m.getNickName(), m.getUserName()))
+                {
+                    if (value != null && !value.isBlank()) values.add(value.strip());
+                }
+                aliases.put(m.getUserId(), List.copyOf(values));
+            }
+        }
+        catch (Exception ignored)
+        {
+        }
+        return aliases;
+    }
+
+    private static String firstNonBlank(String... values)
+    {
+        for (String value : values) if (value != null && !value.isBlank()) return value.strip();
+        return "";
     }
 
     static boolean allowed(String name, Integer role, boolean shared)
@@ -582,19 +629,22 @@ public class ImGroupBotResponder
         private final Long triggerMsgId;
         private final ImGroup group;
         private final Map<Long, String> memberNames;
+        private final Map<Long, List<String>> memberAliases;
         private final Long floor;
         private final Set<Long> mentioned;
         private final String originalContent;
         private final ParsedTrigger trigger;
 
         private ScopedGroupToolsImpl(Long groupId, Long triggerUserId, Long triggerMsgId,
-                                     ImGroup group, Map<Long, String> memberNames, Long floor, Set<Long> mentioned, String originalContent, ParsedTrigger trigger)
+                                     ImGroup group, Map<Long, String> memberNames, Map<Long, List<String>> memberAliases,
+                                     Long floor, Set<Long> mentioned, String originalContent, ParsedTrigger trigger)
         {
             this.groupId = groupId;
             this.triggerUserId = triggerUserId;
             this.triggerMsgId = triggerMsgId;
             this.group = group;
             this.memberNames = memberNames;
+            this.memberAliases = memberAliases;
             this.floor = floor;
             this.mentioned = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(mentioned));
             this.originalContent = originalContent;
@@ -605,10 +655,27 @@ public class ImGroupBotResponder
         @Override public boolean shared() { return floor != null; }
         @Override public boolean active(long id) { return id > 0 && memberNames.containsKey(id)
                 && groupService.requireActiveMember(groupId,id) != null; }
+        @Override public boolean namedInRequest(long id)
+        {
+            if (!active(id) || originalContent == null) return false;
+            String text = originalContent.toLowerCase(Locale.ROOT);
+            List<String> aliases = memberAliases.getOrDefault(id, List.of());
+            if (aliases.isEmpty()) return false;
+            for (String alias : aliases)
+            {
+                String candidate = alias == null ? "" : alias.strip();
+                if (candidate.isBlank() || !text.contains(candidate.toLowerCase(Locale.ROOT))) continue;
+                long hits = memberAliases.values().stream().filter(items -> items.stream()
+                        .anyMatch(item -> candidate.equalsIgnoreCase(item == null ? "" : item.strip()))).count();
+                if (hits == 1) return true;
+            }
+            return false;
+        }
         @Override public String members()
         {
             return memberNames.entrySet().stream().filter(e -> e.getKey() > 0)
-                    .map(e -> e.getKey() + "=" + e.getValue() + (ImFederationStore.isShadowId(e.getKey()) ? "(跨站)" : ""))
+                    .map(e -> e.getKey() + "=" + e.getValue()
+                            + (ImFederationStore.isShadowId(e.getKey()) ? "(跨站)" : ""))
                     .collect(Collectors.joining("，"));
         }
 
