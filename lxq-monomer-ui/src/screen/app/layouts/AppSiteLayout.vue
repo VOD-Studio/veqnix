@@ -1,5 +1,5 @@
 <template>
-  <!-- 流动晕染背景：五款游戏牌桌关闭，新旧布局共享同一张底图避免切换闪烁 -->
+  <!-- 流动晕染背景：游戏牌桌由新壳层接管，普通页面保留统一背景过渡 -->
   <VxWashBg :disabled="isGameTable" />
 
   <div class="vx-shell-stage">
