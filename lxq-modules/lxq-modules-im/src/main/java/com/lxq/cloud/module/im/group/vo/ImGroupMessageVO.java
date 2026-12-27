@@ -59,6 +59,17 @@ public class ImGroupMessageVO
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<Reaction> reactions;
 
+    /** 机器人的权限申请或执行确认；只有卡片消息才有。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private FederationCard federationCard;
+
+    /** 随消息广播给全体成员，因此不含查看者；由浏览器按登录用户决定显示哪种界面。 */
+    public record FederationCard(com.fasterxml.jackson.databind.JsonNode content, String bot, String fallback,
+                                 java.util.Map<String, CardPerson> people) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record CardPerson(String name, String avatar) {}
+
     public record Reaction(String emoji, List<String> userIds,
                            @JsonInclude(JsonInclude.Include.NON_NULL) ReactionMedia media) {}
 

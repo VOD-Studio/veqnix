@@ -190,6 +190,13 @@ export const reactToImFederatedMessage = (groupId, messageId, emoji, active, med
   authApi.put(`/api/im/federation/rooms/${groupId}/messages/${messageId}/reactions`,
     { emoji, active, ...(active && media ? { media } : {}) })
 
+/** 答复机器人的卡片；action 为 approve 或 reject，values 是在卡片上填写的内容。 */
+export const answerImFederationCard = (groupId, messageId, action, values) =>
+  authApi.post(`/api/im/federation/rooms/${groupId}/messages/${messageId}/card/answer`, { action, values })
+/** operation 为 withdraw（撤回申请）或 revoke（收回授权）。 */
+export const changeImFederationCard = (groupId, messageId, operation) =>
+  authApi.post(`/api/im/federation/rooms/${groupId}/messages/${messageId}/card/${operation}`)
+
 /** 本站单聊和普通群消息的表情回应，返回更新后的消息。 */
 export const reactToImMessage = (message, emoji, active) => authApi.put(message.groupId
   ? `/api/im/groups/${message.groupId}/messages/${message.msgId}/reactions`

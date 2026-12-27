@@ -24,6 +24,7 @@
     "@element-plus/icons-vue": "2.3.2",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@violetjs/kite-player": "^0.4.2",
+    "@violetjs/kizuna": "0.1.0",
     "@vueup/vue-quill": "1.2.0",
     "@vueuse/core": "14.1.0",
     "axios": "1.13.2",

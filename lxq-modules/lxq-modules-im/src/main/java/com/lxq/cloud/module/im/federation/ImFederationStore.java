@@ -79,6 +79,11 @@ public class ImFederationStore
     private static final String POLL_CREATE = "kizuna.ext.poll.create";
     private static final String POLL_VOTE = "kizuna.ext.poll.vote";
     private static final String POLL_CLOSE = "kizuna.ext.poll.close";
+    private static final String CARD_CREATE = "kizuna.ext.card.create";
+    private static final String CARD_ANSWER = "kizuna.ext.card.answer";
+    /** 会话列表与旧客户端据此显示一行文字，完整卡片存在联邦映射的 payload 里。 */
+    private static final String CARD_PREFIX = "[卡片] ";
+    private static final int CARD_VERSION = 1;
     private static final String READ_ADVANCE = "kizuna.read.advance";
     /** 语音时长（秒）的跨站扩展字段，Violet 等对端不识别时直接忽略。 */
     private static final String VOICE_DURATION = "lxq_voice_duration";
@@ -320,6 +325,7 @@ public class ImFederationStore
             view.setFederationTxnId(message.remoteTxn());
             view.setFederationStatus(message.seq() != null ? "confirmed" : message.rejected() ? "rejected" : "pending");
             view.setEdited(message.edited() && !message.redacted());
+            if (CARD_CREATE.equals(message.type()) && !message.redacted()) view.setFederationCard(cardView(message));
             if (!message.redacted() && message.seq() != null) view.setReactions(reactions(message.messageId()));
         }
         else if (view.getMsgType() != ImMessageContentValidator.TEXT_MESSAGE_TYPE
@@ -803,6 +809,7 @@ public class ImFederationStore
             polls.applyResult(groupId, record.messageId(), sequence(request), sender, request.path("content"));
             return messageResponse(record);
         }
+        if (CARD_CREATE.equals(record.type())) return applyCard(room, record, sender, request);
         if (resolveUser(sender) != record.senderId()) throw ImFederationFailure.forbidden("只能编辑自己发送的消息");
         long seq = sequence(request);
         if (seq <= record.editSeq()) return messageResponse(record);
@@ -827,6 +834,139 @@ public class ImFederationStore
         jdbc.update("UPDATE im_federation_message SET edit_seq=? WHERE message_id=?", seq, record.messageId());
         publishMessageUpdate(record.messageId());
         return messageResponse(required(messageById(groupId, record.messageId()), "编辑目标不存在"));
+    }
+
+    /** 边车用带 result 的整张卡片替换原内容。这不是用户编辑，不标记“已编辑”。 */
+    private Map<String, Object> applyCard(Room room, Message record, String sender, JsonNode request)
+    {
+        if (resolveCardSender(room, sender) != record.senderId()) throw ImFederationFailure.forbidden("只能更新自己发送的卡片");
+        long seq = sequence(request);
+        if (seq <= record.editSeq()) return messageResponse(record);
+        JsonNode card = request.path("content");
+        if (!card.isObject()) throw ImFederationFailure.invalid("卡片内容须为 JSON 对象");
+        String fallback = shorten(requiredText(request, "fallback_text"), 2000);
+        localizeCardImage(card, record.content().path("image").path("url").asText(""));
+        jdbc.update("UPDATE im_federation_message SET payload=?,fallback_text=?,edit_seq=? WHERE message_id=?",
+                encoded(card), fallback, seq, record.messageId());
+        publishMessageUpdate(record.messageId());
+        return messageResponse(required(messageById(record.groupId(), record.messageId()), "卡片不存在"));
+    }
+
+    /** 卡片可能由本站的群机器人署名，它的地址不是数字用户 ID。 */
+    private long resolveCardSender(Room room, String address)
+    {
+        if (address.equals(ImFederatedBot.localId(room.federationRoomId()) + "@" + domain)) return ImGroupBotService.BOT_USER_ID;
+        return resolveUser(address);
+    }
+
+    /** 边车签名的图片地址会过期，存成本站地址；取不到时去掉地址，组件不显示图片。 */
+    private void localizeCardImage(JsonNode card, String saved)
+    {
+        if (!(card.path("image") instanceof com.fasterxml.jackson.databind.node.ObjectNode image) || !image.hasNonNull("media_id")) return;
+        String url = saved.isEmpty() ? media.importAvatarById(image.path("media_id").asText()) : saved;
+        if (url == null) image.remove("url");
+        else image.put("url", url);
+    }
+
+    private ImGroupMessageVO.FederationCard cardView(Message message)
+    {
+        JsonNode card = message.content();
+        String bot = message.senderFederationId();
+        if (bot == null) bot = (ImGroupBotService.isBotUserId(message.senderId())
+                ? ImFederatedBot.localId(activeOrArchivedRoom(message.groupId()).federationRoomId())
+                : Long.toString(message.senderId())) + "@" + domain;
+        java.util.Set<String> addresses = new java.util.LinkedHashSet<>();
+        addresses.add(bot);
+        addresses.add(card.path("requested_by").asText(""));
+        addresses.add(card.path("image").path("user").asText(""));
+        card.path("blocks").forEach(block -> addresses.add(block.path("from").asText("")));
+        addresses.add(card.path("result").path("answered_by").asText(""));
+        Map<String, ImGroupMessageVO.CardPerson> people = new LinkedHashMap<>();
+        for (String address : addresses)
+        {
+            ImGroupMessageVO.CardPerson person = cardPerson(message.groupId(), address);
+            if (person != null) people.put(address, person);
+        }
+        return new ImGroupMessageVO.FederationCard(card, bot, message.fallback(), people);
+    }
+
+    /** 本站查不到的人不列出，组件会改为显示联邦地址。 */
+    private ImGroupMessageVO.CardPerson cardPerson(long groupId, String address)
+    {
+        int at = address.indexOf('@');
+        if (at <= 0) return null;
+        if (!domain.equals(address.substring(at + 1)))
+        {
+            Shadow shadow = shadowByAddress(address);
+            return shadow == null ? null : new ImGroupMessageVO.CardPerson(shadow.name(), shadow.avatar());
+        }
+        String localId = address.substring(0, at);
+        if (localId.startsWith(ImFederatedBot.PREFIX))
+        {
+            ImFederatedBot bot = activeBot(findRoom(groupId));
+            return bot == null ? null : new ImGroupMessageVO.CardPerson(bot.name(), bot.avatar());
+        }
+        if (!localId.matches("[1-9][0-9]{0,18}")) return null;
+        return first("SELECT COALESCE(NULLIF(nick_name,''),user_name) AS name,avatar FROM sys_user WHERE user_id=?",
+                (r, i) -> new ImGroupMessageVO.CardPerson(r.getString("name"), localAvatarPath(r.getString("avatar"))),
+                Long.parseLong(localId));
+    }
+
+    /** 用户在卡片上答复。结果由边车确认后经 applyCard 写回，这里不改卡片。 */
+    @Transactional(transactionManager = "imTransactionManager")
+    public void answerCard(long groupId, long messageId, long userId, String action, Map<String, Object> values)
+    {
+        if (!"approve".equals(action) && !"reject".equals(action)) throw ImFederationFailure.invalid("答复无效");
+        lockGroup(groupId);
+        Room room = activeRoom(groupId);
+        Message record = visibleCard(groupId, messageId, userId);
+        checkCardAnswer(record.content(), userId + "@" + domain, domain, isSiteAdmin(userId), Instant.now());
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("card_id", record.federationId());
+        answer.put("action", action);
+        if ("approve".equals(action) && values != null && !values.isEmpty()) answer.put("values", values);
+        append(room, userId, CARD_ANSWER, UUID.randomUUID().toString(), answer,
+                shorten(CARD_PREFIX + "答复了：" + record.content().path("title").asText(), 2000));
+    }
+
+    /** 撤回与收回由边车核对权限，这里只确认用户看得到这张卡片。 */
+    public String cardAddress(long groupId, long messageId, long userId)
+    {
+        return visibleCard(groupId, messageId, userId).federationId();
+    }
+
+    private Message visibleCard(long groupId, long messageId, long userId)
+    {
+        requireVisibleMessage(groupId, messageId, userId);
+        Message record = confirmedMessage(groupId, messageId);
+        if (!CARD_CREATE.equals(record.type()) || record.redacted()) throw ImFederationFailure.missing("卡片不存在");
+        return record;
+    }
+
+    static void checkCardAnswer(JsonNode card, String actor, String domain, boolean siteAdmin, Instant now)
+    {
+        Instant expires;
+        try { expires = Instant.parse(card.path("expires_at").asText()); }
+        catch (java.time.format.DateTimeParseException invalid) { expires = Instant.EPOCH; }
+        if (card.path("version").asInt() != CARD_VERSION || card.path("result").isObject() || !now.isBefore(expires))
+            throw ImFederationFailure.conflict("这张卡片已经处理过，或者过期了");
+        for (JsonNode user : card.path("answerers").path("users"))
+        {
+            if (actor.equals(user.asText())) return;
+        }
+        if (siteAdmin && domain.equals(card.path("answerers").path("site_admin").asText())) return;
+        throw ImFederationFailure.forbidden("这张卡片不归你处理");
+    }
+
+    private boolean isSiteAdmin(long userId)
+    {
+        if (isShadowId(userId)) return false;
+        if (com.lxq.common.core.constant.UserConstants.isAdmin(userId)) return true;
+        Integer roles = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.role_id=ur.role_id
+                 WHERE ur.user_id=? AND r.role_key='admin' AND r.status='0' AND r.del_flag='0'
+                """, Integer.class, userId);
+        return roles != null && roles > 0;
     }
 
     private void editText(Room room, Message record, String text, JsonNode wireContent)
@@ -1405,8 +1545,8 @@ public class ImFederationStore
         {
             Shadow user = required(shadowById(userId), "用户不存在");
             return Map.of("local_user_id", Long.toString(userId), "display_name", user.name(), "avatar_url", user.avatar(),
-                    "bio", user.bio(), "is_shadow", true, "can_login", false, "federation_id", user.address(),
-                    "privacy", privacy);
+                    "bio", user.bio(), "is_shadow", true, "can_login", false, "is_site_admin", false,
+                    "federation_id", user.address(), "privacy", privacy);
         }
         return required(first("""
                 SELECT user_id, COALESCE(NULLIF(nick_name,''), user_name) AS name, avatar
@@ -1417,6 +1557,7 @@ public class ImFederationStore
             info.put("display_name", r.getString("name"));
             info.put("is_shadow", false);
             info.put("can_login", true);
+            info.put("is_site_admin", isSiteAdmin(userId));
             info.put("privacy", privacy);
             String url = localAvatarPath(r.getString("avatar"));
             if (url != null && media.inspect(url) != null) info.put("avatar_media_id", avatarId(userId, url));
@@ -2128,8 +2269,8 @@ public class ImFederationStore
 
         long seq = sequence(request);
         String senderAddress = requiredText(request, "sender_federation_id");
-        long senderId = resolveUser(senderAddress);
         String type = requiredText(request, "event_type");
+        long senderId = CARD_CREATE.equals(type) ? resolveCardSender(room, senderAddress) : resolveUser(senderAddress);
         JsonNode payload = request.path("content");
         if (!payload.isObject()) throw ImFederationFailure.invalid("消息内容须为 JSON 对象");
         String fallback = shorten(requiredText(request, "fallback_text"), 2000);
@@ -2199,6 +2340,11 @@ public class ImFederationStore
                 message.setContent(importedPoll.cardContent());
             }
         }
+        else if (CARD_CREATE.equals(type))
+        {
+            localizeCardImage(payload, "");
+            message.setContent(shorten(CARD_PREFIX + payload.path("title").asText(fallback), 2000));
+        }
         else if (!replyTo.isEmpty())
         {
             Message quoted = messageByAddress(groupId, replyTo);
@@ -2222,7 +2368,11 @@ public class ImFederationStore
         message.setUpdateTime(LocalDateTime.now());
         message.setDelFlag(internal ? "2" : "0");
         String mentionText = null;
-        if (message.getMsgType() == ImMessageContentValidator.TEXT_MESSAGE_TYPE
+        if (CARD_CREATE.equals(type))
+        {
+            // 卡片标题里的 @ 不是提及。
+        }
+        else if (message.getMsgType() == ImMessageContentValidator.TEXT_MESSAGE_TYPE
                 || message.getMsgType() == ImMessageContentValidator.QUOTED_MESSAGE_TYPE)
         {
             mentionText = text;

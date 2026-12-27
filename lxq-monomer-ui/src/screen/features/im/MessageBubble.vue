@@ -57,6 +57,8 @@
             <AppIcon :name="overlayTarget ? 'copy' : 'arrow-right'" :size="12" />
           </span>
         </button>
+        <!-- 外站机器人的权限申请或执行确认 -->
+        <FederationCard v-else-if="message.federationCard && !isRevoked" :message="message" :read-only="archived" />
         <!-- 群机器人操作确认卡片（msgType=13）：确认指令作为消息发回当前群。 -->
         <div v-else-if="botConfirmation" class="message-row__collab-card is-bot-confirm" role="group" aria-label="机器人操作确认">
           <header>
@@ -492,6 +494,7 @@ import ImTitleStrip from '@/screen/features/im/ImTitleStrip.vue'
 import { useImStore } from '@/screen/app/store/im'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import FailedMessageActions from '@/screen/features/im/FailedMessageActions.vue'
+import FederationCard from '@/screen/features/im/FederationCard.vue'
 import FederatedMessageActions from '@/screen/features/im/FederatedMessageActions.vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
 import ImageStack from '@/screen/features/im/ImageStack.vue'
@@ -1449,8 +1452,8 @@ const messageMenuActions = computed(() => {
   const actions = []
   if (!props.archived && subject.value.msgId && !['pending', 'rejected'].includes(subject.value.federationStatus)
       && [1, 2, 3, 5, 6, 7, FILE_MESSAGE_TYPE, 10, 11].includes(type)) actions.push({ key: 'quote', label: '引用' })
-  // 任务、投票的管理操作仍由卡片详情处理。
-  if (type === 10 || type === 11) return actions
+  // 任务、投票的管理操作仍由卡片详情处理，机器人卡片不能编辑、复制或撤回。
+  if (type === 10 || type === 11 || subject.value.federationCard) return actions
   if (canReact.value) actions.push({ key: 'react', label: '添加回应' })
   if (canEditFederated.value) actions.push({ key: 'edit', label: '编辑消息' })
   if (type === 1 || type === 5) {
