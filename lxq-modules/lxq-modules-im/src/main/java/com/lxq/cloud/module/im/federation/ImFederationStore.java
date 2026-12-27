@@ -494,6 +494,8 @@ public class ImFederationStore
             body = federatedMentionText(body, mentions, this::mentionAddress,
                     remote ? mentionMembers(message.getGroupId(), message.getSenderId()) : List.of(), room);
             payload.put("body", body);
+            List<String> users = mentionedAddresses(mentions, this::mentionAddress);
+            if (!users.isEmpty()) payload.put("mentions", Map.of("users", users));
         }
         queueMessage(room, message, type, payload, body, replyTo, mediaId);
         return true;
@@ -507,6 +509,13 @@ public class ImFederationStore
             return shadow == null ? null : shadow.address();
         }
         return domain.isEmpty() ? null : userId + "@" + domain;
+    }
+
+    /** 正文里的昵称可能重名，另外列出提及的是谁。持有方据此确认消息有没有 @ 机器人，再决定能不能执行。 */
+    static List<String> mentionedAddresses(List<ImMentionVO> mentions, java.util.function.LongFunction<String> addressOf)
+    {
+        return mentions.stream().map(ImMentionVO::getUserId).filter(id -> id != null && id > 0)
+                .map(addressOf::apply).filter(Objects::nonNull).distinct().toList();
     }
 
     /** 跨站成员优先保留公开昵称。重名、保留字和本站成员仍使用准确地址。 */

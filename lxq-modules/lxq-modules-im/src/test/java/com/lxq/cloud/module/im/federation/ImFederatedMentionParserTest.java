@@ -80,6 +80,16 @@ class ImFederatedMentionParserTest
     }
 
     @Test
+    void listsWhoIsMentionedOnceAndSkipsAllAndLocalBot()
+    {
+        assertEquals(List.of("bot@peer.example", "501@home.example"), ImFederationStore.mentionedAddresses(List.of(
+                        new ImMentionVO(REMOTE_SENDER, "莫芙", 0, 3), new ImMentionVO(501L, "小明", 4, 7),
+                        new ImMentionVO(REMOTE_SENDER, "莫芙", 8, 11), new ImMentionVO(502L, "已注销", 12, 16),
+                        new ImMentionVO(ImMentionVO.ALL_USER_ID, "所有人", 17, 21)),
+                id -> id == REMOTE_SENDER ? "bot@peer.example" : id == 501L ? "501@home.example" : null));
+    }
+
+    @Test
     void ignoresEmailsPrefixMismatchesAndSelfMentions()
     {
         List<ImFederatedMentionParser.MemberIdentity> members = List.of(
