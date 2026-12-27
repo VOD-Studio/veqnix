@@ -46,10 +46,10 @@ record ImFederatedBot(String roomAddress, String name, String avatar)
     {
         List<String> handles = new ArrayList<>(List.of(PREFIX + roomAddress, localId(roomAddress)));
         ImMentionVO mention = new ImMentionVO(ImGroupBotService.BOT_USER_ID, name);
-        var named = new ImFederatedMentionParser.MemberIdentity(ImGroupBotService.BOT_USER_ID, List.of(name));
+        var named = new ImFederatedMentionParser.MemberIdentity(ImGroupBotService.BOT_USER_ID, List.of(name), true);
         List<ImFederatedMentionParser.MemberIdentity> candidates = new ArrayList<>(members);
         candidates.add(named);
         if (ImFederatedMentionParser.uniqueNickname(mention, candidates)) handles.add(name);
-        return new ImFederatedMentionParser.MemberIdentity(ImGroupBotService.BOT_USER_ID, handles);
+        return new ImFederatedMentionParser.MemberIdentity(ImGroupBotService.BOT_USER_ID, handles, true);
     }
 }

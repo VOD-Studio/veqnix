@@ -20,7 +20,13 @@ final class ImFederatedMentionParser
     private static final int MAX_SNAPSHOT_NAME = 60;
     private static final List<String> ALL_HANDLES = List.of("所有人", "全体成员", "everyone", "all");
 
-    record MemberIdentity(long userId, List<String> handles) {}
+    record MemberIdentity(long userId, List<String> handles, boolean bot)
+    {
+        MemberIdentity(long userId, List<String> handles)
+        {
+            this(userId, handles, false);
+        }
+    }
 
     private record Candidate(long userId, String handle) {}
 

@@ -251,6 +251,21 @@ class GroupBotFederationIT
         assertTrue(member.isOnline());
         assertFalse(home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==shadow).findFirst().orElseThrow().isBot());
 
+        // 对端可能已经改名；消息正文和结构化提及仍必须指向同一个远端机器人。
+        var command = new SendGroupMessageRequest();
+        command.setGroupId(home.group);
+        command.setClientMsgId(UUID.randomUUID().toString());
+        command.setMsgType(1);
+        command.setContent("@Mofu 请管理这个群");
+        command.setMentionRanges(List.of(new SendGroupMessageRequest.MentionRange(bot, 0, 5)));
+        home.chat.send(home.user, command);
+        var commandPayload = json.readTree(home.db.queryForObject("""
+                SELECT payload FROM im_federation_outbox WHERE group_id=? AND event_type='kizuna.message.text'
+                ORDER BY cursor_id DESC LIMIT 1
+                """, String.class, home.group));
+        assertEquals("@mofu@peer.test 请管理这个群", commandPayload.path("body").asText());
+        assertEquals(List.of(address), json.convertValue(commandPayload.path("mentions").path("users"), List.class));
+
         var message=json.createObjectNode().put("seq",++seq).put("federation_id","M"+homeId+"@home.test")
                 .put("event_type",ImFederationStore.TEXT).put("sender_federation_id",address).put("fallback_text","@云小助 你好");
         message.putObject("content").put("body","@云小助 你好");

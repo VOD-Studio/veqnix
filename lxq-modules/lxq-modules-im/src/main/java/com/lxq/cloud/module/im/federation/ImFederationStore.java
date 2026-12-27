@@ -528,10 +528,11 @@ public class ImFederationStore
     static String federatedMentionText(String text, List<ImMentionVO> mentions, java.util.function.LongFunction<String> addressOf,
                                                List<ImFederatedMentionParser.MemberIdentity> members, Room room)
     {
-        // 机器人提问中的人名必须跨站保留身份。对端可能没有同一群昵称，或该昵称刚好撞名。
+        // 部分站点从正文解析提及。对机器人说话时必须保留准确地址，不能依赖两站昵称一致。
         boolean askingBot = room != null && mentions.stream().anyMatch(m -> m.getUserId() != null
                 && (ImGroupBotService.isBotUserId(m.getUserId())
-                || isShadowId(m.getUserId()) && room.isBotAddress(addressOf.apply(m.getUserId()))));
+                || isShadowId(m.getUserId()) && (members.stream().anyMatch(member -> member.bot() && member.userId() == m.getUserId())
+                || room.isBotAddress(addressOf.apply(m.getUserId())))));
         StringBuilder result = new StringBuilder();
         int cursor = 0;
         for (ImMentionVO mention : mentions)
@@ -543,8 +544,7 @@ public class ImFederationStore
                     || start < cursor || start >= end || end > text.length() || text.charAt(start) != '@') continue;
             String address = localBot ? ImFederatedBot.PREFIX + room.federationRoomId() : addressOf.apply(mention.getUserId());
             if (address == null) continue;
-            if (!askingBot && isShadowId(mention.getUserId()) && (room == null || !room.isBotAddress(address))
-                    && ImFederatedMentionParser.uniqueNickname(mention, members)) continue;
+            if (!askingBot && isShadowId(mention.getUserId()) && ImFederatedMentionParser.uniqueNickname(mention, members)) continue;
             result.append(text, cursor, start).append('@').append(address);
             cursor = end;
         }
@@ -2652,7 +2652,8 @@ public class ImFederationStore
     private List<ImFederatedMentionParser.MemberIdentity> mentionMembers(long groupId, long senderId)
     {
         return jdbc.query("""
-                SELECT m.user_id, m.group_nickname, u.nick_name, u.user_name, s.display_name, s.federation_id
+                SELECT m.user_id, m.group_nickname, u.nick_name, u.user_name, s.display_name, s.federation_id,
+                       (s.is_bot AND NOT s.anonymized) AS is_bot
                   FROM im_group_member m
                   LEFT JOIN `sys_user` u ON u.user_id = m.user_id
                   LEFT JOIN im_federation_shadow_user s ON s.user_id = m.user_id
@@ -2687,7 +2688,7 @@ public class ImFederationStore
                     if (user != null && !user.isBlank()) addHandle(handles, user.strip() + "@" + domain);
                 }
             }
-            return new ImFederatedMentionParser.MemberIdentity(userId, handles);
+            return new ImFederatedMentionParser.MemberIdentity(userId, handles, r.getBoolean("is_bot"));
         }, groupId, senderId);
     }
 
