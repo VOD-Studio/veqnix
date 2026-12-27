@@ -272,6 +272,79 @@ class GroupBotFederationIT
         assertEquals(true,own.get("is_bot"));
     }
 
+    @Test void cardIsAnsweredOnceAndUpdatedInPlace() throws Exception
+    {
+        String address="mofu@peer.test";
+        home.store.upsertShadow(json.createObjectNode().put("federation_id",address).put("display_name","Mofu").put("is_bot",true));
+        var card=(ObjectNode)json.readTree("""
+                {"version":1,"kind":"grant","title":"申请管理 @云小助 的群","requested_by":"%s","expires_at":"2099-01-01T00:00:00Z",
+                 "answerers":{"users":["%s"],"site_admin":"home.test"},
+                 "blocks":[{"type":"checks","id":"functions","label":"功能","options":[{"id":"member.mute","text":"禁言"}]}],
+                 "actions":[{"id":"reject","text":"拒绝"},{"id":"approve","text":"同意"}]}
+                """.formatted((homeId+1)+"@peer.test",home.user+"@home.test"));
+        String cardId="C"+homeId+"@home.test";
+        var event=json.createObjectNode().put("seq",++seq).put("federation_id",cardId).put("event_type","kizuna.ext.card.create")
+                .put("sender_federation_id",address).put("fallback_text","Mofu 申请管理这个群");
+        event.set("content",card);
+        long id=Long.parseLong(home.store.writeMessage(home.group,event).get("local_message_id").toString());
+        assertEquals(Long.toString(id),home.store.writeMessage(home.group,event).get("local_message_id"));
+        var view=home.view(id);
+        assertEquals("[卡片] 申请管理 @云小助 的群",view.getContent());
+        assertTrue(view.getMentionList()==null || view.getMentionList().isEmpty());
+        assertEquals(address,view.getFederationCard().bot());
+        assertEquals("Mofu",view.getFederationCard().people().get(address).name());
+        assertEquals("对站",view.getFederationCard().people().get((homeId+1)+"@peer.test").name());
+        verify(home.model,after(800).never()).generateReply(any(),any());
+
+        // 影子用户、未知操作和不在群里的人都不能答复，编辑接口也不能改卡片。
+        assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,shadow,"approve",null));
+        assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,home.user,"other",null));
+        assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,home.user+5,"approve",null));
+        assertThrows(ImFederationFailure.class,()->home.store.editLocal(home.group,id,home.user,"改掉"));
+        home.store.answerCard(home.group,id,home.user,"approve",Map.of("functions",List.of("member.mute")));
+        var answer=json.readTree(home.db.queryForObject(
+                "SELECT payload FROM im_federation_outbox WHERE group_id=? AND event_type='kizuna.ext.card.answer'",String.class,home.group));
+        assertEquals(cardId,answer.path("card_id").asText());
+        assertEquals("approve",answer.path("action").asText());
+        assertEquals("member.mute",answer.path("values").path("functions").path(0).asText());
+
+        // 边车写回结果；重复与更早的更新不生效，别人不能改。
+        var done=card.deepCopy();
+        done.putObject("result").put("status","approved").put("answered_by",home.user+"@home.test");
+        var edit=json.createObjectNode().put("edit_federation_id","X"+homeId+"@home.test").put("sender_federation_id",address)
+                .put("seq",++seq).put("fallback_text","已同意");
+        edit.set("content",done);
+        assertThrows(ImFederationFailure.class,()->home.store.applyEdit(home.group,cardId,
+                edit.deepCopy().put("sender_federation_id",(homeId+1)+"@peer.test")));
+        assertEquals(false,home.store.applyEdit(home.group,cardId,edit).get("edited"));
+        var stale=edit.deepCopy();
+        stale.set("content",card);
+        home.store.applyEdit(home.group,cardId,stale);
+        view=home.view(id);
+        assertEquals("approved",view.getFederationCard().content().path("result").path("status").asText());
+        assertEquals("home.test",view.getFederationCard().people().get(home.user+"@home.test").name());
+        assertEquals("已同意",view.getFederationCard().fallback());
+        assertFalse(view.isEdited());
+        assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,home.user,"approve",null));
+        assertEquals(cardId,home.store.cardAddress(home.group,id,home.user));
+
+        // 本站群机器人署名的卡片也能保存和更新。
+        String own="lxq-bot-g"+homeId+"@home.test";
+        var ownEvent=event.deepCopy().put("seq",++seq).put("federation_id","O"+homeId+"@home.test").put("sender_federation_id",own);
+        long ownId=Long.parseLong(home.store.writeMessage(home.group,ownEvent).get("local_message_id").toString());
+        home.store.applyEdit(home.group,"O"+homeId+"@home.test",edit.deepCopy().put("seq",++seq).put("sender_federation_id",own));
+        assertEquals(own,home.view(ownId).getFederationCard().bot());
+        assertNotNull(home.view(ownId).getFederationCard().people().get(own));
+    }
+
+    @Test void profileTellsWhoIsSiteAdmin()
+    {
+        assertEquals(false,home.store.profile(home.user).get("is_site_admin"));
+        assertEquals(false,home.store.profile(shadow).get("is_site_admin"));
+        home.db.update("INSERT INTO sys_user_role(user_id,role_id) SELECT ?,role_id FROM sys_role WHERE role_key='admin' LIMIT 1",home.user);
+        assertEquals(true,home.store.profile(home.user).get("is_site_admin"));
+    }
+
     @Test void draftIsReplacedByTheFinalMessage() throws Exception
     {
         String address=peer.user+"@peer.test";

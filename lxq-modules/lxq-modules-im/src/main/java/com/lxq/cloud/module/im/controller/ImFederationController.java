@@ -90,6 +90,34 @@ public class ImFederationController
                 request.media() == null ? null : request.media().url(), request.media() == null ? null : request.media().alt()));
     }
 
+    @PostMapping("/rooms/{groupId}/messages/{messageId}/card/answer")
+    public R<Void> answerCard(@PathVariable long groupId, @PathVariable long messageId, @RequestBody CardAnswer request)
+    {
+        federation.answerCard(groupId, messageId, SecurityUtils.getUserId(), request.action(), request.values());
+        return R.ok();
+    }
+
+    @PostMapping("/rooms/{groupId}/messages/{messageId}/card/withdraw")
+    public R<Void> withdrawCard(@PathVariable long groupId, @PathVariable long messageId)
+    {
+        return changeCard(groupId, messageId, "withdraw");
+    }
+
+    @PostMapping("/rooms/{groupId}/messages/{messageId}/card/revoke")
+    public R<Void> revokeCard(@PathVariable long groupId, @PathVariable long messageId)
+    {
+        return changeCard(groupId, messageId, "revoke");
+    }
+
+    private R<Void> changeCard(long groupId, long messageId, String operation)
+    {
+        long userId = SecurityUtils.getUserId();
+        control.changeCard(federation.cardAddress(groupId, messageId, userId), userId, operation);
+        return R.ok();
+    }
+
+    public record CardAnswer(String action, java.util.Map<String, Object> values) {}
+
     @ExceptionHandler(ImFederationFailure.class)
     public R<Void> federationFailed(ImFederationFailure failure)
     {

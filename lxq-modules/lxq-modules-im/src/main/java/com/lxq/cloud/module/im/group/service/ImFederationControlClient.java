@@ -110,6 +110,31 @@ public class ImFederationControlClient
         }
     }
 
+    /** 撤回申请（withdraw）或收回授权（revoke），由边车核对操作者。 */
+    public void changeCard(String cardId, long actorId, String operation)
+    {
+        if (!available()) throw new ServiceException("本站暂未开放群联邦");
+        HttpRequest request = HttpRequest.newBuilder(origin.resolve("/local/v1/cards/" + cardId + "/" + operation))
+                .timeout(TIMEOUT).header("Authorization", "Bearer " + secret).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"actor_local_user_id\":\"" + actorId + "\"}")).build();
+        try
+        {
+            int status = client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            if (status == 403) throw new ServiceException("这张卡片不归你处理");
+            if (status == 404 || status == 409) throw new ServiceException("这张卡片已经处理过，或者过期了");
+            if (status < 200 || status >= 300) throw new ServiceException("联邦服务暂时无法处理请求，请稍后再试");
+        }
+        catch (IOException exception)
+        {
+            throw new ServiceException("联邦服务暂时不可用，请稍后再试");
+        }
+        catch (InterruptedException exception)
+        {
+            Thread.currentThread().interrupt();
+            throw new ServiceException("联邦服务请求已中断，请稍后再试");
+        }
+    }
+
     private void roomOperation(Long groupId, Long actorId, String operation)
     {
         call("/local/v1/rooms/" + groupId + "/" + operation,

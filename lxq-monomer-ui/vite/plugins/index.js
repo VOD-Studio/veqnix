@@ -11,7 +11,7 @@ export default function createVitePlugins(viteEnv, isBuild = false) {
       template: {
         compilerOptions: {
           // kite-player 是 Lit 自定义元素（@violetjs/kite-player），Vue 编译器按原生标签放行
-          isCustomElement: (tag) => tag === 'kite-player' || tag === 'kite-track' || tag === 'kite-playlist'
+          isCustomElement: (tag) => tag === 'kite-player' || tag === 'kite-track' || tag === 'kite-playlist' || tag === 'kizuna-card'
         }
       }
     })
