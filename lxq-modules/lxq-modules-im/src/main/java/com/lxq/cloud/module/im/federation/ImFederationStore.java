@@ -2036,11 +2036,11 @@ public class ImFederationStore
         List<Map<String, Object>> rows = jdbc.query("""
                 SELECT m.user_id, m.role, m.status,
                        (m.muted AND (m.federation_muted_until IS NULL OR m.federation_muted_until > CURRENT_TIMESTAMP(3))) AS muted,
-                       s.federation_id
+                       s.federation_id, COALESCE(s.is_bot AND NOT s.anonymized, FALSE) AS is_bot
                   FROM im_group_member m LEFT JOIN im_federation_shadow_user s ON s.user_id=m.user_id
                  WHERE m.group_id=? ORDER BY m.user_id
                 """, (r, i) -> memberResponse(r.getLong("user_id"), r.getString("federation_id"),
-                r.getInt("role"), "0".equals(r.getString("status")), r.getBoolean("muted")), groupId);
+                r.getInt("role"), "0".equals(r.getString("status")), r.getBoolean("muted"), r.getBoolean("is_bot")), groupId);
         if (room != null && room.isOwner() && !room.isDirect() && !room.archived())
         {
             Boolean initial = initializingRoomBots.get(groupId);
@@ -3054,18 +3054,21 @@ public class ImFederationStore
                 "anonymized", s.anonymized(), "is_bot", s.bot(), "updated_at", s.updatedAt());
     }
 
-    private static Map<String, Object> memberResponse(long userId, String address, ImGroupMember member)
+    private Map<String, Object> memberResponse(long userId, String address, ImGroupMember member)
     {
+        Shadow shadow = isShadowId(userId) ? shadowById(userId) : null;
         return memberResponse(userId, isShadowId(userId) ? address : null, member == null ? 3 : member.getRole(),
-                member != null && "0".equals(member.getStatus()), member != null && Boolean.TRUE.equals(member.getMuted()));
+                member != null && "0".equals(member.getStatus()), member != null && Boolean.TRUE.equals(member.getMuted()),
+                shadow != null && shadow.bot() && !shadow.anonymized());
     }
 
-    private static Map<String, Object> memberResponse(long userId, String address, int role, boolean active, boolean muted)
+    private static Map<String, Object> memberResponse(long userId, String address, int role, boolean active, boolean muted, boolean bot)
     {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("local_user_id", Long.toString(userId));
         if (address != null) result.put("federation_id", address);
         result.put("is_shadow", address != null);
+        if (bot) result.put("is_bot", true);
         result.put("role", switch (role) { case 1 -> "owner"; case 2 -> "admin"; default -> "member"; });
         result.put("active", active);
         result.put("muted", muted);

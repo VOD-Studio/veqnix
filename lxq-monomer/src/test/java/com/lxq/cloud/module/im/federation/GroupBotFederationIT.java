@@ -244,8 +244,12 @@ class GroupBotFederationIT
         // 资料还没同步时，入群事件也会带上标识。
         var join=json.createObjectNode().put("action","join").put("role","member").put("is_bot",true)
                 .put("actor_federation_id",home.user+"@home.test").put("seq",++seq);
-        home.store.applyMemberChange(home.group,address,join);
+        assertEquals(true,home.store.applyMemberChange(home.group,address,join).get("is_bot"));
         long bot=Long.parseLong(home.store.shadow(address).get("local_user_id").toString());
+        @SuppressWarnings("unchecked")
+        var adapterMembers=(List<Map<String,Object>>)home.store.roomMembers(home.group).get("items");
+        assertEquals(true,adapterMembers.stream().filter(m->address.equals(m.get("federation_id"))).findFirst().orElseThrow().get("is_bot"));
+        assertFalse(Boolean.TRUE.equals(adapterMembers.stream().filter(m->Long.toString(shadow).equals(m.get("local_user_id"))).findFirst().orElseThrow().get("is_bot")));
         var member=home.groups.members(home.user,home.group).stream().filter(m->m.getUserId()==bot).findFirst().orElseThrow();
         assertTrue(member.isBot());
         assertTrue(member.isOnline());
