@@ -80,6 +80,18 @@ class ImFederatedMentionParserTest
     }
 
     @Test
+    void usesFederationAddressWhenAnotherSitesBotIsMentionedByItsCachedName()
+    {
+        var room = new ImFederationStore.Room(7L, "room@home.test", "home.test", "owner", false);
+        long bot = REMOTE_SENDER + 1;
+        var members = List.of(new ImFederatedMentionParser.MemberIdentity(bot, List.of("旧昵称"), true),
+                new ImFederatedMentionParser.MemberIdentity(REMOTE_SENDER, List.of("小明")));
+        assertEquals("@mofu@peer.example 禁言 @alice@peer.example", ImFederationStore.federatedMentionText(
+                "@旧昵称 禁言 @小明", List.of(new ImMentionVO(bot, "旧昵称", 0, 4), new ImMentionVO(REMOTE_SENDER, "小明", 8, 11)),
+                id -> id == bot ? "mofu@peer.example" : "alice@peer.example", members, room));
+    }
+
+    @Test
     void listsWhoIsMentionedOnceAndSkipsAllAndLocalBot()
     {
         assertEquals(List.of("bot@peer.example", "501@home.example"), ImFederationStore.mentionedAddresses(List.of(
