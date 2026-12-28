@@ -180,10 +180,13 @@ class ImGlobalBotTriggerServiceTest
         req.setGroupCooldownSeconds(0);
         req.setGroupWindowMaxReplies(0);
 
-        GlobalBotSimulateResultVO sim = triggerService.simulate(req);
+        GlobalBotSimulateResultVO sim = triggerService.simulate(req, LocalTime.of(14, 0));
         assertTrue(sim.isShouldReply());
         assertFalse(sim.getPredictedReply().isBlank());
         assertTrue(sim.getRateLimitNote().contains("无限制"));
+
+        GlobalBotSimulateResultVO nightSim = triggerService.simulate(req, LocalTime.of(1, 30));
+        assertFalse(nightSim.isShouldReply());
         verify(replyLogMapper, never()).insert(any(ImGlobalBotReplyLog.class));
 
         // 空白回复不落库，真实回复才落库

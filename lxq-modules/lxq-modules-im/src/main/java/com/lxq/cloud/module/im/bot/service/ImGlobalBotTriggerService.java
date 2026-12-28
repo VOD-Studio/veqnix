@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,6 +73,7 @@ public class ImGlobalBotTriggerService
             "[?？]|怎么|如何|为什么|啥原因|哪个|哪家|是不是|能不能|可以吗|行不行|建议|对比|区别|还是|方案|排查|报错|异常|解决|帮我|帮忙|请教|教一下|总结|整理|分析|解释|看看|值得|落地|架构|接口|配置");
     private static final Pattern SUMMARY_REQUEST_PATTERN = Pattern.compile("总结|小结|梳理|要点|纪要|整理一下");
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+    private static final ZoneId CHINA_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ImGlobalBotService globalBotService;
     private final ImGlobalBotKeywordGroupMapper keywordGroupMapper;
@@ -125,7 +127,7 @@ public class ImGlobalBotTriggerService
     public TriggerDecision evaluateGroupMessage(Long groupId, String content, boolean mentioned, boolean replyToBot)
     {
         return evaluateWithPolicy(groupId, content, mentioned, replyToBot,
-                globalBotService.currentConfig(), loadEnabledKeywordGroups(), LocalTime.now());
+                globalBotService.currentConfig(), loadEnabledKeywordGroups(), LocalTime.now(CHINA_ZONE));
     }
 
     TriggerDecision evaluateWithPolicy(Long groupId,
@@ -437,6 +439,11 @@ public class ImGlobalBotTriggerService
 
     public GlobalBotSimulateResultVO simulate(SimulateTriggerRequest req)
     {
+        return simulate(req, LocalTime.now(CHINA_ZONE));
+    }
+
+    GlobalBotSimulateResultVO simulate(SimulateTriggerRequest req, LocalTime nowTime)
+    {
         if (req == null || req.getMessage() == null || req.getMessage().isBlank())
         {
             throw new ServiceException("请输入一条测试消息");
@@ -461,7 +468,8 @@ public class ImGlobalBotTriggerService
         boolean replyToBot = Boolean.TRUE.equals(req.getReplyToBot());
 
         TriggerDecision decision = evaluateWithPolicy(
-                req.getGroupId(), msg, mentioned, replyToBot, simCfg, loadEnabledKeywordGroups(), LocalTime.now());
+                req.getGroupId(), msg, mentioned, replyToBot, simCfg, loadEnabledKeywordGroups(),
+                nowTime == null ? LocalTime.now(CHINA_ZONE) : nowTime);
 
         int cooldown = resolveCooldownSeconds(simCfg);
         int maxReplies = resolveWindowMaxReplies(simCfg);
