@@ -420,7 +420,11 @@ class GroupBotFederationIT
         assertEquals(409,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,clear)).status().value());
         clear.put("call_id","1%025d@peer.test".formatted(homeId));
         assertEquals("done",home.adapter.executeBotFunction(name,clear).get("status"));
+        home.db.update("UPDATE im_group_member SET role=3 WHERE group_id=? AND user_id=?",home.group,home.user);
         assertEquals("done",home.adapter.executeBotFunction(name,call).get("status"));
+        assertEquals(409,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,shadowCall)).status().value());
+        var fresh = call.deepCopy().put("call_id","2%025d@peer.test".formatted(homeId));
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,fresh)).status().value());
         assertEquals("",home.groups.getAnnouncement(home.user,home.group).getContent());
         assertEquals(2,home.db.queryForObject("SELECT COUNT(*) FROM im_federation_outbox WHERE group_id=? AND event_type=?",
                 Integer.class,home.group,"x.info.lxq.announcement"));

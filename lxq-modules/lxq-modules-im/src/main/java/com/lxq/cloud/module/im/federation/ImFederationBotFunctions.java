@@ -72,8 +72,12 @@ class ImFederationBotFunctions
     Map<String, Object> execute(String name, JsonNode request)
     {
         AnnouncementCall call = announcementCall(name, request);
-        store.requireFederatedAnnouncementEditor(call.group(), call.actor());
-        if (recordOnce(call)) groups.updateAnnouncement(call.actor(), call.group(), call.content());
+        // 已成功的调用只读取原回执。首次执行仍须鉴权，拒绝时回执随事务一起回滚。
+        if (recordOnce(call))
+        {
+            store.requireFederatedAnnouncementEditor(call.group(), call.actor());
+            groups.updateAnnouncement(call.actor(), call.group(), call.content());
+        }
         return Map.of("status", "done", "note", call.content().isEmpty() ? "群公告已清空。" : "群公告已更新。");
     }
 
