@@ -41,6 +41,32 @@ public class ImGlobalBotConfig
 
     private Integer memoryLearnInterval;
 
+    /** explicit / ai_proactive / active */
+    private String triggerMode;
+
+    private Boolean coverAllGroups;
+
+    private Boolean allowAiOpinion;
+
+    private Boolean replyToBotEnabled;
+
+    private Boolean autoSummaryEnabled;
+
+    /** adaptive / concise / detailed */
+    private String replyStyleMode;
+
+    /** 0 表示无限制 */
+    private Integer groupCooldownSeconds;
+
+    /** 0 表示无限制 */
+    private Integer groupWindowMaxReplies;
+
+    private Boolean quietHoursEnabled;
+
+    private String quietHoursStart;
+
+    private String quietHoursEnd;
+
     private Long updatedBy;
 
     private LocalDateTime createTime;

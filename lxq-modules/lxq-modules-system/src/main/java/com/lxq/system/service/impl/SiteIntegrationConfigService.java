@@ -307,6 +307,28 @@ public class SiteIntegrationConfigService implements SiteIntegrationConfigProvid
         return getAdminView();
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveFeatureToggles(Map<String, String> values, String operator)
+    {
+        if (values == null || values.isEmpty())
+        {
+            return;
+        }
+        Map<String, String> filtered = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : values.entrySet())
+        {
+            FieldSpec spec = SiteIntegrationKeys.FIELD_MAP.get(entry.getKey());
+            if (spec == null || !SiteIntegrationKeys.GROUP_FEATURES.equals(spec.group()))
+            {
+                throw new ServiceException("不允许通过机器人开关接口修改非功能开关项: " + entry.getKey());
+            }
+            String v = entry.getValue() == null ? "false" : entry.getValue().trim().toLowerCase(Locale.ROOT);
+            filtered.put(entry.getKey(), ("true".equals(v) || "1".equals(v)) ? "true" : "false");
+        }
+        saveGroup(SiteIntegrationKeys.GROUP_FEATURES, filtered, Collections.emptyList(), operator);
+    }
+
     private void upsertRow(FieldSpec spec, String value, String operator)
     {
         SysIntegrationConfig row = new SysIntegrationConfig();

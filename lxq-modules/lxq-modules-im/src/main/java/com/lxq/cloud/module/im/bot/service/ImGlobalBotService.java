@@ -3,8 +3,11 @@ package com.lxq.cloud.module.im.bot.service;
 import com.lxq.cloud.module.im.bot.dto.UpdateGlobalBotConfigRequest;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotConfig;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotConfigMapper;
+import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotGroupOverrideMapper;
+import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotReplyLogMapper;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotUserProfileMapper;
 import com.lxq.cloud.module.im.bot.vo.GlobalBotAdminConfigVO;
+import com.lxq.cloud.module.im.bot.vo.GlobalBotGroupOverrideVO;
 import com.lxq.cloud.module.im.bot.vo.GlobalBotInfoVO;
 import com.lxq.cloud.module.im.entity.ImConversation;
 import com.lxq.cloud.module.im.mapper.ImConversationMapper;
@@ -44,6 +47,9 @@ public class ImGlobalBotService
     public static final int SINGLETON_ID = 1;
     private static final int BOT_NAME_MAX = 30;
     private static final Set<String> VALID_MIRROR_INTENSITIES = Set.of("off", "light", "medium", "high");
+    private static final Set<String> VALID_TRIGGER_MODES = Set.of("explicit", "ai_proactive", "active");
+    private static final Set<String> VALID_REPLY_STYLES = Set.of("adaptive", "concise", "detailed");
+    private static final Pattern HHMM_PATTERN = Pattern.compile("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     private static final Pattern BOT_AVATAR_PATTERN = Pattern.compile(
             "^(/file)?/statics/" + ImMessageContentValidator.MEDIA_PATH_CLASS + "{1,220}$");
 
@@ -58,6 +64,12 @@ public class ImGlobalBotService
     @Lazy
     @Autowired(required = false)
     private ImMessageService messageService;
+
+    @Autowired(required = false)
+    private ImGlobalBotGroupOverrideMapper groupOverrideMapper;
+
+    @Autowired(required = false)
+    private ImGlobalBotReplyLogMapper replyLogMapper;
 
     private volatile ImGlobalBotConfig cachedConfig;
     private volatile long cacheLoadedAt;
@@ -140,7 +152,34 @@ public class ImGlobalBotService
         cfg.setWelcomeMessage("嗨！我是云小助，现在我们已经是好友啦～私聊随时找我聊天、查资料、看天气、画图或开游戏房，在群里 @我 也一样全能！");
         cfg.setMemoryAutoLearn(true);
         cfg.setMemoryLearnInterval(3);
+        cfg.setTriggerMode("ai_proactive");
+        cfg.setCoverAllGroups(true);
+        cfg.setAllowAiOpinion(true);
+        cfg.setReplyToBotEnabled(true);
+        cfg.setAutoSummaryEnabled(false);
+        cfg.setReplyStyleMode("adaptive");
+        cfg.setGroupCooldownSeconds(30);
+        cfg.setGroupWindowMaxReplies(5);
+        cfg.setQuietHoursEnabled(true);
+        cfg.setQuietHoursStart("23:00");
+        cfg.setQuietHoursEnd("07:00");
         return cfg;
+    }
+
+    public boolean isAutoSummaryEnabled()
+    {
+        return Boolean.TRUE.equals(currentConfig().getAutoSummaryEnabled());
+    }
+
+    public boolean isReplyToBotEnabled()
+    {
+        return !Boolean.FALSE.equals(currentConfig().getReplyToBotEnabled());
+    }
+
+    public String getReplyStyleMode()
+    {
+        String mode = currentConfig().getReplyStyleMode();
+        return mode != null && VALID_REPLY_STYLES.contains(mode) ? mode : "adaptive";
     }
 
     public Long getBotUserId()
@@ -345,6 +384,19 @@ public class ImGlobalBotService
         vo.setMemoryAutoLearn(!Boolean.FALSE.equals(cfg.getMemoryAutoLearn()));
         vo.setMemoryLearnInterval(cfg.getMemoryLearnInterval() == null || cfg.getMemoryLearnInterval() < 1
                 ? 3 : cfg.getMemoryLearnInterval());
+        vo.setTriggerMode(ImGlobalBotTriggerService.normalizeTriggerMode(cfg.getTriggerMode()));
+        vo.setCoverAllGroups(!Boolean.FALSE.equals(cfg.getCoverAllGroups()));
+        vo.setAllowAiOpinion(!Boolean.FALSE.equals(cfg.getAllowAiOpinion()));
+        vo.setReplyToBotEnabled(!Boolean.FALSE.equals(cfg.getReplyToBotEnabled()));
+        vo.setAutoSummaryEnabled(Boolean.TRUE.equals(cfg.getAutoSummaryEnabled()));
+        vo.setReplyStyleMode(getReplyStyleMode());
+        vo.setGroupCooldownSeconds(ImGlobalBotTriggerService.resolveCooldownSeconds(cfg));
+        vo.setGroupWindowMaxReplies(ImGlobalBotTriggerService.resolveWindowMaxReplies(cfg));
+        vo.setQuietHoursEnabled(!Boolean.FALSE.equals(cfg.getQuietHoursEnabled()));
+        vo.setQuietHoursStart(cfg.getQuietHoursStart() != null && HHMM_PATTERN.matcher(cfg.getQuietHoursStart()).matches()
+                ? cfg.getQuietHoursStart() : "23:00");
+        vo.setQuietHoursEnd(cfg.getQuietHoursEnd() != null && HHMM_PATTERN.matcher(cfg.getQuietHoursEnd()).matches()
+                ? cfg.getQuietHoursEnd() : "07:00");
         vo.setUpdateTime(cfg.getUpdateTime());
         vo.setFeatures(allFeatureStates());
 
@@ -358,6 +410,39 @@ public class ImGlobalBotService
         }
         catch (Exception ignored)
         {
+        }
+        if (groupOverrideMapper != null)
+        {
+            try
+            {
+                stats.setTotalGroups(groupOverrideMapper.countActiveGroups());
+                java.util.List<GlobalBotGroupOverrideVO> overrides = groupOverrideMapper.selectAllWithGroupInfo();
+                if (overrides != null)
+                {
+                    stats.setDisabledGroups(overrides.stream()
+                            .filter(o -> ImGlobalBotTriggerService.OVERRIDE_DISABLED.equals(o.getOverrideMode())).count());
+                    stats.setThrottledGroups(overrides.stream()
+                            .filter(o -> ImGlobalBotTriggerService.OVERRIDE_EXPLICIT_ONLY.equals(o.getOverrideMode())).count());
+                }
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+        if (replyLogMapper != null)
+        {
+            try
+            {
+                LocalDateTime todayStart = LocalDateTime.now().toLocalDate().atStartOfDay();
+                stats.setTodayReplies(replyLogMapper.countRepliesSince(todayStart));
+                stats.setTodayProactiveReplies(replyLogMapper.countProactiveRepliesSince(todayStart));
+                long rated = replyLogMapper.countRatedSince(todayStart.minusDays(30));
+                long helpful = replyLogMapper.countHelpfulSince(todayStart.minusDays(30));
+                stats.setHelpfulRate(rated > 0 ? (int) Math.round(helpful * 100.0 / rated) : 100);
+            }
+            catch (Exception ignored)
+            {
+            }
         }
         vo.setStats(stats);
         return vo;
@@ -451,6 +536,80 @@ public class ImGlobalBotService
             }
             target.setMemoryLearnInterval(interval);
         }
+        if (req.getTriggerMode() != null)
+        {
+            String mode = req.getTriggerMode().trim().toLowerCase();
+            if (!VALID_TRIGGER_MODES.contains(mode))
+            {
+                throw new ServiceException("群聊接话模式仅支持 explicit / ai_proactive / active");
+            }
+            target.setTriggerMode(mode);
+        }
+        if (req.getCoverAllGroups() != null)
+        {
+            target.setCoverAllGroups(req.getCoverAllGroups());
+        }
+        if (req.getAllowAiOpinion() != null)
+        {
+            target.setAllowAiOpinion(req.getAllowAiOpinion());
+        }
+        if (req.getReplyToBotEnabled() != null)
+        {
+            target.setReplyToBotEnabled(req.getReplyToBotEnabled());
+        }
+        if (req.getAutoSummaryEnabled() != null)
+        {
+            target.setAutoSummaryEnabled(req.getAutoSummaryEnabled());
+        }
+        if (req.getReplyStyleMode() != null)
+        {
+            String styleMode = req.getReplyStyleMode().trim().toLowerCase();
+            if (!VALID_REPLY_STYLES.contains(styleMode))
+            {
+                throw new ServiceException("回复详略策略仅支持 adaptive / concise / detailed");
+            }
+            target.setReplyStyleMode(styleMode);
+        }
+        if (req.getGroupCooldownSeconds() != null)
+        {
+            int cd = req.getGroupCooldownSeconds();
+            if (cd < 0 || cd > 3600)
+            {
+                throw new ServiceException("单群冷却时间须在 0（无限制）到 3600 秒之间");
+            }
+            target.setGroupCooldownSeconds(cd);
+        }
+        if (req.getGroupWindowMaxReplies() != null)
+        {
+            int cap = req.getGroupWindowMaxReplies();
+            if (cap < 0 || cap > 500)
+            {
+                throw new ServiceException("单群 10 分钟最大回复次数须在 0（无限制）到 500 之间");
+            }
+            target.setGroupWindowMaxReplies(cap);
+        }
+        if (req.getQuietHoursEnabled() != null)
+        {
+            target.setQuietHoursEnabled(req.getQuietHoursEnabled());
+        }
+        if (req.getQuietHoursStart() != null)
+        {
+            String start = req.getQuietHoursStart().trim();
+            if (!HHMM_PATTERN.matcher(start).matches())
+            {
+                throw new ServiceException("免打扰开始时间格式须为 HH:mm");
+            }
+            target.setQuietHoursStart(start);
+        }
+        if (req.getQuietHoursEnd() != null)
+        {
+            String end = req.getQuietHoursEnd().trim();
+            if (!HHMM_PATTERN.matcher(end).matches())
+            {
+                throw new ServiceException("免打扰结束时间格式须为 HH:mm");
+            }
+            target.setQuietHoursEnd(end);
+        }
 
         target.setUpdatedBy(operatorId);
         target.setUpdateTime(now);
@@ -473,6 +632,29 @@ public class ImGlobalBotService
             eventPublisher.publishEvent(new UserProfileChangedEvent(target.getBotUserId()));
         }
         evictCache();
+        return getAdminConfig();
+    }
+
+    /** 供后台全局机器人页与 App 端 AI 管理员 / 超级管理员保存功能开关（仅限 GROUP_FEATURES 布尔键，不触碰任何密钥）。 */
+    public GlobalBotAdminConfigVO updateFeatureToggles(Map<String, Boolean> toggles, String operator)
+    {
+        if (toggles == null || toggles.isEmpty())
+        {
+            return getAdminConfig();
+        }
+        if (integrationConfig == null)
+        {
+            throw new ServiceException("站点功能开关服务未就绪");
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Map.Entry<String, Boolean> entry : toggles.entrySet())
+        {
+            if (entry.getKey() != null && entry.getValue() != null)
+            {
+                values.put(entry.getKey(), Boolean.TRUE.equals(entry.getValue()) ? "true" : "false");
+            }
+        }
+        integrationConfig.saveFeatureToggles(values, operator);
         return getAdminConfig();
     }
 
