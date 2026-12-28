@@ -14,19 +14,20 @@
         </div>
       </div>
       <div class="gate-actions">
-        <el-button size="small" plain @click="$emit('go-model-config')">前往模型配置</el-button>
+        <el-button v-hasPermi="['ai:model:list']" size="small" plain @click="$emit('go-model-config')">前往模型配置</el-button>
         <el-button
-          v-hasPermi="['ai:bot:edit']"
+          v-if="canEdit"
           size="small"
           :type="masterEnabled ? 'danger' : 'success'"
           plain
+          :loading="saving"
           @click="toggleMaster"
         >
           {{ masterEnabled ? '紧急暂停全部响应' : '恢复全局运行' }}
         </el-button>
-        <el-button v-hasPermi="['ai:bot:edit']" size="small" @click="restoreRecommended">恢复推荐配置</el-button>
-        <el-button v-hasPermi="['ai:bot:edit']" size="small" type="primary" :loading="saving" @click="$emit('save')">
-          保存全部开关
+        <el-button v-if="canEdit" size="small" @click="restoreRecommended">恢复推荐配置</el-button>
+        <el-button v-if="canEdit" size="small" type="primary" :loading="saving" @click="submitSave">
+          {{ hasPendingChanges ? '保存全部开关（未保存）' : '保存全部开关' }}
         </el-button>
       </div>
     </section>
@@ -57,6 +58,7 @@
               v-model="featureForm[item.key]"
               :disabled="!canEdit"
               :aria-label="item.title"
+              @change="hasPendingChanges = true"
             />
           </div>
           <p>{{ item.desc }}</p>
@@ -71,7 +73,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
   featureForm: { type: Object, required: true },
@@ -80,7 +83,8 @@ const props = defineProps({
   canEdit: { type: Boolean, default: true }
 })
 
-defineEmits(['save', 'go-model-config'])
+const emit = defineEmits(['save', 'toggle-master', 'go-model-config'])
+const hasPendingChanges = ref(false)
 
 const groups = computed(() => {
   const cap = props.capabilities || {}
@@ -234,15 +238,37 @@ function groupEnabledCount(group) {
 }
 
 function toggleMaster() {
-  props.featureForm['feature.global_bot.enabled'] = !masterEnabled.value
+  emit('toggle-master', !masterEnabled.value)
+}
+
+function submitSave() {
+  hasPendingChanges.value = false
+  emit('save')
 }
 
 function restoreRecommended() {
+  const cap = props.capabilities || {}
+  const media = cap.mediaActive || {}
+  const readyExternal = {
+    'feature.web_search.enabled': Boolean((cap.searchProviders || []).length),
+    'feature.weather.enabled': Boolean(cap.weatherReady),
+    'feature.image_gen.enabled': Boolean(media.image),
+    'feature.video_gen.enabled': Boolean(media.video),
+    'feature.voice_tts.enabled': Boolean(media.voice),
+    'feature.voice_transcribe.enabled': Boolean(media.transcribe),
+    'feature.video_vision.enabled': Boolean(media.video_vision)
+  }
   for (const g of groups.value) {
     for (const item of g.items) {
-      props.featureForm[item.key] = true
+      if (Object.prototype.hasOwnProperty.call(readyExternal, item.key)) {
+        props.featureForm[item.key] = readyExternal[item.key]
+      } else {
+        props.featureForm[item.key] = true
+      }
     }
   }
+  hasPendingChanges.value = true
+  ElMessage.info('已恢复推荐配置（核心能力全开、外部能力按已就绪状态启用），请点击「保存全部开关」生效')
 }
 </script>
 

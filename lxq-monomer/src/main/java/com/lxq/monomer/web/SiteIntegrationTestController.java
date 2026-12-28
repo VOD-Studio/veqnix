@@ -9,6 +9,7 @@ import com.lxq.common.core.exception.ServiceException;
 import com.lxq.common.core.web.domain.AjaxResult;
 import com.lxq.common.log.annotation.Log;
 import com.lxq.common.log.enums.BusinessType;
+import com.lxq.common.security.annotation.Logical;
 import com.lxq.common.security.annotation.RequiresPermissions;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,8 +54,8 @@ public class SiteIntegrationTestController
     {
     }
 
-    /** 汇总「模型配置」中各项外部 API / 多模态能力的当前就绪状态，供「站点与集成配置 → 功能开关」展示。 */
-    @RequiresPermissions("system:integration:query")
+    /** 汇总「模型配置」中各项外部 API / 多模态能力的当前就绪状态，供「站点与集成配置」及「全局机器人」展示（不含任何密钥）。 */
+    @RequiresPermissions(value = {"system:integration:query", "ai:bot:query"}, logical = Logical.OR)
     @GetMapping("/capabilities")
     public AjaxResult capabilities()
     {

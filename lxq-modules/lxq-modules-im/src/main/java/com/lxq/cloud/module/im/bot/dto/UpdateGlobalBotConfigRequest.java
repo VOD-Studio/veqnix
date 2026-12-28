@@ -2,6 +2,8 @@ package com.lxq.cloud.module.im.bot.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class UpdateGlobalBotConfigRequest
 {
@@ -27,6 +29,12 @@ public class UpdateGlobalBotConfigRequest
 
     private Integer memoryLearnInterval;
 
+    private Integer groupMemoryLearnInterval;
+
+    private List<String> styleLearnExclusions;
+
+    private String styleLearnCustomExclusions;
+
     private String triggerMode;
 
     private Boolean coverAllGroups;
@@ -50,4 +58,10 @@ public class UpdateGlobalBotConfigRequest
     private String quietHoursStart;
 
     private String quietHoursEnd;
+
+    /** 触发回复后自动监听后续群消息条数（0=关闭，范围 0~20） */
+    private Integer followupListenMessages;
+
+    /** 回复后监听窗口最长有效秒数（默认 180 秒，范围 30~1800） */
+    private Integer followupListenTtlSeconds;
 }

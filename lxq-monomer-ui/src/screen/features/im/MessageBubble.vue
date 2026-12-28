@@ -44,19 +44,14 @@
           <span v-if="showName && senderRoleLabel" class="message-row__role" :class="{ 'is-bot': isBotMessage }">{{ senderRoleLabel }}</span>
           <ImTitleStrip :titles="appearance.titles" />
         </span>
-        <!-- 游戏对局邀请卡片（msgType=7，持久化系统消息）：点击进入对局房间 -->
-        <button v-if="gameInvite" type="button" class="message-row__game-card"
-                @click="openGameRoom(gameInvite.roomId, gameInvite.gameType, gameInvite.status)">
-          <span class="message-row__game-icon"><AppIcon name="gamepad" :size="20" /></span>
-          <span class="message-row__game-copy">
-            <strong>{{ gameInvite.gameName || '对战邀请' }}</strong>
-            <small>房间 {{ gameInvite.roomNo }} · {{ gameInviteStatusLabel }}</small>
-          </span>
-          <span class="message-row__game-cta">
-            {{ overlayTarget ? '复制链接' : gameInvite.status === 'OPEN' ? '加入房间' : gameInvite.status === 'PENDING' ? '接受并进入' : '进入对局' }}
-            <AppIcon :name="overlayTarget ? 'copy' : 'arrow-right'" :size="12" />
-          </span>
-        </button>
+        <!-- 游戏对局邀请卡片（msgType=7，持久化系统消息）：专属游戏 Logo 与主题化对战卡片 -->
+        <GameInviteCard
+          v-if="gameInvite"
+          class="message-row__game-card"
+          :invite="gameInvite"
+          :copy-mode="Boolean(overlayTarget)"
+          @open="openGameRoom(gameInvite.roomId, gameInvite.gameType, gameInvite.status)"
+        />
         <!-- 外站机器人的权限申请或执行确认 -->
         <FederationCard v-else-if="message.federationCard && !isRevoked" :message="message" :read-only="archived" />
         <!-- 群机器人操作确认卡片（msgType=13）：确认指令作为消息发回当前群。 -->
@@ -370,7 +365,15 @@
               <span v-if="quotedMedia.index != null"> {{ quoteData.quoteText }}</span></template><template
               v-else>{{ quoteData.quoteText }}</template>
           </div>
-          <span class="message-row__quote-text"><template
+          <ChatMarkdown
+            v-if="isMarkdownText"
+            class="message-row__quote-text"
+            :text="shownTextBody"
+            :mention-list="message.mentionList"
+            :format-mention="mentionDisplayText"
+            :is-mention-me="isMentionMe"
+          />
+          <span v-else class="message-row__quote-text"><template
               v-for="(segment, index) in richTextSegments" :key="index"><span
                 v-if="segment.type === 'mention'" class="message-row__mention"
                 :class="{ 'is-me': isMentionMe(segment.mention) }">{{ segment.text }}</span><a
@@ -378,7 +381,19 @@
                 target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><template
                 v-else>{{ segment.text }}</template></template></span>
         </div>
-        <!-- 文字消息（纯 emoji 内容放大展示；群聊 @提及 分段高亮；内嵌链接可点击） -->
+        <!-- 文字消息（支持 Markdown 富文本；纯 emoji 放大；群聊 @提及高亮；内嵌链接可点击） -->
+        <div v-else-if="!hasStandaloneMusicCard && isMarkdownText"
+             class="message-row__bubble message-row__bubble--markdown chat-bubble"
+             :class="{ 'is-selectable': selectable }"
+             :data-bubble-theme="bubbleTheme"
+             :data-chat-side="mine ? 'self' : undefined">
+          <ChatMarkdown
+            :text="shownTextBody"
+            :mention-list="message.mentionList"
+            :format-mention="mentionDisplayText"
+            :is-mention-me="isMentionMe"
+          />
+        </div>
         <p v-else-if="!hasStandaloneMusicCard" class="message-row__bubble chat-bubble" :class="{ 'is-big-emoji': isBigEmoji, 'is-selectable': selectable }"
            :data-bubble-theme="isBigEmoji ? undefined : bubbleTheme"
            :data-chat-side="mine ? 'self' : undefined"><template
@@ -388,13 +403,13 @@
               v-else-if="segment.type === 'link'" :href="segment.url" class="message-row__link"
               target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><template
               v-else>{{ segment.text }}</template></template></p>
-        <ChatMusicCard v-if="musicShare" :key="primaryLinkUrl" :share="musicShare"
+        <ChatMusicCard v-if="!message.federationCard && musicShare" :key="primaryLinkUrl" :share="musicShare"
                        :message-text="rawTextBody" :preview="linkPreview" :original-url="primaryLinkUrl"
                        :data-bubble-theme="bubbleTheme" :data-chat-side="mine ? 'self' : undefined"
                        @keydown="onContextShortcut($event, 'message', $event.target)"
                        @click.capture="guardMusicCardClick" />
         <!-- 网页链接富媒体预览卡片（左图右文：真实封面图 + 标题 + 正文摘要 + 站点来源，气泡内保留可复制链接） -->
-        <a v-else-if="showRichLinkCard"
+        <a v-else-if="!message.federationCard && showRichLinkCard"
            :href="linkPreview.url" target="_blank" rel="noopener noreferrer"
            class="message-row__link-card is-attached"
            :class="{ 'has-cover': Boolean(linkPreview.image && !linkImageFailed), 'is-loading': Boolean(linkPreview.loading && !linkPreview.resolved) }"
@@ -496,6 +511,8 @@ import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import FailedMessageActions from '@/screen/features/im/FailedMessageActions.vue'
 import FederationCard from '@/screen/features/im/FederationCard.vue'
 import FederatedMessageActions from '@/screen/features/im/FederatedMessageActions.vue'
+import ChatMarkdown, { hasChatMarkdown } from '@/screen/features/im/ChatMarkdown.vue'
+import GameInviteCard from '@/screen/features/im/GameInviteCard.vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
 import ImageStack from '@/screen/features/im/ImageStack.vue'
 import ChatVideo from '@/screen/features/im/ChatVideo.vue'
@@ -1066,6 +1083,8 @@ const { shown: shownTextBody, writing: isWriting } = useStreamedText({
 const isUnfinished = computed(() => Boolean(props.message.draft) || isWriting.value)
 const catalogMusicShare = computed(() => Number(props.message.msgType) === 1 && !isUnfinished.value ? readCatalogMusicShare(rawTextBody.value) : null)
 
+const isMarkdownText = computed(() => !isBigEmoji.value && hasChatMarkdown(shownTextBody.value))
+
 const mentionSegments = computed(() => splitMentionText(shownTextBody.value))
 
 /** 正文富文本切片：先拆 @提及，再将普通文字段中的 http(s) 链接转为可点击超链接。 */
@@ -1531,7 +1550,8 @@ function cancelPress() {
 
 const MESSAGE_BODY_SELECTOR = [
   '.message-row__bubble', '.message-row__link-card', '.message-row__imagewrap', '.message-row__videowrap', '.message-row__voice',
-  '.message-row__gallery', '.message-row__file', '.message-row__game-card', '.message-row__collab-card', '.message-row__revoked', '.chat-music-card'
+  '.message-row__gallery', '.message-row__file', '.message-row__game-card', '.message-row__collab-card',
+  '.federation-card-host', '.federation-card', '.message-row__revoked', '.chat-music-card'
 ].join(', ')
 /** 文字/引用气泡（菜单"选择文字"作用对象） */
 const TEXT_BUBBLE_SELECTOR = '.message-row__bubble'
@@ -1886,7 +1906,8 @@ async function switchVoiceRoute() {
 /* 非文字区域仍压制系统原生长按呼出，交给消息/头像自定义菜单。 */
 .message-row, .message-row * { -webkit-user-select:none;user-select:none;-webkit-touch-callout:none; }
 /* 鼠标可直接拖选，触屏从长按菜单进入选择模式。 */
-.message-row__bubble, .message-row__bubble * { -webkit-user-select:text;user-select:text;-webkit-touch-callout:default; }
+.message-row__bubble, .message-row__bubble *,
+.federation-card-host, .federation-card { -webkit-user-select:text;user-select:text;-webkit-touch-callout:default; }
 /* 气泡内选中态用浓朱砂反白，深浅气泡与明暗主题都保持水墨色域和清晰对比。 */
 .message-row__bubble::selection,
 .message-row__bubble *::selection { background:var(--screen-selection-strong,rgba(179,52,42,.82));color:var(--screen-text-on-primary); }
@@ -2054,6 +2075,7 @@ button.message-row__avatar { cursor:pointer; }
   font-size:10px;
 }
 .message-row__bubble { position:relative;padding:9px 13px;line-height:1.62;white-space:pre-wrap; }
+.message-row__bubble--markdown { white-space:normal;max-width:100%; }
 .message-row__link {
   color: var(--portal-accent, var(--screen-color-primary));
   text-decoration: underline;
@@ -2353,7 +2375,7 @@ html[data-portal-theme='tech'] .message-row__link-card:hover {
   .message-row__body > * { min-width:0; max-inline-size:100%; overflow-wrap:anywhere; }
   .message-row__collab-card footer { gap:6px; }
   .message-row__collab-card footer button { padding:7px 10px; min-height:34px; }
-  .message-row__body p.message-row__bubble:not(.is-big-emoji) { font-size: 16px; line-height: 1.5; padding: 9px 12px; }
+  .message-row__body :is(p, div).message-row__bubble:not(.is-big-emoji) { font-size: 16px; line-height: 1.5; padding: 9px 12px; }
   .message-row__time { font: 12px/1.4 var(--portal-sans); }
   /* 手机上菜单条目加高，长按后好点准 */
   .message-menu button { min-height:40px;padding:0 16px; }

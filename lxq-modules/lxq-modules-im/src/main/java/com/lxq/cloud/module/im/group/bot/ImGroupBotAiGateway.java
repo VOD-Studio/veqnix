@@ -35,7 +35,45 @@ public interface ImGroupBotAiGateway
                                            String existingTags,
                                            List<String> samples)
     {
+        return analyzeUserStyle(userName, existingPersonality, existingStyle, existingTags, samples, List.of());
+    }
+
+    /** 带全局排除学习规则列表的用户性格与说话风格提炼。 */
+    default StyleAnalysis analyzeUserStyle(String userName,
+                                           String existingPersonality,
+                                           String existingStyle,
+                                           String existingTags,
+                                           List<String> samples,
+                                           List<String> excludedBehaviorRules)
+    {
         return null;
+    }
+
+    /** 基于近期群聊发言与群公告，增量提炼该群的长期记忆（群定位、群规与注意事项、关键信息）。 */
+    default GroupMemoryAnalysis analyzeGroupMemory(String groupName,
+                                                   String announcement,
+                                                   String existingSummary,
+                                                   String existingRules,
+                                                   String existingFacts,
+                                                   String existingTags,
+                                                   List<String> samples)
+    {
+        return null;
+    }
+
+    /**
+     * 判断群聊处于「回复后自动监听」窗口内时，新收到的一条消息是否在与机器人继续对话。
+     *
+     * @return true=仍在与机器人对话（应继续回复），false=群友间无关聊天（静默并扣减计数）
+     */
+    default boolean judgeFollowupRelevance(String botName,
+                                           String groupMemoryPrompt,
+                                           String lastBotReply,
+                                           List<String> recentLines,
+                                           String speakerName,
+                                           String currentMessage)
+    {
+        return false;
     }
 
     record StyleAnalysis(
@@ -43,6 +81,15 @@ public interface ImGroupBotAiGateway
             String speakingStyle,
             String styleTags,
             String mirrorPrompt
+    )
+    {
+    }
+
+    record GroupMemoryAnalysis(
+            String groupSummary,
+            String groupRules,
+            String keyFacts,
+            String memoryTags
     )
     {
     }
@@ -58,9 +105,25 @@ public interface ImGroupBotAiGateway
             String userPrompt,
             String quotedSummary,
             List<ConversationTurn> conversationHistory,
-            String personaAndStylePrompt
+            String personaAndStylePrompt,
+            String replyStyleMode
     )
     {
+        public DirectBotRequest(Long conversationId,
+                                Long botUserId,
+                                String botName,
+                                Long triggerUserId,
+                                String triggerUserName,
+                                Long triggerMsgId,
+                                Long quotedMsgId,
+                                String userPrompt,
+                                String quotedSummary,
+                                List<ConversationTurn> conversationHistory,
+                                String personaAndStylePrompt)
+        {
+            this(conversationId, botUserId, botName, triggerUserId, triggerUserName, triggerMsgId,
+                    quotedMsgId, userPrompt, quotedSummary, conversationHistory, personaAndStylePrompt, "adaptive");
+        }
     }
 
     interface DirectScopeTools
@@ -156,6 +219,24 @@ public interface ImGroupBotAiGateway
         default String personaAndStylePrompt()
         {
             return "";
+        }
+
+        /** 当前群聊的长期记忆提示（群定位、群规注意事项与关键信息，严格按群隔离）。 */
+        default String groupMemoryPrompt()
+        {
+            return "";
+        }
+
+        /** 回复详略策略（adaptive / concise / detailed）。 */
+        default String replyStyleMode()
+        {
+            return "adaptive";
+        }
+
+        /** 联邦共享群可见历史水位（普通群返回 null），供结构化卡片透传校验。 */
+        default Long sharedHistoryFloor()
+        {
+            return null;
         }
     }
 }

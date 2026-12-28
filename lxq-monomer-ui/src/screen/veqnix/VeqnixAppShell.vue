@@ -324,7 +324,10 @@ const pageView = computed(() => {
 })
 
 const activePageComponent = computed(() => pageView.value.comp)
-const pageInstanceKey = computed(() => `${pageView.value.id}:${route.params.id || route.params.userId || route.params.roomId || route.params.flowId || ''}`)
+const pageInstanceKey = computed(() => {
+  const extra = pageView.value.id === 'global-bot' ? String(route.query.section || 'home') : ''
+  return `${pageView.value.id}:${route.params.id || route.params.userId || route.params.roomId || route.params.flowId || extra}`
+})
 const usesOwnScroller = computed(() => Boolean(pageView.value.ownScroller))
 const isGameTable = computed(() => Boolean(pageView.value.gameTable))
 const isAuthPage = computed(() => ['login', 'signup', 'reset'].includes(pageView.value.id))

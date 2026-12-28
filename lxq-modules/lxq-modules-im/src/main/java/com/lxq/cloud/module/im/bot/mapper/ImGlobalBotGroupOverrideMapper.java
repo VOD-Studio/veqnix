@@ -9,36 +9,64 @@ import org.apache.ibatis.annotations.Select;
 import java.util.List;
 
 /**
- * 全局机器人群级例外 Mapper。
+ * 全局机器人群级例外 Mapper（自动排除跨站 1v1 私聊与镜像群）。
  */
 public interface ImGlobalBotGroupOverrideMapper extends BaseMapper<ImGlobalBotGroupOverride>
 {
     @Select("""
             SELECT o.group_id,
-                   COALESCE(g.group_name, CONCAT('群聊 #', o.group_id)) AS group_name,
+                   g.group_name,
                    COALESCE(g.member_count, 0) AS member_count,
                    o.override_mode,
                    o.remark,
                    o.update_time
               FROM im_global_bot_group_override o
-              LEFT JOIN im_group g ON g.id = o.group_id
+              INNER JOIN `im_group` g ON g.id = o.group_id
+              LEFT JOIN im_federation_room fr ON fr.group_id = g.id
+             WHERE g.del_flag = '0'
+               AND g.status = '0'
+               AND (fr.group_id IS NULL OR (fr.role = 'owner' AND fr.kind <> 'direct'))
              ORDER BY o.update_time DESC
             """)
     List<GlobalBotGroupOverrideVO> selectAllWithGroupInfo();
 
-    @Select("SELECT COUNT(*) FROM im_group WHERE del_flag = '0' AND status = '0'")
+    @Select("""
+            SELECT COUNT(*)
+              FROM `im_group` g
+              LEFT JOIN im_federation_room fr ON fr.group_id = g.id
+             WHERE g.del_flag = '0'
+               AND g.status = '0'
+               AND (fr.group_id IS NULL OR (fr.role = 'owner' AND fr.kind <> 'direct'))
+            """)
     long countActiveGroups();
 
     @Select("""
-            SELECT id AS group_id,
-                   group_name,
-                   COALESCE(member_count, 0) AS member_count
-              FROM im_group
-             WHERE del_flag = '0'
-               AND status = '0'
-               AND (#{keyword} IS NULL OR #{keyword} = '' OR group_name LIKE CONCAT('%', #{keyword}, '%'))
-             ORDER BY update_time DESC
+            SELECT COUNT(*)
+              FROM `im_group` g
+              LEFT JOIN im_federation_room fr ON fr.group_id = g.id
+             WHERE g.id = #{groupId}
+               AND g.del_flag = '0'
+               AND g.status = '0'
+               AND (fr.group_id IS NULL OR (fr.role = 'owner' AND fr.kind <> 'direct'))
+            """)
+    int existsActiveBotGroup(@Param("groupId") Long groupId);
+
+    @Select("""
+            <script>
+            SELECT g.id AS group_id,
+                   g.group_name,
+                   COALESCE(g.member_count, 0) AS member_count
+              FROM `im_group` g
+              LEFT JOIN im_federation_room fr ON fr.group_id = g.id
+             WHERE g.del_flag = '0'
+               AND g.status = '0'
+               AND (fr.group_id IS NULL OR (fr.role = 'owner' AND fr.kind &lt;&gt; 'direct'))
+               <if test="keyword != null and keyword != ''">
+                 AND LOWER(g.group_name) LIKE CONCAT('%', LOWER(#{keyword}), '%')
+               </if>
+             ORDER BY g.update_time DESC
              LIMIT 30
+            </script>
             """)
     List<GlobalBotGroupOverrideVO> searchActiveGroups(@Param("keyword") String keyword);
 }

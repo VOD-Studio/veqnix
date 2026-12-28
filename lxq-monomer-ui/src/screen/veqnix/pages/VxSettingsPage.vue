@@ -167,7 +167,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useReleaseStore } from '@/screen/app/store/release'
@@ -205,12 +205,23 @@ const botSummary = ref(null)
 
 const botEntryEnabled = computed(() => botSummary.value?.features?.['feature.global_bot.enabled'] !== false)
 const botEntryDesc = computed(() => {
-  if (!botSummary.value) return '群聊接话规则、关键词与频控管理'
+  if (!botSummary.value) return '群聊接话规则、回复监听、关键词与频控管理'
   if (!botEntryEnabled.value) return '已暂停 · 全部群聊暂不响应'
+  if (botSummary.value.features?.['feature.global_bot.group_chat.enabled'] === false) {
+    return '运行中 · 仅私聊（群聊响应已关闭）'
+  }
   const total = Number(botSummary.value.stats?.totalGroups || 0)
   const disabled = Number(botSummary.value.stats?.disabledGroups || 0)
-  const covered = Math.max(0, total - disabled)
-  return total > 0 ? `运行中 · 覆盖 ${covered}/${total} 群 · 允许 AI 接话` : '运行中 · 默认覆盖全部群'
+  const whitelisted = Number(botSummary.value.stats?.whitelistedGroups || 0)
+  const coverAll = botSummary.value.coverAllGroups !== false
+  const covered = coverAll ? Math.max(0, total - disabled) : Math.min(total, whitelisted)
+  const modeLabel = {
+    explicit: '仅明确调用',
+    ai_proactive: 'AI 话题主动判断',
+    active: '高活跃讨论'
+  }[botSummary.value.triggerMode] || 'AI 话题主动判断'
+  if (!coverAll) return `运行中 · 白名单 ${covered} 群 · ${modeLabel}`
+  return total > 0 ? `运行中 · 覆盖 ${covered}/${total} 群 · ${modeLabel}` : `运行中 · 默认覆盖全部群 · ${modeLabel}`
 })
 
 const currentThemeName = computed(() => {
@@ -289,14 +300,23 @@ async function requestLogout() {
   }
 }
 
-onMounted(() => {
-  estimateStorage()
-  release.load().catch(() => {})
-  if (auth.isLoggedIn && auth.canManageGlobalBot) {
+watch(
+  () => auth.isLoggedIn && auth.canManageGlobalBot,
+  (allowed) => {
+    if (!allowed) {
+      botSummary.value = null
+      return
+    }
     fetchAppGlobalBotConfig().then((data) => {
       botSummary.value = data || null
     }).catch(() => {})
-  }
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  estimateStorage()
+  release.load().catch(() => {})
 })
 </script>
 

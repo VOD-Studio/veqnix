@@ -29,7 +29,7 @@ const frame = computed(() => isKnownAvatarFrame(props.frame) ? props.frame : '')
 </script>
 
 <style scoped>
-.pendant-avatar { position: relative; display: inline-flex; flex: none; }
+.pendant-avatar { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 /* 头像覆盖底层色环的中心，省去每个挂件的双层遮罩合成。 */
 .pendant-avatar > :deep(.app-avatar) { position:relative; width: 100% !important; height: 100% !important; }
 .pendant-avatar::before, .pendant-avatar::after {

@@ -151,7 +151,7 @@ class SocialLoginServiceSecurityTest
     }
 
     @Test
-    void mobileQqRequiresProofAndExplicitBindingAndCannotRedeemTwice()
+    void mobileQqRequiresProofSupportsNewUserAutoRegisterAndCannotRedeemTwice()
     {
         var nativeQq = mock(QqAndroidProvider.class);
         when(nativeQq.id()).thenReturn("qqandroid");
@@ -159,7 +159,7 @@ class SocialLoginServiceSecurityTest
         when(nativeQq.portalOrigin()).thenReturn(ORIGIN);
         when(nativeQq.available()).thenReturn(true);
         when(nativeQq.displayName()).thenReturn("手机 QQ");
-        var identity = new SocialIdentity("qqandroid", "88888888", QQ.subject(), "", "", "2");
+        var identity = new SocialIdentity("qqandroid", "88888888", QQ.subject(), "手机QQ新用户", "", "2");
         when(nativeQq.verify("test-token")).thenReturn(identity);
         var service = new SocialLoginService(List.of(provider, nativeQq), redis, accounts, users,
                 mock(SysLoginService.class), passwords, mock(SysRecordLogService.class), tokens);
@@ -167,6 +167,7 @@ class SocialLoginServiceSecurityTest
         var request = new org.springframework.mock.web.MockHttpServletRequest();
         request.addHeader("Origin", ORIGIN);
         when(accounts.findUserId(QQ)).thenReturn(USER);
+        when(accounts.register(eq(identity), any())).thenReturn(USER);
         for (boolean linked : new boolean[]{false, true})
         {
             var start = controller.appLogin("login", Map.of("provider", "qqandroid", "challenge", CHALLENGE), request).getData();
@@ -179,14 +180,15 @@ class SocialLoginServiceSecurityTest
             payload.put("verifier", VERIFIER);
             String code = controller.nativeQq(payload, request).getData().get("code");
             assertThrows(ServiceException.class, () -> controller.nativeQq(payload, request));
-            when(accounts.findUserId(identity)).thenReturn(linked ? USER : null);
+            if (linked) when(accounts.findUserId(identity)).thenReturn(USER);
+            else when(accounts.findUserId(identity)).thenReturn(null, USER);
             var exchange = Map.of("provider", "qqandroid", "transaction", transaction, "code", code, "verifier", VERIFIER);
             var result = controller.appExchange("login", exchange, request).getData();
-            if (linked) assertEquals("active-session", result.get("access_token"));
-            else assertEquals("unbound", result.get("error"));
+            assertEquals("active-session", result.get("access_token"));
+            assertEquals(!linked, result.get("firstLogin"));
             assertThrows(ServiceException.class, () -> controller.appExchange("login", exchange, request));
         }
-        verify(accounts, never()).register(any(), any());
+        verify(accounts, times(1)).register(eq(identity), any());
     }
 
     @Test

@@ -149,7 +149,8 @@ public class ImDirectBotResponder
                     parsed.prompt(),
                     parsed.quotedSummary(),
                     turns,
-                    personaAndStyle
+                    personaAndStyle,
+                    globalBotService.getReplyStyleMode()
             );
 
             var scope = new DirectScopeToolsImpl(botUid, triggerUserId, conversationId, triggerMsgId, botName, userName);
@@ -338,9 +339,7 @@ public class ImDirectBotResponder
     private static String sanitizeReply(String raw)
     {
         String text = Objects.toString(raw, "").trim()
-                .replaceAll("\\[消息#[0-9]+] ?", "")
-                .replaceAll("\\*\\*([^*\\n]{1,120})\\*\\*", "$1")
-                .replaceAll("(?m)^#{1,4}\\s+", "");
+                .replaceAll("\\[消息#[0-9]+] ?", "");
         if (text.length() > MAX_REPLY_CHARS)
         {
             text = text.substring(0, MAX_REPLY_CHARS - 1) + "…";

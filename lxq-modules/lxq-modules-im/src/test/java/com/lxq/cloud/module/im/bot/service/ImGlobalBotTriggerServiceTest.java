@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.bot.dto.SimulateTriggerRequest;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotConfig;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotGroupOverride;
+import com.lxq.cloud.module.im.bot.entity.ImGlobalBotKeywordGroup;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotReplyLog;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotGroupOverrideMapper;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotKeywordGroupMapper;
@@ -28,6 +29,18 @@ class ImGlobalBotTriggerServiceTest
     private ImGlobalBotTriggerService triggerService;
     private ImGlobalBotConfig config;
 
+    private static ImGlobalBotKeywordGroup kwGroup(long id, String name, String policy, String keywordsJson)
+    {
+        ImGlobalBotKeywordGroup g = new ImGlobalBotKeywordGroup();
+        g.setId(id);
+        g.setGroupName(name);
+        g.setResponsePolicy(policy);
+        g.setKeywordsJson(keywordsJson);
+        g.setEnabled(true);
+        g.setSortOrder((int) id);
+        return g;
+    }
+
     @BeforeEach
     void setUp()
     {
@@ -50,11 +63,19 @@ class ImGlobalBotTriggerServiceTest
         config.setQuietHoursEnabled(true);
         config.setQuietHoursStart("23:00");
         config.setQuietHoursEnd("07:00");
+        config.setFollowupListenMessages(3);
+        config.setFollowupListenTtlSeconds(180);
 
         when(globalBotService.currentConfig()).thenReturn(config);
         when(globalBotService.isGroupChatEnabled()).thenReturn(true);
         when(globalBotService.getBotName()).thenReturn("小爱同学");
-        when(keywordGroupMapper.selectAllOrdered()).thenReturn(List.of());
+        when(globalBotService.getFollowupListenMessages()).thenAnswer(inv -> config.getFollowupListenMessages());
+        when(globalBotService.getFollowupListenTtlSeconds()).thenAnswer(inv -> config.getFollowupListenTtlSeconds());
+        when(keywordGroupMapper.selectAllOrdered()).thenReturn(List.of(
+                kwGroup(1L, "AI 基础概念", "opinion", "[\"AI\",\"人工智能\",\"大模型\",\"LLM\"]"),
+                kwGroup(2L, "应用与架构", "question_or_discuss", "[\"RAG\",\"Agent\",\"知识库\",\"Prompt\"]"),
+                kwGroup(3L, "风险与故障", "high_priority", "[\"线上故障\",\"生产告警\"]")
+        ));
 
         triggerService = new ImGlobalBotTriggerService(
                 globalBotService, keywordGroupMapper, groupOverrideMapper, replyLogMapper, new ObjectMapper());
@@ -69,6 +90,15 @@ class ImGlobalBotTriggerServiceTest
         assertFalse(ImGlobalBotTriggerService.matchesKeyword("请发到我的 email 邮箱", "AI"));
         assertFalse(ImGlobalBotTriggerService.matchesKeyword("切换到 main 分支看看", "AI"));
         assertFalse(ImGlobalBotTriggerService.matchesKeyword("please wait a second", "AI"));
+    }
+
+    @Test
+    void emptyKeywordTableReturnsEmptyListWithoutInjectingFakeGroups()
+    {
+        when(keywordGroupMapper.selectAllOrdered()).thenReturn(List.of());
+        triggerService.evictCaches();
+        assertTrue(triggerService.listKeywordGroups().isEmpty());
+        assertTrue(triggerService.loadEnabledKeywordGroups().isEmpty());
     }
 
     @Test
@@ -124,7 +154,7 @@ class ImGlobalBotTriggerServiceTest
     }
 
     @Test
-    void groupOverridesDisableOrDowngradeSpecificGroup()
+    void groupOverridesSupportDisabledThrottleAndWhitelistEnabledModes()
     {
         var groups = triggerService.loadEnabledKeywordGroups();
         LocalTime daytime = LocalTime.of(15, 0);
@@ -135,6 +165,7 @@ class ImGlobalBotTriggerServiceTest
         when(groupOverrideMapper.selectById(20L)).thenReturn(disabled);
 
         assertTrue(triggerService.isGroupDisabled(20L));
+        assertFalse(triggerService.isGroupAllowed(20L));
         var resDisabled = triggerService.evaluateWithPolicy(20L, "@小爱同学 在吗", true, false, config, groups, daytime);
         assertFalse(resDisabled.shouldReply());
 
@@ -147,33 +178,82 @@ class ImGlobalBotTriggerServiceTest
         assertFalse(resProactive.shouldReply());
         var resMention = triggerService.evaluateWithPolicy(21L, "@小爱同学 RAG 总是答错怎么办？", true, false, config, groups, daytime);
         assertTrue(resMention.shouldReply());
+
+        // 关闭 coverAllGroups 后，仅 OVERRIDE_ENABLED 白名单群可运行
+        config.setCoverAllGroups(false);
+        ImGlobalBotGroupOverride whitelisted = new ImGlobalBotGroupOverride();
+        whitelisted.setGroupId(22L);
+        whitelisted.setOverrideMode(ImGlobalBotTriggerService.OVERRIDE_ENABLED);
+        when(groupOverrideMapper.selectById(22L)).thenReturn(whitelisted);
+        triggerService.evictCaches();
+
+        assertFalse(triggerService.isGroupAllowed(23L));
+        assertTrue(triggerService.isGroupAllowed(22L));
+        var unwhitelisted = triggerService.evaluateWithPolicy(23L, "@小爱同学 你好", true, false, config, groups, daytime);
+        assertFalse(unwhitelisted.shouldReply());
+        var whitelistedMention = triggerService.evaluateWithPolicy(22L, "@小爱同学 你好", true, false, config, groups, daytime);
+        assertTrue(whitelistedMention.shouldReply());
     }
 
     @Test
-    void rateLimitingSupportsUnlimitedZeroAndEnforcesPositiveLimits()
+    void rateLimitingSupportsPrecheckCommitAndUnlimitedZero()
     {
         // 0 = 无限制：连续多次全部放行
         config.setGroupCooldownSeconds(0);
         config.setGroupWindowMaxReplies(0);
         for (int i = 0; i < 12; i++)
         {
+            assertTrue(triggerService.canAcquireProactiveQuota(30L));
             assertTrue(triggerService.tryAcquireProactiveQuota(30L));
             assertTrue(triggerService.tryAcquireExplicitQuota(30L));
         }
 
-        // 正数冷却与上限：第 1 次通过，冷却期内第 2 次拦截
+        // 正数冷却与上限：仅预检不扣额度，tryAcquire 后生效
         config.setGroupCooldownSeconds(60);
         config.setGroupWindowMaxReplies(2);
+        assertTrue(triggerService.canAcquireProactiveQuota(31L));
+        assertTrue(triggerService.canAcquireProactiveQuota(31L));
         assertTrue(triggerService.tryAcquireProactiveQuota(31L));
+        assertFalse(triggerService.canAcquireProactiveQuota(31L));
         assertFalse(triggerService.tryAcquireProactiveQuota(31L));
 
-        // 显式调用受 10 分钟窗口上限约束
+        // 显式调用受 10 分钟窗口上限约束（已经用了 1 次，再成功 1 次后达上限 2）
         assertTrue(triggerService.tryAcquireExplicitQuota(31L));
         assertFalse(triggerService.tryAcquireExplicitQuota(31L));
     }
 
     @Test
-    void simulateNeverWritesLogsAndRecordActualReplyOnlyWritesNonBlankReplies()
+    void followupListeningWindowOpensDecrementsAndClosesAfterConfiguredMessages()
+    {
+        config.setFollowupListenMessages(3);
+        config.setFollowupListenTtlSeconds(180);
+
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isEmpty());
+
+        // 机器人回复后开启 3 句监听窗口
+        triggerService.openOrRefreshFollowupWindow(50L, 900L, "好的，已帮你查到天气", 100L, "张三", true);
+        var stateOpt = triggerService.getActiveFollowupWindow(50L, 100L);
+        assertTrue(stateOpt.isPresent());
+        assertEquals(3, stateOpt.get().remaining());
+        assertEquals(100L, stateOpt.get().lastTriggerUserId());
+
+        // 第 1、2 条无关消息递减，仍处于监听
+        assertEquals(2, triggerService.decrementFollowupWindow(50L));
+        assertEquals(1, triggerService.decrementFollowupWindow(50L));
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isPresent());
+
+        // 第 3 条无关消息耗尽，自动退下
+        assertEquals(0, triggerService.decrementFollowupWindow(50L));
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isEmpty());
+
+        // 配置为 0 时直接关闭监听窗口
+        config.setFollowupListenMessages(0);
+        triggerService.openOrRefreshFollowupWindow(50L, 901L, "测试", 100L, "张三", true);
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isEmpty());
+    }
+
+    @Test
+    void simulateRespectsUnsavedPolicyAndFollowupWindowWithoutWritingLogs()
     {
         SimulateTriggerRequest req = new SimulateTriggerRequest();
         req.setMessage("最近在研究 RAG 和 Agent，怎么选型？");
@@ -187,6 +267,16 @@ class ImGlobalBotTriggerServiceTest
 
         GlobalBotSimulateResultVO nightSim = triggerService.simulate(req, LocalTime.of(1, 30));
         assertFalse(nightSim.isShouldReply());
+
+        // 模拟处于回复后监听窗口内
+        SimulateTriggerRequest followupReq = new SimulateTriggerRequest();
+        followupReq.setMessage("那再帮我开一局斗地主吧");
+        followupReq.setInFollowupWindow(true);
+        followupReq.setFollowupListenMessages(3);
+        GlobalBotSimulateResultVO followupSim = triggerService.simulate(followupReq, LocalTime.of(14, 0));
+        assertTrue(followupSim.isShouldReply());
+        assertEquals("followup", followupSim.getTriggerType());
+
         verify(replyLogMapper, never()).insert(any(ImGlobalBotReplyLog.class));
 
         // 空白回复不落库，真实回复才落库

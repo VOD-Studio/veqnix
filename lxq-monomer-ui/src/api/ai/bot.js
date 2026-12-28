@@ -155,10 +155,60 @@ export function reanalyzeGlobalBotProfile(userId) {
   })
 }
 
+/** 按当前全局排除规则批量重析全部未锁定用户档案 */
+export function reanalyzeUnlockedGlobalBotProfiles() {
+  return request({
+    url: '/api/im/global-bot/admin/profiles/reanalyze-unlocked',
+    method: 'post'
+  })
+}
+
 /** 清空重置指定用户的风格档案 */
 export function resetGlobalBotProfile(userId) {
   return request({
     url: `/api/im/global-bot/admin/profiles/${userId}`,
+    method: 'delete'
+  })
+}
+
+/** 分页查询全站群聊长期记忆档案 */
+export function listGlobalBotGroupMemories(params) {
+  return request({
+    url: '/api/im/global-bot/admin/group-memories',
+    method: 'get',
+    params
+  })
+}
+
+/** 查询单个群聊的长期记忆详情 */
+export function getGlobalBotGroupMemory(groupId) {
+  return request({
+    url: `/api/im/global-bot/admin/group-memories/${groupId}`,
+    method: 'get'
+  })
+}
+
+/** 人工编辑或锁定指定群聊的长期记忆档案 */
+export function saveGlobalBotGroupMemory(groupId, data) {
+  return request({
+    url: `/api/im/global-bot/admin/group-memories/${groupId}`,
+    method: 'put',
+    data
+  })
+}
+
+/** 基于近期群聊样本重新执行 AI 群记忆提炼 */
+export function reanalyzeGlobalBotGroupMemory(groupId) {
+  return request({
+    url: `/api/im/global-bot/admin/group-memories/${groupId}/reanalyze`,
+    method: 'post'
+  })
+}
+
+/** 清空重置指定群聊的长期记忆档案 */
+export function resetGlobalBotGroupMemory(groupId) {
+  return request({
+    url: `/api/im/global-bot/admin/group-memories/${groupId}`,
     method: 'delete'
   })
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,6 +39,12 @@ public class GlobalBotAdminConfigVO
 
     private int memoryLearnInterval;
 
+    private int groupMemoryLearnInterval;
+
+    private List<String> styleLearnExclusions;
+
+    private String styleLearnCustomExclusions;
+
     private String triggerMode;
 
     private boolean coverAllGroups;
@@ -62,6 +69,10 @@ public class GlobalBotAdminConfigVO
 
     private String quietHoursEnd;
 
+    private int followupListenMessages;
+
+    private int followupListenTtlSeconds;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
 
@@ -76,11 +87,15 @@ public class GlobalBotAdminConfigVO
         private long profiledUsers;
         private long lockedUsers;
         private long totalSamples;
+        private long memorizedGroups;
+        private long lockedGroupMemories;
         private long totalGroups;
+        private long whitelistedGroups;
         private long disabledGroups;
         private long throttledGroups;
         private long todayReplies;
         private long todayProactiveReplies;
+        private long todayFollowupReplies;
         private int helpfulRate;
     }
 }

@@ -854,7 +854,11 @@ public class ImFederationStore
         JsonNode card = request.path("content");
         if (!card.isObject()) throw ImFederationFailure.invalid("卡片内容须为 JSON 对象");
         String fallback = shorten(requiredText(request, "fallback_text"), 2000);
-        localizeCardImage(card, record.content().path("image").path("url").asText(""));
+        String prevMediaId = record.content().path("image").path("media_id").asText("");
+        String nextMediaId = card.path("image").path("media_id").asText("");
+        String savedUrl = (!prevMediaId.isEmpty() && prevMediaId.equals(nextMediaId))
+                ? record.content().path("image").path("url").asText("") : "";
+        localizeCardImage(card, savedUrl);
         jdbc.update("UPDATE im_federation_message SET payload=?,fallback_text=?,edit_seq=? WHERE message_id=?",
                 encoded(card), fallback, seq, record.messageId());
         publishMessageUpdate(record.messageId());
@@ -871,8 +875,14 @@ public class ImFederationStore
     /** 边车签名的图片地址会过期，存成本站地址；取不到时去掉地址，组件不显示图片。 */
     private void localizeCardImage(JsonNode card, String saved)
     {
-        if (!(card.path("image") instanceof com.fasterxml.jackson.databind.node.ObjectNode image) || !image.hasNonNull("media_id")) return;
-        String url = saved.isEmpty() ? media.importAvatarById(image.path("media_id").asText()) : saved;
+        if (!(card.path("image") instanceof com.fasterxml.jackson.databind.node.ObjectNode image)) return;
+        String mediaId = image.path("media_id").asText("").trim();
+        if (mediaId.isEmpty())
+        {
+            image.remove("url");
+            return;
+        }
+        String url = saved.isEmpty() ? media.importAvatarById(mediaId) : saved;
         if (url == null) image.remove("url");
         else image.put("url", url);
     }
@@ -912,13 +922,24 @@ public class ImFederationStore
         String localId = address.substring(0, at);
         if (localId.startsWith(ImFederatedBot.PREFIX))
         {
-            ImFederatedBot bot = activeBot(findRoom(groupId));
+            Room room = findRoom(groupId);
+            ImFederatedBot bot = activeBot(room);
+            if (bot == null) bot = historicalBot(room);
             return bot == null ? null : new ImGroupMessageVO.CardPerson(bot.name(), bot.avatar());
         }
         if (!localId.matches("[1-9][0-9]{0,18}")) return null;
+        long parsedUserId;
+        try
+        {
+            parsedUserId = Long.parseLong(localId);
+        }
+        catch (NumberFormatException ignored)
+        {
+            return null;
+        }
         return first("SELECT COALESCE(NULLIF(nick_name,''),user_name) AS name,avatar FROM sys_user WHERE user_id=?",
                 (r, i) -> new ImGroupMessageVO.CardPerson(r.getString("name"), localAvatarPath(r.getString("avatar"))),
-                Long.parseLong(localId));
+                parsedUserId);
     }
 
     /** 用户在卡片上答复。结果由边车确认后经 applyCard 写回，这里不改卡片。 */
@@ -938,9 +959,10 @@ public class ImFederationStore
                 shorten(CARD_PREFIX + "答复了：" + record.content().path("title").asText(), 2000));
     }
 
-    /** 撤回与收回由边车核对权限，这里只确认用户看得到这张卡片。 */
+    /** 撤回与收回由边车核对权限，这里只确认房间活跃且用户看得到这张卡片。 */
     public String cardAddress(long groupId, long messageId, long userId)
     {
+        activeRoom(groupId);
         return visibleCard(groupId, messageId, userId).federationId();
     }
 
@@ -1458,6 +1480,17 @@ public class ImFederationStore
                 SELECT COALESCE(NULLIF(b.bot_name,''),?) AS bot_name,b.bot_avatar FROM im_group g
                   LEFT JOIN im_group_bot b ON b.group_id=g.id
                  WHERE g.id=? AND g.status='0' AND g.del_flag='0' AND COALESCE(b.enabled,1)=1
+                """, (r, i) -> new ImFederatedBot(room.federationRoomId(), r.getString("bot_name"),
+                localAvatarPath(r.getString("bot_avatar"))), ImGroupBotService.DEFAULT_BOT_NAME, room.groupId());
+    }
+
+    private ImFederatedBot historicalBot(Room room)
+    {
+        if (room == null || !room.isOwner() || room.isDirect()) return null;
+        return first("""
+                SELECT COALESCE(NULLIF(b.bot_name,''),?) AS bot_name,b.bot_avatar FROM im_group g
+                  LEFT JOIN im_group_bot b ON b.group_id=g.id
+                 WHERE g.id=?
                 """, (r, i) -> new ImFederatedBot(room.federationRoomId(), r.getString("bot_name"),
                 localAvatarPath(r.getString("bot_avatar"))), ImGroupBotService.DEFAULT_BOT_NAME, room.groupId());
     }
@@ -2004,7 +2037,7 @@ public class ImFederationStore
         Shadow previous = required(shadowByAddress(address), "影子身份不存在");
         String placeholder = request.path("placeholder_name").asText("已注销用户");
         jdbc.update("""
-                UPDATE im_federation_shadow_user SET display_name=?, avatar_url='', avatar_media_id='', bio='', anonymized=TRUE
+                UPDATE im_federation_shadow_user SET display_name=?, avatar_url='', avatar_media_id='', bio='', is_bot=FALSE, anonymized=TRUE
                  WHERE federation_id=? AND anonymized=FALSE
                 """, shorten(placeholder.isBlank() ? "已注销用户" : placeholder, 160), address);
         Shadow shadow = required(shadowByAddress(address), "影子身份不存在");

@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.im.bot.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,9 +23,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -36,16 +42,43 @@ import java.util.regex.Pattern;
  * 全局机器人用户性格与说话风格记忆引擎（「以彼之道，还施彼身」核心模块）。
  *
  * <p>1. 持续采集并维护每位用户的发言样本，首次即做轻量风格特征即时提取，累积达阈值后异步由大模型深度提炼性格与说话风格；
- * 2. 支持后台管理员查看、人工修改、锁定保护、触发 AI 重新分析或重置任意用户的性格与风格档案；
- * 3. 在私聊与群聊回复前，将机器人核心人设与目标用户的性格/风格画像拼装为「以彼之道还施彼身」系统指令。</p>
+ * 2. 支持全站全局「排除学习的用户行为」（默认禁止学习说话过短/极短句），在启发式初提、大模型提炼、实时回复 3 层全局生效；
+ * 3. 支持后台管理员查看、人工修改、锁定防覆盖、触发 AI 重新分析（含批量重析未锁定用户）或重置任意用户的性格与风格档案。</p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ImGlobalBotMemoryService
 {
+    public static final String EXCLUSION_SHORT_REPLY = "short_reply";
+    public static final String EXCLUSION_PROFANITY_RUDENESS = "profanity_rudeness";
+    public static final String EXCLUSION_NO_PUNCTUATION = "no_punctuation";
+    public static final String EXCLUSION_COLD_DISMISSIVE = "cold_dismissive";
+    public static final String EXCLUSION_EXCESSIVE_EMOJI = "excessive_emoji";
+
+    public static final List<String> DEFAULT_EXCLUSIONS = List.of(EXCLUSION_SHORT_REPLY);
+
+    public static final Map<String, String> EXCLUSION_RULES = createExclusionRules();
+
+    private static Map<String, String> createExclusionRules()
+    {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put(EXCLUSION_SHORT_REPLY,
+                "【禁止学习说话过短/极短句】严禁模仿对方惜字如金、只发三五个字、刻意省字或拒绝展开解释的习惯；无论对方消息有多短，你都必须按清晰完整、有实质信息量的方式作答，绝不刻意压短回复长度。");
+        map.put(EXCLUSION_PROFANITY_RUDENESS,
+                "【禁止学习粗口/脏话/人身攻击】严禁模仿脏话、粗口、暴躁辱骂、阴阳怪气或攻击性措辞，保持友好分寸。");
+        map.put(EXCLUSION_NO_PUNCTUATION,
+                "【禁止学习无标点/错别字/凌乱排版】严禁模仿省略标点、用乱空格断句、故意写错别字或难以阅读的格式，保持清晰易读。");
+        map.put(EXCLUSION_COLD_DISMISSIVE,
+                "【禁止学习冷漠敷衍/不耐烦】严禁模仿冷淡敷衍、甩脸色、拒绝解释原因或消极不耐烦的态度。");
+        map.put(EXCLUSION_EXCESSIVE_EMOJI,
+                "【禁止学习过度表情/颜文字刷屏】严禁在正常回答中高频堆砌表情符号或颜文字影响阅读。");
+        return Collections.unmodifiableMap(map);
+    }
+
     private static final int MAX_SAMPLES = 20;
     private static final int MAX_SAMPLE_CHARS = 180;
+    private static final ZoneId CHINA_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Pattern EMOJI_PATTERN = Pattern.compile("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]");
     private static final Pattern KAOMOJI_PATTERN = Pattern.compile("(\\^_\\^|QAQ|Orz|T_T|OwO|UwU|>_<|°▽°|≧▽≦|(=・ω・=))");
 
@@ -83,7 +116,7 @@ public class ImGlobalBotMemoryService
         {
             ImGlobalBotConfig cfg = globalBotService.currentConfig();
             ImGlobalBotUserProfile profile = profileMapper.selectById(userId);
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
             boolean isNew = profile == null;
             if (isNew)
             {
@@ -114,17 +147,21 @@ public class ImGlobalBotMemoryService
             profile.setLastInteractedAt(now);
             profile.setUpdateTime(now);
 
-            // 首条/未深度分析前立即提取轻量启发式风格线索，确保第一次聊天就能感受到风格贴合
+            // 首条/未深度分析前立即提取轻量启发式风格线索（严格遵守全局排除项）
+            Set<String> excludedCodes = new LinkedHashSet<>(globalBotService.getStyleLearnExclusions());
             if (!Boolean.TRUE.equals(profile.getManualLocked())
                     && (profile.getSpeakingStyle() == null || profile.getSpeakingStyle().isBlank()))
             {
-                HeuristicCues cues = extractHeuristicCues(samples);
-                profile.setSpeakingStyle(cues.speakingStyle());
-                if (profile.getStyleTags() == null || profile.getStyleTags().isBlank())
+                HeuristicCues cues = extractHeuristicCues(samples, excludedCodes);
+                if (!cues.speakingStyle().isBlank())
+                {
+                    profile.setSpeakingStyle(cues.speakingStyle());
+                }
+                if ((profile.getStyleTags() == null || profile.getStyleTags().isBlank()) && !cues.tags().isBlank())
                 {
                     profile.setStyleTags(cues.tags());
                 }
-                if (profile.getMirrorPrompt() == null || profile.getMirrorPrompt().isBlank())
+                if ((profile.getMirrorPrompt() == null || profile.getMirrorPrompt().isBlank()) && !cues.mirrorHint().isBlank())
                 {
                     profile.setMirrorPrompt(cues.mirrorHint());
                 }
@@ -144,7 +181,9 @@ public class ImGlobalBotMemoryService
             boolean shouldAnalyze = !Boolean.TRUE.equals(profile.getManualLocked())
                     && !Boolean.FALSE.equals(cfg.getMemoryAutoLearn())
                     && aiGateway != null
-                    && (profile.getLastAnalyzedAt() == null ? samples.size() >= 2 : profile.getPendingSamples() >= interval);
+                    && (profile.getLastAnalyzedAt() == null
+                    ? profile.getPendingSamples() >= 2
+                    : profile.getPendingSamples() >= interval);
             if (shouldAnalyze)
             {
                 triggerAsyncAnalysis(userId);
@@ -180,6 +219,23 @@ public class ImGlobalBotMemoryService
         else CompletableFuture.runAsync(task);
     }
 
+    /** 解析当前全站生效的「排除学习的用户行为」自然语言禁令清单（供提炼层与回复层共用）。 */
+    public List<String> resolveActiveExclusionRules()
+    {
+        List<String> rules = new ArrayList<>();
+        for (String code : globalBotService.getStyleLearnExclusions())
+        {
+            String desc = EXCLUSION_RULES.get(code);
+            if (desc != null) rules.add(desc);
+        }
+        String custom = globalBotService.getStyleLearnCustomExclusions();
+        if (custom != null && !custom.isBlank())
+        {
+            rules.add("【管理员自定义排除行为】" + custom.trim());
+        }
+        return rules;
+    }
+
     /**
      * 拼装机器人核心人设 + 目标用户的「以彼之道，还施彼身」风格镜像系统提示块。
      */
@@ -208,7 +264,7 @@ public class ImGlobalBotMemoryService
             return sb.toString().trim();
         }
 
-        String intensity = Objects.toString(cfg.getMirrorIntensity(), "high").trim().toLowerCase();
+        String intensity = Objects.toString(cfg.getMirrorIntensity(), "high").trim().toLowerCase(Locale.ROOT);
         if ("off".equals(intensity))
         {
             return sb.toString().trim();
@@ -223,12 +279,19 @@ public class ImGlobalBotMemoryService
         {
         }
 
+        List<String> exclusionRules = resolveActiveExclusionRules();
+        boolean excludeShort = globalBotService.getStyleLearnExclusions().contains(EXCLUSION_SHORT_REPLY);
+
         sb.append("\n【对话风格自适应：以彼之道，还施彼身】\n");
         String intensityGuide = switch (intensity)
         {
-            case "light" -> "轻度贴合：保持你的核心人设，适当呼应对方的语气和句式习惯。";
-            case "medium" -> "中度模仿：明显向对方的用词、句长、标点和情绪节奏靠拢，让对方感到同频。";
-            default -> "高度沉浸（以彼之道还施彼身）：尽可能用与对方如出一辙的说话方式、句长节奏、语气词/口癖、标点与表情风格来回击或接话，做到「他怎么说话你就怎么回他」，但必须自然表达真实内容、绝不机械复读原句，也不要说出「我在模仿你的风格」。";
+            case "light" -> "轻度贴合：保持你的核心人设，适当呼应对方的语气和表达习惯。";
+            case "medium" -> excludeShort
+                    ? "中度模仿：明显向对方的用词、语气词、情绪节奏和互动方式靠拢，让对方感到同频（但保持完整清晰的信息量，不刻意缩短字数）。"
+                    : "中度模仿：明显向对方的用词、句长、标点和情绪节奏靠拢，让对方感到同频。";
+            default -> excludeShort
+                    ? "高度沉浸（以彼之道还施彼身）：尽可能用与对方高度契合的说话口吻、语气词/口癖、思维方式和互动风格来接话，但必须自然表达真实完整的内容、绝不机械复读原句，绝不模仿对方过短敷衍的字数，也不要说出「我在模仿你的风格」。"
+                    : "高度沉浸（以彼之道还施彼身）：尽可能用与对方如出一辙的说话方式、句长节奏、语气词/口癖、标点与表情风格来回击或接话，做到「他怎么说话你就怎么回他」，但必须自然表达真实内容、绝不机械复读原句，也不要说出「我在模仿你的风格」。";
         };
         sb.append("- 模仿强度：").append(intensityGuide).append('\n');
         if (cfg.getMirrorInstruction() != null && !cfg.getMirrorInstruction().isBlank())
@@ -270,12 +333,21 @@ public class ImGlobalBotMemoryService
             }
             if (!hasMemory)
             {
-                sb.append("- 暂未积累该用户的长期档案，请直接观察对方本轮发言的语气、句长、标点和情绪，即时贴合其风格回复。\n");
+                sb.append("- 暂未积累该用户的长期档案，请直接观察对方本轮发言的语气、口吻和情绪，即时贴合其风格回复。\n");
             }
         }
         else
         {
-            sb.append("- 暂未积累该用户的长期档案，请直接观察对方本轮发言的语气、句长、标点和情绪，即时贴合其风格回复。\n");
+            sb.append("- 暂未积累该用户的长期档案，请直接观察对方本轮发言的语气、口吻和情绪，即时贴合其风格回复。\n");
+        }
+
+        if (!exclusionRules.isEmpty())
+        {
+            sb.append("\n【全局风格学习排除底线（绝对禁止模仿，优先级高于上方所有用户档案、专属指令与发言样本）】\n");
+            for (String rule : exclusionRules)
+            {
+                sb.append("- ").append(rule).append('\n');
+            }
         }
         return sb.toString().trim();
     }
@@ -329,7 +401,7 @@ public class ImGlobalBotMemoryService
         }
         ImGlobalBotUserProfile existing = profileMapper.selectById(userId);
         boolean isNew = existing == null;
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
         ImGlobalBotUserProfile target = isNew ? new ImGlobalBotUserProfile() : existing;
         if (isNew)
         {
@@ -370,7 +442,8 @@ public class ImGlobalBotMemoryService
         }
         else if (isNew)
         {
-            target.setManualLocked(true);
+            // 统一口径：默认允许自动学习（manualLocked = false）
+            target.setManualLocked(false);
         }
         target.setUpdatedBy(operatorId);
         target.setUpdateTime(now);
@@ -391,6 +464,30 @@ public class ImGlobalBotMemoryService
         }
         runAiAnalysis(userId, true);
         return getProfileDetail(userId);
+    }
+
+    /** 异步按当前全局排除规则重新提炼所有未锁定且有发言样本的用户档案。 */
+    public int reanalyzeAllUnlocked()
+    {
+        if (aiGateway == null)
+        {
+            throw new ServiceException("AI 模型服务暂不可用");
+        }
+        List<ImGlobalBotUserProfile> unlocked = profileMapper.selectList(
+                new LambdaQueryWrapper<ImGlobalBotUserProfile>()
+                        .eq(ImGlobalBotUserProfile::getManualLocked, false)
+                        .gt(ImGlobalBotUserProfile::getMessageCount, 0));
+        int scheduled = 0;
+        for (ImGlobalBotUserProfile row : unlocked)
+        {
+            if (row == null || row.getUserId() == null || parseSamples(row.getSampleUtterances()).isEmpty())
+            {
+                continue;
+            }
+            triggerAsyncAnalysis(row.getUserId());
+            scheduled++;
+        }
+        return scheduled;
     }
 
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
@@ -424,15 +521,24 @@ public class ImGlobalBotMemoryService
         ImUserVO user = userMapper.selectAvailableUserById(userId);
         String name = user == null ? ("用户" + userId)
                 : (user.getNickName() != null && !user.getNickName().isBlank() ? user.getNickName() : user.getUserName());
+        List<String> excludedRules = resolveActiveExclusionRules();
         ImGroupBotAiGateway.StyleAnalysis analysis = aiGateway.analyzeUserStyle(
                 name,
                 Objects.toString(profile.getPersonalitySummary(), ""),
                 Objects.toString(profile.getSpeakingStyle(), ""),
                 Objects.toString(profile.getStyleTags(), ""),
-                samples
+                samples,
+                excludedRules
         );
         if (analysis == null)
         {
+            if (!forceManual)
+            {
+                // 失败退避：重置待分析计数避免下条发言立即重复刷模型
+                profile.setPendingSamples(0);
+                profile.setUpdateTime(LocalDateTime.now(CHINA_ZONE));
+                profileMapper.updateById(profile);
+            }
             if (forceManual) throw new ServiceException("AI 未返回有效的风格分析结果，请检查主模型配置");
             return;
         }
@@ -458,9 +564,10 @@ public class ImGlobalBotMemoryService
         {
             latest.setMirrorPrompt(clip(analysis.mirrorPrompt().trim(), 1500));
         }
+        LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
         latest.setPendingSamples(0);
-        latest.setLastAnalyzedAt(LocalDateTime.now());
-        latest.setUpdateTime(LocalDateTime.now());
+        latest.setLastAnalyzedAt(now);
+        latest.setUpdateTime(now);
         profileMapper.updateById(latest);
     }
 
@@ -512,15 +619,22 @@ public class ImGlobalBotMemoryService
 
     record HeuristicCues(String speakingStyle, String tags, String mirrorHint) {}
 
-    /**
-     * 轻量即时启发式风格分析：无需等待大模型调用即可提取句长、语气词、标点、表情等基础风格特征。
-     */
+    /** 兼容旧单参调用，默认按排除说话过短处理。 */
     static HeuristicCues extractHeuristicCues(List<String> samples)
+    {
+        return extractHeuristicCues(samples, Set.of(EXCLUSION_SHORT_REPLY));
+    }
+
+    /**
+     * 轻量即时启发式风格分析：遵循全局排除项（如排除说话过短时不再标记短句直说）。
+     */
+    static HeuristicCues extractHeuristicCues(List<String> samples, Set<String> excludedCodes)
     {
         if (samples == null || samples.isEmpty())
         {
             return new HeuristicCues("", "", "");
         }
+        Set<String> excluded = excludedCodes == null ? Set.of() : excludedCodes;
         int totalLen = 0;
         int emojiHits = 0;
         int tildeHits = 0;
@@ -541,7 +655,7 @@ public class ImGlobalBotMemoryService
         int avg = totalLen / samples.size();
         Set<String> tags = new LinkedHashSet<>();
         List<String> parts = new ArrayList<>();
-        if (avg <= 12)
+        if (avg <= 12 && !excluded.contains(EXCLUSION_SHORT_REPLY))
         {
             tags.add("言简意赅");
             parts.add("习惯短句直说");
@@ -554,12 +668,12 @@ public class ImGlobalBotMemoryService
         else
         {
             tags.add("自然口语");
-            parts.add("句长适中偏口语");
+            parts.add("表达偏自然口语");
         }
         if (laughHits > 0) { tags.add("爱笑幽默"); parts.add("常带哈哈/梗类轻松表达"); }
         if (tildeHits > 0 || softParticleHits > 0) { tags.add("语气柔和"); parts.add("常用波浪号或柔和语气尾词"); }
         if (exclaimHits > 0) { tags.add("情绪饱满"); parts.add("爱用感叹号强调情绪"); }
-        if (emojiHits > 0) { tags.add("爱用表情"); parts.add("习惯穿插表情符号"); }
+        if (emojiHits > 0 && !excluded.contains(EXCLUSION_EXCESSIVE_EMOJI)) { tags.add("爱用表情"); parts.add("习惯穿插表情符号"); }
         if (ellipsisHits > 0) { tags.add("留白停顿"); parts.add("常用省略号停顿"); }
 
         String style = "初步观察：" + String.join("，", parts) + "。";

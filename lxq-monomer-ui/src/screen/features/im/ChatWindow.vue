@@ -2231,7 +2231,7 @@ defineExpose({
 .chat-window__back { display:none;width:44px;height:44px;flex:0 0 auto;place-items:center;color:var(--screen-text-regular);border-radius:50%; }
 .chat-window__back:hover { background:var(--screen-bg-soft); }
 .chat-window__identity { display:flex;min-width:0;flex:1;flex-direction:column; }
-.chat-window__peer-avatar { display:grid;width:44px;height:44px;flex:0 0 auto;place-items:center;padding:0;border-radius:50%;cursor:pointer; }
+.chat-window__peer-avatar { display:grid;width:44px;height:44px;flex:0 0 auto;place-items:center;padding:0;border-radius:50%;overflow:visible;cursor:pointer; }
 .chat-window__direct-avatar { display:grid;width:44px;height:44px;flex:0 0 auto;place-items:center; }
 .chat-window__identity strong { overflow:hidden;font-size:15px;text-overflow:ellipsis;white-space:nowrap; }
 .chat-window__identity-meta { display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--screen-text-secondary);font-size:11px; container-type:inline-size; }
@@ -2683,6 +2683,7 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
   .chat-window__back,
   .chat-window__send,
   .chat-window__welcome-mark button,
+  .chat-window__peer-avatar :deep(.pendant-avatar),
   .chat-window__peer-avatar :deep(.app-avatar) {
     transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--screen-ease);
   }
@@ -2691,9 +2692,9 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
   .chat-window__back:active,
   .chat-window__send:active:not(:disabled),
   .chat-window__welcome-mark button:active,
-  .chat-window__peer-avatar:active :deep(.app-avatar) { transform: scale(.92); }
+  .chat-window__peer-avatar:active > * { transform: scale(.92); }
 
-  .chat-window__peer-avatar:is(:hover,:focus-visible):not(:active) :deep(.app-avatar) {
+  .chat-window__peer-avatar:is(:hover,:focus-visible):not(:active) > * {
     transform: scale(1.08);
   }
 
@@ -2901,7 +2902,12 @@ html[data-portal-theme='tech'] .chat-window__send:not(:disabled):hover {
 @media (max-width: 359px) {
   .chat-window__connection { position:absolute; top:8px; left:72px; padding:2px; }
   .chat-window__identity strong { font-size:14px; }
-  .chat-window__header:has(.chat-window__music-btn) .chat-window__peer-avatar { width:32px; }
+  .chat-window__header:has(.chat-window__music-btn) .chat-window__peer-avatar { width:34px; }
+  .chat-window__header:has(.chat-window__music-btn) .chat-window__peer-avatar :deep(.pendant-avatar),
+  .chat-window__header:has(.chat-window__music-btn) .chat-window__peer-avatar :deep(.app-avatar) {
+    width: 30px !important;
+    height: 30px !important;
+  }
 }
 
 /* 手机把输入栏和展开区域放在同一列，面板占用布局高度，不遮挡最后一条消息。 */

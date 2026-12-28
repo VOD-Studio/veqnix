@@ -6,7 +6,7 @@
         <div class="kpi-top">
           <span>覆盖群聊范围</span>
           <span class="kpi-pill" :class="policyForm.coverAllGroups ? 'is-ok' : 'is-warn'">
-            {{ policyForm.coverAllGroups ? '全部生效' : '受限覆盖' }}
+            {{ policyForm.coverAllGroups ? '全部生效' : '白名单模式' }}
           </span>
         </div>
         <div class="kpi-val">
@@ -15,7 +15,7 @@
         </div>
         <div class="kpi-foot">
           <div class="kpi-meta">
-            <span>禁用群 {{ stats.disabledGroups || 0 }}</span>
+            <span>{{ policyForm.coverAllGroups ? `禁用群 ${stats.disabledGroups || 0}` : `白名单 ${stats.whitelistedGroups || 0}` }}</span>
             <span>降频群 {{ stats.throttledGroups || 0 }}</span>
           </div>
           <div class="kpi-bars" aria-hidden="true">
@@ -35,8 +35,8 @@
         </div>
         <div class="kpi-foot">
           <div class="kpi-meta">
-            <span>直接调用 {{ Math.max(0, (stats.todayReplies || 0) - (stats.todayProactiveReplies || 0)) }}</span>
-            <span>AI 话题主动 {{ stats.todayProactiveReplies || 0 }}</span>
+            <span>直接 {{ Math.max(0, (stats.todayReplies || 0) - (stats.todayProactiveReplies || 0)) }}</span>
+            <span>主动/跟进 {{ stats.todayProactiveReplies || 0 }}（跟进 {{ stats.todayFollowupReplies || 0 }}）</span>
           </div>
           <div class="kpi-bars" aria-hidden="true">
             <i v-for="n in 16" :key="n" :class="{ filled: n <= replySegments, toneInk: n <= directSegments, toneAccent: n > directSegments && n <= replySegments }" />
@@ -79,7 +79,7 @@
             <span>{{ policyForm.quietHoursEnabled ? `${policyForm.quietHoursStart}–${policyForm.quietHoursEnd}` : '全天候' }}</span>
           </div>
           <div class="kpi-bars" aria-hidden="true">
-            <i v-for="n in 16" :key="n" :class="{ filled: n <= 6, toneOk: true }" />
+            <i v-for="n in 16" :key="n" :class="{ filled: n <= rateProtectionSegments, toneOk: true }" />
           </div>
         </div>
       </article>
@@ -99,6 +99,7 @@
               v-model="policyForm.replyStyleMode"
               size="small"
               style="width: 144px"
+              :disabled="!canEdit"
               aria-label="回复详略策略"
             >
               <el-option value="adaptive" label="回复详略自适应" />
@@ -114,7 +115,8 @@
               type="button"
               class="mode-card"
               :class="{ 'is-active': policyForm.triggerMode === mode.id }"
-              @click="policyForm.triggerMode = mode.id"
+              :disabled="!canEdit"
+              @click="canEdit && (policyForm.triggerMode = mode.id)"
             >
               <div class="mode-card__top">
                 <strong>{{ mode.title }}</strong>
@@ -128,9 +130,9 @@
             <div class="policy-row">
               <div class="policy-copy">
                 <strong>默认覆盖全站全部群聊</strong>
-                <span>新创建的群自动接入；敏感群可在右侧加入禁用或降频名单。</span>
+                <span>开启后新群自动接入；关闭后仅右侧「白名单启用」的群聊生效。</span>
               </div>
-              <el-switch v-model="policyForm.coverAllGroups" aria-label="默认覆盖全站全部群聊" />
+              <el-switch v-model="policyForm.coverAllGroups" :disabled="!canEdit" aria-label="默认覆盖全站全部群聊" />
             </div>
 
             <div class="policy-row">
@@ -138,7 +140,7 @@
                 <strong>提到 AI 但未提问时，允许主动发表观点</strong>
                 <span>开启后遇到纯提及 AI 的行业感叹或交流，也会按语境判断是否补充轻量观点。</span>
               </div>
-              <el-switch v-model="policyForm.allowAiOpinion" aria-label="提到 AI 允许主动发表观点" />
+              <el-switch v-model="policyForm.allowAiOpinion" :disabled="!canEdit" aria-label="提到 AI 允许主动发表观点" />
             </div>
 
             <div class="policy-row">
@@ -146,7 +148,7 @@
                 <strong>主动总结群聊</strong>
                 <span>按约定默认关闭，仅在群成员直接 @机器人 请求总结时按需总结。</span>
               </div>
-              <el-switch v-model="policyForm.autoSummaryEnabled" aria-label="主动总结群聊" />
+              <el-switch v-model="policyForm.autoSummaryEnabled" :disabled="!canEdit" aria-label="主动总结群聊" />
             </div>
 
             <div class="policy-row">
@@ -154,11 +156,61 @@
                 <strong>响应“回复机器人消息”的上下文延续</strong>
                 <span>成员直接引用回复机器人的上一条消息时自动延续上下文作答。</span>
               </div>
-              <el-switch v-model="policyForm.replyToBotEnabled" aria-label="响应回复机器人消息" />
+              <el-switch v-model="policyForm.replyToBotEnabled" :disabled="!canEdit" aria-label="响应回复机器人消息" />
+            </div>
+
+            <div class="followup-box">
+              <div class="followup-box__head">
+                <div class="policy-copy">
+                  <strong>回复后自动监听后续对话（无需反复 @）</strong>
+                  <span>机器人回复后自动留意接下来 N 条群消息：若仍是找机器人聊则继续答复并重置监听次数；连续 N 条无关则自动退下。</span>
+                </div>
+                <span class="meta-pill">
+                  {{ policyForm.followupListenMessages > 0 ? `监听 ${policyForm.followupListenMessages} 句 · ${Math.round((policyForm.followupListenTtlSeconds || 180) / 60)} 分钟有效` : '已关闭' }}
+                </span>
+              </div>
+              <div class="followup-controls">
+                <div class="rate-pills">
+                  <button
+                    v-for="opt in FOLLOWUP_OPTIONS"
+                    :key="opt.value"
+                    type="button"
+                    class="rate-pill"
+                    :class="{ 'is-active': policyForm.followupListenMessages === opt.value }"
+                    :disabled="!canEdit"
+                    @click="canEdit && (policyForm.followupListenMessages = opt.value)"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+                <div class="followup-custom">
+                  <span>自定义句数</span>
+                  <el-input-number
+                    v-model="policyForm.followupListenMessages"
+                    :min="0"
+                    :max="20"
+                    size="small"
+                    :disabled="!canEdit"
+                  />
+                  <span>窗口时长</span>
+                  <el-select
+                    v-model="policyForm.followupListenTtlSeconds"
+                    size="small"
+                    style="width: 108px"
+                    :disabled="!canEdit || policyForm.followupListenMessages <= 0"
+                  >
+                    <el-option :value="60" label="1 分钟" />
+                    <el-option :value="180" label="3 分钟" />
+                    <el-option :value="300" label="5 分钟" />
+                    <el-option :value="600" label="10 分钟" />
+                    <el-option :value="1800" label="30 分钟" />
+                  </el-select>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div v-hasPermi="['ai:bot:edit']" class="card-footer">
+          <div v-if="canEdit" class="card-footer">
             <span class="footer-note">日志策略：只保存实际回复与管理员配置变更，不记录静默跳过消息。</span>
             <el-button type="primary" :loading="savingPolicy" @click="$emit('save-policy')">保存触发与频控策略</el-button>
           </div>
@@ -174,7 +226,7 @@
             <el-button v-hasPermi="['ai:bot:edit']" size="small" @click="openKeywordDialog()">+ 新建词组</el-button>
           </div>
 
-          <div class="kw-grid">
+          <div v-if="keywordGroups.length" class="kw-grid">
             <article
               v-for="grp in keywordGroups"
               :key="grp.id"
@@ -194,14 +246,17 @@
                     :aria-label="grp.groupName"
                     @change="(val) => $emit('toggle-keyword-group', grp, val)"
                   />
-                  <el-button v-hasPermi="['ai:bot:edit']" link size="small" type="primary" @click="openKeywordDialog(grp)">编辑</el-button>
-                  <el-button v-hasPermi="['ai:bot:edit']" link size="small" type="danger" @click="$emit('delete-keyword-group', grp)">删除</el-button>
+                  <el-button v-if="canEdit" link size="small" type="primary" @click="openKeywordDialog(grp)">编辑</el-button>
+                  <el-button v-if="canEdit" link size="small" type="danger" @click="$emit('delete-keyword-group', grp)">删除</el-button>
                 </div>
               </div>
               <div class="kw-tags">
                 <span v-for="w in grp.keywords" :key="w" class="kw-chip">{{ w }}</span>
               </div>
             </article>
+          </div>
+          <div v-else class="override-empty">
+            暂无关键词分组，主动 AI 话题接话已暂停；点击右上角「+ 新建词组」添加语义触发词库。
           </div>
         </section>
       </div>
@@ -220,7 +275,7 @@
 
           <div class="preset-chips">
             <button
-              v-for="sample in SIM_PRESETS"
+              v-for="sample in simPresets"
               :key="sample.label"
               type="button"
               class="preset-chip"
@@ -244,6 +299,7 @@
           <div class="sim-flags">
             <el-checkbox v-model="simMentioned">模拟直接 @机器人</el-checkbox>
             <el-checkbox v-model="simReplyToBot">模拟引用回复机器人</el-checkbox>
+            <el-checkbox v-model="simInFollowup">模拟处于回复后监听窗口</el-checkbox>
           </div>
 
           <div v-if="simResult" class="sim-result">
@@ -258,7 +314,7 @@
             <p class="sim-reason">{{ simResult.reason }}</p>
             <div class="sim-rate">{{ simResult.rateLimitNote }}</div>
             <div v-if="simResult.shouldReply && simResult.predictedReply" class="sim-reply-box">
-              <span class="sim-reply-label">{{ botName || '小爱同学' }} · 预计回复预览</span>
+              <span class="sim-reply-label">{{ botName || '云小助' }} · 预计回复预览</span>
               <p>{{ simResult.predictedReply }}</p>
             </div>
           </div>
@@ -286,7 +342,8 @@
                   type="button"
                   class="rate-pill"
                   :class="{ 'is-active': policyForm.groupCooldownSeconds === opt.value }"
-                  @click="policyForm.groupCooldownSeconds = opt.value"
+                  :disabled="!canEdit"
+                  @click="canEdit && (policyForm.groupCooldownSeconds = opt.value)"
                 >
                   {{ opt.label }}
                 </button>
@@ -305,7 +362,8 @@
                   type="button"
                   class="rate-pill"
                   :class="{ 'is-active': policyForm.groupWindowMaxReplies === opt.value }"
-                  @click="policyForm.groupWindowMaxReplies = opt.value"
+                  :disabled="!canEdit"
+                  @click="canEdit && (policyForm.groupWindowMaxReplies = opt.value)"
                 >
                   {{ opt.label }}
                 </button>
@@ -325,7 +383,8 @@
                   end="23:30"
                   size="small"
                   style="width: 100px"
-                  :disabled="!policyForm.quietHoursEnabled"
+                  :clearable="false"
+                  :disabled="!policyForm.quietHoursEnabled || !canEdit"
                 />
                 <span class="quiet-sep">–</span>
                 <el-time-select
@@ -335,17 +394,25 @@
                   end="23:30"
                   size="small"
                   style="width: 100px"
-                  :disabled="!policyForm.quietHoursEnabled"
+                  :clearable="false"
+                  :disabled="!policyForm.quietHoursEnabled || !canEdit"
                 />
-                <el-switch v-model="policyForm.quietHoursEnabled" aria-label="开启全局免打扰时段" />
+                <el-switch v-model="policyForm.quietHoursEnabled" :disabled="!canEdit" aria-label="开启全局免打扰时段" />
               </div>
+            </div>
+
+            <div v-if="canEdit" class="rate-save-bar">
+              <span class="footer-note">调整冷却、上限或免打扰后点击保存立即同步全站</span>
+              <el-button size="small" type="primary" :loading="savingPolicy" @click="$emit('save-policy')">
+                保存频控与免打扰
+              </el-button>
             </div>
           </div>
 
           <div class="override-block">
             <div class="override-head">
-              <strong>群级例外与禁用名单</strong>
-              <el-button v-hasPermi="['ai:bot:edit']" size="small" text type="primary" @click="openOverrideDialog">
+              <strong>群级例外名单（白名单 / 降频 / 禁用）</strong>
+              <el-button v-if="canEdit" size="small" text type="primary" @click="openOverrideDialog()">
                 + 添加例外群
               </el-button>
             </div>
@@ -354,14 +421,23 @@
               <div v-for="item in groupOverrides" :key="item.groupId" class="override-row">
                 <div class="override-info">
                   <strong>{{ item.groupName }}</strong>
-                  <span>{{ item.overrideMode === 'disabled' ? '已禁用机器人全部响应' : '单独降频：仅响应直接 @提及' }}{{ item.remark ? ` · ${item.remark}` : '' }}</span>
+                  <span>{{ overrideDesc(item.overrideMode) }}{{ item.remark ? ` · ${item.remark}` : '' }}</span>
                 </div>
                 <div class="override-ops">
-                  <span class="override-tag" :class="item.overrideMode === 'disabled' ? 'is-danger' : 'is-warn'">
-                    {{ item.overrideMode === 'disabled' ? '已禁用' : '已降频' }}
+                  <span class="override-tag" :class="overrideTone(item.overrideMode)">
+                    {{ overrideLabel(item.overrideMode) }}
                   </span>
                   <el-button
-                    v-hasPermi="['ai:bot:edit']"
+                    v-if="canEdit"
+                    link
+                    size="small"
+                    type="primary"
+                    @click="openOverrideDialog(item)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                    v-if="canEdit"
                     link
                     size="small"
                     type="danger"
@@ -373,7 +449,9 @@
               </div>
             </div>
             <div v-else class="override-empty">
-              当前无例外群聊，全站全部 {{ stats.totalGroups || 0 }} 个活跃群均按全局策略运行。
+              {{ policyForm.coverAllGroups
+                ? `当前无例外群聊，全站全部 ${stats.totalGroups || 0} 个活跃群均按全局策略运行。`
+                : '当前为白名单模式且尚未添加白名单群，请在上方添加设为「白名单启用」的群聊。' }}
             </div>
           </div>
 
@@ -417,8 +495,8 @@
       </template>
     </el-dialog>
 
-    <!-- 添加群级例外弹窗 -->
-    <el-dialog v-model="overrideDialogOpen" title="添加群级例外（禁用或降频）" width="520px" destroy-on-close>
+    <!-- 添加/编辑群级例外弹窗 -->
+    <el-dialog v-model="overrideDialogOpen" :title="overrideEditing ? '编辑群级例外' : '添加群级例外（白名单 / 降频 / 禁用）'" width="520px" destroy-on-close>
       <el-form label-position="top">
         <el-form-item label="选择群聊">
           <el-select
@@ -426,27 +504,29 @@
             filterable
             remote
             reserve-keyword
+            :disabled="overrideEditing"
             placeholder="输入群名称搜索"
-            :remote-method="searchGroups"
+            :remote-method="debouncedSearchGroups"
             :loading="searchingGroups"
             style="width: 100%"
           >
             <el-option
               v-for="g in candidateGroups"
               :key="g.groupId"
-              :label="`${g.groupName}（${g.memberCount} 人）`"
+              :label="`${g.groupName}（${g.memberCount || 0} 人）`"
               :value="g.groupId"
             />
           </el-select>
         </el-form-item>
         <el-form-item label="例外模式">
-          <el-radio-group v-model="overrideForm.overrideMode">
+          <el-radio-group v-model="overrideForm.overrideMode" class="override-radios">
+            <el-radio value="enabled">白名单启用（全局覆盖关闭时仍开启该群）</el-radio>
             <el-radio value="explicit_only">单独降频（仅响应直接 @提及）</el-radio>
             <el-radio value="disabled">禁用名单（本群停用机器人）</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="备注（可选）">
-          <el-input v-model="overrideForm.remark" maxlength="200" placeholder="例如：全员公告群避免打扰" />
+          <el-input v-model="overrideForm.remark" maxlength="200" placeholder="例如：全员公告群避免打扰 / 重点测试群白名单" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -458,7 +538,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   searchGlobalBotCandidateGroups,
@@ -470,9 +550,10 @@ const props = defineProps({
   stats: { type: Object, required: true },
   keywordGroups: { type: Array, default: () => [] },
   groupOverrides: { type: Array, default: () => [] },
-  botName: { type: String, default: '小爱同学' },
+  botName: { type: String, default: '云小助' },
   savingPolicy: { type: Boolean, default: false },
-  canEdit: { type: Boolean, default: true }
+  canEdit: { type: Boolean, default: true },
+  configLoaded: { type: Boolean, default: false }
 })
 
 const emit = defineEmits([
@@ -506,22 +587,33 @@ const CAP_OPTIONS = [
   { value: 8, label: '最多 8 次' }
 ]
 
-const SIM_PRESETS = [
-  { label: '讨论 RAG / Agent', message: '最近大家都在聊 AI，但我还没想好项目先从 RAG 还是 Agent 开始落地。', mentioned: false, replyToBot: false },
-  { label: '纯提 AI 无提问', message: '今天刷了一圈新发布的 AI 模型动态，感觉多模态迭代速度真快。', mentioned: false, replyToBot: false },
-  { label: '普通日常闲聊', message: '中午大家准备吃哪家？楼下那家面馆今天排队人多吗。', mentioned: false, replyToBot: false },
-  { label: '@提及请求总结', message: '@小爱同学 帮我们把刚才讨论的接口改造结论整理成三条要点。', mentioned: true, replyToBot: false }
+const FOLLOWUP_OPTIONS = [
+  { value: 0, label: '关闭监听' },
+  { value: 3, label: '3 句（默认）' },
+  { value: 5, label: '5 句' },
+  { value: 8, label: '8 句' }
 ]
+
+const simPresets = computed(() => {
+  const name = (props.botName || '云小助').trim() || '云小助'
+  return [
+    { label: '讨论 RAG / Agent', message: '最近大家都在聊 AI，但我还没想好项目先从 RAG 还是 Agent 开始落地。', mentioned: false, replyToBot: false, inFollowup: false },
+    { label: '回复后追问', message: '那再帮我开一局斗地主吧', mentioned: false, replyToBot: false, inFollowup: true },
+    { label: '普通日常闲聊', message: '中午大家准备吃哪家？楼下那家面馆今天排队人多吗。', mentioned: false, replyToBot: false, inFollowup: false },
+    { label: '@提及请求总结', message: `@${name} 帮我们把刚才讨论的接口改造结论整理成三条要点。`, mentioned: true, replyToBot: false, inFollowup: false }
+  ]
+})
 
 const activeCoveredGroups = computed(() => {
   const total = Number(props.stats.totalGroups || 0)
   const disabled = Number(props.stats.disabledGroups || 0)
-  return props.policyForm.coverAllGroups ? Math.max(0, total - disabled) : 0
+  const whitelisted = Number(props.stats.whitelistedGroups || 0)
+  return props.policyForm.coverAllGroups ? Math.max(0, total - disabled) : Math.min(total, whitelisted)
 })
 
 const groupCoverSegments = computed(() => {
   const total = Number(props.stats.totalGroups || 0)
-  return total > 0 ? Math.round((activeCoveredGroups.value / total) * 16) : 16
+  return total > 0 ? Math.round((activeCoveredGroups.value / total) * 16) : 0
 })
 
 const replySegments = computed(() => Math.min(16, Math.round(((props.stats.todayReplies || 0) / 30) * 16)))
@@ -533,6 +625,17 @@ const profileSegments = computed(() => {
   const total = Number(props.stats.totalUsers || 0)
   return total > 0 ? Math.round(((props.stats.profiledUsers || 0) / total) * 16) : 0
 })
+const rateProtectionSegments = computed(() => {
+  let score = 0
+  if (props.policyForm.groupCooldownSeconds > 0) {
+    score += Math.min(6, Math.max(2, Math.round(props.policyForm.groupCooldownSeconds / 20)))
+  }
+  if (props.policyForm.groupWindowMaxReplies > 0) {
+    score += Math.min(6, Math.max(2, 8 - props.policyForm.groupWindowMaxReplies))
+  }
+  if (props.policyForm.quietHoursEnabled) score += 4
+  return Math.min(16, score)
+})
 
 function policyLabel(policy) {
   return {
@@ -543,17 +646,38 @@ function policyLabel(policy) {
   }[policy] || '讨论或提问接话'
 }
 
+function overrideLabel(mode) {
+  return { enabled: '白名单', explicit_only: '已降频', disabled: '已禁用' }[mode] || '已降频'
+}
+
+function overrideDesc(mode) {
+  return {
+    enabled: '白名单启用：全局覆盖关闭时仍开启本群机器人',
+    explicit_only: '单独降频：仅响应直接 @提及',
+    disabled: '已禁用机器人全部响应'
+  }[mode] || '单独降频：仅响应直接 @提及'
+}
+
+function overrideTone(mode) {
+  if (mode === 'disabled') return 'is-danger'
+  if (mode === 'enabled') return 'is-ok'
+  return 'is-warn'
+}
+
 // 模拟测试
-const simInput = ref(SIM_PRESETS[0].message)
+const simInput = ref('最近大家都在聊 AI，但我还没想好项目先从 RAG 还是 Agent 开始落地。')
 const simMentioned = ref(false)
 const simReplyToBot = ref(false)
+const simInFollowup = ref(false)
 const simLoading = ref(false)
 const simResult = ref(null)
+let hasAutoSimulated = false
 
 function pickSimSample(sample) {
   simInput.value = sample.message
   simMentioned.value = sample.mentioned
   simReplyToBot.value = sample.replyToBot
+  simInFollowup.value = Boolean(sample.inFollowup)
   runSimulate()
 }
 
@@ -568,17 +692,37 @@ async function runSimulate() {
       message: simInput.value.trim(),
       mentioned: simMentioned.value,
       replyToBot: simReplyToBot.value,
+      inFollowupWindow: simInFollowup.value,
       triggerMode: props.policyForm.triggerMode,
+      coverAllGroups: props.policyForm.coverAllGroups,
       allowAiOpinion: props.policyForm.allowAiOpinion,
+      replyToBotEnabled: props.policyForm.replyToBotEnabled,
       autoSummaryEnabled: props.policyForm.autoSummaryEnabled,
+      replyStyleMode: props.policyForm.replyStyleMode,
       groupCooldownSeconds: props.policyForm.groupCooldownSeconds,
-      groupWindowMaxReplies: props.policyForm.groupWindowMaxReplies
+      groupWindowMaxReplies: props.policyForm.groupWindowMaxReplies,
+      quietHoursEnabled: props.policyForm.quietHoursEnabled,
+      quietHoursStart: props.policyForm.quietHoursStart,
+      quietHoursEnd: props.policyForm.quietHoursEnd,
+      followupListenMessages: props.policyForm.followupListenMessages,
+      followupListenTtlSeconds: props.policyForm.followupListenTtlSeconds
     })
     simResult.value = res?.data || null
   } finally {
     simLoading.value = false
   }
 }
+
+watch(
+  () => props.configLoaded,
+  (loaded) => {
+    if (loaded && !hasAutoSimulated) {
+      hasAutoSimulated = true
+      runSimulate().catch(() => {})
+    }
+  },
+  { immediate: true }
+)
 
 // 关键词组弹窗
 const kwDialogOpen = ref(false)
@@ -604,6 +748,11 @@ async function submitKeywordGroup() {
     ElMessage.warning('请至少填写 1 个关键词')
     return
   }
+  const tooLong = words.find((w) => w.length > 40)
+  if (tooLong) {
+    ElMessage.warning(`关键词「${tooLong.slice(0, 16)}…」超过 40 个字符，请精简`)
+    return
+  }
   kwSaving.value = true
   try {
     await new Promise((resolve, reject) => {
@@ -623,10 +772,12 @@ async function submitKeywordGroup() {
 
 // 群级例外弹窗
 const overrideDialogOpen = ref(false)
+const overrideEditing = ref(false)
 const overrideSaving = ref(false)
 const searchingGroups = ref(false)
 const candidateGroups = ref([])
 const overrideForm = reactive({ groupId: null, overrideMode: 'explicit_only', remark: '' })
+let searchTimer = null
 
 async function searchGroups(keyword = '') {
   searchingGroups.value = true
@@ -638,12 +789,26 @@ async function searchGroups(keyword = '') {
   }
 }
 
-function openOverrideDialog() {
-  overrideForm.groupId = null
-  overrideForm.overrideMode = 'explicit_only'
-  overrideForm.remark = ''
+function debouncedSearchGroups(keyword = '') {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => searchGroups(keyword), 280)
+}
+
+function openOverrideDialog(existing = null) {
+  overrideEditing.value = Boolean(existing)
+  overrideForm.groupId = existing?.groupId || null
+  overrideForm.overrideMode = existing?.overrideMode || (props.policyForm.coverAllGroups ? 'explicit_only' : 'enabled')
+  overrideForm.remark = existing?.remark || ''
   overrideDialogOpen.value = true
-  searchGroups('')
+  if (existing) {
+    candidateGroups.value = [{
+      groupId: existing.groupId,
+      groupName: existing.groupName,
+      memberCount: existing.memberCount || 0
+    }]
+  } else {
+    searchGroups('')
+  }
 }
 
 async function submitOverride() {
@@ -662,8 +827,8 @@ async function submitOverride() {
   }
 }
 
-onMounted(() => {
-  runSimulate().catch(() => {})
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
 
@@ -1264,6 +1429,11 @@ onMounted(() => {
   border-radius: 999px;
 }
 
+.override-tag.is-ok {
+  color: #0f7b48;
+  background: color-mix(in srgb, #18a957 12%, transparent);
+}
+
 .override-tag.is-warn {
   color: #9a520a;
   background: color-mix(in srgb, #d97706 14%, transparent);
@@ -1272,6 +1442,54 @@ onMounted(() => {
 .override-tag.is-danger {
   color: #b91c1c;
   background: color-mix(in srgb, #dc2626 12%, transparent);
+}
+
+.followup-box {
+  border-top: 1px solid var(--admin-divider, var(--el-border-color-lighter));
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.followup-box__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.followup-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.followup-custom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--admin-muted, var(--el-text-color-secondary));
+}
+
+.rate-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px dashed var(--admin-divider, var(--el-border-color-lighter));
+}
+
+.override-radios {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .override-empty {

@@ -111,7 +111,17 @@ public class QqLoginProvider implements SocialProvider
     SocialIdentity androidIdentity(String accessToken)
     {
         if (accessToken == null || !accessToken.matches("[A-Za-z0-9._~-]{16,512}")) throw authorizationFailed();
-        return verifiedIdentity(QQ_GRAPH, QqAndroidProvider.ID, properties.androidClientId(), accessToken);
+        String clientId = properties.androidClientId();
+        SocialIdentity identity = verifiedIdentity(QQ_GRAPH, QqAndroidProvider.ID, clientId, accessToken);
+        try
+        {
+            return profile(QQ_GRAPH, clientId, accessToken, identity);
+        }
+        catch (ServiceException ex)
+        {
+            // 拉取 QQ 资料失败时不阻断手机 QQ 登录，由门户兜底默认昵称头像。
+            return identity;
+        }
     }
 
     private SocialIdentity verifiedIdentity(String base, String provider, String clientId, String accessToken)
@@ -163,7 +173,7 @@ public class QqLoginProvider implements SocialProvider
         };
         String nickname = profile.getString("nickname", "").replaceAll("[\\p{Cc}\\p{Cf}]", "").strip();
         int nameLength = Math.min(30, nickname.codePointCount(0, nickname.length()));
-        return new SocialIdentity(id(), clientId, openId,
+        return new SocialIdentity(identity.provider(), clientId, openId,
                 nickname.substring(0, nickname.offsetByCodePoints(0, nameLength)), avatar, sex, identity.qqUnion());
     }
 

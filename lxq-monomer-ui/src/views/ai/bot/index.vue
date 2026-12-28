@@ -7,11 +7,11 @@
           <h1>全局机器人</h1>
           <code class="wb-handle">@{{ config.botUserName || 'lxq_global_bot' }}</code>
           <span class="wb-status" :class="botEnabled ? 'is-on' : 'is-off'">
-            <i />{{ botEnabled ? '运行中 · 覆盖全部群' : '已暂停全部响应' }}
+            <i />{{ headerStatusText }}
           </span>
         </div>
         <p class="wb-desc">
-          默认覆盖全站全部群聊与 1v1 私聊；提到 AI 话题时按语境判断主动接话，默认不主动总结群聊，日志仅保留实际回复与配置变更。
+          {{ headerDescText }}
         </p>
       </div>
 
@@ -62,6 +62,15 @@
         <button
           type="button"
           role="tab"
+          :aria-selected="activeTab === 'group-memories'"
+          :class="{ 'is-active': activeTab === 'group-memories' }"
+          @click="activeTab = 'group-memories'"
+        >
+          群聊记忆库 ({{ stats.memorizedGroups || 0 }}/{{ stats.totalGroups || 0 }})
+        </button>
+        <button
+          type="button"
+          role="tab"
           :aria-selected="activeTab === 'switches'"
           :class="{ 'is-active': activeTab === 'switches' }"
           @click="activeTab = 'switches'"
@@ -75,53 +84,69 @@
       </div>
     </nav>
 
-    <!-- 分区内容 -->
-    <BotTriggerTab
-      v-if="activeTab === 'trigger'"
-      :policy-form="policyForm"
-      :stats="stats"
-      :keyword-groups="keywordGroups"
-      :group-overrides="groupOverrides"
-      :bot-name="personaForm.botName"
-      :saving-policy="savingConfig"
-      :can-edit="canEdit"
-      @save-policy="handleSavePolicy"
-      @save-keyword-group="handleSaveKeywordGroup"
-      @toggle-keyword-group="handleToggleKeywordGroup"
-      @delete-keyword-group="handleDeleteKeywordGroup"
-      @save-group-override="handleSaveGroupOverride"
-      @delete-group-override="handleDeleteGroupOverride"
-      @open-logs="openLogsDrawer"
-    />
+    <!-- 分区内容（KeepAlive 保留未保存编辑与筛选状态） -->
+    <KeepAlive>
+      <BotTriggerTab
+        v-if="activeTab === 'trigger'"
+        :policy-form="policyForm"
+        :stats="stats"
+        :keyword-groups="keywordGroups"
+        :group-overrides="groupOverrides"
+        :bot-name="personaForm.botName"
+        :saving-policy="savingConfig"
+        :can-edit="canEdit"
+        :config-loaded="configLoaded"
+        @save-policy="handleSavePolicy"
+        @save-keyword-group="handleSaveKeywordGroup"
+        @toggle-keyword-group="handleToggleKeywordGroup"
+        @delete-keyword-group="handleDeleteKeywordGroup"
+        @save-group-override="handleSaveGroupOverride"
+        @delete-group-override="handleDeleteGroupOverride"
+        @open-logs="openLogsDrawer"
+      />
 
-    <BotPersonaTab
-      v-else-if="activeTab === 'persona'"
-      :form="personaForm"
-      :bot-user-name="config.botUserName"
-      :features="featureForm"
-      :allow-ai-opinion="policyForm.allowAiOpinion"
-      :auto-summary-enabled="policyForm.autoSummaryEnabled"
-      :reply-style-mode="policyForm.replyStyleMode"
-      :saving="savingConfig"
-      @save="handleSavePersona"
-    />
+      <BotPersonaTab
+        v-else-if="activeTab === 'persona'"
+        :form="personaForm"
+        :bot-user-name="config.botUserName"
+        :features="featureForm"
+        :allow-ai-opinion="policyForm.allowAiOpinion"
+        :auto-summary-enabled="policyForm.autoSummaryEnabled"
+        :reply-style-mode="policyForm.replyStyleMode"
+        :saving="savingConfig"
+        :can-edit="canEdit"
+        @save="handleSavePersona"
+      />
 
-    <BotProfilesTab
-      v-else-if="activeTab === 'profiles'"
-      ref="profilesTabRef"
-      :stats="stats"
-      @stats-changed="loadConfig"
-    />
+      <BotProfilesTab
+        v-else-if="activeTab === 'profiles'"
+        ref="profilesTabRef"
+        :stats="stats"
+        :can-edit-profile="canEditProfile"
+        :memory-auto-learn="personaForm.memoryAutoLearn"
+        @stats-changed="loadConfig"
+      />
 
-    <BotSwitchesTab
-      v-else
-      :feature-form="featureForm"
-      :capabilities="capabilities"
-      :saving="savingFeatures"
-      :can-edit="canEdit"
-      @save="handleSaveFeatures"
-      @go-model-config="goModelConfig"
-    />
+      <BotGroupMemoriesTab
+        v-else-if="activeTab === 'group-memories'"
+        ref="groupMemoriesTabRef"
+        :stats="stats"
+        :can-edit-profile="canEditProfile"
+        :memory-auto-learn="personaForm.memoryAutoLearn"
+        @stats-changed="loadConfig"
+      />
+
+      <BotSwitchesTab
+        v-else
+        :feature-form="featureForm"
+        :capabilities="capabilities"
+        :saving="savingFeatures"
+        :can-edit="canEdit"
+        @save="handleSaveFeatures"
+        @toggle-master="handleToggleMaster"
+        @go-model-config="goModelConfig"
+      />
+    </KeepAlive>
 
     <!-- 实际回复与配置变更日志抽屉 -->
     <el-drawer v-model="logsOpen" title="实际回复与配置变更日志" size="560px" destroy-on-close>
@@ -223,6 +248,7 @@ import { getIntegrationCapabilities } from '@/api/system/integration'
 import BotTriggerTab from './components/BotTriggerTab.vue'
 import BotPersonaTab from './components/BotPersonaTab.vue'
 import BotProfilesTab from './components/BotProfilesTab.vue'
+import BotGroupMemoriesTab from './components/BotGroupMemoriesTab.vue'
 import BotSwitchesTab from './components/BotSwitchesTab.vue'
 
 const router = useRouter()
@@ -230,9 +256,11 @@ const userStore = useUserStore()
 
 const activeTab = ref('trigger')
 const loading = ref(false)
+const configLoaded = ref(false)
 const savingConfig = ref(false)
 const savingFeatures = ref(false)
 const profilesTabRef = ref(null)
+const groupMemoriesTabRef = ref(null)
 
 const config = ref({})
 const capabilities = ref({ searchProviders: [], weatherReady: false, mediaActive: {} })
@@ -244,11 +272,15 @@ const stats = reactive({
   profiledUsers: 0,
   lockedUsers: 0,
   totalSamples: 0,
+  memorizedGroups: 0,
+  lockedGroupMemories: 0,
   totalGroups: 0,
+  whitelistedGroups: 0,
   disabledGroups: 0,
   throttledGroups: 0,
   todayReplies: 0,
   todayProactiveReplies: 0,
+  todayFollowupReplies: 0,
   helpfulRate: 100
 })
 
@@ -263,7 +295,10 @@ const personaForm = reactive({
   mirrorInstruction: '',
   welcomeMessage: '',
   memoryAutoLearn: true,
-  memoryLearnInterval: 3
+  memoryLearnInterval: 3,
+  groupMemoryLearnInterval: 10,
+  styleLearnExclusions: ['short_reply'],
+  styleLearnCustomExclusions: ''
 })
 
 const policyForm = reactive({
@@ -277,7 +312,9 @@ const policyForm = reactive({
   groupWindowMaxReplies: 5,
   quietHoursEnabled: true,
   quietHoursStart: '23:00',
-  quietHoursEnd: '07:00'
+  quietHoursEnd: '07:00',
+  followupListenMessages: 3,
+  followupListenTtlSeconds: 180
 })
 
 const featureForm = reactive({})
@@ -287,7 +324,33 @@ const canEdit = computed(() => {
   return perms.includes('*:*:*') || perms.includes('ai:bot:edit')
 })
 
+const canEditProfile = computed(() => {
+  const perms = userStore.permissions || []
+  return perms.includes('*:*:*') || perms.includes('ai:bot:profile:edit')
+})
+
 const botEnabled = computed(() => featureForm['feature.global_bot.enabled'] !== false)
+const groupChatEnabled = computed(() => featureForm['feature.global_bot.group_chat.enabled'] !== false)
+
+const headerStatusText = computed(() => {
+  if (!botEnabled.value) return '已暂停全部响应'
+  if (!groupChatEnabled.value) return '运行中 · 仅私聊（群聊已关）'
+  if (!policyForm.coverAllGroups) {
+    return `运行中 · 仅白名单群 (${stats.whitelistedGroups || 0})`
+  }
+  if ((stats.disabledGroups || 0) > 0) {
+    const active = Math.max(0, (stats.totalGroups || 0) - (stats.disabledGroups || 0))
+    return `运行中 · 覆盖 ${active}/${stats.totalGroups || 0} 群`
+  }
+  return '运行中 · 覆盖全部群'
+})
+
+const headerDescText = computed(() => {
+  const followupText = policyForm.followupListenMessages > 0
+    ? `回复后自动监听后续 ${policyForm.followupListenMessages} 句对话；`
+    : '回复后不自动持续监听；'
+  return `支持群聊长期记忆与全局排除学习行为；${followupText}默认不主动总结群聊，日志仅保留实际回复与配置变更。`
+})
 
 function applyConfigData(data) {
   config.value = data || {}
@@ -302,6 +365,11 @@ function applyConfigData(data) {
   personaForm.welcomeMessage = data.welcomeMessage || ''
   personaForm.memoryAutoLearn = data.memoryAutoLearn !== false
   personaForm.memoryLearnInterval = Number(data.memoryLearnInterval || 3)
+  personaForm.groupMemoryLearnInterval = Number(data.groupMemoryLearnInterval || 10)
+  personaForm.styleLearnExclusions = Array.isArray(data.styleLearnExclusions)
+    ? [...data.styleLearnExclusions]
+    : ['short_reply']
+  personaForm.styleLearnCustomExclusions = data.styleLearnCustomExclusions || ''
 
   policyForm.triggerMode = data.triggerMode || 'ai_proactive'
   policyForm.coverAllGroups = data.coverAllGroups !== false
@@ -314,6 +382,8 @@ function applyConfigData(data) {
   policyForm.quietHoursEnabled = data.quietHoursEnabled !== false
   policyForm.quietHoursStart = data.quietHoursStart || '23:00'
   policyForm.quietHoursEnd = data.quietHoursEnd || '07:00'
+  policyForm.followupListenMessages = Number(data.followupListenMessages ?? 3)
+  policyForm.followupListenTtlSeconds = Number(data.followupListenTtlSeconds ?? 180)
 
   Object.assign(stats, data.stats || {})
 
@@ -321,6 +391,7 @@ function applyConfigData(data) {
   for (const [k, v] of Object.entries(featuresFromBot)) {
     featureForm[k] = Boolean(v)
   }
+  configLoaded.value = true
 }
 
 async function loadConfig() {
@@ -346,17 +417,22 @@ async function loadAll() {
   try {
     await Promise.all([loadConfig(), loadTriggerMeta()])
     profilesTabRef.value?.reload?.()
+    groupMemoriesTabRef.value?.reload?.()
   } finally {
     loading.value = false
   }
 }
 
 async function handleSavePolicy() {
+  if (policyForm.quietHoursEnabled && policyForm.quietHoursStart === policyForm.quietHoursEnd) {
+    ElMessage.warning('免打扰开始时间与结束时间不能相同')
+    return
+  }
   savingConfig.value = true
   try {
     const res = await updateGlobalBotConfig({ ...policyForm })
     applyConfigData(res?.data || {})
-    ElMessage.success('群聊触发与频控策略已保存并同步全群')
+    ElMessage.success('群聊触发、回复监听与频控策略已保存并同步全群')
   } finally {
     savingConfig.value = false
   }
@@ -380,10 +456,13 @@ async function handleSavePersona() {
       mirrorInstruction: personaForm.mirrorInstruction,
       welcomeMessage: personaForm.welcomeMessage,
       memoryAutoLearn: personaForm.memoryAutoLearn,
-      memoryLearnInterval: personaForm.memoryLearnInterval
+      memoryLearnInterval: personaForm.memoryLearnInterval,
+      groupMemoryLearnInterval: personaForm.groupMemoryLearnInterval,
+      styleLearnExclusions: [...(personaForm.styleLearnExclusions || [])],
+      styleLearnCustomExclusions: personaForm.styleLearnCustomExclusions || ''
     })
     applyConfigData(res?.data || {})
-    ElMessage.success('全局机器人身份与性格设定已保存并全站生效')
+    ElMessage.success('全局机器人身份、性格与学习规则已保存并全站生效')
   } finally {
     savingConfig.value = false
   }
@@ -404,10 +483,35 @@ async function handleSaveFeatures() {
   }
 }
 
-async function quickToggleMaster() {
-  const next = !botEnabled.value
+async function handleToggleMaster(next = !botEnabled.value) {
+  try {
+    await ElMessageBox.confirm(
+      next
+        ? '确认立即恢复全局机器人在全站群聊与私聊中的响应？'
+        : '确认立即紧急暂停全局机器人在全站群聊与私聊中的全部响应？',
+      next ? '恢复全局运行' : '暂停全部响应',
+      { type: next ? 'info' : 'warning' }
+    )
+  } catch {
+    return
+  }
+  const prev = featureForm['feature.global_bot.enabled']
   featureForm['feature.global_bot.enabled'] = next
-  await handleSaveFeatures()
+  savingFeatures.value = true
+  try {
+    const res = await updateGlobalBotFeatures({ 'feature.global_bot.enabled': next })
+    applyConfigData(res?.data || {})
+    ElMessage.success(next ? '已恢复全局机器人运行' : '已紧急暂停全部响应')
+  } catch (err) {
+    featureForm['feature.global_bot.enabled'] = prev
+    throw err
+  } finally {
+    savingFeatures.value = false
+  }
+}
+
+async function quickToggleMaster() {
+  await handleToggleMaster(!botEnabled.value)
 }
 
 async function handleSaveKeywordGroup(payload, resolve, reject) {
@@ -433,7 +537,11 @@ async function handleToggleKeywordGroup(grp, enabled) {
 }
 
 async function handleDeleteKeywordGroup(grp) {
-  await ElMessageBox.confirm(`确认删除关键词分组「${grp.groupName}」？`, '删除词组', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确认删除关键词分组「${grp.groupName}」？`, '删除词组', { type: 'warning' })
+  } catch {
+    return
+  }
   await deleteGlobalBotKeywordGroup(grp.id)
   ElMessage.success('已删除关键词分组')
   await loadTriggerMeta()
@@ -451,7 +559,11 @@ async function handleSaveGroupOverride(payload, resolve, reject) {
 }
 
 async function handleDeleteGroupOverride(item) {
-  await ElMessageBox.confirm(`确认移除「${item.groupName}」的例外设置，恢复跟随全局策略？`, '移除例外', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm(`确认移除「${item.groupName}」的例外设置，恢复跟随全局策略？`, '移除例外', { type: 'warning' })
+  } catch {
+    return
+  }
   await deleteGlobalBotGroupOverride(item.groupId)
   ElMessage.success('已移除群级例外')
   await Promise.all([loadTriggerMeta(), loadConfig()])
@@ -510,6 +622,7 @@ function triggerTypeLabel(type) {
   return {
     mention: '直接 @提及',
     reply_to_bot: '回复机器人',
+    followup: '回复后监听跟进',
     ai_proactive: 'AI 话题主动接话',
     risk_alert: '风险高优提醒',
     config_update: '配置变更'
@@ -733,6 +846,11 @@ onMounted(loadAll)
 .log-badge[data-type='risk_alert'] {
   color: #9a520a;
   background: color-mix(in srgb, #d97706 14%, transparent);
+}
+
+.log-badge[data-type='followup'] {
+  color: #0f7b48;
+  background: color-mix(in srgb, #18a957 14%, transparent);
 }
 
 .log-badge[data-type='config_update'] {

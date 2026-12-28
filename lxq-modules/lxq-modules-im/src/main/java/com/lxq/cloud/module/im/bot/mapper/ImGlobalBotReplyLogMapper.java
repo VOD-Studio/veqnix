@@ -15,20 +15,32 @@ import java.util.List;
 public interface ImGlobalBotReplyLogMapper extends BaseMapper<ImGlobalBotReplyLog>
 {
     @Select("""
+            <script>
             SELECT *
               FROM im_global_bot_reply_log
-             WHERE (#{logType} IS NULL OR #{logType} = '' OR log_type = #{logType})
+             <where>
+               <if test="logType != null and logType != ''">
+                 log_type = #{logType}
+               </if>
+             </where>
              ORDER BY create_time DESC, id DESC
              LIMIT #{limit} OFFSET #{offset}
+            </script>
             """)
     List<ImGlobalBotReplyLog> selectPageByType(@Param("logType") String logType,
                                                @Param("offset") long offset,
                                                @Param("limit") long limit);
 
     @Select("""
+            <script>
             SELECT COUNT(*)
               FROM im_global_bot_reply_log
-             WHERE (#{logType} IS NULL OR #{logType} = '' OR log_type = #{logType})
+             <where>
+               <if test="logType != null and logType != ''">
+                 log_type = #{logType}
+               </if>
+             </where>
+            </script>
             """)
     long countByType(@Param("logType") String logType);
 
@@ -44,10 +56,19 @@ public interface ImGlobalBotReplyLogMapper extends BaseMapper<ImGlobalBotReplyLo
             SELECT COUNT(*)
               FROM im_global_bot_reply_log
              WHERE log_type = 'reply'
-               AND trigger_type = 'ai_proactive'
+               AND trigger_type IN ('ai_proactive', 'risk_alert', 'followup')
                AND create_time >= #{since}
             """)
     long countProactiveRepliesSince(@Param("since") LocalDateTime since);
+
+    @Select("""
+            SELECT COUNT(*)
+              FROM im_global_bot_reply_log
+             WHERE log_type = 'reply'
+               AND trigger_type = 'followup'
+               AND create_time >= #{since}
+            """)
+    long countFollowupRepliesSince(@Param("since") LocalDateTime since);
 
     @Select("""
             SELECT COUNT(*)
