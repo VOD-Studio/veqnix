@@ -57,6 +57,12 @@ public class AiModelConfig extends AiBaseEntity
     /** 扩展配置 JSON（如和风天气 kid/sub、语音合成 voice 音色） */
     private String extraConfig;
 
+    /** 是否经站点出站代理访问（仅 chat/vision/embedding；站点未配置 AI_MODEL_PROXY_URL 时不可开启） */
+    private Boolean useProxy;
+
+    /** 是否按 OpenAI 推理模型发送参数：max_completion_tokens，不带温度与 top_p（仅 chat/vision） */
+    private Boolean isReasoning;
+
     /** 备注 */
     private String remark;
 

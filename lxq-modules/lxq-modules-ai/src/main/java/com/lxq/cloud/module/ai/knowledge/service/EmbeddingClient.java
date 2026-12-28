@@ -55,6 +55,9 @@ public class EmbeddingClient
 
     private final HttpClient httpClient;
 
+    /** 经站点出站代理发送时使用的客户端（惰性取自 AiModelManager；站点未配置代理时保持 null） */
+    private volatile HttpClient proxyHttpClient;
+
     private final AtomicInteger consecutiveFailures = new AtomicInteger();
 
     private final AtomicLong openUntilMillis = new AtomicLong();
@@ -151,12 +154,33 @@ public class EmbeddingClient
      * 测试连接（模型配置页用）：按给定参数真实请求一次，不进断路器、不依赖是否启用。
      * 维度与配置不符会抛 EmbeddingException（"期望 X，实际 Y"）。
      *
+     * @param useProxy  是否经站点出站代理发出
      * @return 实际返回的向量维度
      */
-    public int ping(String baseUrl, String apiKey, String modelCode, int dimensions)
+    public int ping(String baseUrl, String apiKey, String modelCode, int dimensions, boolean useProxy)
     {
-        EmbeddingSpec spec = new EmbeddingSpec(AiModelManager.normalizeBaseUrl(baseUrl), apiKey, modelCode, dimensions, "test");
+        EmbeddingSpec spec = new EmbeddingSpec(AiModelManager.normalizeBaseUrl(baseUrl), apiKey, modelCode, dimensions, "test", useProxy);
         return request(spec, List.of("连接测试")).get(0).length;
+    }
+
+    /** 按快照选客户端：未开代理直连；开了代理但站点未配置代理地址时明确报错（计入断路器，检索降级为关键词） */
+    private HttpClient clientFor(EmbeddingSpec spec)
+    {
+        if (!spec.useProxy())
+        {
+            return httpClient;
+        }
+        HttpClient proxy = proxyHttpClient;
+        if (proxy == null)
+        {
+            proxy = modelManager.proxyHttpClient();
+            if (proxy == null)
+            {
+                throw new EmbeddingException("站点未配置模型出站代理（请在部署环境设置 AI_MODEL_PROXY_URL）");
+            }
+            proxyHttpClient = proxy;
+        }
+        return proxy;
     }
 
     private List<float[]> requestWithBreaker(EmbeddingSpec spec, List<String> part)
@@ -215,10 +239,11 @@ public class EmbeddingClient
         {
             throw new EmbeddingException("向量模型接口地址不合法：" + spec.baseUrl());
         }
+        HttpClient client = clientFor(spec);
         HttpResponse<String> response;
         try
         {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            response = client.send(request, HttpResponse.BodyHandlers.ofString());
         }
         catch (InterruptedException e)
         {

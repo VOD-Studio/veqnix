@@ -13,9 +13,17 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.reactive.function.client.WebClient;
 
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,6 +43,9 @@ import java.util.Set;
  * 三类型模型：chat（文本对话，上述兜底语义）、vision（视觉多模态，启用互斥同样按类型收窄，
  * 但无兜底——未启用即视为"平台不支持图片识别"，含图消息自动降级为文字作答）、
  * embedding（向量模型，知识库检索用；同样无兜底——未启用即视为"知识库仅关键词检索"）。
+ * <p>
+ * 两个按模型生效的开关：「出站代理」（请求经站点代理 AI_MODEL_PROXY_URL 发出，供境内服务器访问 OpenAI 等直连不通的端点）
+ * 与「推理模型」（OpenAI o 系列 / GPT-5 及后续的参数写法）。两者都不开时行为与此前完全一致。
  *
  * @author lxq
  */
@@ -74,17 +85,25 @@ public class AiModelManager implements ExternalApiConfigProvider
     @Value("${spring.ai.openai.chat.options.top_p:0.95}")
     private Double fallbackTopP;
 
+    /** 站点模型出站代理（如 http://lxq-google-proxy:7890），留空=直连；仅 http://主机:端口，不含凭据、路径或订阅链接 */
+    @Value("${ai.model.proxy-url:}")
+    private String proxyUrl;
+
+    /** 经代理发出的 JDK HttpClient（对话/视觉的流式与非流式、向量共用）；站点未配置代理时为 null。代理属启动期配置，不随模型热切换 */
+    private volatile HttpClient proxyHttpClient;
+
     /** 切换时原子替换生效配置，进行中的请求继续用旧模型收尾。 */
     private volatile ConfiguredModel current;
     private volatile ConfiguredModel visionCurrent;
 
     private record ModelSettings(String baseUrl, String apiKey, String modelCode,
-                                 Double temperature, Integer maxTokens, Double topP)
+                                 Double temperature, Integer maxTokens, Double topP, boolean useProxy, boolean reasoning)
     {
         private ModelSettings(AiModelConfig row)
         {
             this(row.getBaseUrl(), row.getApiKey(), row.getModelCode(), row.getTemperature(),
-                    row.getMaxTokens(), row.getTopP());
+                    row.getMaxTokens(), row.getTopP(), Boolean.TRUE.equals(row.getUseProxy()),
+                    Boolean.TRUE.equals(row.getIsReasoning()));
         }
     }
 
@@ -99,8 +118,10 @@ public class AiModelManager implements ExternalApiConfigProvider
      * @param baseUrl   已归一化的端点前缀（请求时再拼 /v1/embeddings）
      * @param dimensions 向量维度（请求时作为 dimensions 参数，入库时写进 kb_chunk.embedding_dim）
      * @param source    "DB#id:模型名"，用于日志与后台展示
+     * @param useProxy  是否经站点出站代理发出（{@link #proxyHttpClient()}）
      */
-    public record EmbeddingSpec(String baseUrl, String apiKey, String modelCode, int dimensions, String source)
+    public record EmbeddingSpec(String baseUrl, String apiKey, String modelCode, int dimensions, String source,
+                                boolean useProxy)
     {
         /** 向量签名：同模型同维度的向量才互相可比，换模型/维度后旧向量据此识别为过期 */
         public String signature()
@@ -127,11 +148,17 @@ public class AiModelManager implements ExternalApiConfigProvider
     }
 
     /**
-     * 启动时加载：DB 异常不阻断应用启动（回退 Nacos 兜底）
+     * 启动时加载：先解析出站代理（配置非法直接阻止启动，避免带着错误代理静默直连）；
+     * DB 异常不阻断应用启动（回退 Nacos 兜底）
      */
     @PostConstruct
     public void init()
     {
+        proxyHttpClient = buildProxyClient(proxyUrl);
+        if (proxyHttpClient != null)
+        {
+            log.info("[AiModel] 模型出站代理已配置：{}", getProxyUrl());
+        }
         try
         {
             refresh();
@@ -318,7 +345,8 @@ public class AiModelManager implements ExternalApiConfigProvider
                 return;
             }
             EmbeddingSpec spec = new EmbeddingSpec(normalizeBaseUrl(row.getBaseUrl()), row.getApiKey(), row.getModelCode(),
-                    row.getDimensions(), "DB#" + row.getId() + ":" + row.getModelName());
+                    row.getDimensions(), "DB#" + row.getId() + ":" + row.getModelName(),
+                    Boolean.TRUE.equals(row.getUseProxy()));
             EmbeddingSpec old = embeddingCurrent;
             embeddingCurrent = spec;
             if (old == null || !old.source().equals(spec.source()) || !old.signature().equals(spec.signature()))
@@ -460,10 +488,58 @@ public class AiModelManager implements ExternalApiConfigProvider
         return model == null ? "" : model.settings().modelCode();
     }
 
+    /** 站点是否配置了模型出站代理（未配置时后台不可打开「出站代理」开关） */
+    public boolean isProxyConfigured()
+    {
+        return proxyHttpClient != null;
+    }
+
+    /** 站点模型出站代理地址（后台展示用，如 http://lxq-google-proxy:7890）；未配置为空串 */
+    public String getProxyUrl()
+    {
+        return proxyUrl == null ? "" : proxyUrl.strip();
+    }
+
+    /** 经代理发出的 JDK HttpClient（供 EmbeddingClient 复用）；站点未配置代理时为 null */
+    public HttpClient proxyHttpClient()
+    {
+        return proxyHttpClient;
+    }
+
+    /**
+     * 解析站点模型出站代理：校验规则与 Google 登录代理一致，只接受 http://主机:端口。
+     * 留空返回 null（全部直连）；不合法抛 {@link IllegalArgumentException} 阻止启动。
+     */
+    static HttpClient buildProxyClient(String value)
+    {
+        if (value == null || value.isBlank())
+        {
+            return null;
+        }
+        try
+        {
+            URI uri = URI.create(value.strip());
+            if ("http".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getPort() > 0 && uri.getPort() <= 65535 && uri.getRawUserInfo() == null
+                    && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && (uri.getRawPath().isEmpty() || "/".equals(uri.getRawPath())))
+            {
+                return HttpClient.newBuilder()
+                        .proxy(ProxySelector.of(InetSocketAddress.createUnresolved(uri.getHost(), uri.getPort())))
+                        .build();
+            }
+        }
+        catch (IllegalArgumentException ignored)
+        {
+            // 不将可能包含凭据的原始地址写入启动日志。
+        }
+        throw new IllegalArgumentException("ai.model.proxy-url 必须是 http://主机:端口");
+    }
+
     private ModelSettings fallbackSettings()
     {
         return new ModelSettings(fallbackBaseUrl, fallbackApiKey, fallbackModel, fallbackTemperature,
-                fallbackMaxTokens, fallbackTopP);
+                fallbackMaxTokens, fallbackTopP, false, false);
     }
 
     private ConfiguredModel configure(ConfiguredModel previous, ModelSettings settings, String source)
@@ -473,30 +549,52 @@ public class AiModelManager implements ExternalApiConfigProvider
             return previous.source().equals(source) ? previous : new ConfiguredModel(previous.model(), settings, source);
         }
         OpenAiChatModel model = build(settings.baseUrl(), settings.apiKey(), settings.modelCode(),
-                settings.temperature(), settings.maxTokens(), settings.topP());
+                settings.temperature(), settings.maxTokens(), settings.topP(), settings.useProxy(), settings.reasoning());
         return new ConfiguredModel(model, settings, source);
     }
 
     /**
      * 按配置构建 OpenAI 兼容 ChatModel（Kimi/百炼/自定义端点统一走此路径）
+     *
+     * @param useProxy  是否经站点出站代理发出（流式与非流式都走）；站点未配置代理时抛 IllegalStateException
+     * @param reasoning 是否按 OpenAI 推理模型发送参数：max_tokens 改为 max_completion_tokens，不带温度与 top_p
      */
     public OpenAiChatModel build(String baseUrl, String apiKey, String modelCode,
-                                 Double temperature, Integer maxTokens, Double topP)
+                                 Double temperature, Integer maxTokens, Double topP, boolean useProxy, boolean reasoning)
     {
-        OpenAiApi api = OpenAiApi.builder()
+        OpenAiApi.Builder builder = OpenAiApi.builder()
                 .baseUrl(normalizeBaseUrl(baseUrl))
-                .apiKey(apiKey)
-                .build();
+                .apiKey(apiKey);
+        if (useProxy)
+        {
+            HttpClient proxy = proxyHttpClient;
+            if (proxy == null)
+            {
+                throw new IllegalStateException("站点未配置模型出站代理（AI_MODEL_PROXY_URL）");
+            }
+            // 流式（WebClient）与非流式（RestClient）各自内置 HTTP 客户端，分别注入同一个带代理的 JDK HttpClient
+            builder.restClientBuilder(RestClient.builder().requestFactory(new JdkClientHttpRequestFactory(proxy)))
+                    .webClientBuilder(WebClient.builder().clientConnector(new JdkClientHttpConnector(proxy)));
+        }
+        int tokenLimit = maxTokens == null ? 8192 : maxTokens;
+        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
+                .model(modelCode)
+                // 流式模式下让网关在最后一个 chunk 返回 usage（否则 token_usage 恒为 0）
+                .streamUsage(true);
+        if (reasoning)
+        {
+            // OpenAI 推理模型（o 系列 / GPT-5 及后续）不认 max_tokens，温度与 top_p 只接受默认值——带上即 400
+            options.maxCompletionTokens(tokenLimit);
+        }
+        else
+        {
+            options.temperature(temperature == null ? 1.0 : temperature)
+                    .maxTokens(tokenLimit)
+                    .topP(topP);
+        }
         return OpenAiChatModel.builder()
-                .openAiApi(api)
-                .defaultOptions(OpenAiChatOptions.builder()
-                        .model(modelCode)
-                        .temperature(temperature == null ? 1.0 : temperature)
-                        .maxTokens(maxTokens == null ? 8192 : maxTokens)
-                        .topP(topP)
-                        // 流式模式下让网关在最后一个 chunk 返回 usage（否则 token_usage 恒为 0）
-                        .streamUsage(true)
-                        .build())
+                .openAiApi(builder.build())
+                .defaultOptions(options.build())
                 .build();
     }
 

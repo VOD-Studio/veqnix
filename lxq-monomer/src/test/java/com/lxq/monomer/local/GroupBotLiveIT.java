@@ -80,7 +80,7 @@ class GroupBotLiveIT
         var reader = new ImGroupBotAttachmentReader(registry.getBean(ImAttachmentService.class),json,root.toString(),null);
         registry.registerSingleton("reader", reader);
         var model = new AiModelManager(null).build(System.getenv("LXQ_BOT_MODEL_BASE"),
-                System.getenv("LXQ_BOT_TEST_KEY"),System.getenv("LXQ_BOT_MODEL"),1.0,8192,0.95);
+                System.getenv("LXQ_BOT_TEST_KEY"),System.getenv("LXQ_BOT_MODEL"),1.0,8192,0.95,false,false);
         var manager = mock(AiModelManager.class);
         when(manager.getCurrent()).thenReturn(model);
         when(manager.getVision()).thenReturn(model);

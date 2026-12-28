@@ -71,6 +71,8 @@
           <span class="model-name-cell">
             <span>{{ row.modelName }}</span>
             <el-tag v-if="row.isBuiltin" size="small" effect="plain" type="info" class="builtin-tag">系统内置</el-tag>
+            <el-tag v-if="row.useProxy" size="small" effect="plain" type="warning" class="flag-tag">代理</el-tag>
+            <el-tag v-if="row.isReasoning" size="small" effect="plain" class="flag-tag">推理</el-tag>
           </span>
         </template>
       </el-table-column>
@@ -201,6 +203,17 @@
           </div>
         </el-form-item>
 
+        <el-form-item v-if="supportsProxy" label="出站代理">
+          <div class="switch-row">
+            <el-switch v-model="form.useProxy" :disabled="!current.modelProxyConfigured" aria-label="出站代理" />
+            <span class="form-tip">
+              {{ current.modelProxyConfigured
+                ? `请求（含流式）经站点代理 ${current.modelProxyUrl} 发出，「测试连接」同样走代理`
+                : '站点未配置模型出站代理（AI_MODEL_PROXY_URL），暂不可开启' }}
+            </span>
+          </div>
+        </el-form-item>
+
         <!-- 和风天气专用：Kid / Sub / Ed25519 私钥 -->
         <template v-if="isWeather">
           <el-form-item label="凭据 ID（Kid）">
@@ -278,13 +291,24 @@
         </el-form-item>
 
         <template v-else-if="isChatOrVision">
-          <el-form-item label="温度">
+          <el-form-item label="推理模型">
+            <div class="switch-row">
+              <el-switch v-model="form.isReasoning" aria-label="推理模型" />
+              <span class="form-tip">
+                OpenAI o 系列 / GPT-5 及后续的思考模型需打开：改发 max_completion_tokens，不带温度与核采样阈值（DeepSeek-R1 等不要开）
+              </span>
+            </div>
+          </el-form-item>
+          <el-form-item v-if="!form.isReasoning" label="温度">
             <el-input-number v-model="form.temperature" :min="0" :max="2" :step="0.1" :precision="1" />
           </el-form-item>
           <el-form-item label="最大词元数">
             <el-input-number v-model="form.maxTokens" :min="256" :max="131072" :step="1024" />
+            <div v-if="form.isReasoning" class="form-tip">
+              含推理消耗的词元，推理模型建议调大，否则可见回答可能被截短
+            </div>
           </el-form-item>
-          <el-form-item label="核采样阈值">
+          <el-form-item v-if="!form.isReasoning" label="核采样阈值">
             <el-input-number v-model="form.topP" :min="0" :max="1" :step="0.05" :precision="2" />
           </el-form-item>
         </template>
@@ -365,6 +389,8 @@ const isWeather = computed(() => form.value.modelType === 'weather')
 const isSearch = computed(() => form.value.modelType === 'search')
 const isMediaType = computed(() => MEDIA_TYPES.has(form.value.modelType))
 const isChatOrVision = computed(() => form.value.modelType === 'chat' || form.value.modelType === 'vision')
+/** 「出站代理」只对走统一模型客户端的三类生效；媒体/搜索/天气接口各自直连 */
+const supportsProxy = computed(() => isChatOrVision.value || isEmbedding.value)
 
 const dialogTitle = computed(() => {
   if (!form.value.id) return '新增模型'
@@ -468,6 +494,8 @@ function buildPayload() {
   } else {
     payload.extraConfig = null
   }
+  if (!supportsProxy.value) payload.useProxy = false
+  if (!isChatOrVision.value) payload.isReasoning = false
   return payload
 }
 
@@ -492,7 +520,8 @@ function handleAdd() {
   clearBuiltinKey.value = false
   form.value = {
     modelName: '', provider: 'kimi', baseUrl: providers.kimi.baseUrl, apiKey: '', modelCode: 'kimi-k3',
-    modelType: 'chat', temperature: 1.0, maxTokens: 8192, topP: 0.95, remark: '', isBuiltin: false, fixedEndpoint: false
+    modelType: 'chat', temperature: 1.0, maxTokens: 8192, topP: 0.95, remark: '', isBuiltin: false, fixedEndpoint: false,
+    useProxy: false, isReasoning: false
   }
   syncExtraFromForm(form.value)
   dialogVisible.value = true
@@ -521,6 +550,8 @@ function handleProviderChange(key) {
 }
 
 function handleTypeChange() {
+  if (!supportsProxy.value) form.value.useProxy = false
+  if (!isChatOrVision.value) form.value.isReasoning = false
   if (form.value.modelType === 'embedding') {
     const candidates = embeddingModels[form.value.provider] || []
     if (!candidates.includes(form.value.modelCode)) {
@@ -664,6 +695,9 @@ async function handleTestForm() {
 .builtin-tag {
   flex: none;
 }
+.flag-tag {
+  flex: none;
+}
 .key-cell {
   display: inline-flex;
   align-items: center;
@@ -690,5 +724,15 @@ async function handleTestForm() {
   color: var(--el-text-color-secondary);
   line-height: 1.4;
   margin-top: 2px;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.switch-row .form-tip {
+  flex: 1;
+  min-width: 0;
 }
 </style>

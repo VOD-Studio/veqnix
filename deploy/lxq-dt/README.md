@@ -72,6 +72,14 @@ SOCIAL_GOOGLE_REDIRECT_URI=https://example.com/prod-api/auth/social/google/callb
 
 复用 V080 的 `sys_user_social`，无需新增迁移。超过 64 个字符的客户端 ID 在数据库中按 SHA-256 十六进制摘要匹配，环境变量仍填写完整值。
 
+## 模型出站代理
+
+境内服务器通常无法直连 OpenAI 等境外模型端点。在应用的 `app.env` 设置 `AI_MODEL_PROXY_URL=http://lxq-google-proxy:7890` 并重建应用后，可在「AI助手 → 模型配置」里按模型打开「出站代理」开关。开关仅对文本对话、视觉多模态、向量三类生效，保存即热生效，「测试连接」同样走代理。留空时开关不可开启，所有模型直连。地址格式要求与 Google 登录代理相同，不合法时应用拒绝启动。
+
+复用 `lxq-google-proxy` 时，须在其 CONNECT 白名单里放行对应的模型域名（例如 `api.openai.com:443`），并确认出口节点位于服务商支持的地区。OpenAI 不对中国大陆和香港提供访问，出口不满足时接口返回 403 `unsupported_country_region_territory`。生图、生视频、语音等媒体类型和联网搜索不经此代理。
+
+模型若属于 OpenAI 的推理模型（o 系列、GPT-5 及后续），还需打开「推理模型」开关：请求改发 `max_completion_tokens`，不带温度与 top_p。未打开时，「测试连接」遇到这类报错会提示打开。
+
 ## 已有生产实例迁入
 
 1. 锁定当前生产版本和配套数据库迁移，备份应用制品、MySQL、Redis、上传和简历等目录、Kizuna 状态、现有密钥及站点入口配置。记录迁移前业务表、行数、关键附件和 Kizuna 发现公钥。
