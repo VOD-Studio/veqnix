@@ -110,7 +110,7 @@ public class ImGroupBotService
         {
             return false;
         }
-        if (globalBotTriggerService != null && globalBotTriggerService.isGroupDisabled(groupId))
+        if (globalBotTriggerService != null && !globalBotTriggerService.isGroupAllowed(groupId))
         {
             return false;
         }
@@ -164,7 +164,7 @@ public class ImGroupBotService
         }
         ImGroupBot config = findConfigQuietly(groupId);
         boolean globalEnabled = (globalBotService == null || globalBotService.isGroupChatEnabled())
-                && (globalBotTriggerService == null || !globalBotTriggerService.isGroupDisabled(groupId));
+                && (globalBotTriggerService == null || globalBotTriggerService.isGroupAllowed(groupId));
         boolean enabled = globalEnabled && (config == null || !Boolean.FALSE.equals(config.getEnabled()));
         String botName = resolveBotName(groupId);
         String botAvatar = resolveBotAvatar(groupId);
@@ -418,7 +418,8 @@ public class ImGroupBotService
         vo.setGroupId(groupId);
         vo.setBotUserId(BOT_USER_ID);
         vo.setGlobalBotUserId(globalBotService != null ? globalBotService.getBotUserId() : null);
-        boolean globalEnabled = globalBotService == null || globalBotService.isGroupChatEnabled();
+        boolean globalEnabled = (globalBotService == null || globalBotService.isGroupChatEnabled())
+                && (globalBotTriggerService == null || globalBotTriggerService.isGroupAllowed(groupId));
         vo.setEnabled(globalEnabled && (config == null || !Boolean.FALSE.equals(config.getEnabled())));
         vo.setBotName(resolveBotName(config));
         vo.setBotAvatar(resolveBotAvatar(config));

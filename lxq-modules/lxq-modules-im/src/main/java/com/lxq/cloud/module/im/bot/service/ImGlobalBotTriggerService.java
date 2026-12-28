@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,8 +46,8 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.regex.Pattern;
 
 /**
- * 全局机器人群聊触发规则引擎、关键词分组、群级例外、防刷屏频控（支持 0=无限制）、
- * 模拟测试沙盒与实际回复/配置变更日志服务。
+ * 全局机器人群聊触发规则引擎、回复后自动监听状态机、关键词分组、群级例外（白名单/降频/禁用）、
+ * 原子防刷屏频控（支持 0=无限制）、模拟测试沙盒与实际回复/配置变更日志服务。
  */
 @Slf4j
 @Service
@@ -56,6 +58,7 @@ public class ImGlobalBotTriggerService
     public static final String MODE_AI_PROACTIVE = "ai_proactive";
     public static final String MODE_ACTIVE = "active";
 
+    public static final String OVERRIDE_ENABLED = "enabled";
     public static final String OVERRIDE_DISABLED = "disabled";
     public static final String OVERRIDE_EXPLICIT_ONLY = "explicit_only";
 
@@ -66,14 +69,42 @@ public class ImGlobalBotTriggerService
 
     private static final Set<String> VALID_POLICIES = Set.of(
             POLICY_OPINION, POLICY_QUESTION_OR_DISCUSS, POLICY_HIGH_PRIORITY, POLICY_DIRECT_JUDGE);
-    private static final Set<String> VALID_OVERRIDES = Set.of(OVERRIDE_DISABLED, OVERRIDE_EXPLICIT_ONLY);
+    private static final Set<String> VALID_OVERRIDES = Set.of(OVERRIDE_ENABLED, OVERRIDE_DISABLED, OVERRIDE_EXPLICIT_ONLY);
     private static final Set<String> VALID_FEEDBACK = Set.of("", "helpful", "unwanted");
     private static final Pattern PURE_ASCII_TOKEN = Pattern.compile("^[A-Za-z0-9._+-]+$");
+    private static final Pattern GROUP_CODE_PATTERN = Pattern.compile("^[a-z0-9_-]{2,48}$");
     private static final Pattern QUESTION_OR_DISCUSS_PATTERN = Pattern.compile(
             "[?？]|怎么|如何|为什么|啥原因|哪个|哪家|是不是|能不能|可以吗|行不行|建议|对比|区别|还是|方案|排查|报错|异常|解决|帮我|帮忙|请教|教一下|总结|整理|分析|解释|看看|值得|落地|架构|接口|配置");
     private static final Pattern SUMMARY_REQUEST_PATTERN = Pattern.compile("总结|小结|梳理|要点|纪要|整理一下");
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
     private static final ZoneId CHINA_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final long CACHE_TTL_MS = 15_000L;
+    private static final long WINDOW_MS = 600_000L;
+
+    /** 滑动窗口原子记次脚本（超限时拒绝并不追加记录，避免越拒越多或跨整点桶 2 倍突刺）。 */
+    private static final DefaultRedisScript<Long> SLIDING_WINDOW_ACQUIRE = new DefaultRedisScript<>("""
+            local key = KEYS[1]
+            local now = tonumber(ARGV[1])
+            local floor = now - tonumber(ARGV[2])
+            local limit = tonumber(ARGV[3])
+            local member = ARGV[4]
+            redis.call('ZREMRANGEBYSCORE', key, '-inf', floor)
+            local count = redis.call('ZCARD', key)
+            if count >= limit then
+              return 0
+            end
+            redis.call('ZADD', key, now, member)
+            redis.call('PEXPIRE', key, tonumber(ARGV[2]) + 60000)
+            return 1
+            """, Long.class);
+
+    private static final DefaultRedisScript<Long> SLIDING_WINDOW_COUNT = new DefaultRedisScript<>("""
+            local key = KEYS[1]
+            local now = tonumber(ARGV[1])
+            local floor = now - tonumber(ARGV[2])
+            redis.call('ZREMRANGEBYSCORE', key, '-inf', floor)
+            return redis.call('ZCARD', key)
+            """, Long.class);
 
     private final ImGlobalBotService globalBotService;
     private final ImGlobalBotKeywordGroupMapper keywordGroupMapper;
@@ -84,9 +115,31 @@ public class ImGlobalBotTriggerService
     @Autowired(required = false)
     private StringRedisTemplate redis;
 
-    /** Redis 不可用或单元测试环境下的内存级防刷屏兜底。 */
+    /** Redis 不可用或单元测试环境下的内存级防刷屏与监听兜底。 */
     private final ConcurrentHashMap<Long, Long> localCooldownUntil = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Long> localProactiveLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Deque<Long>> localWindowTimestamps = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, FollowupWindow> localFollowupWindows = new ConcurrentHashMap<>();
+
+    /** 轻量本地读缓存（写操作即时失效，避免每条群消息重复查库与正则重编译）。 */
+    private volatile List<GlobalBotKeywordGroupVO> cachedKeywordGroups;
+    private volatile long keywordGroupsLoadedAt;
+    private final ConcurrentHashMap<Long, CachedOverride> overrideCache = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Pattern> ASCII_PATTERN_CACHE = new ConcurrentHashMap<>();
+
+    private record CachedOverride(String mode, long loadedAt) {}
+
+    public record FollowupWindow(
+            int remaining,
+            int maxMessages,
+            long lastBotMsgId,
+            String lastBotReply,
+            long lastTriggerUserId,
+            String lastTriggerUserName,
+            boolean initiatedByExplicit,
+            long expiresAtEpochMs)
+    {
+    }
 
     public record TriggerDecision(
             boolean shouldReply,
@@ -96,19 +149,40 @@ public class ImGlobalBotTriggerService
             List<String> matchedKeywords,
             List<String> matchedGroups,
             boolean bypassQuietHours,
+            boolean directToolInvoke,
             String reason)
     {
+        public TriggerDecision(boolean shouldReply,
+                               String triggerType,
+                               String verdictLabel,
+                               int confidence,
+                               List<String> matchedKeywords,
+                               List<String> matchedGroups,
+                               boolean bypassQuietHours,
+                               String reason)
+        {
+            this(shouldReply, triggerType, verdictLabel, confidence, matchedKeywords, matchedGroups,
+                    bypassQuietHours, false, reason);
+        }
     }
 
-    // ---- 群级例外查询 ----
+    // ---- 群级例外查询与覆盖范围统一判定 ----
 
     public String getGroupOverrideMode(Long groupId)
     {
         if (groupId == null || groupId <= 0) return null;
+        long now = System.currentTimeMillis();
+        CachedOverride cached = overrideCache.get(groupId);
+        if (cached != null && now - cached.loadedAt() < CACHE_TTL_MS)
+        {
+            return cached.mode();
+        }
         try
         {
             ImGlobalBotGroupOverride row = groupOverrideMapper.selectById(groupId);
-            return row == null ? null : row.getOverrideMode();
+            String mode = row == null ? null : row.getOverrideMode();
+            overrideCache.put(groupId, new CachedOverride(mode, now));
+            return mode;
         }
         catch (Exception ex)
         {
@@ -120,6 +194,180 @@ public class ImGlobalBotTriggerService
     public boolean isGroupDisabled(Long groupId)
     {
         return OVERRIDE_DISABLED.equals(getGroupOverrideMode(groupId));
+    }
+
+    /**
+     * 统一群聊覆盖范围判定（供群机器人在线态、直@、引用回复、主动接话、群设置与模拟测试共用）：
+     * - 禁用名单中的群始终不生效；
+     * - 开启「默认覆盖全部群」时，非禁用群均生效；
+     * - 关闭「默认覆盖全部群」时，仅加入白名单（enabled）或单独降频（explicit_only）的群生效。
+     */
+    public boolean isGroupAllowed(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return true;
+        String overrideMode = getGroupOverrideMode(groupId);
+        if (OVERRIDE_DISABLED.equals(overrideMode)) return false;
+        ImGlobalBotConfig cfg = globalBotService.currentConfig();
+        return !Boolean.FALSE.equals(cfg.getCoverAllGroups())
+                || OVERRIDE_ENABLED.equals(overrideMode)
+                || OVERRIDE_EXPLICIT_ONLY.equals(overrideMode);
+    }
+
+    public void evictCaches()
+    {
+        cachedKeywordGroups = null;
+        keywordGroupsLoadedAt = 0L;
+        overrideCache.clear();
+    }
+
+    // ---- 回复后自动监听后续 N 句话状态机 ----
+
+    /**
+     * 机器人在群内成功发出一条有效回复后开启或刷新监听窗口。
+     */
+    public void openOrRefreshFollowupWindow(Long groupId,
+                                            Long botMsgId,
+                                            String botReply,
+                                            Long triggerUserId,
+                                            String triggerUserName,
+                                            boolean initiatedByExplicit)
+    {
+        if (groupId == null || groupId <= 0) return;
+        int count = globalBotService.getFollowupListenMessages();
+        if (count <= 0) return;
+        String override = getGroupOverrideMode(groupId);
+        if (OVERRIDE_DISABLED.equals(override) || OVERRIDE_EXPLICIT_ONLY.equals(override)) return;
+        if (!isGroupAllowed(groupId)) return;
+
+        int ttlSeconds = globalBotService.getFollowupListenTtlSeconds();
+        long expiresAt = System.currentTimeMillis() + ttlSeconds * 1000L;
+        FollowupWindow window = new FollowupWindow(
+                count,
+                count,
+                botMsgId == null ? 0L : botMsgId,
+                truncate(botReply, 320),
+                triggerUserId == null ? 0L : triggerUserId,
+                truncate(triggerUserName, 40),
+                initiatedByExplicit,
+                expiresAt
+        );
+        storeFollowupWindow(groupId, window, ttlSeconds);
+    }
+
+    /**
+     * 获取当前群仍有效的回复后监听窗口（若已过期、关闭监听、或处于不允许监听的状态则返回 empty）。
+     */
+    public Optional<FollowupWindow> getActiveFollowupWindow(Long groupId, Long senderId)
+    {
+        if (groupId == null || groupId <= 0) return Optional.empty();
+        if (!globalBotService.isGroupChatEnabled()) return Optional.empty();
+        if (globalBotService.getFollowupListenMessages() <= 0) return Optional.empty();
+        String override = getGroupOverrideMode(groupId);
+        if (OVERRIDE_DISABLED.equals(override) || OVERRIDE_EXPLICIT_ONLY.equals(override)) return Optional.empty();
+        if (!isGroupAllowed(groupId)) return Optional.empty();
+
+        FollowupWindow win = loadFollowupWindow(groupId);
+        if (win == null || win.remaining() <= 0 || win.expiresAtEpochMs() <= System.currentTimeMillis())
+        {
+            if (win != null) clearFollowupWindow(groupId);
+            return Optional.empty();
+        }
+        // 免打扰时段仅允许延续由直接 @/引用唤醒且同一提问者的对话
+        ImGlobalBotConfig cfg = globalBotService.currentConfig();
+        if (isInQuietHours(cfg, LocalTime.now(CHINA_ZONE)))
+        {
+            if (!win.initiatedByExplicit() || (senderId != null && win.lastTriggerUserId() > 0
+                    && !senderId.equals(win.lastTriggerUserId())))
+            {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(win);
+    }
+
+    /**
+     * 群聊后续消息与机器人无关时扣减监听剩余条数；归零后自动退下。
+     */
+    public int decrementFollowupWindow(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return 0;
+        FollowupWindow win = loadFollowupWindow(groupId);
+        if (win == null) return 0;
+        int next = win.remaining() - 1;
+        long remainMs = win.expiresAtEpochMs() - System.currentTimeMillis();
+        if (next <= 0 || remainMs <= 1000L)
+        {
+            clearFollowupWindow(groupId);
+            return 0;
+        }
+        FollowupWindow updated = new FollowupWindow(
+                next,
+                win.maxMessages(),
+                win.lastBotMsgId(),
+                win.lastBotReply(),
+                win.lastTriggerUserId(),
+                win.lastTriggerUserName(),
+                win.initiatedByExplicit(),
+                win.expiresAtEpochMs()
+        );
+        storeFollowupWindow(groupId, updated, Math.max(1, (int) (remainMs / 1000L)));
+        return next;
+    }
+
+    public void clearFollowupWindow(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return;
+        localFollowupWindows.remove(groupId);
+        if (redis != null)
+        {
+            try
+            {
+                redis.delete("im:gbot:followup:" + groupId);
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+    }
+
+    private void storeFollowupWindow(Long groupId, FollowupWindow window, int ttlSeconds)
+    {
+        localFollowupWindows.put(groupId, window);
+        if (redis != null)
+        {
+            try
+            {
+                redis.opsForValue().set("im:gbot:followup:" + groupId,
+                        objectMapper.writeValueAsString(window),
+                        Duration.ofSeconds(Math.max(1, ttlSeconds)));
+            }
+            catch (Exception ex)
+            {
+                log.debug("写入 Redis 回复后监听窗口降级本地内存: {}", ex.getMessage());
+            }
+        }
+    }
+
+    private FollowupWindow loadFollowupWindow(Long groupId)
+    {
+        if (redis != null)
+        {
+            try
+            {
+                String raw = redis.opsForValue().get("im:gbot:followup:" + groupId);
+                if (raw != null && !raw.isBlank())
+                {
+                    return objectMapper.readValue(raw, FollowupWindow.class);
+                }
+                localFollowupWindows.remove(groupId);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                log.debug("读取 Redis 回复后监听窗口降级本地内存: {}", ex.getMessage());
+            }
+        }
+        return localFollowupWindows.get(groupId);
     }
 
     // ---- 核心触发判定（供真实群聊与模拟测试共用同一套规则） ----
@@ -149,20 +397,25 @@ public class ImGlobalBotTriggerService
         {
             return silent("该群已加入全局机器人禁用名单，跳过全部响应。");
         }
-        if (Boolean.FALSE.equals(cfg.getCoverAllGroups()) && overrideMode == null)
+        if (Boolean.FALSE.equals(cfg.getCoverAllGroups())
+                && !OVERRIDE_ENABLED.equals(overrideMode)
+                && !OVERRIDE_EXPLICIT_ONLY.equals(overrideMode))
         {
-            return silent("当前已关闭「默认覆盖全部群」，该群未在生效范围内。");
+            return silent("当前已关闭「默认覆盖全部群」，该群未在白名单生效范围内。");
         }
 
         // 1. 直接 @提及：最高优先级（穿透免打扰，按需总结允许）
         if (mentioned)
         {
             boolean summaryAsk = SUMMARY_REQUEST_PATTERN.matcher(text).find();
+            boolean autoSummary = Boolean.TRUE.equals(cfg.getAutoSummaryEnabled());
             String reason = summaryAsk
-                    ? "直接 @机器人 优先级最高；虽默认关闭主动总结群聊，但成员明确请求时按需响应。"
+                    ? (autoSummary
+                    ? "直接 @机器人 优先级最高，且已允许群聊总结，立即响应。"
+                    : "直接 @机器人 优先级最高；虽默认关闭主动总结群聊，但成员明确请求时按需响应。")
                     : "直接 @机器人 优先级最高，立即进入对话与工具判断流程。";
             return new TriggerDecision(true, "mention", "高优先级立即响应", 99,
-                    List.of("直接 @机器人"), List.of("明确调用"), true, reason);
+                    List.of("直接 @机器人"), List.of("明确调用"), true, true, reason);
         }
 
         // 2. 引用/回复机器人消息：上下文延续
@@ -170,7 +423,7 @@ public class ImGlobalBotTriggerService
         if (replyToBot && allowReplyToBot)
         {
             return new TriggerDecision(true, "reply_to_bot", "上下文延续响应", 95,
-                    List.of("回复机器人消息"), List.of("上下文延续"), true,
+                    List.of("回复机器人消息"), List.of("上下文延续"), true, true,
                     "成员直接引用回复了机器人的上一条消息，识别为上下文延续并继续作答。");
         }
 
@@ -229,6 +482,17 @@ public class ImGlobalBotTriggerService
             }
         }
 
+        // 额外识别直呼当前自定义机器人昵称（例如配置改名后直接喊名字调用工具）
+        String currentBotName = globalBotService.getBotName();
+        boolean calledBotName = currentBotName != null && currentBotName.length() >= 2
+                && matchesKeyword(text, currentBotName);
+        if (calledBotName)
+        {
+            matchedWords.add(currentBotName);
+            matchedGroups.add("直呼机器人昵称");
+            hitDirectJudge = true;
+        }
+
         boolean hasQuestionOrDiscuss = QUESTION_OR_DISCUSS_PATTERN.matcher(text).find();
         boolean allowAiOpinion = !Boolean.FALSE.equals(cfg.getAllowAiOpinion());
         boolean isActiveMode = MODE_ACTIVE.equals(effectiveMode);
@@ -236,15 +500,23 @@ public class ImGlobalBotTriggerService
         if (hitHighPriority)
         {
             return new TriggerDecision(true, "risk_alert", "高优先提醒与分析", 93,
-                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                     "命中「故障与风险」高优先级词组，主动进入核查、提醒或排查建议流程。");
         }
 
         if (hitDirectJudge)
         {
-            return new TriggerDecision(true, "ai_proactive", "明确意图主动响应", 90,
-                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
-                    "命中调用词组且存在明确协助意图，进入主动判断并按需回复。");
+            // 直呼机器人昵称或平台调用词且含操作/求助语境时，进入完整工具调用链（支持直接开游戏房发卡片、查资料等）
+            boolean directTool = calledBotName || hasQuestionOrDiscuss
+                    || text.contains("开房") || text.contains("游戏") || text.contains("链接")
+                    || text.contains("五子棋") || text.contains("斗地主") || text.contains("麻将")
+                    || text.contains("狼人杀") || text.contains("牛马杀") || text.contains("记住")
+                    || text.contains("投票") || text.contains("任务");
+            return new TriggerDecision(true, "ai_proactive", directTool ? "明确意图直连工具响应" : "明确意图主动响应", 90,
+                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, directTool,
+                    directTool
+                            ? "命中调用词或直呼机器人昵称，进入完整对话与工具链响应（支持发游戏卡片、记群规与查资料）。"
+                            : "命中调用词组且存在明确协助意图，进入主动判断并按需回复。");
         }
 
         if (hitQuestionOrDiscuss)
@@ -252,17 +524,17 @@ public class ImGlobalBotTriggerService
             if (hasQuestionOrDiscuss || isActiveMode || text.length() >= 14)
             {
                 return new TriggerDecision(true, "ai_proactive", "将会主动接话", 92,
-                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
-                        "命中应用与架构词组，且存在明确的技术讨论或方案选型语境，按自适应详略主动接话。");
+                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
+                        "命中应用与架构词组，且存在明确的技术讨论或方案选型语境，按配置详略主动接话。");
             }
             if (allowAiOpinion)
             {
                 return new TriggerDecision(true, "ai_proactive", "允许补充轻量观点", 78,
-                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                         "命中技术词组且已开启「提到 AI 允许主动发表观点」，结合语境补充一句简明观点。");
             }
             return new TriggerDecision(false, "silent", "保持静默（仅单词提及）", 42,
-                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                     "仅提及技术名词但无明确提问，且已关闭无提问主动发表观点，保持安静。");
         }
 
@@ -271,24 +543,24 @@ public class ImGlobalBotTriggerService
             if (hasQuestionOrDiscuss)
             {
                 return new TriggerDecision(true, "ai_proactive", "将会主动接话", 90,
-                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                         "命中 AI 基础话题词组并包含提问或需求讨论，直接进入回答流程。");
             }
             if (allowAiOpinion || isActiveMode)
             {
                 return new TriggerDecision(true, "ai_proactive", "允许补充轻量观点", 76,
-                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                        new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                         "已开启「提到 AI 但未提问时允许主动发表观点」，识别为行业交流，以简短自然口吻参与一句。");
             }
             return new TriggerDecision(false, "silent", "保持静默（纯提及不打断）", 35,
-                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false,
+                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, false,
                     "仅普通提及 AI 话题且未提问，当前关闭了主动发表观点，静默跳过且不写日志。");
         }
 
         if (isActiveMode && hasQuestionOrDiscuss && text.length() >= 12)
         {
             return new TriggerDecision(true, "ai_proactive", "高活跃模式主动判断", 72,
-                    List.of("高活跃语境"), List.of("高活跃参与"), false,
+                    List.of("高活跃语境"), List.of("高活跃参与"), false, false,
                     "当前处于「高活跃参与讨论」模式，检测到明确提问或求助，尝试提供有价值补充。");
         }
 
@@ -298,12 +570,12 @@ public class ImGlobalBotTriggerService
     private static TriggerDecision silent(String reason)
     {
         return new TriggerDecision(false, "silent", "静默跳过（不写日志）", 5,
-                List.of(), List.of(), false, reason);
+                List.of(), List.of(), false, false, reason);
     }
 
-    // ---- 防刷屏频控（0 表示无限制） ----
+    // ---- 防刷屏频控（0 表示无限制；主动接话先预检、发送成功后再真正记次，避免 PASS/失败误扣） ----
 
-    /** 直接 @ / 回复机器人：仅受 10 分钟窗口上限保护（0 = 无限制）。 */
+    /** 直接 @ / 回复机器人 / 延续对话：仅受 10 分钟窗口上限保护（0 = 无限制）。 */
     public boolean tryAcquireExplicitQuota(Long groupId)
     {
         if (groupId == null || groupId <= 0) return true;
@@ -313,7 +585,56 @@ public class ImGlobalBotTriggerService
         return acquireWindowSlot(groupId, maxReplies);
     }
 
-    /** 主动接话：同时受单群冷却时间（0 = 无限制）与 10 分钟窗口上限（0 = 无限制）保护。 */
+    /** 主动接话预检（只读，不消耗配额）：先检查冷却与 10 分钟上限是否允许。 */
+    public boolean canAcquireProactiveQuota(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return true;
+        ImGlobalBotConfig cfg = globalBotService.currentConfig();
+        return checkRateLimitStatus(groupId, resolveCooldownSeconds(cfg), resolveWindowMaxReplies(cfg));
+    }
+
+    /** 主动接话短期并发互斥锁（防止同一秒多条消息同时调大模型重复接话）。 */
+    public boolean tryAcquireProactiveInFlight(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return true;
+        if (redis != null)
+        {
+            try
+            {
+                Boolean ok = redis.opsForValue().setIfAbsent("im:gbot:inflight:" + groupId, "1", Duration.ofSeconds(15));
+                return Boolean.TRUE.equals(ok);
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+        long now = System.currentTimeMillis();
+        boolean[] acquired = {false};
+        localProactiveLocks.compute(groupId, (k, until) -> {
+            if (until != null && until > now) return until;
+            acquired[0] = true;
+            return now + 15_000L;
+        });
+        return acquired[0];
+    }
+
+    public void releaseProactiveInFlight(Long groupId)
+    {
+        if (groupId == null || groupId <= 0) return;
+        localProactiveLocks.remove(groupId);
+        if (redis != null)
+        {
+            try
+            {
+                redis.delete("im:gbot:inflight:" + groupId);
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+    }
+
+    /** 主动接话：仅在确认非 PASS 且即将发出回复时正式占用冷却与 10 分钟窗口配额。 */
     public boolean tryAcquireProactiveQuota(Long groupId)
     {
         if (groupId == null || groupId <= 0) return true;
@@ -326,6 +647,8 @@ public class ImGlobalBotTriggerService
         }
         if (maxReplies > 0 && !acquireWindowSlot(groupId, maxReplies))
         {
+            // 回滚刚写入的冷却锁
+            if (cooldown > 0) releaseCooldownSlot(groupId);
             return false;
         }
         return true;
@@ -357,6 +680,12 @@ public class ImGlobalBotTriggerService
         return true;
     }
 
+    public boolean checkExplicitRateLimitStatus(Long groupId, int maxReplies)
+    {
+        if (groupId == null || groupId <= 0 || maxReplies <= 0) return true;
+        return countCurrentWindow(groupId) < maxReplies;
+    }
+
     private boolean acquireCooldownSlot(Long groupId, int cooldownSeconds)
     {
         if (redis != null)
@@ -373,37 +702,52 @@ public class ImGlobalBotTriggerService
             }
         }
         long now = System.currentTimeMillis();
-        Long until = localCooldownUntil.get(groupId);
-        if (until != null && until > now) return false;
-        localCooldownUntil.put(groupId, now + cooldownSeconds * 1000L);
-        return true;
+        boolean[] acquired = {false};
+        localCooldownUntil.compute(groupId, (k, until) -> {
+            if (until != null && until > now) return until;
+            acquired[0] = true;
+            return now + cooldownSeconds * 1000L;
+        });
+        return acquired[0];
     }
 
-    private boolean acquireWindowSlot(Long groupId, int maxReplies)
+    private void releaseCooldownSlot(Long groupId)
     {
-        long bucket = System.currentTimeMillis() / 600_000L;
+        localCooldownUntil.remove(groupId);
         if (redis != null)
         {
             try
             {
-                String key = "im:gbot:win:" + groupId + ":" + bucket;
-                Long count = redis.opsForValue().increment(key);
-                if (count != null && count == 1L)
-                {
-                    redis.expire(key, Duration.ofMinutes(11));
-                }
-                return count == null || count <= maxReplies;
+                redis.delete("im:gbot:cd:" + groupId);
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+    }
+
+    private boolean acquireWindowSlot(Long groupId, int maxReplies)
+    {
+        long now = System.currentTimeMillis();
+        if (redis != null)
+        {
+            try
+            {
+                String key = "im:gbot:swin:" + groupId;
+                String member = now + "-" + UUID.randomUUID().toString().substring(0, 8);
+                Long ok = redis.execute(SLIDING_WINDOW_ACQUIRE, List.of(key),
+                        String.valueOf(now), String.valueOf(WINDOW_MS), String.valueOf(maxReplies), member);
+                return ok != null && ok == 1L;
             }
             catch (RuntimeException ex)
             {
-                log.debug("Redis 窗口计数降级本地内存: {}", ex.getMessage());
+                log.debug("Redis 滑动窗口计数降级本地内存: {}", ex.getMessage());
             }
         }
-        long now = System.currentTimeMillis();
         Deque<Long> deque = localWindowTimestamps.computeIfAbsent(groupId, k -> new ConcurrentLinkedDeque<>());
         synchronized (deque)
         {
-            long floor = now - 600_000L;
+            long floor = now - WINDOW_MS;
             while (!deque.isEmpty() && deque.peekFirst() < floor) deque.pollFirst();
             if (deque.size() >= maxReplies) return false;
             deque.addLast(now);
@@ -413,13 +757,14 @@ public class ImGlobalBotTriggerService
 
     private long countCurrentWindow(Long groupId)
     {
-        long bucket = System.currentTimeMillis() / 600_000L;
+        long now = System.currentTimeMillis();
         if (redis != null)
         {
             try
             {
-                String val = redis.opsForValue().get("im:gbot:win:" + groupId + ":" + bucket);
-                return val == null ? 0L : Long.parseLong(val);
+                Long count = redis.execute(SLIDING_WINDOW_COUNT, List.of("im:gbot:swin:" + groupId),
+                        String.valueOf(now), String.valueOf(WINDOW_MS));
+                return count == null ? 0L : count;
             }
             catch (RuntimeException ignored)
             {
@@ -427,7 +772,7 @@ public class ImGlobalBotTriggerService
         }
         Deque<Long> deque = localWindowTimestamps.get(groupId);
         if (deque == null) return 0L;
-        long floor = System.currentTimeMillis() - 600_000L;
+        long floor = now - WINDOW_MS;
         synchronized (deque)
         {
             while (!deque.isEmpty() && deque.peekFirst() < floor) deque.pollFirst();
@@ -435,7 +780,7 @@ public class ImGlobalBotTriggerService
         }
     }
 
-    // ---- 模拟测试沙盒（纯干跑，不发消息、不入日志） ----
+    // ---- 模拟测试沙盒（纯干跑，不发消息、不入日志，与运行态严格一致） ----
 
     public GlobalBotSimulateResultVO simulate(SimulateTriggerRequest req)
     {
@@ -454,26 +799,81 @@ public class ImGlobalBotTriggerService
         {
             simCfg.setTriggerMode(normalizeTriggerMode(req.getTriggerMode()));
         }
+        if (req.getCoverAllGroups() != null) simCfg.setCoverAllGroups(req.getCoverAllGroups());
         if (req.getAllowAiOpinion() != null) simCfg.setAllowAiOpinion(req.getAllowAiOpinion());
+        if (req.getReplyToBotEnabled() != null) simCfg.setReplyToBotEnabled(req.getReplyToBotEnabled());
         if (req.getAutoSummaryEnabled() != null) simCfg.setAutoSummaryEnabled(req.getAutoSummaryEnabled());
         if (req.getGroupCooldownSeconds() != null) simCfg.setGroupCooldownSeconds(Math.max(0, req.getGroupCooldownSeconds()));
         if (req.getGroupWindowMaxReplies() != null) simCfg.setGroupWindowMaxReplies(Math.max(0, req.getGroupWindowMaxReplies()));
+        if (req.getQuietHoursEnabled() != null) simCfg.setQuietHoursEnabled(req.getQuietHoursEnabled());
+        if (req.getQuietHoursStart() != null && req.getQuietHoursStart().matches("([01][0-9]|2[0-3]):[0-5][0-9]"))
+        {
+            simCfg.setQuietHoursStart(req.getQuietHoursStart());
+        }
+        if (req.getQuietHoursEnd() != null && req.getQuietHoursEnd().matches("([01][0-9]|2[0-3]):[0-5][0-9]"))
+        {
+            simCfg.setQuietHoursEnd(req.getQuietHoursEnd());
+        }
+        if (req.getFollowupListenMessages() != null)
+        {
+            simCfg.setFollowupListenMessages(Math.max(0, Math.min(20, req.getFollowupListenMessages())));
+        }
 
         String msg = req.getMessage().trim();
         String botName = globalBotService.getBotName();
-        boolean mentioned = Boolean.TRUE.equals(req.getMentioned())
-                || msg.contains("@" + botName)
-                || msg.contains("@小爱同学")
-                || msg.contains("@云小助");
+        boolean mentioned = Boolean.TRUE.equals(req.getMentioned());
         boolean replyToBot = Boolean.TRUE.equals(req.getReplyToBot());
+        boolean inFollowup = Boolean.TRUE.equals(req.getInFollowupWindow());
 
-        TriggerDecision decision = evaluateWithPolicy(
-                req.getGroupId(), msg, mentioned, replyToBot, simCfg, loadEnabledKeywordGroups(),
-                nowTime == null ? LocalTime.now(CHINA_ZONE) : nowTime);
+        TriggerDecision decision;
+        if (inFollowup && !mentioned && !replyToBot)
+        {
+            int listenCount = simCfg.getFollowupListenMessages() == null ? 3 : simCfg.getFollowupListenMessages();
+            String overrideMode = getGroupOverrideMode(req.getGroupId());
+            if (!globalBotService.isGroupChatEnabled())
+            {
+                decision = silent("全局机器人或群聊响应总开关已关闭，暂不回复任何群消息。");
+            }
+            else if (OVERRIDE_DISABLED.equals(overrideMode) || OVERRIDE_EXPLICIT_ONLY.equals(overrideMode))
+            {
+                decision = silent("该群处于禁用或仅直@降频状态，不开启回复后免@监听。");
+            }
+            else if (listenCount <= 0)
+            {
+                decision = silent("当前「回复后自动监听后续消息」已设为 0（关闭），不触发延续监听。");
+            }
+            else
+            {
+                boolean looksRelevant = QUESTION_OR_DISCUSS_PATTERN.matcher(msg).find()
+                        || msg.contains("你") || msg.contains("刚才") || msg.contains("上面")
+                        || msg.contains("继续") || msg.contains("再") || msg.contains("详细")
+                        || msg.contains("好的") || msg.contains("明白") || msg.contains("开")
+                        || msg.contains("发") || msg.contains("记住");
+                decision = looksRelevant
+                        ? new TriggerDecision(true, "followup", "回复后延续对话响应", 88,
+                        List.of("回复后监听窗口(" + listenCount + "句)"), List.of("延续对话"), false, true,
+                        "当前处于回复后自动监听窗口内，识别为继续与机器人对话，免 @ 进入完整工具链回复并重置剩余计数。")
+                        : new TriggerDecision(false, "silent", "监听判定无关（计数 -1）", 25,
+                        List.of("回复后监听窗口(" + listenCount + "句)"), List.of("无关扣减"), false, false,
+                        "当前处于回复后监听窗口内，但本条内容与机器人对话无关，静默跳过并将剩余监听条数减 1，归零后自动退下。");
+            }
+        }
+        else
+        {
+            decision = evaluateWithPolicy(
+                    req.getGroupId(), msg, mentioned, replyToBot, simCfg, loadEnabledKeywordGroups(),
+                    nowTime == null ? LocalTime.now(CHINA_ZONE) : nowTime);
+        }
 
         int cooldown = resolveCooldownSeconds(simCfg);
         int maxReplies = resolveWindowMaxReplies(simCfg);
-        boolean rateOk = checkRateLimitStatus(req.getGroupId(), cooldown, maxReplies);
+        boolean isExplicitOrFollowup = "mention".equals(decision.triggerType())
+                || "reply_to_bot".equals(decision.triggerType())
+                || "followup".equals(decision.triggerType());
+        boolean rateOk = isExplicitOrFollowup
+                ? checkExplicitRateLimitStatus(req.getGroupId(), maxReplies)
+                : checkRateLimitStatus(req.getGroupId(), cooldown, maxReplies);
+
         String rateNote;
         if (cooldown <= 0 && maxReplies <= 0)
         {
@@ -481,17 +881,21 @@ public class ImGlobalBotTriggerService
         }
         else if (!rateOk)
         {
-            rateNote = "当前群处于冷却或窗口上限中（暂缓主动接话）";
+            rateNote = isExplicitOrFollowup
+                    ? "当前群已达 10 分钟回复上限（暂缓回复）"
+                    : "当前群处于冷却或 10 分钟窗口上限中（暂缓主动接话）";
         }
         else
         {
-            String cdText = cooldown <= 0 ? "冷却无限制" : "冷却 " + cooldown + " 秒";
+            String cdText = isExplicitOrFollowup
+                    ? "直@/延续豁免冷却"
+                    : (cooldown <= 0 ? "冷却无限制" : "冷却 " + cooldown + " 秒");
             String capText = maxReplies <= 0 ? "次数无限制" : "10 分钟最多 " + maxReplies + " 次";
             rateNote = cdText + " · " + capText + "（当前通过）";
         }
 
         GlobalBotSimulateResultVO vo = new GlobalBotSimulateResultVO();
-        vo.setShouldReply(decision.shouldReply() && (decision.bypassQuietHours() || rateOk));
+        vo.setShouldReply(decision.shouldReply() && rateOk);
         vo.setTriggerType(vo.isShouldReply() ? decision.triggerType() : "silent");
         vo.setVerdictLabel(vo.isShouldReply() ? decision.verdictLabel()
                 : (decision.shouldReply() ? "命中规则但被频控暂缓" : decision.verdictLabel()));
@@ -511,6 +915,10 @@ public class ImGlobalBotTriggerService
         {
             return "提醒一下：这个问题涉及模型异常或安全权限风险，建议先核对对应日志与权限配置，执行变更前务必人工确认。需要我帮你列一份排查步骤吗？";
         }
+        if ("followup".equals(triggerType))
+        {
+            return "接着刚才说的继续补充：我可以帮你进一步展开细节、查资料或直接发游戏房卡片，聊完不用管我，几句无关消息后我会自动退下。";
+        }
         if ("mention".equals(triggerType) && SUMMARY_REQUEST_PATTERN.matcher(msg).find())
         {
             return "收到，按你的要求把刚才这段讨论整理成简洁要点：1) 核心结论先对齐；2) 关键风险与兼容项单列；3) 待办同步到群任务。";
@@ -527,10 +935,16 @@ public class ImGlobalBotTriggerService
         return "在的！我是" + botName + "，这个问题我可以直接帮你拆解思路或查资料，按需简明答复，需要展开随时说。";
     }
 
-    // ---- 关键词分组 CRUD ----
+    // ---- 关键词分组 CRUD（真实空表返回空列表，不再复活假 ID） ----
 
     public List<GlobalBotKeywordGroupVO> listKeywordGroups()
     {
+        long now = System.currentTimeMillis();
+        List<GlobalBotKeywordGroupVO> cached = cachedKeywordGroups;
+        if (cached != null && now - keywordGroupsLoadedAt < CACHE_TTL_MS)
+        {
+            return cached;
+        }
         List<ImGlobalBotKeywordGroup> rows;
         try
         {
@@ -538,19 +952,24 @@ public class ImGlobalBotTriggerService
         }
         catch (Exception ex)
         {
-            log.debug("读取关键词分组失败，返回默认词组: {}", ex.getMessage());
-            return defaultKeywordGroupVOs();
+            log.debug("读取关键词分组失败: {}", ex.getMessage());
+            return List.of();
         }
         if (rows == null || rows.isEmpty())
         {
-            return defaultKeywordGroupVOs();
+            cachedKeywordGroups = List.of();
+            keywordGroupsLoadedAt = now;
+            return List.of();
         }
         List<GlobalBotKeywordGroupVO> list = new ArrayList<>(rows.size());
         for (ImGlobalBotKeywordGroup r : rows)
         {
             list.add(toKeywordVO(r));
         }
-        return list;
+        List<GlobalBotKeywordGroupVO> immutable = Collections.unmodifiableList(list);
+        cachedKeywordGroups = immutable;
+        keywordGroupsLoadedAt = now;
+        return immutable;
     }
 
     public List<GlobalBotKeywordGroupVO> loadEnabledKeywordGroups()
@@ -562,10 +981,25 @@ public class ImGlobalBotTriggerService
     public GlobalBotKeywordGroupVO createKeywordGroup(Long operatorId, String operatorName, SaveKeywordGroupRequest req)
     {
         validateKeywordGroupReq(req);
+        String code;
+        if (req.getGroupCode() == null || req.getGroupCode().isBlank())
+        {
+            code = "custom_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        }
+        else
+        {
+            code = req.getGroupCode().trim().toLowerCase(Locale.ROOT);
+            if (!GROUP_CODE_PATTERN.matcher(code).matches())
+            {
+                throw new ServiceException("词组编码仅支持 2~48 位小写字母、数字、下划线或连字符");
+            }
+            boolean dup = listKeywordGroups().stream().anyMatch(g -> code.equalsIgnoreCase(g.getGroupCode()));
+            if (dup)
+            {
+                throw new ServiceException("词组编码已存在：" + code);
+            }
+        }
         ImGlobalBotKeywordGroup entity = new ImGlobalBotKeywordGroup();
-        String code = req.getGroupCode() == null || req.getGroupCode().isBlank()
-                ? "custom_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8)
-                : req.getGroupCode().trim().toLowerCase(Locale.ROOT);
         entity.setGroupCode(code);
         entity.setGroupName(req.getGroupName().trim());
         entity.setResponsePolicy(normalizePolicy(req.getResponsePolicy()));
@@ -573,10 +1007,11 @@ public class ImGlobalBotTriggerService
         entity.setEnabled(req.getEnabled() == null || req.getEnabled());
         entity.setSortOrder(req.getSortOrder() == null ? 50 : req.getSortOrder());
         entity.setUpdatedBy(operatorId);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
         entity.setCreateTime(now);
         entity.setUpdateTime(now);
         keywordGroupMapper.insert(entity);
+        cachedKeywordGroups = null;
 
         recordConfigChange(operatorId, operatorName, "新增关键词组「" + entity.getGroupName() + "」");
         return toKeywordVO(entity);
@@ -603,7 +1038,7 @@ public class ImGlobalBotTriggerService
         if (req.getKeywords() != null)
         {
             List<String> cleaned = sanitizeKeywords(req.getKeywords());
-            if (cleaned.isEmpty()) throw new ServiceException("至少保留 1 个有效关键词");
+            if (cleaned.isEmpty()) throw new ServiceException("至少保留 1 个有效关键词（单条不超过 40 字）");
             entity.setKeywordsJson(writeKeywords(cleaned));
         }
         if (req.getEnabled() != null)
@@ -615,8 +1050,9 @@ public class ImGlobalBotTriggerService
             entity.setSortOrder(req.getSortOrder());
         }
         entity.setUpdatedBy(operatorId);
-        entity.setUpdateTime(LocalDateTime.now());
+        entity.setUpdateTime(LocalDateTime.now(CHINA_ZONE));
         keywordGroupMapper.updateById(entity);
+        cachedKeywordGroups = null;
 
         recordConfigChange(operatorId, operatorName, "更新关键词组「" + entity.getGroupName() + "」（"
                 + (Boolean.TRUE.equals(entity.getEnabled()) ? "已启用" : "已停用") + "）");
@@ -629,10 +1065,11 @@ public class ImGlobalBotTriggerService
         ImGlobalBotKeywordGroup entity = keywordGroupMapper.selectById(id);
         if (entity == null) return;
         keywordGroupMapper.deleteById(id);
+        cachedKeywordGroups = null;
         recordConfigChange(operatorId, operatorName, "删除关键词组「" + entity.getGroupName() + "」");
     }
 
-    // ---- 群级例外 CRUD ----
+    // ---- 群级例外 CRUD（白名单 enabled / 降频 explicit_only / 禁用 disabled） ----
 
     public List<GlobalBotGroupOverrideVO> listGroupOverrides()
     {
@@ -652,7 +1089,8 @@ public class ImGlobalBotTriggerService
     {
         try
         {
-            List<GlobalBotGroupOverrideVO> list = groupOverrideMapper.searchActiveGroups(keyword);
+            String kw = keyword == null ? null : keyword.trim();
+            List<GlobalBotGroupOverrideVO> list = groupOverrideMapper.searchActiveGroups(kw);
             return list == null ? List.of() : list;
         }
         catch (Exception ex)
@@ -668,22 +1106,26 @@ public class ImGlobalBotTriggerService
         {
             throw new ServiceException("请选择有效的群聊");
         }
+        if (groupOverrideMapper.existsActiveBotGroup(req.getGroupId()) <= 0)
+        {
+            throw new ServiceException("目标群聊不存在、已解散或不支持群机器人");
+        }
         String mode = Objects.toString(req.getOverrideMode(), OVERRIDE_DISABLED).trim().toLowerCase(Locale.ROOT);
         if (!VALID_OVERRIDES.contains(mode))
         {
-            throw new ServiceException("群级例外模式仅支持 disabled 或 explicit_only");
+            throw new ServiceException("群级例外模式仅支持 enabled / explicit_only / disabled");
         }
-        String remark = Objects.toString(req.getRemark(), "").trim();
-        if (remark.length() > 200) throw new ServiceException("备注不能超过 200 字");
+        String remark = req.getRemark() == null ? null : req.getRemark().trim();
+        if (remark != null && remark.length() > 200) throw new ServiceException("备注不能超过 200 字");
 
         ImGlobalBotGroupOverride existing = groupOverrideMapper.selectById(req.getGroupId());
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
         if (existing == null)
         {
             ImGlobalBotGroupOverride entity = new ImGlobalBotGroupOverride();
             entity.setGroupId(req.getGroupId());
             entity.setOverrideMode(mode);
-            entity.setRemark(remark);
+            entity.setRemark(remark == null ? "" : remark);
             entity.setUpdatedBy(operatorId);
             entity.setCreateTime(now);
             entity.setUpdateTime(now);
@@ -692,13 +1134,27 @@ public class ImGlobalBotTriggerService
         else
         {
             existing.setOverrideMode(mode);
-            existing.setRemark(remark);
+            if (remark != null)
+            {
+                existing.setRemark(remark);
+            }
             existing.setUpdatedBy(operatorId);
             existing.setUpdateTime(now);
             groupOverrideMapper.updateById(existing);
         }
-        String modeLabel = OVERRIDE_DISABLED.equals(mode) ? "加入禁用名单" : "设为单独降频（仅直@响应）";
+        overrideCache.remove(req.getGroupId());
+        if (OVERRIDE_DISABLED.equals(mode) || OVERRIDE_EXPLICIT_ONLY.equals(mode))
+        {
+            clearFollowupWindow(req.getGroupId());
+        }
+        String modeLabel = switch (mode)
+        {
+            case OVERRIDE_ENABLED -> "加入白名单启用";
+            case OVERRIDE_EXPLICIT_ONLY -> "设为单独降频（仅直@响应）";
+            default -> "加入禁用名单";
+        };
         recordConfigChange(operatorId, operatorName, "群 #" + req.getGroupId() + " " + modeLabel);
+        String finalRemark = existing != null && remark == null ? existing.getRemark() : Objects.toString(remark, "");
         return listGroupOverrides().stream()
                 .filter(item -> req.getGroupId().equals(item.getGroupId()))
                 .findFirst()
@@ -707,7 +1163,7 @@ public class ImGlobalBotTriggerService
                     vo.setGroupId(req.getGroupId());
                     vo.setGroupName("群聊 #" + req.getGroupId());
                     vo.setOverrideMode(mode);
-                    vo.setRemark(remark);
+                    vo.setRemark(finalRemark);
                     vo.setUpdateTime(now);
                     return vo;
                 });
@@ -718,6 +1174,7 @@ public class ImGlobalBotTriggerService
     {
         if (groupId == null) return;
         groupOverrideMapper.deleteById(groupId);
+        overrideCache.remove(groupId);
         recordConfigChange(operatorId, operatorName, "移除群 #" + groupId + " 的例外设置，恢复跟随全局策略");
     }
 
@@ -746,7 +1203,7 @@ public class ImGlobalBotTriggerService
             row.setOperatorId(triggerUserId);
             row.setOperatorName(truncate(triggerUserName, 60));
             row.setFeedback("");
-            row.setCreateTime(LocalDateTime.now());
+            row.setCreateTime(LocalDateTime.now(CHINA_ZONE));
             replyLogMapper.insert(row);
         }
         catch (Exception ex)
@@ -770,7 +1227,7 @@ public class ImGlobalBotTriggerService
             row.setOperatorId(operatorId);
             row.setOperatorName(truncate(operatorName == null || operatorName.isBlank() ? "管理员" : operatorName, 60));
             row.setFeedback("");
-            row.setCreateTime(LocalDateTime.now());
+            row.setCreateTime(LocalDateTime.now(CHINA_ZONE));
             replyLogMapper.insert(row);
         }
         catch (Exception ex)
@@ -806,12 +1263,20 @@ public class ImGlobalBotTriggerService
 
     public void markReplyFeedback(Long logId, String feedback)
     {
+        if (logId == null || logId <= 0)
+        {
+            throw new ServiceException("日志记录 ID 不合法");
+        }
         String fb = Objects.toString(feedback, "").trim().toLowerCase(Locale.ROOT);
         if (!VALID_FEEDBACK.contains(fb))
         {
             throw new ServiceException("反馈仅支持 helpful、unwanted 或清空");
         }
-        replyLogMapper.updateFeedback(logId, fb);
+        int updated = replyLogMapper.updateFeedback(logId, fb);
+        if (updated <= 0)
+        {
+            throw new ServiceException("回复日志不存在或不支持标记反馈");
+        }
     }
 
     // ---- 辅助方法 ----
@@ -825,7 +1290,8 @@ public class ImGlobalBotTriggerService
         String lowerKw = kw.toLowerCase(Locale.ROOT);
         if (PURE_ASCII_TOKEN.matcher(kw).matches())
         {
-            Pattern p = Pattern.compile("(?<![A-Za-z0-9])" + Pattern.quote(lowerKw) + "(?![A-Za-z0-9])");
+            Pattern p = ASCII_PATTERN_CACHE.computeIfAbsent(lowerKw,
+                    k -> Pattern.compile("(?<![A-Za-z0-9])" + Pattern.quote(k) + "(?![A-Za-z0-9])"));
             return p.matcher(lowerText).find();
         }
         return lowerText.contains(lowerKw);
@@ -898,7 +1364,7 @@ public class ImGlobalBotTriggerService
         }
         if (sanitizeKeywords(req.getKeywords()).isEmpty())
         {
-            throw new ServiceException("请至少添加 1 个关键词");
+            throw new ServiceException("请至少添加 1 个有效关键词（单条不超过 40 字）");
         }
     }
 
@@ -976,34 +1442,6 @@ public class ImGlobalBotTriggerService
         return vo;
     }
 
-    private static List<GlobalBotKeywordGroupVO> defaultKeywordGroupVOs()
-    {
-        List<GlobalBotKeywordGroupVO> list = new ArrayList<>();
-        list.add(makeDefaultGroup(1L, "ai_base", "AI 基础话题", POLICY_OPINION,
-                List.of("AI", "人工智能", "大模型", "LLM", "模型", "Prompt", "提示词", "多模态"), 10));
-        list.add(makeDefaultGroup(2L, "ai_arch", "应用与架构", POLICY_QUESTION_OR_DISCUSS,
-                List.of("RAG", "知识库", "Agent", "智能体", "Embedding", "向量", "微调", "训练", "推理", "Token", "上下文", "API", "MCP"), 20));
-        list.add(makeDefaultGroup(3L, "ai_risk", "故障与风险", POLICY_HIGH_PRIORITY,
-                List.of("幻觉", "答错", "模型异常", "AI安全", "AI 安全", "权限", "部署", "故障", "报错", "泄露"), 30));
-        list.add(makeDefaultGroup(4L, "platform_invoke", "平台与调用词", POLICY_DIRECT_JUDGE,
-                List.of("机器人", "小爱同学", "云小助", "Veqnix", "帮我分析", "请分析", "总结一下", "解释一下", "怎么排查"), 40));
-        return list;
-    }
-
-    private static GlobalBotKeywordGroupVO makeDefaultGroup(Long id, String code, String name, String policy,
-                                                            List<String> words, int order)
-    {
-        GlobalBotKeywordGroupVO vo = new GlobalBotKeywordGroupVO();
-        vo.setId(id);
-        vo.setGroupCode(code);
-        vo.setGroupName(name);
-        vo.setResponsePolicy(policy);
-        vo.setKeywords(words);
-        vo.setEnabled(true);
-        vo.setSortOrder(order);
-        return vo;
-    }
-
     private static ImGlobalBotConfig copyConfig(ImGlobalBotConfig src)
     {
         ImGlobalBotConfig c = new ImGlobalBotConfig();
@@ -1018,6 +1456,8 @@ public class ImGlobalBotTriggerService
         c.setQuietHoursEnabled(src.getQuietHoursEnabled());
         c.setQuietHoursStart(src.getQuietHoursStart());
         c.setQuietHoursEnd(src.getQuietHoursEnd());
+        c.setFollowupListenMessages(src.getFollowupListenMessages());
+        c.setFollowupListenTtlSeconds(src.getFollowupListenTtlSeconds());
         return c;
     }
 

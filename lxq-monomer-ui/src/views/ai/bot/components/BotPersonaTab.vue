@@ -16,6 +16,7 @@
             type="button"
             class="preset-card"
             :class="{ 'is-active': activePresetId === preset.id }"
+            :disabled="!canEdit"
             @click="applyPreset(preset)"
           >
             <strong>{{ preset.name }}</strong>
@@ -32,7 +33,7 @@
           </div>
         </div>
 
-        <el-form label-position="top" class="bot-form">
+        <el-form label-position="top" class="bot-form" :disabled="!canEdit">
           <div class="identity-row">
             <div class="avatar-editor">
               <div class="avatar-box">
@@ -136,8 +137,8 @@
           </div>
         </div>
 
-        <el-form label-position="top">
-          <div class="mirror-row">
+        <el-form label-position="top" :disabled="!canEdit">
+          <div class="mirror-grid">
             <el-form-item label="风格模仿强度">
               <el-radio-group v-model="form.mirrorIntensity">
                 <el-radio-button value="off">关闭</el-radio-button>
@@ -147,13 +148,75 @@
               </el-radio-group>
             </el-form-item>
 
-            <el-form-item label="自动学习与提炼间隔">
+            <el-form-item label="全站记忆自动学习总开关（默认开启）">
               <div class="learn-inline">
                 <el-switch v-model="form.memoryAutoLearn" active-text="自动学习" inactive-text="手工维护" />
+                <span class="learn-text">同时控制用户风格档案与群聊记忆库的自动提炼</span>
+              </div>
+            </el-form-item>
+          </div>
+
+          <div class="interval-grid">
+            <el-form-item label="用户风格提炼间隔">
+              <div class="learn-inline">
                 <span class="learn-text">每累积</span>
-                <el-input-number v-model="form.memoryLearnInterval" :min="1" :max="50" size="small" />
+                <el-input-number
+                  v-model="form.memoryLearnInterval"
+                  :min="1"
+                  :max="50"
+                  size="small"
+                  :disabled="!form.memoryAutoLearn || !canEdit"
+                />
                 <span class="learn-text">条发言提炼一次</span>
               </div>
+            </el-form-item>
+
+            <el-form-item label="群聊记忆提炼间隔">
+              <div class="learn-inline">
+                <span class="learn-text">每累积</span>
+                <el-input-number
+                  v-model="form.groupMemoryLearnInterval"
+                  :min="3"
+                  :max="100"
+                  size="small"
+                  :disabled="!form.memoryAutoLearn || !canEdit"
+                />
+                <span class="learn-text">条群聊提炼一次</span>
+              </div>
+            </el-form-item>
+          </div>
+
+          <!-- 全站全局「排除学习的用户行为」配置 -->
+          <div class="exclusion-box">
+            <div class="exclusion-box__head">
+              <div>
+                <strong>排除学习的用户行为（全站全局生效）</strong>
+                <p>默认禁止模仿「说话过短 / 极短句」，避免机器人越来越敷衍；其它行为按需勾选，对全站所有用户的风格学习与实时回复统一生效。</p>
+              </div>
+              <span class="exclusion-count">已排除 {{ exclusionSummaryCount }} 项</span>
+            </div>
+
+            <el-checkbox-group v-model="form.styleLearnExclusions" class="exclusion-checks">
+              <el-checkbox
+                v-for="item in EXCLUSION_OPTIONS"
+                :key="item.code"
+                :value="item.code"
+                border
+              >
+                <span class="exclusion-label">{{ item.label }}</span>
+                <small v-if="item.recommended" class="exclusion-rec">默认</small>
+              </el-checkbox>
+            </el-checkbox-group>
+
+            <el-form-item label="自定义补充排除项（可选，逗号或换行分隔）" class="exclusion-custom">
+              <el-input
+                v-model="form.styleLearnCustomExclusions"
+                type="textarea"
+                :rows="2"
+                maxlength="500"
+                show-word-limit
+                placeholder="例如：中英混杂、阴阳怪气、只发问号"
+              />
             </el-form-item>
           </div>
 
@@ -168,7 +231,7 @@
             />
           </el-form-item>
 
-          <div v-hasPermi="['ai:bot:edit']" class="form-actions">
+          <div v-if="canEdit" class="form-actions">
             <el-button type="primary" :loading="saving" @click="$emit('save')">保存机器人设定</el-button>
           </div>
         </el-form>
@@ -228,14 +291,15 @@
               <p>{{ simMode === 'mirror' ? '咱这套知识库先搞 RAG 还是直接上 Agent？给个痛快话' : '最近大家都在聊 AI，项目先从 RAG 还是 Agent 开始落地比较好？' }}</p>
             </div>
             <div class="sim-bubble is-bot">
-              <small>{{ form.botName || '云小助' }} · {{ activePreset.name }}</small>
-              <p>{{ simMode === 'mirror' ? activePreset.mirrorReply : activePreset.defaultReply }}</p>
+              <small>{{ form.botName || '云小助' }} · {{ activePreset ? activePreset.name : '自定义人设' }}</small>
+              <p>{{ previewReplyText }}</p>
             </div>
           </div>
 
           <div class="boundary-notes">
             <div><span>群聊主动接话</span><strong>{{ allowAiOpinion ? '提到 AI 可按语境发表观点' : '仅明确提问时接话' }}</strong></div>
             <div><span>群聊主动总结</span><strong>{{ autoSummaryEnabled ? '已开启' : '已关闭（仅被请求时总结）' }}</strong></div>
+            <div><span>排除学习约束</span><strong>{{ exclusionPreviewText }}</strong></div>
           </div>
         </div>
       </section>
@@ -256,15 +320,23 @@ const props = defineProps({
   allowAiOpinion: { type: Boolean, default: true },
   autoSummaryEnabled: { type: Boolean, default: false },
   replyStyleMode: { type: String, default: 'adaptive' },
-  saving: { type: Boolean, default: false }
+  saving: { type: Boolean, default: false },
+  canEdit: { type: Boolean, default: true }
 })
 
 defineEmits(['save'])
 
 const avatarInput = ref(null)
 const uploadingAvatar = ref(false)
-const activePresetId = ref('buddy')
 const simMode = ref('default')
+
+const EXCLUSION_OPTIONS = [
+  { code: 'short_reply', label: '说话过短 / 极短句 / 惜字如金', recommended: true },
+  { code: 'profanity_rudeness', label: '脏话粗口 / 暴躁攻击语气', recommended: false },
+  { code: 'no_punctuation', label: '省略标点 / 空格断句', recommended: false },
+  { code: 'cold_dismissive', label: '敷衍冷漠（嗯 / 哦 / 呵呵）', recommended: false },
+  { code: 'excessive_emoji', label: '刷屏颜文字 / 过度表情包', recommended: false }
+]
 
 const PERSONA_PRESETS = [
   {
@@ -309,7 +381,14 @@ const PERSONA_PRESETS = [
   }
 ]
 
-const activePreset = computed(() => PERSONA_PRESETS.find((p) => p.id === activePresetId.value) || PERSONA_PRESETS[0])
+const activePreset = computed(() =>
+  PERSONA_PRESETS.find((p) =>
+    (props.form.personality || '').trim() === p.personality
+    && (props.form.speakingStyleDefault || '').trim() === p.speakingStyleDefault
+    && (props.form.personaPrompt || '').trim() === p.personaPrompt
+  ) || null
+)
+const activePresetId = computed(() => activePreset.value?.id || '')
 const resolvedAvatar = computed(() => resolveAvatarUrl(props.form.botAvatar))
 const botEnabled = computed(() => props.features['feature.global_bot.enabled'] !== false)
 const replyStyleLabel = computed(() => ({
@@ -318,12 +397,41 @@ const replyStyleLabel = computed(() => ({
   detailed: '详细展开'
 }[props.replyStyleMode] || '看情况自适应'))
 
+const exclusionSummaryCount = computed(() => {
+  const presets = Array.isArray(props.form.styleLearnExclusions) ? props.form.styleLearnExclusions.length : 0
+  const custom = String(props.form.styleLearnCustomExclusions || '')
+    .split(/[,，、;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean).length
+  return presets + custom
+})
+
+const exclusionPreviewText = computed(() => {
+  const labels = (props.form.styleLearnExclusions || [])
+    .map((code) => EXCLUSION_OPTIONS.find((item) => item.code === code)?.label?.split(' / ')[0])
+    .filter(Boolean)
+  if (!labels.length && !(props.form.styleLearnCustomExclusions || '').trim()) return '未限制'
+  return labels.length ? `不学${labels.join('、')}` : '已配置自定义排除项'
+})
+
+const previewReplyText = computed(() => {
+  const base = activePreset.value || PERSONA_PRESETS[0]
+  if (props.form.mirrorIntensity === 'off' || simMode.value === 'default') {
+    return base.defaultReply
+  }
+  const excludesShort = (props.form.styleLearnExclusions || []).includes('short_reply')
+  if (excludesShort) {
+    return '直接先从 RAG 入手最省事，先把你们接口和业务文档接进去跑通检索，后面真有自动化编排需求再叠 Agent，这样既贴合直球节奏又把关键理由说完整。'
+  }
+  return base.mirrorReply
+})
+
 function mirrorLabel(v) {
   return { off: '关闭', light: '轻度贴合', medium: '中度模仿', high: '高度沉浸' }[v] || '高度沉浸'
 }
 
 function applyPreset(preset) {
-  activePresetId.value = preset.id
+  if (!props.canEdit) return
   props.form.personality = preset.personality
   props.form.speakingStyleDefault = preset.speakingStyleDefault
   props.form.personaPrompt = preset.personaPrompt
@@ -484,11 +592,11 @@ async function onPickAvatar(event) {
   gap: 0 14px;
 }
 
-.mirror-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 10px 18px;
+.mirror-grid,
+.interval-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px 18px;
 }
 
 .learn-inline {
@@ -503,6 +611,80 @@ async function onPickAvatar(event) {
   color: var(--admin-muted, var(--el-text-color-secondary));
 }
 
+.exclusion-box {
+  margin: 4px 0 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--admin-divider, var(--el-border-color-lighter));
+  background: var(--admin-striped, var(--el-fill-color-lighter));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exclusion-box__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.exclusion-box__head strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--admin-text, var(--el-text-color-primary));
+}
+
+.exclusion-box__head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--admin-muted, var(--el-text-color-secondary));
+}
+
+.exclusion-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--admin-link, #5a3fd9);
+  background: var(--admin-selected, #eeeaff);
+  flex: none;
+}
+
+.exclusion-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.exclusion-checks :deep(.el-checkbox.is-bordered) {
+  margin-right: 0;
+  border-radius: 10px;
+  background: var(--admin-surface, var(--el-bg-color));
+  height: auto;
+  padding: 6px 12px;
+}
+
+.exclusion-label {
+  font-size: 12px;
+}
+
+.exclusion-rec {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #0f7b48;
+  background: color-mix(in srgb, #18a957 12%, transparent);
+}
+
+.exclusion-custom {
+  margin-bottom: 0;
+}
+
 .form-actions {
   margin-top: 4px;
   display: flex;
@@ -512,6 +694,11 @@ async function onPickAvatar(event) {
 .persona-side {
   position: sticky;
   top: 16px;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  line-height: inherit;
 }
 
 .preview-shell {

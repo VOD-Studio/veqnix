@@ -125,6 +125,15 @@
         </button>
       </div>
 
+      <button
+        v-if="!showWebQq && hasWebQqFallback && !oauthWaiting"
+        type="button"
+        class="vx-webqq-switch"
+        @click="showWebQq = true"
+      >
+        曾在网页绑定过旧 QQ 账号？展开「QQ 网页登录」
+      </button>
+
       <div v-if="oauthWaiting" role="status" class="vx-oauth-wait">
         <span class="vx-callout">
           {{ currentProvider === 'qqandroid'
@@ -183,6 +192,9 @@ const visibleProviders = computed(() => (
     ? providers.value
     : providers.value.filter((p) => p.id !== 'qq')
 ))
+const hasWebQqFallback = computed(() =>
+  providers.value.some((p) => p.id === 'qqandroid') && providers.value.some((p) => p.id === 'qq')
+)
 
 function safeDestination() {
   const target = route.query.redirect
@@ -568,6 +580,18 @@ onMounted(async () => {
   border-radius: 18px;
   background: var(--fill);
   color: var(--sub);
+}
+
+.vx-webqq-switch {
+  align-self: center;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .vx-legal-links {

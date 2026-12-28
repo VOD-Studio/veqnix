@@ -86,8 +86,39 @@
 
             <!-- 气泡主体（点按弹出快捷操作：回应/引用/撤回/收藏/删除） -->
             <div class="vx-msg-wrap" @click.stop="toggleMsgMenu(msg)">
+              <!-- 游戏对局邀请卡片（msgType=7，支持私聊与群聊机器人代开房间） -->
+              <GameInviteCard
+                v-if="gameInviteOf(msg)"
+                :invite="gameInviteOf(msg)"
+                @click.stop
+                @open="openGameInvite(gameInviteOf(msg))"
+              />
+
+              <!-- 外站跨站机器人卡片 -->
+              <FederationCard
+                v-else-if="msg.federationCard && !msg.revoked"
+                :message="msg"
+                :read-only="Boolean(currentConv?.federation?.archived)"
+                @click.stop
+              />
+
+              <!-- 群机器人高风险操作确认卡片（msgType=13） -->
+              <div v-else-if="botConfirmOf(msg)" class="vx-bot-confirm" @click.stop>
+                <div class="vx-bot-confirm__head">
+                  <strong>{{ botConfirmOf(msg).title || '操作确认' }}</strong>
+                  <span>待确认</span>
+                </div>
+                <p v-if="botConfirmOf(msg).preview" class="vx-bot-confirm__desc">{{ botConfirmOf(msg).preview }}</p>
+                <div class="vx-bot-confirm__foot">
+                  <button type="button" class="vx-btn-solid sm vx-tap" @click="confirmBotActionMsg(botConfirmOf(msg))">
+                    确认执行
+                  </button>
+                  <span class="vx-caption">3 分钟内有效 · 忽略即取消</span>
+                </div>
+              </div>
+
               <!-- 歌曲分享卡片（AppDirect 1:1 复刻：可直接播放和暂停） -->
-              <div v-if="musicCard(msg)" class="vx-music-card" :class="{ 'is-own': isMine(msg) }">
+              <div v-else-if="musicCard(msg)" class="vx-music-card" :class="{ 'is-own': isMine(msg) }">
                 <div class="vx-mc-cover">
                   <img v-if="musicCard(msg).cover" :src="musicCard(msg).cover" alt="" />
                   <div v-else class="vx-mc-art"><VxGlassIcon name="music" :size="48" /></div>
@@ -151,13 +182,14 @@
                 <video :src="videoUrl(msg)" controls playsinline preload="metadata"></video>
               </div>
 
-              <!-- 文字 / 引用气泡 -->
-              <div v-else class="vx-bubble" :class="isMine(msg) ? 'is-own' : 'is-other'">
+              <!-- 文字 / 引用气泡（自动识别 Markdown 富文本） -->
+              <div v-else class="vx-bubble" :class="[isMine(msg) ? 'is-own' : 'is-other', { 'is-markdown': hasChatMarkdown(displayText(msg)) }]">
                 <div v-if="quoteOf(msg)" class="vx-quote-box">
                   <span class="vx-caption vx-quote-who">{{ quoteOf(msg).sender }}</span>
                   <span class="vx-caption vx-quote-txt">{{ quoteOf(msg).text }}</span>
                 </div>
-                <div class="vx-msg-text">{{ displayText(msg) }}</div>
+                <ChatMarkdown v-if="hasChatMarkdown(displayText(msg))" :text="displayText(msg)" />
+                <div v-else class="vx-msg-text">{{ displayText(msg) }}</div>
               </div>
             </div>
 
@@ -381,6 +413,10 @@ import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSheet from '../components/VxSheet.vue'
+import ChatMarkdown, { hasChatMarkdown } from '@/screen/features/im/ChatMarkdown.vue'
+import GameInviteCard from '@/screen/features/im/GameInviteCard.vue'
+import FederationCard from '@/screen/features/im/FederationCard.vue'
+import { gameOf } from '@/screen/features/game/gameRegistry'
 
 const goBack = inject('vx-go-back', () => {})
 const route = useRoute()
@@ -609,11 +645,88 @@ function fileMeta(msg) {
 }
 
 function musicCard(msg) {
-  if (Number(msg.msgType) !== 1) return null
+  if (Number(msg.msgType) !== 1 || msg.federationCard) return null
   const parsed = readCatalogMusicShare(msg.content)
   if (!parsed) return null
   const idMatch = parsed.url.match(/[?&]id=(\d+)/)
   return { ...parsed, id: idMatch?.[1] || '', cover: '' }
+}
+
+function gameInviteOf(msg) {
+  if (Number(msg.msgType) !== 7) return null
+  try {
+    const data = JSON.parse(String(msg.content || ''))
+    if (!data || !data.roomId) return null
+    return {
+      roomId: Number(data.roomId),
+      roomNo: String(data.roomNo || ''),
+      gameName: String(data.gameName || ''),
+      gameType: String(data.gameType || 'gomoku'),
+      status: String(data.status || 'OPEN')
+    }
+  } catch {
+    return null
+  }
+}
+
+async function openGameInvite(invite) {
+  if (!invite?.roomId) return
+  const gameType = invite.gameType || 'gomoku'
+  const game = gameOf(gameType)
+  const path = game ? game.roomPath(invite.roomId) : `/game/gomoku/room/${invite.roomId}`
+  if (invite.status === 'OPEN') {
+    try {
+      if (gameType === 'gomoku') {
+        const { joinGameRoom } = await import('@/screen/entities/game/api')
+        await joinGameRoom(invite.roomId)
+      } else if (gameType === 'ddz') {
+        const { joinDdzRoom } = await import('@/screen/entities/game/ddz')
+        await joinDdzRoom(invite.roomId, true)
+      } else if (gameType === 'mahjong') {
+        const { joinMahjongRoom } = await import('@/screen/entities/game/mahjong')
+        await joinMahjongRoom(invite.roomId, true)
+      } else if (gameType === 'werewolf') {
+        const { joinWerewolfRoom } = await import('@/screen/entities/game/werewolf')
+        await joinWerewolfRoom(invite.roomId, true)
+      } else if (gameType === 'nms') {
+        const { joinNmsRoom } = await import('@/screen/entities/game/nms')
+        await joinNmsRoom(invite.roomId, true)
+      }
+    } catch (error) {
+      if (!/已在房间|已在该房间|房间已满/.test(String(error?.message || ''))) {
+        feedback.error(error?.message || '加入房间失败')
+        return
+      }
+    }
+  }
+  router.push(path)
+}
+
+function botConfirmOf(msg) {
+  if (Number(msg.msgType) !== 13) return null
+  try {
+    const data = JSON.parse(String(msg.content || ''))
+    if (!data || !data.token) return null
+    return {
+      token: String(data.token),
+      title: String(data.title || '操作确认'),
+      preview: String(data.preview || ''),
+      botName: String(data.botName || '')
+    }
+  } catch {
+    return null
+  }
+}
+
+async function confirmBotActionMsg(item) {
+  if (!item?.token) return
+  try {
+    const text = item.botName ? `@${item.botName} 确认 ${item.token}` : `确认 ${item.token}`
+    await im.sendText(text)
+    scrollToBottom()
+  } catch (err) {
+    feedback.error(err?.message || '发送确认指令失败')
+  }
 }
 
 function isMusicPlaying(card) {
@@ -1205,6 +1318,60 @@ onBeforeUnmount(() => {
 
 .vx-bubble.is-own {
   background: var(--own);
+}
+
+.vx-bubble.is-markdown {
+  white-space: normal;
+  max-width: 100%;
+}
+
+.vx-bot-confirm {
+  width: min(286px, 100%);
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--vx-sh-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vx-bot-confirm__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vx-bot-confirm__head strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.vx-bot-confirm__head span {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btnT);
+}
+
+.vx-bot-confirm__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
+  white-space: pre-wrap;
+}
+
+.vx-bot-confirm__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .vx-quote-box {

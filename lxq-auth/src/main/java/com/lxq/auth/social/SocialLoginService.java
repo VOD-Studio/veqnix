@@ -368,7 +368,6 @@ public class SocialLoginService
             if (Integer.valueOf(409).equals(ex.getCode())) return Map.of("error", "conflict");
             throw ex;
         }
-        if (provider instanceof QqAndroidProvider && userId == null) return Map.of("error", "unbound");
         return exchange(signIn(identity, flow.destination(), userId).ticket());
     }
 
@@ -452,7 +451,6 @@ public class SocialLoginService
         boolean firstLogin = false;
         if (userId == null)
         {
-            if (QqAndroidProvider.ID.equals(identity.provider())) throw expired();
             SysUser user = new SysUser();
             String username = "s_" + token(9);
             user.setUserName(username);

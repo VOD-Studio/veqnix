@@ -1,8 +1,11 @@
 package com.lxq.cloud.module.im.bot.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.bot.dto.UpdateGlobalBotConfigRequest;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotConfig;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotConfigMapper;
+import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotGroupMemoryMapper;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotGroupOverrideMapper;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotReplyLogMapper;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotUserProfileMapper;
@@ -27,7 +30,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -52,6 +60,8 @@ public class ImGlobalBotService
     private static final Pattern HHMM_PATTERN = Pattern.compile("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     private static final Pattern BOT_AVATAR_PATTERN = Pattern.compile(
             "^(/file)?/statics/" + ImMessageContentValidator.MEDIA_PATH_CLASS + "{1,220}$");
+    private static final ZoneId CHINA_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final ImGlobalBotConfigMapper configMapper;
     private final ImGlobalBotUserProfileMapper profileMapper;
@@ -70,6 +80,9 @@ public class ImGlobalBotService
 
     @Autowired(required = false)
     private ImGlobalBotReplyLogMapper replyLogMapper;
+
+    @Autowired(required = false)
+    private ImGlobalBotGroupMemoryMapper groupMemoryMapper;
 
     private volatile ImGlobalBotConfig cachedConfig;
     private volatile long cacheLoadedAt;
@@ -148,10 +161,13 @@ public class ImGlobalBotService
         cfg.setPersonality("机智幽默、真诚自然、有网感、懂分寸、不端着也不油腻");
         cfg.setSpeakingStyleDefault("自然口语化、简明直接、拒绝刻板客服腔，像真实朋友一样交流");
         cfg.setMirrorIntensity("high");
-        cfg.setMirrorInstruction("严格遵循「以彼之道，还施彼身」原则：深度贴合当前对话用户的性格、说话节奏、句长、语气词、标点习惯、表情/颜文字习惯与表达风格来回复对方；但要自然融入内容，不要机械复读用户原话，也不要主动戳破「我正在模仿你」。");
+        cfg.setMirrorInstruction("严格遵循「以彼之道，还施彼身」原则：深度贴合当前对话用户的性格、说话节奏、语气词、标点习惯、表情/颜文字习惯与表达风格来回复对方；但要自然融入内容、保证信息清晰完整，不要机械复读用户原话，也不要主动戳破「我正在模仿你」。");
         cfg.setWelcomeMessage("嗨！我是云小助，现在我们已经是好友啦～私聊随时找我聊天、查资料、看天气、画图或开游戏房，在群里 @我 也一样全能！");
         cfg.setMemoryAutoLearn(true);
         cfg.setMemoryLearnInterval(3);
+        cfg.setGroupMemoryLearnInterval(10);
+        cfg.setStyleLearnExclusions("[\"short_reply\"]");
+        cfg.setStyleLearnCustomExclusions("");
         cfg.setTriggerMode("ai_proactive");
         cfg.setCoverAllGroups(true);
         cfg.setAllowAiOpinion(true);
@@ -163,7 +179,103 @@ public class ImGlobalBotService
         cfg.setQuietHoursEnabled(true);
         cfg.setQuietHoursStart("23:00");
         cfg.setQuietHoursEnd("07:00");
+        cfg.setFollowupListenMessages(3);
+        cfg.setFollowupListenTtlSeconds(180);
         return cfg;
+    }
+
+    public boolean isCoverAllGroups()
+    {
+        return !Boolean.FALSE.equals(currentConfig().getCoverAllGroups());
+    }
+
+    public int getFollowupListenMessages()
+    {
+        Integer v = currentConfig().getFollowupListenMessages();
+        return v == null ? 3 : Math.max(0, Math.min(20, v));
+    }
+
+    public int getFollowupListenTtlSeconds()
+    {
+        Integer v = currentConfig().getFollowupListenTtlSeconds();
+        return v == null ? 180 : Math.max(30, Math.min(1800, v));
+    }
+
+    public int getGroupMemoryLearnInterval()
+    {
+        Integer v = currentConfig().getGroupMemoryLearnInterval();
+        return v == null ? 10 : Math.max(3, Math.min(100, v));
+    }
+
+    public List<String> getStyleLearnExclusions()
+    {
+        return parseExclusions(currentConfig().getStyleLearnExclusions());
+    }
+
+    public String getStyleLearnCustomExclusions()
+    {
+        String v = currentConfig().getStyleLearnCustomExclusions();
+        return v == null ? "" : v.trim();
+    }
+
+    public static List<String> parseExclusions(String rawJson)
+    {
+        if (rawJson == null)
+        {
+            return ImGlobalBotMemoryService.DEFAULT_EXCLUSIONS;
+        }
+        String trimmed = rawJson.trim();
+        if (trimmed.isEmpty())
+        {
+            return List.of();
+        }
+        try
+        {
+            List<String> parsed = JSON.readValue(trimmed, new TypeReference<>() {});
+            if (parsed == null) return List.of();
+            Set<String> valid = new LinkedHashSet<>();
+            for (String item : parsed)
+            {
+                if (item == null) continue;
+                String code = item.trim().toLowerCase(Locale.ROOT);
+                if (ImGlobalBotMemoryService.EXCLUSION_RULES.containsKey(code))
+                {
+                    valid.add(code);
+                }
+            }
+            return new ArrayList<>(valid);
+        }
+        catch (Exception ignored)
+        {
+            return ImGlobalBotMemoryService.DEFAULT_EXCLUSIONS;
+        }
+    }
+
+    private static String writeExclusions(List<String> raw)
+    {
+        if (raw == null) return "[]";
+        Set<String> valid = new LinkedHashSet<>();
+        for (String item : raw)
+        {
+            if (item == null) continue;
+            String code = item.trim().toLowerCase(Locale.ROOT);
+            if (!code.isEmpty())
+            {
+                if (!ImGlobalBotMemoryService.EXCLUSION_RULES.containsKey(code))
+                {
+                    throw new ServiceException("不支持的排除学习行为项：" + code);
+                }
+                valid.add(code);
+            }
+        }
+        try
+        {
+            return JSON.writeValueAsString(valid);
+        }
+        catch (Exception ex)
+        {
+            throw new ServiceException("排除学习行为序列化失败");
+        }
     }
 
     public boolean isAutoSummaryEnabled()
@@ -384,6 +496,9 @@ public class ImGlobalBotService
         vo.setMemoryAutoLearn(!Boolean.FALSE.equals(cfg.getMemoryAutoLearn()));
         vo.setMemoryLearnInterval(cfg.getMemoryLearnInterval() == null || cfg.getMemoryLearnInterval() < 1
                 ? 3 : cfg.getMemoryLearnInterval());
+        vo.setGroupMemoryLearnInterval(getGroupMemoryLearnInterval());
+        vo.setStyleLearnExclusions(getStyleLearnExclusions());
+        vo.setStyleLearnCustomExclusions(getStyleLearnCustomExclusions());
         vo.setTriggerMode(ImGlobalBotTriggerService.normalizeTriggerMode(cfg.getTriggerMode()));
         vo.setCoverAllGroups(!Boolean.FALSE.equals(cfg.getCoverAllGroups()));
         vo.setAllowAiOpinion(!Boolean.FALSE.equals(cfg.getAllowAiOpinion()));
@@ -397,6 +512,8 @@ public class ImGlobalBotService
                 ? cfg.getQuietHoursStart() : "23:00");
         vo.setQuietHoursEnd(cfg.getQuietHoursEnd() != null && HHMM_PATTERN.matcher(cfg.getQuietHoursEnd()).matches()
                 ? cfg.getQuietHoursEnd() : "07:00");
+        vo.setFollowupListenMessages(getFollowupListenMessages());
+        vo.setFollowupListenTtlSeconds(getFollowupListenTtlSeconds());
         vo.setUpdateTime(cfg.getUpdateTime());
         vo.setFeatures(allFeatureStates());
 
@@ -411,6 +528,17 @@ public class ImGlobalBotService
         catch (Exception ignored)
         {
         }
+        if (groupMemoryMapper != null)
+        {
+            try
+            {
+                stats.setMemorizedGroups(groupMemoryMapper.countMemorizedGroups());
+                stats.setLockedGroupMemories(groupMemoryMapper.countLockedGroupMemories());
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
         if (groupOverrideMapper != null)
         {
             try
@@ -419,6 +547,8 @@ public class ImGlobalBotService
                 java.util.List<GlobalBotGroupOverrideVO> overrides = groupOverrideMapper.selectAllWithGroupInfo();
                 if (overrides != null)
                 {
+                    stats.setWhitelistedGroups(overrides.stream()
+                            .filter(o -> ImGlobalBotTriggerService.OVERRIDE_ENABLED.equals(o.getOverrideMode())).count());
                     stats.setDisabledGroups(overrides.stream()
                             .filter(o -> ImGlobalBotTriggerService.OVERRIDE_DISABLED.equals(o.getOverrideMode())).count());
                     stats.setThrottledGroups(overrides.stream()
@@ -433,9 +563,10 @@ public class ImGlobalBotService
         {
             try
             {
-                LocalDateTime todayStart = LocalDateTime.now().toLocalDate().atStartOfDay();
+                LocalDateTime todayStart = LocalDateTime.now(CHINA_ZONE).toLocalDate().atStartOfDay();
                 stats.setTodayReplies(replyLogMapper.countRepliesSince(todayStart));
                 stats.setTodayProactiveReplies(replyLogMapper.countProactiveRepliesSince(todayStart));
+                stats.setTodayFollowupReplies(replyLogMapper.countFollowupRepliesSince(todayStart));
                 long rated = replyLogMapper.countRatedSince(todayStart.minusDays(30));
                 long helpful = replyLogMapper.countHelpfulSince(todayStart.minusDays(30));
                 stats.setHelpfulRate(rated > 0 ? (int) Math.round(helpful * 100.0 / rated) : 100);
@@ -458,7 +589,7 @@ public class ImGlobalBotService
         ImGlobalBotConfig existing = configMapper.selectById(SINGLETON_ID);
         boolean isNew = existing == null;
         ImGlobalBotConfig target = isNew ? defaultConfig(configMapper.selectBotUserIdByUserName(GlobalBotConstants.BOT_USER_NAME)) : existing;
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(CHINA_ZONE);
 
         if (target.getBotUserId() == null || target.getBotUserId() <= 0)
         {
@@ -536,6 +667,28 @@ public class ImGlobalBotService
             }
             target.setMemoryLearnInterval(interval);
         }
+        if (req.getGroupMemoryLearnInterval() != null)
+        {
+            int gInterval = req.getGroupMemoryLearnInterval();
+            if (gInterval < 3 || gInterval > 100)
+            {
+                throw new ServiceException("群记忆自动提炼间隔须在 3 到 100 条群消息之间");
+            }
+            target.setGroupMemoryLearnInterval(gInterval);
+        }
+        if (req.getStyleLearnExclusions() != null)
+        {
+            target.setStyleLearnExclusions(writeExclusions(req.getStyleLearnExclusions()));
+        }
+        if (req.getStyleLearnCustomExclusions() != null)
+        {
+            String custom = req.getStyleLearnCustomExclusions().trim();
+            if (custom.length() > 1000)
+            {
+                throw new ServiceException("自定义排除学习行为说明不能超过 1000 个字符");
+            }
+            target.setStyleLearnCustomExclusions(custom);
+        }
         if (req.getTriggerMode() != null)
         {
             String mode = req.getTriggerMode().trim().toLowerCase();
@@ -609,6 +762,29 @@ public class ImGlobalBotService
                 throw new ServiceException("免打扰结束时间格式须为 HH:mm");
             }
             target.setQuietHoursEnd(end);
+        }
+        if (Boolean.TRUE.equals(target.getQuietHoursEnabled())
+                && Objects.equals(target.getQuietHoursStart(), target.getQuietHoursEnd()))
+        {
+            throw new ServiceException("免打扰开始时间与结束时间不能相同");
+        }
+        if (req.getFollowupListenMessages() != null)
+        {
+            int count = req.getFollowupListenMessages();
+            if (count < 0 || count > 20)
+            {
+                throw new ServiceException("回复后自动监听条数须在 0（关闭）到 20 条之间");
+            }
+            target.setFollowupListenMessages(count);
+        }
+        if (req.getFollowupListenTtlSeconds() != null)
+        {
+            int ttl = req.getFollowupListenTtlSeconds();
+            if (ttl < 30 || ttl > 1800)
+            {
+                throw new ServiceException("回复后监听窗口有效期须在 30 到 1800 秒之间");
+            }
+            target.setFollowupListenTtlSeconds(ttl);
         }
 
         target.setUpdatedBy(operatorId);

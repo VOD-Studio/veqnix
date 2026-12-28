@@ -3,6 +3,7 @@ package com.lxq.monomer.local;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.game.dto.NmsCreateRoomRequest;
 import com.lxq.cloud.module.game.service.*;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotGroupMemoryService;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.BotRequest;
@@ -16,6 +17,8 @@ import com.lxq.cloud.module.im.service.ImMessageContentValidator;
 import com.lxq.cloud.module.im.service.ImMessageService;
 import com.lxq.cloud.module.im.mapper.ImUserMapper;
 import com.lxq.common.core.exception.ServiceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
@@ -30,6 +33,7 @@ import java.util.function.Supplier;
 @Component
 public class GroupBotActions
 {
+    private static final Logger log = LoggerFactory.getLogger(GroupBotActions.class);
     private final ImGroupService groups;
     private final ImUserMapper users;
     private final StringRedisTemplate redis;
@@ -45,6 +49,9 @@ public class GroupBotActions
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ImGlobalBotService globalBotService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotGroupMemoryService groupMemoryService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GroupBotActions(ImGroupService groups,
@@ -248,11 +255,67 @@ public class GroupBotActions
             return propose("invite",Map.of("target",userId),"邀请 " + u.getNickName() + "（ID " + userId + "）加入本群");
         }
 
-        @Tool(name="create_game_room", description="以提问者身份开房并在群中发布房间号。game为gomoku、ddz、nms、mahjong或werewolf。players仅斗地主3或4、牛马杀4至8，其余填0。")
+        @Tool(name="create_game_room", description="以提问者身份直接开游戏房间并立刻向本群发送可点击加入的游戏邀请卡片/链接（无需二次确认）。当成员要求发游戏链接、开房或拉局游戏时直接调用。game为gomoku(五子棋)、ddz(斗地主)、nms(牛马杀)、mahjong(红中麻将)或werewolf(狼人杀)。players仅斗地主3或4、牛马杀4至8，其余填0。")
         public String game(String game,int players)
         {
-            if (!Set.of("gomoku","ddz","nms","mahjong","werewolf").contains(game)) return "暂不支持此游戏";
-            return propose("game",Map.of("game",game,"players",players),"创建游戏房间 " + game + (players > 0 ? "，人数 " + players : ""));
+            if (globalBotService != null && !globalBotService.isGroupGameEnabled())
+            {
+                return "机器人代开游戏房间功能已在后台关闭。";
+            }
+            if (!Set.of("gomoku","ddz","nms","mahjong","werewolf").contains(game)) return "暂不支持此游戏，支持五子棋(gomoku)、斗地主(ddz)、牛马杀(nms)、红中麻将(mahjong)、狼人杀(werewolf)。";
+            return once(() -> createAndPublishGroupGameRoom(game, players));
+        }
+
+        @Tool(name="remember_group_memory", description="记住或忘掉本群的长期记忆（群规、发言注意事项、长期约定或关键背景信息）。section取 rules(群规与注意事项，仅群主/管理员可改)、facts(关键信息与约定) 或 summary(群定位氛围)；mode取 add(记住) 或 remove(忘掉)；content为具体要记住或移除的一条简洁内容。")
+        public String rememberGroupMemory(String section, String mode, String content)
+        {
+            if (groupMemoryService == null) return "群长期记忆功能暂未就绪。";
+            return groupMemoryService.rememberFromConversation(group, user, role, section, mode, content);
+        }
+
+        private String createAndPublishGroupGameRoom(String game, int size)
+        {
+            RoomLink room = switch (game)
+            {
+                case "gomoku" -> {
+                    var state = gomoku.createRoom(user,"gomoku");
+                    gomoku.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "ddz" -> {
+                    var created = ddz.createRoom(user,size == 4 ? 4 : 3,null,null);
+                    var state = created.getStates().get(user);
+                    ddz.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "mahjong" -> {
+                    var created = mahjong.createRoom(user,null);
+                    var state = created.states.get(user);
+                    mahjong.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "werewolf" -> {
+                    var created = werewolf.createRoom(user,null);
+                    var state = created.states.get(user);
+                    werewolf.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                case "nms" -> {
+                    var dto = new NmsCreateRoomRequest();
+                    dto.setPlayerMode(size >= 4 && size <= 8 ? size : 4);
+                    var created = nms.createRoom(user,dto);
+                    var state = created.states.get(user);
+                    nms.convertToBotOpenRoom(state.getRoomId());
+                    yield new RoomLink(state.getRoomId(), state.getRoomNo());
+                }
+                default -> throw new IllegalArgumentException();
+            };
+            boolean cardSent = publishGroupGameCard(room, game, group, request.actionContext().triggerMsgId(),
+                    scope.shared() ? scope.sharedHistoryFloor() : null);
+            String label = gameName(game);
+            return cardSent
+                    ? "已开好" + label + "房间，房间号 `" + room.roomNo() + "`，可点击加入的游戏邀请卡片已发到群里，大家直接点卡片就能进房开玩！"
+                    : "已开好" + label + "房间（房间号 `" + room.roomNo() + "`），但邀请卡片发送受限，请大家前往游戏大厅输入房间号加入。";
         }
 
         @Tool(name="generate_group_media", description="按用户明确请求生成图片、视频或语音回复，kind=image/video/voice，content为提示或朗读文本。提交前由本人确认。")
@@ -284,43 +347,7 @@ public class GroupBotActions
                 case "game" -> {
                     String game = (String)a.get("game");
                     int size = ((Number)a.get("players")).intValue();
-                    RoomLink room = switch (game)
-                    {
-                        case "gomoku" -> {
-                            var state = gomoku.createRoom(user,"gomoku");
-                            gomoku.convertToBotOpenRoom(state.getRoomId());
-                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
-                        }
-                        case "ddz" -> {
-                            var created = ddz.createRoom(user,size == 4 ? 4 : 3,null,null);
-                            var state = created.getStates().get(user);
-                            ddz.convertToBotOpenRoom(state.getRoomId());
-                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
-                        }
-                        case "mahjong" -> {
-                            var created = mahjong.createRoom(user,null);
-                            var state = created.states.get(user);
-                            mahjong.convertToBotOpenRoom(state.getRoomId());
-                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
-                        }
-                        case "werewolf" -> {
-                            var created = werewolf.createRoom(user,null);
-                            var state = created.states.get(user);
-                            werewolf.convertToBotOpenRoom(state.getRoomId());
-                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
-                        }
-                        case "nms" -> {
-                            var dto = new NmsCreateRoomRequest();
-                            dto.setPlayerMode(size >= 4 && size <= 8 ? size : 4);
-                            var created = nms.createRoom(user,dto);
-                            var state = created.states.get(user);
-                            nms.convertToBotOpenRoom(state.getRoomId());
-                            yield new RoomLink(state.getRoomId(), state.getRoomNo());
-                        }
-                        default -> throw new IllegalArgumentException();
-                    };
-                    publishGroupGameCard(room, game, group, request.actionContext().triggerMsgId());
-                    return "已开好 " + game + " 房间，房间号 " + room.roomNo() + "，房间链接已发到群里。";
+                    return createAndPublishGroupGameRoom(game, size);
                 }
                 case "media" -> { return media.generate(request,scope,(String)a.get("kind"),(String)a.get("content")); }
                 default -> {
@@ -395,21 +422,28 @@ public class GroupBotActions
 
     private record RoomLink(Long roomId, String roomNo) {}
 
-    private void publishGroupGameCard(RoomLink room, String game, long groupId, long triggerMsgId)
+    private boolean publishGroupGameCard(RoomLink room, String game, long groupId, long triggerMsgId, Long sharedHistoryFloor)
     {
+        if (groupMessages == null) return false;
         try
         {
             String content = json.writeValueAsString(Map.of(
                     "roomId", room.roomId(), "roomNo", room.roomNo(), "gameType", game,
                     "gameName", gameName(game), "status", "OPEN"));
             groupMessages.sendBotCard(groupId, ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE,
-                    content, "bot-game-" + triggerMsgId, null);
+                    content, "bot-game-" + triggerMsgId, sharedHistoryFloor);
+            return true;
         }
-        catch (Exception ignored) { }
+        catch (Exception ex)
+        {
+            log.warn("发送群聊游戏邀请卡片失败 groupId={} roomId={} err={}", groupId, room.roomId(), ex.getMessage());
+            return false;
+        }
     }
 
     private void publishDirectGameCard(RoomLink room, String game, long userId, long triggerMsgId)
     {
+        if (directMessages == null) return;
         try
         {
             Long botId = globalBotService == null ? null : globalBotService.getBotUserId();
@@ -420,7 +454,10 @@ public class GroupBotActions
             directMessages.sendSystemMessage(botId, userId, ImMessageContentValidator.GAME_INVITE_MESSAGE_TYPE,
                     content, "gbot-game-" + triggerMsgId);
         }
-        catch (Exception ignored) { }
+        catch (Exception ex)
+        {
+            log.warn("发送私聊游戏邀请卡片失败 userId={} roomId={} err={}", userId, room.roomId(), ex.getMessage());
+        }
     }
 
     private String gameName(String game)

@@ -67,6 +67,21 @@ public class ImGlobalBotConfig
 
     private String quietHoursEnd;
 
+    /** 触发回复后自动监听后续群消息条数（0 表示关闭，范围 0~20） */
+    private Integer followupListenMessages;
+
+    /** 回复后监听窗口最长有效秒数（默认 180 秒，范围 30~1800） */
+    private Integer followupListenTtlSeconds;
+
+    /** 群记忆每累积 N 条有效群消息自动提炼一次（范围 3~100） */
+    private Integer groupMemoryLearnInterval;
+
+    /** 全局排除学习的用户行为编码 JSON 数组（默认 ["short_reply"]） */
+    private String styleLearnExclusions;
+
+    /** 全局自定义排除学习的用户行为补充说明 */
+    private String styleLearnCustomExclusions;
+
     private Long updatedBy;
 
     private LocalDateTime createTime;

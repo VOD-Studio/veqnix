@@ -182,7 +182,8 @@ public class GroupBotActivity
         long id = msg.getGroupId();
         run(id, () -> {
             Policy p = policy(id);
-            if (p == null || !(p.options().review() || p.options().proactive() && !mentioned) || !enabled(id,p)) return;
+            boolean allowLegacyProactive = globalBotTriggerService == null && p != null && p.options().proactive() && !mentioned;
+            if (p == null || !(p.options().review() || allowLegacyProactive) || !enabled(id,p)) return;
             Long floor = floor(id);
             var visible = messages.visibleToBot(p.editor(),id,msg.getMsgId());
             if (visible == null || !ImGroupBotResponder.shareable(visible,floor)
@@ -208,7 +209,7 @@ public class GroupBotActivity
     @Scheduled(fixedDelay=20000, initialDelay=15000)
     public void schedule()
     {
-        var now = LocalDateTime.now();
+        var now = LocalDateTime.now(ZoneId.of("Asia/Shanghai"));
         String time = now.format(DateTimeFormatter.ofPattern("HH:mm"));
         var ids = db.queryForList("SELECT group_id FROM im_group_bot_activity WHERE summary_time=? OR reminder_time=?",
                 Long.class,time,time);

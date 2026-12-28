@@ -16,14 +16,29 @@ public class SimulateTriggerRequest
 
     private Boolean replyToBot;
 
+    /** 可选模拟当前群处于「回复后自动监听」窗口内 */
+    private Boolean inFollowupWindow;
+
     /** 可选覆盖当前页面尚未保存的策略预览 */
     private String triggerMode;
 
+    private Boolean coverAllGroups;
+
     private Boolean allowAiOpinion;
+
+    private Boolean replyToBotEnabled;
 
     private Boolean autoSummaryEnabled;
 
     private Integer groupCooldownSeconds;
 
     private Integer groupWindowMaxReplies;
+
+    private Boolean quietHoursEnabled;
+
+    private String quietHoursStart;
+
+    private String quietHoursEnd;
+
+    private Integer followupListenMessages;
 }

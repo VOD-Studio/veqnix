@@ -12,6 +12,7 @@ const errors = {
   expired: '授权已过期，请重新发起。',
   cancelled: '你已取消授权，可以重新尝试。',
   unbound: '当前手机 QQ 尚未绑定已有账号。曾在网页绑定过，请用同一个 QQ 选择「QQ 网页登录」。也可用账号密码登录后在「账户安全」中绑定。',
+  registerDisabled: '当前暂未开放新用户注册，请使用已有账号登录后在「账户安全」中绑定 QQ。',
   conflict: 'QQ 绑定信息不一致，请用原登录方式进入账户安全核对。',
   qqFailed: '手机 QQ 授权暂不可用，应用审核中或 QQ 版本不支持时，请使用 QQ 网页登录。',
   failed: '授权未完成，请重新尝试。'
@@ -24,7 +25,7 @@ export async function completeSocialLogin(auth, router, data, session) {
   if (auth.token !== data.access_token || getToken() !== data.access_token) return
   const redirect = data.redirect ?? session.redirect
   if (data.firstLogin) {
-    const name = session.providerName || ({ qq: 'QQ', google: 'Google' })[session.provider]
+    const name = session.providerName || ({ qq: 'QQ', qqandroid: 'QQ', google: 'Google' })[session.provider]
     startProfileGuide(data.userId ?? auth.userInfo?.userId, name)
     // 新账号保留完善资料引导，收到邀请时先进入对应私聊。
     if (typeof redirect !== 'string' || !/^\/chat\?user=[1-9]\d*$/.test(redirect)) {
@@ -111,6 +112,7 @@ export function useAppAuthorization() {
     } catch (error) {
       if (active === current) nativeRequest('oauthCancel').catch(() => {})
       if (Object.values(errors).includes(error?.message)) throw error
+      if (/注册/.test(String(error?.message || ''))) throw new Error(errors.registerDisabled)
       if (provider === 'qqandroid') throw new Error(errors.qqFailed)
       // 不展示网关、SDK 或第三方可能回显的 URL、凭证和诊断细节。
       throw new Error(mode === 'bind' ? '绑定未完成，请核对当前账号及密码后重新授权。' : errors.failed)

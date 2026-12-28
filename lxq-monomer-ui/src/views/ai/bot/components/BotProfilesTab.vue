@@ -5,13 +5,24 @@
       <div class="pane-head">
         <div>
           <h2>全站用户性格与说话风格记忆库</h2>
-          <p>点击任一成员即可在右侧查看近期发言样本、人工微调风格或锁定防覆盖。</p>
+          <p>点击任一成员即可在右侧查看近期发言样本、人工微调风格或切换自动学习状态（默认开启自动学习）。</p>
         </div>
-        <div class="summary-nums">
-          <span>活跃 <strong>{{ stats.totalUsers || 0 }}</strong></span>
-          <span>已建档 <strong>{{ stats.profiledUsers || 0 }}</strong></span>
-          <span>锁定 <strong class="is-warn">{{ stats.lockedUsers || 0 }}</strong></span>
-          <span>样本 <strong>{{ stats.totalSamples || 0 }}</strong></span>
+        <div class="pane-head__right">
+          <div class="summary-nums">
+            <span>活跃 <strong>{{ stats.totalUsers || 0 }}</strong></span>
+            <span>已建档 <strong>{{ stats.profiledUsers || 0 }}</strong></span>
+            <span>锁定 <strong class="is-warn">{{ stats.lockedUsers || 0 }}</strong></span>
+            <span>样本 <strong>{{ stats.totalSamples || 0 }}</strong></span>
+          </div>
+          <el-button
+            v-if="canEditProfile"
+            size="small"
+            plain
+            :loading="batchReanalyzing"
+            @click="handleBatchReanalyze"
+          >
+            按当前规则重析未锁定档案
+          </el-button>
         </div>
       </div>
 
@@ -43,7 +54,15 @@
         >
           <div class="user-row__top">
             <div class="user-id">
-              <span class="user-av">{{ (row.nickName || row.userName || '用').slice(0, 1) }}</span>
+              <span class="user-av">
+                <img
+                  v-if="avatarSrc(row)"
+                  :src="avatarSrc(row)"
+                  :alt="row.nickName || row.userName || '头像'"
+                  @error="markAvatarBroken(row.userId)"
+                />
+                <span v-else>{{ (row.nickName || row.userName || '用').slice(0, 1) }}</span>
+              </span>
               <div class="user-copy">
                 <div class="user-name">
                   <strong>{{ row.nickName || row.userName }}</strong>
@@ -72,7 +91,7 @@
           v-model:page-size="query.pageSize"
           :total="total"
           :page-sizes="[10, 15, 30, 50]"
-          layout="total, prev, pager, next"
+          layout="total, sizes, prev, pager, next"
           @current-change="load"
           @size-change="load"
         />
@@ -84,21 +103,37 @@
       <div v-if="selectedUser" v-loading="loadingDetail" class="inspector-shell">
         <div class="inspector-head">
           <div class="inspector-user">
-            <span class="user-av is-lg">{{ (selectedUser.nickName || selectedUser.userName || '用').slice(0, 1) }}</span>
+            <span class="user-av is-lg">
+              <img
+                v-if="avatarSrc(selectedUser)"
+                :src="avatarSrc(selectedUser)"
+                :alt="selectedUser.nickName || selectedUser.userName || '头像'"
+                @error="markAvatarBroken(selectedUser.userId)"
+              />
+              <span v-else>{{ (selectedUser.nickName || selectedUser.userName || '用').slice(0, 1) }}</span>
+            </span>
             <div>
               <strong>{{ selectedUser.nickName || selectedUser.userName }}</strong>
               <small>@{{ selectedUser.userName }} · {{ selectedUser.messageCount || 0 }} 条样本</small>
             </div>
           </div>
           <div class="lock-toggle">
-            <span :class="{ 'is-locked': editForm.manualLocked }">
-              {{ editForm.manualLocked ? '人工已锁定' : '允许自动学习' }}
+            <span :class="{ 'is-locked': !autoLearnEnabled }">
+              {{ autoLearnEnabled ? '自动学习' : '人工已锁定' }}
             </span>
-            <el-switch v-model="editForm.manualLocked" aria-label="锁定人工编辑防止自动覆盖" />
+            <el-switch
+              v-model="autoLearnEnabled"
+              :disabled="!canEditProfile"
+              aria-label="允许该用户档案自动学习更新"
+            />
           </div>
         </div>
 
-        <el-form label-position="top" class="inspector-form">
+        <div v-if="!memoryAutoLearn" class="global-pause-banner">
+          当前全站「自动学习总开关」处于手工维护状态，单个用户开关暂不会触发自动提炼；可在「身份与性格设定」中开启。
+        </div>
+
+        <el-form label-position="top" class="inspector-form" :disabled="!canEditProfile">
           <el-form-item label="性格特征描述">
             <el-input
               v-model="editForm.personalitySummary"
@@ -145,7 +180,7 @@
           <div v-else class="sample-empty">尚未采集到该成员的有效发言样本。</div>
         </div>
 
-        <div v-hasPermi="['ai:bot:profile:edit']" class="inspector-actions">
+        <div v-if="canEditProfile" class="inspector-actions">
           <el-button
             v-if="selectedUser.profiled"
             size="small"
@@ -185,12 +220,16 @@ import {
   getGlobalBotProfile,
   listGlobalBotProfiles,
   reanalyzeGlobalBotProfile,
+  reanalyzeUnlockedGlobalBotProfiles,
   resetGlobalBotProfile,
   saveGlobalBotProfile
 } from '@/api/ai/bot'
+import { resolveAvatarUrl } from '@/screen/shared/media/avatarUrl'
 
-defineProps({
-  stats: { type: Object, required: true }
+const props = defineProps({
+  stats: { type: Object, required: true },
+  canEditProfile: { type: Boolean, default: true },
+  memoryAutoLearn: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['stats-changed'])
@@ -199,9 +238,12 @@ const loading = ref(false)
 const loadingDetail = ref(false)
 const saving = ref(false)
 const reanalyzing = ref(false)
+const batchReanalyzing = ref(false)
 const list = ref([])
 const total = ref(0)
 const selectedUser = ref(null)
+const brokenAvatars = reactive({})
+const baselineSnapshot = ref('')
 
 const query = reactive({
   keyword: '',
@@ -215,10 +257,38 @@ const editForm = reactive({
   speakingStyle: '',
   styleTags: '',
   mirrorPrompt: '',
-  manualLocked: true
+  manualLocked: false
+})
+
+const autoLearnEnabled = computed({
+  get: () => !editForm.manualLocked,
+  set: (val) => {
+    editForm.manualLocked = !val
+  }
 })
 
 const detailSamples = computed(() => selectedUser.value?.sampleList || [])
+
+function currentSnapshot() {
+  return JSON.stringify({
+    personalitySummary: editForm.personalitySummary,
+    speakingStyle: editForm.speakingStyle,
+    styleTags: editForm.styleTags,
+    mirrorPrompt: editForm.mirrorPrompt,
+    manualLocked: editForm.manualLocked
+  })
+}
+
+const isDirty = computed(() => Boolean(selectedUser.value) && baselineSnapshot.value !== '' && currentSnapshot() !== baselineSnapshot.value)
+
+function avatarSrc(row) {
+  if (!row || brokenAvatars[row.userId]) return ''
+  return resolveAvatarUrl(row.avatar || '')
+}
+
+function markAvatarBroken(userId) {
+  if (userId != null) brokenAvatars[userId] = true
+}
 
 function splitTags(str) {
   return String(str || '').split(/[,，]/).map((s) => s.trim()).filter(Boolean)
@@ -242,9 +312,17 @@ function applyRowToForm(row) {
   editForm.styleTags = row?.styleTags || ''
   editForm.mirrorPrompt = row?.mirrorPrompt || ''
   editForm.manualLocked = Boolean(row?.manualLocked)
+  baselineSnapshot.value = currentSnapshot()
 }
 
-async function selectUser(row) {
+async function selectUser(row, skipDirtyGuard = false) {
+  if (!skipDirtyGuard && isDirty.value && selectedUser.value?.userId !== row?.userId) {
+    try {
+      await ElMessageBox.confirm('当前用户档案有未保存的修改，切换用户将丢弃这些修改，是否继续？', '未保存修改', { type: 'warning' })
+    } catch {
+      return
+    }
+  }
   selectedUser.value = row
   applyRowToForm(row)
   loadingDetail.value = true
@@ -277,9 +355,10 @@ async function load() {
       const keep = selectedUser.value
         ? list.value.find((u) => u.userId === selectedUser.value.userId)
         : null
-      selectUser(keep || list.value[0])
+      selectUser(keep || list.value[0], true)
     } else {
       selectedUser.value = null
+      baselineSnapshot.value = ''
     }
   } finally {
     loading.value = false
@@ -305,7 +384,7 @@ function reset() {
 }
 
 async function handleSave() {
-  if (!selectedUser.value) return
+  if (!selectedUser.value || !props.canEditProfile) return
   saving.value = true
   try {
     const res = await saveGlobalBotProfile(selectedUser.value.userId, { ...editForm })
@@ -322,7 +401,7 @@ async function handleSave() {
 }
 
 async function handleReanalyze() {
-  if (!selectedUser.value) return
+  if (!selectedUser.value || !props.canEditProfile) return
   reanalyzing.value = true
   try {
     const res = await reanalyzeGlobalBotProfile(selectedUser.value.userId)
@@ -338,13 +417,38 @@ async function handleReanalyze() {
   }
 }
 
+async function handleBatchReanalyze() {
+  if (!props.canEditProfile) return
+  try {
+    await ElMessageBox.confirm(
+      '将按当前全局「排除学习的用户行为」规则，异步重新提炼所有未锁定且有发言样本的用户档案。已人工锁定的档案不会被覆盖，是否继续？',
+      '批量重析未锁定档案',
+      { type: 'info' }
+    )
+  } catch {
+    return
+  }
+  batchReanalyzing.value = true
+  try {
+    const res = await reanalyzeUnlockedGlobalBotProfiles()
+    const count = Number(res?.data?.scheduled ?? 0)
+    ElMessage.success(count > 0 ? `已提交 ${count} 位用户的后台重析任务，稍后刷新查看最新档案` : '当前没有需要重析的未锁定用户档案')
+  } finally {
+    batchReanalyzing.value = false
+  }
+}
+
 async function handleReset() {
-  if (!selectedUser.value) return
-  await ElMessageBox.confirm(
-    `确认清空「${selectedUser.value.nickName || selectedUser.value.userName}」的性格与说话风格记忆档案？清空后将随后续对话重新学习。`,
-    '清空风格档案',
-    { type: 'warning' }
-  )
+  if (!selectedUser.value || !props.canEditProfile) return
+  try {
+    await ElMessageBox.confirm(
+      `确认清空「${selectedUser.value.nickName || selectedUser.value.userName}」的性格与说话风格记忆档案？清空后将随后续对话重新学习。`,
+      '清空风格档案',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
   await resetGlobalBotProfile(selectedUser.value.userId)
   ElMessage.success('已清空该用户的风格记忆档案')
   await load()
@@ -398,6 +502,13 @@ onMounted(load)
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--admin-muted, var(--el-text-color-secondary));
+}
+
+.pane-head__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 .summary-nums {
@@ -493,6 +604,7 @@ onMounted(load)
   width: 36px;
   height: 36px;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--admin-action, #16151d);
   color: var(--admin-on-color, #ffffff);
   font-size: 13px;
@@ -501,6 +613,13 @@ onMounted(load)
   align-items: center;
   justify-content: center;
   flex: none;
+}
+
+.user-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .user-av.is-lg {
@@ -601,6 +720,11 @@ onMounted(load)
 .inspector-pane {
   position: sticky;
   top: 16px;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  line-height: inherit;
 }
 
 .inspector-shell {
@@ -646,11 +770,21 @@ onMounted(load)
   gap: 8px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--admin-muted, var(--el-text-color-secondary));
+  color: #0f7b48;
 }
 
 .lock-toggle .is-locked {
   color: #9a520a;
+}
+
+.global-pause-banner {
+  background: color-mix(in srgb, #d97706 10%, var(--admin-surface, #fff));
+  border: 1px solid color-mix(in srgb, #d97706 30%, transparent);
+  color: #9a520a;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 9px 12px;
+  border-radius: 10px;
 }
 
 .sample-panel {
