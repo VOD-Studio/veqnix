@@ -53,6 +53,7 @@ class GroupBotFederationIT
         final long group;
         final long user;
         final ImFederationStore store;
+        final ImFederationAdapterController adapter;
         final ImGroupTaskService tasks;
         final ImGroupMessageService chat;
         final ImGroupPinService pins;
@@ -89,12 +90,14 @@ class GroupBotFederationIT
                     ImMessageContentValidator.class,ImGroupMessageService.class,ImGroupPinService.class,
                     ImGroupTaskService.class,ImGroupBotResponder.class,ImGroupBotCapabilityRegistry.class,
                     ImGroupBotAttachmentReader.class,ImBotFederatedMediaReader.class,
-                    ImFederationStore.class,ImFederationMedia.class,ImAttachmentService.class,
+                    ImFederationStore.class,ImFederationBotFunctions.class,ImFederationAdapterController.class,
+                    ImFederationMedia.class,ImAttachmentService.class,
                     ImFederationPreferenceService.class,ImFederationCollaboration.class,
                     ListGroupCollabCapability.class,CreateGroupTaskCapability.class,FinishGroupTaskCapability.class,
                     UpdateGroupAnnouncementCapability.class,ManageGroupPinCapability.class);
             app.refresh();
             store=app.getBean(ImFederationStore.class);
+            adapter=app.getBean(ImFederationAdapterController.class);
             tasks=app.getBean(ImGroupTaskService.class);
             chat=app.getBean(ImGroupMessageService.class);
             pins=app.getBean(ImGroupPinService.class);
@@ -298,7 +301,8 @@ class GroupBotFederationIT
         var card=(ObjectNode)json.readTree("""
                 {"version":1,"kind":"grant","title":"申请管理 @云小助 的群","requested_by":"%s","expires_at":"2099-01-01T00:00:00Z",
                  "answerers":{"users":["%s"],"site_admin":"home.test"},
-                 "blocks":[{"type":"checks","id":"functions","label":"功能","options":[{"id":"member.mute","text":"禁言"}]}],
+                 "blocks":[{"type":"checks","id":"functions","label":"功能","options":[{"id":"member.mute","text":"禁言"}]},
+                           {"type":"switch","id":"delegate.member.mute","label":"委托来源站管理","value":false}],
                  "actions":[{"id":"reject","text":"拒绝"},{"id":"approve","text":"同意"}]}
                 """.formatted((homeId+1)+"@peer.test",home.user+"@home.test"));
         String cardId="C"+homeId+"@home.test";
@@ -320,12 +324,14 @@ class GroupBotFederationIT
         assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,home.user,"other",null));
         assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,id,home.user+5,"approve",null));
         assertThrows(ImFederationFailure.class,()->home.store.editLocal(home.group,id,home.user,"改掉"));
-        home.store.answerCard(home.group,id,home.user,"approve",Map.of("functions",List.of("member.mute")));
+        home.store.answerCard(home.group,id,home.user,"approve",
+                Map.of("functions",List.of("member.mute"),"delegate.member.mute",true));
         var answer=json.readTree(home.db.queryForObject(
                 "SELECT payload FROM im_federation_outbox WHERE group_id=? AND event_type='kizuna.ext.card.answer'",String.class,home.group));
         assertEquals(cardId,answer.path("card_id").asText());
         assertEquals("approve",answer.path("action").asText());
         assertEquals("member.mute",answer.path("values").path("functions").path(0).asText());
+        assertTrue(answer.path("values").path("delegate.member.mute").booleanValue());
 
         // 边车写回结果；重复与更早的更新不生效，别人不能改。
         var done=card.deepCopy();
@@ -354,6 +360,74 @@ class GroupBotFederationIT
         home.store.applyEdit(home.group,"O"+homeId+"@home.test",edit.deepCopy().put("seq",++seq).put("sender_federation_id",own));
         assertEquals(own,home.view(ownId).getFederationCard().bot());
         assertNotNull(home.view(ownId).getFederationCard().people().get(own));
+
+        // 一次性操作审批可以指派给发起人以外的人，且仍使用同一个通用答复端点。
+        var confirm = card.deepCopy().put("kind", "confirm").put("title", "同意禁言？");
+        var approvalEvent = event.deepCopy().put("seq",++seq).put("federation_id","P"+homeId+"@home.test");
+        approvalEvent.set("content",confirm);
+        long approvalId = Long.parseLong(home.store.writeMessage(home.group,approvalEvent).get("local_message_id").toString());
+        assertThrows(ImFederationFailure.class,()->home.store.answerCard(home.group,approvalId,shadow,"approve",null));
+        home.store.answerCard(home.group,approvalId,home.user,"approve",null);
+        assertEquals("P"+homeId+"@home.test",home.store.cardAddress(home.group,approvalId,home.user));
+    }
+
+    @Test void federatedAnnouncementHonorsPreviewPermissionsAndDurableIdempotency() throws Exception
+    {
+        String name = "lxq.announcement.update";
+        String bot = "mofu@peer.test";
+        var call = json.createObjectNode().put("call_id","%026d@peer.test".formatted(homeId)).put("bot_federation_id",bot)
+                .put("actor_local_user_id",Long.toString(home.user)).put("local_room_id",Long.toString(home.group));
+        call.putObject("arguments").put("content","测试群公告 🙂");
+        var invalid = call.deepCopy();
+        invalid.putObject("arguments").put("content","长".repeat(2001));
+        assertEquals(400,assertThrows(ImFederationFailure.class,()->home.adapter.previewBotFunction(name,invalid)).status().value());
+        var shadowCall = call.deepCopy().put("actor_local_user_id",Long.toString(shadow));
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,shadowCall)).status().value());
+        var mirror = call.deepCopy().put("actor_local_user_id",Long.toString(peer.user))
+                .put("local_room_id",Long.toString(peer.group));
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->peer.adapter.previewBotFunction(name,mirror)).status().value());
+
+        assertEquals("修改群公告？",home.adapter.previewBotFunction(name,call).get("title"));
+        assertEquals("",home.groups.getAnnouncement(home.user,home.group).getContent());
+        assertEquals(0,home.db.queryForObject("SELECT COUNT(*) FROM im_federation_announcement_call WHERE group_id=?",
+                Integer.class,home.group));
+
+        home.db.update("UPDATE im_group_member SET role=3 WHERE group_id=? AND user_id=?",home.group,home.user);
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,call)).status().value());
+        home.db.update("UPDATE im_group_member SET role=2 WHERE group_id=? AND user_id=?",home.group,home.user);
+        home.db.update("UPDATE sys_user SET status='1' WHERE user_id=?",home.user);
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,call)).status().value());
+        home.db.update("UPDATE sys_user SET status='0' WHERE user_id=?",home.user);
+
+        var pool = Executors.newFixedThreadPool(2);
+        try
+        {
+            var first = pool.submit(()->home.adapter.executeBotFunction(name,call));
+            var second = pool.submit(()->home.adapter.executeBotFunction(name,call));
+            assertEquals("done",first.get(5,TimeUnit.SECONDS).get("status"));
+            assertEquals("done",second.get(5,TimeUnit.SECONDS).get("status"));
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+        assertEquals("测试群公告 🙂",home.groups.getAnnouncement(home.user,home.group).getContent());
+        assertEquals(1,home.db.queryForObject("SELECT COUNT(*) FROM im_federation_outbox WHERE group_id=? AND event_type=?",
+                Integer.class,home.group,"x.info.lxq.announcement"));
+
+        var clear = call.deepCopy();
+        clear.putObject("arguments").put("content","");
+        assertEquals(409,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,clear)).status().value());
+        clear.put("call_id","1%025d@peer.test".formatted(homeId));
+        assertEquals("done",home.adapter.executeBotFunction(name,clear).get("status"));
+        home.db.update("UPDATE im_group_member SET role=3 WHERE group_id=? AND user_id=?",home.group,home.user);
+        assertEquals("done",home.adapter.executeBotFunction(name,call).get("status"));
+        assertEquals(409,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,shadowCall)).status().value());
+        var fresh = call.deepCopy().put("call_id","2%025d@peer.test".formatted(homeId));
+        assertEquals(403,assertThrows(ImFederationFailure.class,()->home.adapter.executeBotFunction(name,fresh)).status().value());
+        assertEquals("",home.groups.getAnnouncement(home.user,home.group).getContent());
+        assertEquals(2,home.db.queryForObject("SELECT COUNT(*) FROM im_federation_outbox WHERE group_id=? AND event_type=?",
+                Integer.class,home.group,"x.info.lxq.announcement"));
     }
 
     @Test void profileTellsWhoIsSiteAdmin()

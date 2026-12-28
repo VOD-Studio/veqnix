@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-version=0.2.0
+version=0.3.0-dev.acba7af415
 root=${LXQ_ROOT:-/opt/lxq-dt}
 config_dir=$root/kizuna/config
 state_dir=$root/kizuna/state
@@ -13,8 +13,8 @@ fail() { printf 'Kizuna：%s\n' "$*" >&2; exit 1; }
 verify_archive() {
     local arch=$1 checksum actual
     case "$arch" in
-        amd64) checksum=7eb79f79b717b0f764d983892334f4837b765f6a1dfa06b531e752f86753df00 ;;
-        arm64) checksum=10523114dd9710f36018ebb03170b05e8119ee3428dfeba0311271cc831ef47a ;;
+        amd64) checksum=ced4b85de7e3fc3bc179d5bcb9ddf4b9c67ddf0ac7e982358684e470e4fc011b ;;
+        arm64) checksum=432cb846c2f6d7bb8fcc82b108d5b9e805d6f879f3fa42640a5f2144c81cc3a3 ;;
         *) fail "不支持的平台 $arch" ;;
     esac
     archive=$script_dir/vendor/kizuna/kizuna_${version}_linux_$arch.tar.gz
