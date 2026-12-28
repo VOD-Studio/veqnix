@@ -175,6 +175,7 @@ const VxGameRecordPage = defineAsyncComponent(() => import('./pages/VxGameRecord
 const VxProfilePage = defineAsyncComponent(() => import('./pages/VxProfilePage.vue'))
 const VxNoticePage = defineAsyncComponent(() => import('./pages/VxNoticePage.vue'))
 const VxSettingsPage = defineAsyncComponent(() => import('./pages/VxSettingsPage.vue'))
+const VxGlobalBotPage = defineAsyncComponent(() => import('./pages/VxGlobalBotPage.vue'))
 const VxSecurityPage = defineAsyncComponent(() => import('./pages/VxSecurityPage.vue'))
 const VxLegalUpdatesPage = defineAsyncComponent(() => import('./pages/VxLegalUpdatesPage.vue'))
 
@@ -296,6 +297,7 @@ const pageView = computed(() => {
     if (tab === 'profile') return { id: 'profile', comp: VxProfilePage, tab: -1, backFallback: '/me' }
     if ((tab === 'notice' || tab === 'notifications') && alerts.supported) return { id: 'notice', comp: VxNoticePage, tab: -1, backFallback: '/me' }
     if (tab === 'settings') return { id: 'settings', comp: VxSettingsPage, tab: -1, backFallback: '/me' }
+    if (tab === 'global-bot') return { id: 'global-bot', comp: VxGlobalBotPage, tab: -1, backFallback: '/me?tab=settings' }
     if (tab === 'security') return { id: 'security', comp: VxSecurityPage, tab: -1, backFallback: '/me' }
     if (['updates', 'privacy', 'terms'].includes(tab)) return { id: `legal-${tab}`, comp: VxLegalUpdatesPage, tab: -1, backFallback: '/me' }
     return { id: 'me', comp: VxMePage, tab: 4 }

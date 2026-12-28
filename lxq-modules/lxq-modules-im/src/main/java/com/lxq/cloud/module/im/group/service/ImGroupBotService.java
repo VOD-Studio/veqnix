@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.group.service;
 
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotTriggerService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupBotRequest;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
@@ -64,6 +65,9 @@ public class ImGroupBotService
     @Autowired(required = false)
     private ImGlobalBotService globalBotService;
 
+    @Autowired(required = false)
+    private ImGlobalBotTriggerService globalBotTriggerService;
+
     public static boolean isBotUserId(Long userId)
     {
         return userId != null && userId == BOT_USER_ID;
@@ -103,6 +107,10 @@ public class ImGroupBotService
             return false;
         }
         if (globalBotService != null && !globalBotService.isGroupChatEnabled())
+        {
+            return false;
+        }
+        if (globalBotTriggerService != null && globalBotTriggerService.isGroupDisabled(groupId))
         {
             return false;
         }
@@ -155,7 +163,8 @@ public class ImGroupBotService
             return null;
         }
         ImGroupBot config = findConfigQuietly(groupId);
-        boolean globalEnabled = globalBotService == null || globalBotService.isGroupChatEnabled();
+        boolean globalEnabled = (globalBotService == null || globalBotService.isGroupChatEnabled())
+                && (globalBotTriggerService == null || !globalBotTriggerService.isGroupDisabled(groupId));
         boolean enabled = globalEnabled && (config == null || !Boolean.FALSE.equals(config.getEnabled()));
         String botName = resolveBotName(groupId);
         String botAvatar = resolveBotAvatar(groupId);

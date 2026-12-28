@@ -21,6 +21,40 @@
       </div>
     </div>
 
+    <!-- AI 设置入口（仅 AI 管理员与超级管理员可见，普通成员自动隐藏） -->
+    <section v-if="auth.isLoggedIn && auth.canManageGlobalBot" class="vx-ai-admin-wrap" aria-label="AI 设置">
+      <div class="vx-ai-sec-head">
+        <span>AI 设置</span>
+        <span class="vx-ai-role-pill">{{ auth.isSuperAdmin ? '超级管理员' : 'AI 管理员' }}</span>
+      </div>
+      <div class="vx-card vx-set-group vx-ai-card">
+        <button
+          type="button"
+          class="vx-set-row vx-tap"
+          @click="router.push({ path: '/me', query: { tab: 'global-bot' } })"
+        >
+          <span class="vx-ai-bot-icon" aria-hidden="true">
+            <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+              <rect x="14" y="18" width="40" height="36" rx="14" fill="var(--solid, #1E6FE8)" />
+              <rect x="8" y="10" width="38" height="34" rx="13" fill="var(--f1, #D7ECFF)" fill-opacity="0.92" />
+              <rect x="8.8" y="10.8" width="36.4" height="32.4" rx="12.2" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="1.6" />
+              <circle cx="21" cy="27" r="3" fill="var(--solid, #1E6FE8)" />
+              <circle cx="33" cy="27" r="3" fill="var(--solid, #1E6FE8)" />
+            </svg>
+          </span>
+          <div class="vx-sr-copy">
+            <div class="vx-ai-title-row">
+              <strong class="vx-row-title">全局机器人</strong>
+              <span class="vx-ai-dot" :class="botEntryEnabled ? 'is-on' : 'is-off'" />
+            </div>
+            <span class="vx-caption">{{ botEntryDesc }}</span>
+          </div>
+          <VxIcon name="chevron-right" :size="18" />
+        </button>
+        <div class="vx-ai-perm-note">仅 AI 管理员与超级管理员可见 · 可管理全部群策略与启停</div>
+      </div>
+    </section>
+
     <!-- 分组 1：外观 / 通知（仅支持时显示）/ 安全 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'theme' } })">
@@ -143,6 +177,7 @@ import { mobileNotifications as alerts } from '@/screen/features/im/mobileNotifi
 import FederationProfile from '@/screen/features/im/FederationProfile.vue'
 import MicrophoneSettings from '@/screen/features/im/MicrophoneSettings.vue'
 import { appVersion, checkUpdate } from '@/screen/shared/native'
+import { fetchAppGlobalBotConfig } from '@/screen/entities/im/globalBotApi'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { useVeqnixThemeStore } from '../store/veqnixTheme'
@@ -166,6 +201,17 @@ const { confirmState, confirm, settle } = useConfirm()
 const totalMb = ref(null)
 const cleaning = ref(false)
 const loggingOut = ref(false)
+const botSummary = ref(null)
+
+const botEntryEnabled = computed(() => botSummary.value?.features?.['feature.global_bot.enabled'] !== false)
+const botEntryDesc = computed(() => {
+  if (!botSummary.value) return '群聊接话规则、关键词与频控管理'
+  if (!botEntryEnabled.value) return '已暂停 · 全部群聊暂不响应'
+  const total = Number(botSummary.value.stats?.totalGroups || 0)
+  const disabled = Number(botSummary.value.stats?.disabledGroups || 0)
+  const covered = Math.max(0, total - disabled)
+  return total > 0 ? `运行中 · 覆盖 ${covered}/${total} 群 · 允许 AI 接话` : '运行中 · 默认覆盖全部群'
+})
 
 const currentThemeName = computed(() => {
   const found = VEQNIX_PRESETS.find((p) => p.seed.toLowerCase() === String(vxTheme.seed || '').toLowerCase())
@@ -246,6 +292,11 @@ async function requestLogout() {
 onMounted(() => {
   estimateStorage()
   release.load().catch(() => {})
+  if (auth.isLoggedIn && auth.canManageGlobalBot) {
+    fetchAppGlobalBotConfig().then((data) => {
+      botSummary.value = data || null
+    }).catch(() => {})
+  }
 })
 </script>
 
@@ -352,5 +403,69 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 700;
   margin-top: 6px;
+}
+
+.vx-ai-admin-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.vx-ai-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+}
+
+.vx-ai-role-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--btnT);
+  background: var(--btn);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.vx-ai-card {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+}
+
+.vx-ai-bot-icon {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.vx-ai-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vx-ai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.vx-ai-dot.is-on { background: var(--ok, #18a957); }
+.vx-ai-dot.is-off { background: var(--err, #c2282b); }
+
+.vx-ai-perm-note {
+  background: var(--fill);
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sub);
 }
 </style>

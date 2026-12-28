@@ -38,6 +38,30 @@ public class GlobalBotAdminConfigVO
 
     private int memoryLearnInterval;
 
+    private String triggerMode;
+
+    private boolean coverAllGroups;
+
+    private boolean allowAiOpinion;
+
+    private boolean replyToBotEnabled;
+
+    private boolean autoSummaryEnabled;
+
+    private String replyStyleMode;
+
+    /** 0 表示无限制 */
+    private int groupCooldownSeconds;
+
+    /** 0 表示无限制 */
+    private int groupWindowMaxReplies;
+
+    private boolean quietHoursEnabled;
+
+    private String quietHoursStart;
+
+    private String quietHoursEnd;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
 
@@ -52,5 +76,11 @@ public class GlobalBotAdminConfigVO
         private long profiledUsers;
         private long lockedUsers;
         private long totalSamples;
+        private long totalGroups;
+        private long disabledGroups;
+        private long throttledGroups;
+        private long todayReplies;
+        private long todayProactiveReplies;
+        private int helpfulRate;
     }
 }

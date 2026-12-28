@@ -1,5 +1,6 @@
 package com.lxq.common.core.config;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -53,5 +54,13 @@ public interface SiteIntegrationConfigProvider
         {
             return fallback;
         }
+    }
+
+    /**
+     * 更新功能总开关分组（仅允许写入 {@link SiteIntegrationKeys#GROUP_FEATURES} 下的布尔键，不触碰密钥等敏感配置）。
+     */
+    default void saveFeatureToggles(Map<String, String> values, String operator)
+    {
+        throw new UnsupportedOperationException("当前运行环境不支持写入功能总开关");
     }
 }

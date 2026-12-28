@@ -1,6 +1,7 @@
 package com.lxq.cloud.module.im.group.service;
 
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotTriggerService;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.event.ImGroupActionEvent;
 import com.lxq.cloud.module.im.group.mapper.ImGroupMessageMapper;
@@ -37,6 +38,9 @@ public class GroupBotActivity
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ImGlobalBotService globalBotService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ImGlobalBotTriggerService globalBotTriggerService;
 
     public GroupBotActivity(@Qualifier("imDataSource") javax.sql.DataSource source, ImGroupBotService bots, ImGroupService groups,
             ImGroupMessageService messages, ImGroupMessageMapper mapper, ObjectProvider<ImGroupBotAiGateway> ai,
@@ -194,7 +198,7 @@ public class GroupBotActivity
                     return;
                 }
             }
-            if (mentioned || !p.options().proactive() || !claim("talk:" + id,900)) return;
+            if (mentioned || globalBotTriggerService != null || !p.options().proactive() || !claim("talk:" + id,900)) return;
             String reply = ai.getObject().passive("仅当适合补充有用信息或自然活跃气氛时回应一句，否则只输出 PASS。不要冒充群友或声称执行了操作。",visible.getContent());
             if (reply != null && !reply.strip().equalsIgnoreCase("PASS"))
                 publish(id,p,reply,"talk-" + msg.getMsgId(),floor);
@@ -215,7 +219,9 @@ public class GroupBotActivity
             Long floor = floor(id);
             if (time.equals(p.options().reminderTime()) && claim("remind:" + key,90000))
                 publish(id,p,"每日提醒 · " + p.options().reminderText(),"remind-" + key,floor);
-            if (time.equals(p.options().summaryTime()) && claim("summary:" + key,90000))
+            if (time.equals(p.options().summaryTime())
+                    && (globalBotService == null || globalBotService.isAutoSummaryEnabled())
+                    && claim("summary:" + key,90000))
             {
                 long min = mapper.sharedHistoryFloor(id);
                 String context = messages.historyWindow(p.editor(),id,100,"latest",null).records().stream()

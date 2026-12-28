@@ -23,7 +23,17 @@ export const useAuthStore = defineStore('auth', {
     /** HR 工作台可操作性：HR人事角色或超级管理员可操作，其余账号只读（按钮禁用） */
     isHrOperable: (state) => state.roles.includes('hr') || state.roles.includes('admin'),
     /** 超级管理员（后台管理入口仅对其可见） */
-    isSuperAdmin: (state) => state.roles.includes('admin')
+    isSuperAdmin: (state) => state.roles.includes('admin'),
+    /** 全局机器人管理查看权限（仅 AI 管理员与超级管理员可见） */
+    canManageGlobalBot: (state) =>
+      state.roles.includes('admin')
+      || state.permissions.includes('*:*:*')
+      || state.permissions.includes('ai:bot:query'),
+    /** 全局机器人编辑权限 */
+    canEditGlobalBot: (state) =>
+      state.roles.includes('admin')
+      || state.permissions.includes('*:*:*')
+      || state.permissions.includes('ai:bot:edit')
   },
   actions: {
     setToken(token, minutes) {
