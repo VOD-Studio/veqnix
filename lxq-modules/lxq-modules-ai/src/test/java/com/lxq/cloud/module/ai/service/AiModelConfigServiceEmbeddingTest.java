@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -117,16 +118,16 @@ class AiModelConfigServiceEmbeddingTest
     @Test
     void testingAnEmbeddingModelCallsPingNotChatCompletion()
     {
-        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt())).thenReturn(512);
+        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt(), anyBoolean())).thenReturn(512);
         Map<String, Object> result = service.test(embedding());
         assertEquals("返回 512 维向量", result.get("reply"));
-        verify(embeddingClient).ping("https://dashscope.aliyuncs.com/compatible-mode", "sk-abcdefghijk", "text-embedding-v4", 512);
+        verify(embeddingClient).ping("https://dashscope.aliyuncs.com/compatible-mode", "sk-abcdefghijk", "text-embedding-v4", 512, false);
     }
 
     @Test
     void embeddingTestFailureIsShownToTheAdmin()
     {
-        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt()))
+        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt(), anyBoolean()))
                 .thenThrow(new EmbeddingClient.EmbeddingException("向量模型返回 HTTP 404：not found"));
         ServiceException e = assertThrows(ServiceException.class, () -> service.test(embedding()));
         assertTrue(e.getMessage().contains("连接失败") && e.getMessage().contains("/v1/embeddings"), e.getMessage());
@@ -138,11 +139,11 @@ class AiModelConfigServiceEmbeddingTest
         AiModelConfig stored = embedding();
         stored.setId(9L);
         when(mapper.selectById(9L)).thenReturn(stored);
-        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt())).thenReturn(512);
+        when(embeddingClient.ping(anyString(), anyString(), anyString(), anyInt(), anyBoolean())).thenReturn(512);
         AiModelConfig input = embedding();
         input.setId(9L);
         input.setApiKey("sk-****hijk");
         service.test(input);
-        verify(embeddingClient).ping(anyString(), org.mockito.ArgumentMatchers.eq("sk-abcdefghijk"), anyString(), anyInt());
+        verify(embeddingClient).ping(anyString(), org.mockito.ArgumentMatchers.eq("sk-abcdefghijk"), anyString(), anyInt(), anyBoolean());
     }
 }

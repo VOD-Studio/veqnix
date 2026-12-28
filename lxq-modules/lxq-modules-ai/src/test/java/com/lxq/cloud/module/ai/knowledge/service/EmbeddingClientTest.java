@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.ProxySelector;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,9 @@ class EmbeddingClientTest
 
     private final List<String> paths = new ArrayList<>();
 
+    /** 请求行里的目标地址：直连是路径，经代理转发时是带主机名的绝对地址 */
+    private final List<String> requestTargets = new ArrayList<>();
+
     private volatile int status = 200;
 
     private volatile boolean reverseOrder;
@@ -46,7 +51,7 @@ class EmbeddingClientTest
 
     private EmbeddingSpec spec(String modelCode, int dimensions)
     {
-        return new EmbeddingSpec(baseUrl, "sk-test", modelCode, dimensions, "DB#1:测试向量");
+        return new EmbeddingSpec(baseUrl, "sk-test", modelCode, dimensions, "DB#1:测试向量", false);
     }
 
     @BeforeEach
@@ -59,6 +64,7 @@ class EmbeddingClientTest
             synchronized (paths)
             {
                 paths.add(exchange.getRequestURI().getPath());
+                requestTargets.add(exchange.getRequestURI().toString());
             }
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             // 按 input 条数造向量：第 i 条 = 单位向量（第 i%dim 维为 2，归一化后为 1）
@@ -122,7 +128,7 @@ class EmbeddingClientTest
         client.embedOne("a");
         // 管理员在模型配置里把端点填成 .../v1 时，归一化后仍只拼一次 /v1
         when(modelManager.getEmbedding()).thenReturn(
-                new EmbeddingSpec(AiModelManager.normalizeBaseUrl(baseUrl + "/v1"), "sk", "fake-embed", 4, "DB#1:x"));
+                new EmbeddingSpec(AiModelManager.normalizeBaseUrl(baseUrl + "/v1"), "sk", "fake-embed", 4, "DB#1:x", false));
         client.embedOne("b");
         synchronized (paths)
         {
@@ -231,7 +237,7 @@ class EmbeddingClientTest
     @Test
     void pingReportsActualDimensionAndIgnoresBreaker()
     {
-        assertEquals(4, client.ping(baseUrl, "sk-test", "fake-embed", 4));
+        assertEquals(4, client.ping(baseUrl, "sk-test", "fake-embed", 4, false));
         // 模型配置页测试连接不依赖启用状态，也不受断路器影响
         status = 500;
         for (int i = 0; i < EmbeddingClient.BREAKER_THRESHOLD; i++)
@@ -239,11 +245,43 @@ class EmbeddingClientTest
             assertThrows(EmbeddingClient.EmbeddingException.class, () -> client.embedOne("x"));
         }
         status = 200;
-        assertEquals(4, client.ping(baseUrl, "sk-test", "fake-embed", 4));
+        assertEquals(4, client.ping(baseUrl, "sk-test", "fake-embed", 4, false));
         dimInResponse = 8;
         EmbeddingClient.EmbeddingException e = assertThrows(EmbeddingClient.EmbeddingException.class,
-                () -> client.ping(baseUrl, "sk-test", "fake-embed", 4));
+                () -> client.ping(baseUrl, "sk-test", "fake-embed", 4, false));
         assertTrue(e.getMessage().contains("8"), e.getMessage());
+    }
+
+    @Test
+    void proxyFlagSendsTheRequestThroughTheSiteProxy()
+    {
+        HttpClient proxyClient = HttpClient.newBuilder()
+                .proxy(ProxySelector.of(new InetSocketAddress("127.0.0.1", server.getAddress().getPort())))
+                .build();
+        when(modelManager.proxyHttpClient()).thenReturn(proxyClient);
+        // 端点主机根本不可解析：只有请求真的交给了代理，才可能到达这个假上游
+        when(modelManager.getEmbedding()).thenReturn(
+                new EmbeddingSpec("http://embed.invalid", "sk-test", "fake-embed", 4, "DB#1:测试向量", true));
+
+        assertEquals(1.0f, client.embedOne("ok")[0], 1e-6);
+        assertEquals(4, client.ping("http://embed.invalid", "sk-test", "fake-embed", 4, true));
+
+        synchronized (paths)
+        {
+            assertEquals(List.of("http://embed.invalid/v1/embeddings", "http://embed.invalid/v1/embeddings"), requestTargets);
+        }
+    }
+
+    @Test
+    void proxyFlagWithoutConfiguredSiteProxyFailsClearlyInsteadOfGoingDirect()
+    {
+        when(modelManager.getEmbedding()).thenReturn(
+                new EmbeddingSpec("https://embed.invalid", "sk-test", "fake-embed", 4, "DB#1:测试向量", true));
+
+        EmbeddingClient.EmbeddingException e = assertThrows(EmbeddingClient.EmbeddingException.class, () -> client.embedOne("x"));
+
+        assertTrue(e.getMessage().contains("AI_MODEL_PROXY_URL"), e.getMessage());
+        assertEquals(0, requests.get(), "没有站点代理时不应退回直连");
     }
 
     @Test

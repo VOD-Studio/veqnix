@@ -48,6 +48,7 @@ import java.util.regex.Pattern;
  *   <li>系统固定 API：search（Tavily / DeepSeek Search，不互斥可并存）/ weather（和风天气），系统内置不可删除，固定端点项仅改密钥与备注。</li>
  * </ul>
  * API Key 对外脱敏，编辑回传掩码值时不覆盖库存密钥；内置项在库存密钥为空时自动兼容继承原站点集成配置与环境变量。
+ * 文本/视觉/向量模型可按行打开「出站代理」，文本/视觉可按行打开「推理模型」，保存后热生效。
  *
  * @author lxq
  */
@@ -88,6 +89,16 @@ public class AiModelConfigService
     private static final int MIN_DIMENSIONS = 64;
     private static final int MAX_DIMENSIONS = 4096;
     private static final int DEFAULT_DIMENSIONS = 512;
+
+    /** 支持「出站代理」开关的类型（客户端统一由 AiModelManager / EmbeddingClient 构建，其余类型各自直连） */
+    private static final Set<String> PROXY_TYPES = Set.of("chat", "vision", "embedding");
+
+    /** 支持「推理模型」开关的类型（请求会带温度 / top_p / max_tokens 的对话类模型） */
+    private static final Set<String> REASONING_TYPES = Set.of("chat", "vision");
+
+    /** 「测试连接」超时秒数：推理模型先想再答，经代理的链路更慢，两者任一命中即放宽 */
+    private static final long TEST_TIMEOUT_SECONDS = 15;
+    private static final long SLOW_TEST_TIMEOUT_SECONDS = 60;
 
     private final AiModelConfigMapper mapper;
     private final AiModelManager modelManager;
@@ -142,6 +153,8 @@ public class AiModelConfigService
     public Map<String, Object> current()
     {
         Map<String, Object> info = new HashMap<>();
+        info.put("modelProxyConfigured", modelManager.isProxyConfigured());
+        info.put("modelProxyUrl", modelManager.getProxyUrl());
         AiModelConfig row = modelManager.activeRow();
         if (row != null)
         {
@@ -214,6 +227,8 @@ public class AiModelConfigService
                 .set(AiModelConfig::getMaxTokens, entity.getMaxTokens())
                 .set(AiModelConfig::getTopP, entity.getTopP())
                 .set(AiModelConfig::getDimensions, entity.getDimensions())
+                .set(AiModelConfig::getUseProxy, Boolean.TRUE.equals(entity.getUseProxy()))
+                .set(AiModelConfig::getIsReasoning, Boolean.TRUE.equals(entity.getIsReasoning()))
                 .set(AiModelConfig::getExtraConfig, sanitizeExtraConfig(entity.getModelType(), entity.getExtraConfig()))
                 .set(AiModelConfig::getRemark, entity.getRemark());
         if (notBlank(entity.getApiKey()) && !isMasked(entity.getApiKey()))
@@ -397,14 +412,18 @@ public class AiModelConfigService
         {
             return testEmbedding(input);
         }
+        boolean reasoning = Boolean.TRUE.equals(input.getIsReasoning());
         OpenAiChatModel model = modelManager.build(input.getBaseUrl().trim(), input.getApiKey().trim(),
-                input.getModelCode().trim(), input.getTemperature(), input.getMaxTokens(), input.getTopP());
+                input.getModelCode().trim(), input.getTemperature(), input.getMaxTokens(), input.getTopP(),
+                Boolean.TRUE.equals(input.getUseProxy()), reasoning);
         long start = System.currentTimeMillis();
         try
         {
+            long timeoutSeconds = reasoning || Boolean.TRUE.equals(input.getUseProxy())
+                    ? SLOW_TEST_TIMEOUT_SECONDS : TEST_TIMEOUT_SECONDS;
             ChatResponse response = CompletableFuture.supplyAsync(() ->
                             model.call(new Prompt("请只回复两个字：连接成功")))
-                    .get(15, TimeUnit.SECONDS);
+                    .get(timeoutSeconds, TimeUnit.SECONDS);
             long cost = System.currentTimeMillis() - start;
             String reply = response.getResult() != null && response.getResult().getOutput() != null
                     ? response.getResult().getOutput().getText() : "";
@@ -422,6 +441,11 @@ public class AiModelConfigService
             if (message.contains("404"))
             {
                 message += "（接口地址可能不正确，请核对服务商的 OpenAI 兼容端点前缀，无需以 /v1 结尾）";
+            }
+            // OpenAI 推理模型拒绝 max_tokens / 非默认采样参数时的固定报错文案，提示管理员改参数模式而不是排查网络
+            if (!reasoning && (message.contains("max_completion_tokens") || message.contains("Only the default")))
+            {
+                message += "（该模型可能是 OpenAI 推理模型，请打开「推理模型」开关后重试）";
             }
             throw new ServiceException("连接失败：" + message);
         }
@@ -559,7 +583,8 @@ public class AiModelConfigService
         long start = System.currentTimeMillis();
         try
         {
-            int actual = embeddingClient.ping(input.getBaseUrl().trim(), input.getApiKey().trim(), input.getModelCode().trim(), dimensions);
+            int actual = embeddingClient.ping(input.getBaseUrl().trim(), input.getApiKey().trim(),
+                    input.getModelCode().trim(), dimensions, Boolean.TRUE.equals(input.getUseProxy()));
             long cost = System.currentTimeMillis() - start;
             Map<String, Object> result = new HashMap<>();
             result.put("latencyMs", cost);
@@ -602,6 +627,19 @@ public class AiModelConfigService
         }
     }
 
+    /** 两个按模型生效的开关：不适用的类型一律落 0；开启出站代理要求站点已配置 AI_MODEL_PROXY_URL */
+    private void normalizeFlags(AiModelConfig entity, String type)
+    {
+        boolean useProxy = PROXY_TYPES.contains(type) && Boolean.TRUE.equals(entity.getUseProxy());
+        boolean reasoning = REASONING_TYPES.contains(type) && Boolean.TRUE.equals(entity.getIsReasoning());
+        if (useProxy && !modelManager.isProxyConfigured())
+        {
+            throw new ServiceException("站点未配置模型出站代理，无法开启：请在部署环境 app.env 设置 AI_MODEL_PROXY_URL 后重建应用");
+        }
+        entity.setUseProxy(useProxy);
+        entity.setIsReasoning(reasoning);
+    }
+
     /** 普通模型新增/编辑共通校验 */
     private void validateCustom(AiModelConfig entity, boolean add)
     {
@@ -621,6 +659,7 @@ public class AiModelConfigService
         {
             throw new ServiceException("不支持的模型类型（支持 chat/vision/embedding/image/video/voice/transcribe/video_vision）");
         }
+        normalizeFlags(entity, notBlank(entity.getModelType()) ? entity.getModelType() : "chat");
         if ("embedding".equals(entity.getModelType()))
         {
             if (entity.getDimensions() == null)

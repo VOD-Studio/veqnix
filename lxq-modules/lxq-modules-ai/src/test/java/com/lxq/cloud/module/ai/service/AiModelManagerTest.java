@@ -2,16 +2,28 @@ package com.lxq.cloud.module.ai.service;
 
 import com.lxq.cloud.module.ai.entity.AiModelConfig;
 import com.lxq.cloud.module.ai.mapper.AiModelConfigMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -26,6 +38,8 @@ class AiModelManagerTest
 {
     private AiModelManager manager;
 
+    private StubUpstream upstream;
+
     @BeforeEach
     void setUp()
     {
@@ -36,6 +50,15 @@ class AiModelManagerTest
         ReflectionTestUtils.setField(manager, "fallbackModel", "fallback");
         ReflectionTestUtils.setField(manager, "fallbackTemperature", 1.0);
         ReflectionTestUtils.setField(manager, "fallbackMaxTokens", 8192);
+    }
+
+    @AfterEach
+    void stopUpstream()
+    {
+        if (upstream != null)
+        {
+            upstream.close();
+        }
     }
 
     @Test
@@ -53,7 +76,7 @@ class AiModelManagerTest
             manager.scheduledRefresh();
         }
 
-        verify(manager, times(2)).build(anyString(), anyString(), anyString(), any(), any(), any());
+        verify(manager, times(2)).build(anyString(), anyString(), anyString(), any(), any(), any(), anyBoolean(), anyBoolean());
         assertSame(firstChat, manager.getCurrent());
         assertSame(firstVision, manager.getVision());
     }
@@ -73,7 +96,7 @@ class AiModelManagerTest
 
         chat.setApiKey("invalid-key");
         doThrow(new IllegalArgumentException("bad config")).when(manager)
-                .build(anyString(), eq("invalid-key"), anyString(), any(), any(), any());
+                .build(anyString(), eq("invalid-key"), anyString(), any(), any(), any(), anyBoolean(), anyBoolean());
         manager.refresh();
         assertSame(rotated, manager.getCurrent());
         assertEquals("chat", manager.getActiveModelCode());
@@ -93,6 +116,185 @@ class AiModelManagerTest
         assertEquals("", manager.getVisionSource());
         assertEquals("", manager.getVisionModelCode());
         assertSame(fallback, manager.getCurrent());
+    }
+
+    @Test
+    void proxyFlagRoutesBothBlockingAndStreamingRequestsThroughTheSiteProxy() throws IOException
+    {
+        useStubAsProxy();
+
+        OpenAiChatModel model = manager.build("http://model.invalid", "sk-test", "gpt-x", 1.0, 64, 0.5, true, false);
+
+        // 端点主机不可解析：只有请求真的交给了代理，才可能到达假上游
+        assertEquals("连接成功", textOf(model.call(new Prompt("你好"))));
+        List<String> parts = model.stream(new Prompt("你好"))
+                .map(AiModelManagerTest::textOf)
+                .collectList().block(Duration.ofSeconds(10));
+        assertNotNull(parts);
+        assertTrue(String.join("", parts).contains("连接成功"), parts.toString());
+
+        assertEquals(List.of("POST http://model.invalid/v1/chat/completions", "POST http://model.invalid/v1/chat/completions"),
+                upstream.requestLines);
+        assertEquals(List.of("Bearer sk-test", "Bearer sk-test"), upstream.authorizations);
+        assertFalse(upstream.bodies.get(0).contains("\"stream\":true"));
+        assertTrue(upstream.bodies.get(1).contains("\"stream\":true"));
+    }
+
+    @Test
+    void proxyFlagWithoutConfiguredSiteProxyIsRejected()
+    {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> manager.build("https://api.openai.com", "sk-test", "gpt-x", 1.0, 64, 0.5, true, false));
+        assertTrue(e.getMessage().contains("AI_MODEL_PROXY_URL"), e.getMessage());
+    }
+
+    @Test
+    void siteProxyAcceptsOnlyBareHttpHostAndPort()
+    {
+        assertNull(AiModelManager.buildProxyClient(null));
+        assertNull(AiModelManager.buildProxyClient("  "));
+        assertNotNull(AiModelManager.buildProxyClient("http://lxq-google-proxy:7890"));
+        assertNotNull(AiModelManager.buildProxyClient(" http://127.0.0.1:7890/ "));
+        for (String bad : List.of("https://127.0.0.1:7890", "http://user:secret@127.0.0.1:7890",
+                "http://127.0.0.1:7890/path", "http://127.0.0.1", "http://127.0.0.1:70000", "socks5://127.0.0.1:1080"))
+        {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> AiModelManager.buildProxyClient(bad));
+            assertEquals("ai.model.proxy-url 必须是 http://主机:端口", e.getMessage());
+        }
+    }
+
+    @Test
+    void invalidSiteProxyStopsStartupInsteadOfSilentlyGoingDirect()
+    {
+        ReflectionTestUtils.setField(manager, "proxyUrl", "http://user:secret@127.0.0.1:7890");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, manager::init);
+        assertEquals("ai.model.proxy-url 必须是 http://主机:端口", e.getMessage());
+        assertFalse(manager.isProxyConfigured());
+    }
+
+    @Test
+    void blankSiteProxyKeepsEveryModelDirect()
+    {
+        ReflectionTestUtils.setField(manager, "proxyUrl", "");
+        manager.init();
+        assertFalse(manager.isProxyConfigured());
+        assertNull(manager.proxyHttpClient());
+        assertEquals("", manager.getProxyUrl());
+    }
+
+    @Test
+    void enabledRowAskingForMissingProxyFallsBackToBuiltInModel() throws IOException
+    {
+        upstream = new StubUpstream();
+        AiModelConfig chat = model(1L, "chat");
+        chat.setUseProxy(true);
+        doReturn(chat).when(manager).activeRow("chat");
+
+        // 站点后来撤掉了代理：启动时回退兜底模型，而不是带着"要走代理"的配置直连出去
+        manager.init();
+
+        assertEquals("NACOS兜底", manager.getCurrentSource());
+        assertEquals("fallback", manager.getCurrent().getDefaultOptions().getModel());
+    }
+
+    @Test
+    void reasoningModelSendsMaxCompletionTokensAndNoSamplingParams() throws IOException
+    {
+        upstream = new StubUpstream();
+        OpenAiChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, true);
+
+        assertEquals("连接成功", textOf(model.call(new Prompt("你好"))));
+
+        String body = upstream.lastBody();
+        assertTrue(body.contains("\"model\":\"gpt-x\""), body);
+        assertTrue(body.contains("\"max_completion_tokens\":4096"), body);
+        assertFalse(body.contains("\"max_tokens\""), body);
+        assertFalse(body.contains("\"temperature\""), body);
+        assertFalse(body.contains("\"top_p\""), body);
+    }
+
+    @Test
+    void standardModelKeepsSendingMaxTokensWithSamplingParams() throws IOException
+    {
+        upstream = new StubUpstream();
+        OpenAiChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, false);
+
+        model.call(new Prompt("你好"));
+
+        String body = upstream.lastBody();
+        assertTrue(body.contains("\"max_tokens\":4096"), body);
+        assertTrue(body.contains("\"temperature\":0.7"), body);
+        assertTrue(body.contains("\"top_p\":0.9"), body);
+        assertFalse(body.contains("max_completion_tokens"), body);
+    }
+
+    @Test
+    void standardModelWithoutSamplingValuesKeepsBuiltInDefaults() throws IOException
+    {
+        upstream = new StubUpstream();
+
+        manager.build(upstream.url(), "sk-test", "gpt-x", null, null, null, false, false).call(new Prompt("你好"));
+
+        String body = upstream.lastBody();
+        assertTrue(body.contains("\"temperature\":1.0"), body);
+        assertTrue(body.contains("\"max_tokens\":8192"), body);
+        assertFalse(body.contains("\"top_p\""), body);
+    }
+
+    @Test
+    void togglingAFlagRebuildsTheActiveClient() throws IOException
+    {
+        useStubAsProxy();
+        AiModelConfig chat = model(1L, "chat");
+        doReturn(chat).when(manager).activeRow("chat");
+        manager.refresh();
+        OpenAiChatModel first = manager.getCurrent();
+
+        chat.setIsReasoning(true);
+        manager.refresh();
+        OpenAiChatModel reasoning = manager.getCurrent();
+        assertNotSame(first, reasoning);
+
+        chat.setUseProxy(true);
+        manager.refresh();
+        OpenAiChatModel proxied = manager.getCurrent();
+        assertNotSame(reasoning, proxied);
+
+        manager.scheduledRefresh();
+        assertSame(proxied, manager.getCurrent());
+    }
+
+    @Test
+    void embeddingSnapshotCarriesTheProxyFlag()
+    {
+        AiModelConfig row = model(3L, "embedding");
+        row.setDimensions(512);
+        row.setUseProxy(true);
+        doReturn(row).when(manager).activeRow("embedding");
+
+        manager.refresh();
+        assertTrue(manager.getEmbedding().useProxy());
+
+        row.setUseProxy(false);
+        manager.refresh();
+        assertFalse(manager.getEmbedding().useProxy());
+    }
+
+    /** 把假上游配成站点出站代理（它不转发，只记录收到的请求） */
+    private void useStubAsProxy() throws IOException
+    {
+        upstream = new StubUpstream();
+        ReflectionTestUtils.setField(manager, "proxyUrl", upstream.url());
+        manager.init();
+        assertTrue(manager.isProxyConfigured());
+        assertEquals(upstream.url(), manager.getProxyUrl());
+    }
+
+    private static String textOf(ChatResponse response)
+    {
+        return response.getResult() == null || response.getResult().getOutput().getText() == null
+                ? "" : response.getResult().getOutput().getText();
     }
 
     private static AiModelConfig model(long id, String code)
