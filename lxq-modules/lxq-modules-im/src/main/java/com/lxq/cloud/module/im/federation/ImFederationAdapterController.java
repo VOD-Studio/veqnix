@@ -41,8 +41,13 @@ public class ImFederationAdapterController
 
     private static final Logger log = LoggerFactory.getLogger(ImFederationAdapterController.class);
     private final ImFederationStore store;
+    private final ImFederationBotFunctions botFunctions;
 
-    public ImFederationAdapterController(ImFederationStore store) { this.store = store; }
+    public ImFederationAdapterController(ImFederationStore store, ImFederationBotFunctions botFunctions)
+    {
+        this.store = store;
+        this.botFunctions = botFunctions;
+    }
 
     @GetMapping("/capabilities")
     Map<String, Object> capabilities()
@@ -50,8 +55,26 @@ public class ImFederationAdapterController
         return Map.of("adapter_version", "v1", "capabilities", List.of("core.text", "core.media",
                         "core.media.file", "core.media.voice", "core.reply", "core.redact",
                         "core.read", "core.dm", "core.edit", "ext.sticker", "ext.reaction", "ext.pat",
-                        "core.governance", "core.ephemeral", "core.draft", "ext.poll", "ext.card"),
+                        "core.governance", "core.ephemeral", "core.draft", "ext.poll", "ext.card", "ext.bot.functions"),
                 "supports_push", false);
+    }
+
+    @GetMapping("/bot-functions")
+    Map<String, Object> botFunctions()
+    {
+        return botFunctions.catalog();
+    }
+
+    @PostMapping("/bot-functions/{name}/preview")
+    Map<String, Object> previewBotFunction(@PathVariable("name") String name, @RequestBody JsonNode body)
+    {
+        return botFunctions.preview(name, body);
+    }
+
+    @PostMapping("/bot-functions/{name}/execute")
+    Map<String, Object> executeBotFunction(@PathVariable("name") String name, @RequestBody JsonNode body)
+    {
+        return botFunctions.execute(name, body);
     }
 
     @GetMapping("/media/{id}")

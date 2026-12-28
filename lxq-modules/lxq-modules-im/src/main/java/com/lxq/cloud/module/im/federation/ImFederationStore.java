@@ -2974,6 +2974,24 @@ public class ImFederationStore
         profile(userId);
     }
 
+    /** 在预览和执行的 IM 事务内锁定群并核对公告修改权限。 */
+    void requireFederatedAnnouncementEditor(long groupId, long userId)
+    {
+        if (isShadowId(userId)) throw ImFederationFailure.shadowForbidden();
+        lockGroup(groupId);
+        Room room = activeRoom(groupId);
+        if (!room.isOwner() || room.isDirect()) throw ImFederationFailure.forbidden("群公告由群归属站管理");
+        Long account = first("""
+                SELECT user_id FROM sys_user WHERE user_id=? AND status='0' AND del_flag='0' FOR SHARE
+                """, (row, index) -> row.getLong(1), userId);
+        if (account == null) throw ImFederationFailure.forbidden("仅本站正常登录用户可修改群公告");
+        ImGroupMember editor = members.selectMember(groupId, userId);
+        if (editor == null || !ImGroupMember.STATUS_ACTIVE.equals(editor.getStatus())
+                || !(Objects.equals(editor.getRole(), ImGroupMember.ROLE_OWNER)
+                     || Objects.equals(editor.getRole(), ImGroupMember.ROLE_ADMIN)))
+            throw ImFederationFailure.forbidden("仅群主和管理员可以修改群公告");
+    }
+
     private String displayName(long userId)
     {
         Shadow shadow = isShadowId(userId) ? shadowById(userId) : null;
