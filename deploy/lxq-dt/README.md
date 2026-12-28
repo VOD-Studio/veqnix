@@ -103,6 +103,8 @@ bash deploy/lxq-dt/deploy.sh --rollback
 
 启用发布时，`kizuna.sh sync` 会把模板新增的媒体类型补进 `$LXQ_ROOT/kizuna/config/config-streaming.yaml`，只增不删，互信配置等现场改动保持原样。配置内容变化后，`deploy.sh` 会重建 Kizuna 容器。手工修改配置并需要立即生效时，重启 Compose 项目的 `kizuna` 服务容器。
 
+跨站机器人功能清单、逐次审批和交还权限要求两端都升级边车。此分支内置从 `VOD-Studio/kizuna` 的 `f8e5945edc` 构建的 Linux 预发布包（非正式发布版），运行 `bash deploy/lxq-dt/kizuna.sh verify` 核对两种架构的 SHA-256。切换前备份边车状态和 MySQL；与包含 V103 群公告回执表的应用一起升级。旧授权不会自动获得委托，功能策略变化后要按新清单重新授权。要限制或关闭开放项，按[跨站群机器人](../../docs/跨站群机器人.md)在应用的 `app.env` 设置 `LXQ_IM_FEDERATION_BOT_FUNCTIONS_*`。
+
 从站点入口检查当前后端版本和联邦身份。缺失的哈希静态资源应返回 `404`，页面深链接应加载 SPA。
 
 ~~~bash
