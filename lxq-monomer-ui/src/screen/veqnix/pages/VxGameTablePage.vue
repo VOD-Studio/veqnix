@@ -20,7 +20,7 @@
 
     <!-- ==================== 结算视图（AppResult 1:1 复刻，适配全部 5 款游戏） ==================== -->
     <div v-else-if="isSettled && !showReplay" class="vx-result-scroll">
-      <VxTopBar mode="detail" :on-back="backHall">
+      <VxTopBar mode="detail" :title="waitingRematch ? '再来一局' : ''" :on-back="backHall">
         <template #actions>
           <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="看复盘" @click="openReplay">
             <VxIcon name="history" :size="20" />
@@ -29,34 +29,40 @@
       </VxTopBar>
 
       <div class="vx-result-stage">
-        <VxAvatar :src="winnerAvatar" :name="winnerName" :size="86" />
-        <h1 class="vx-result-title">{{ resultHeadline }}</h1>
-        <p class="vx-callout vx-result-sub">{{ resultSubline }}</p>
+        <template v-if="waitingRematch">
+          <img :src="`/images/games/${gameType}.webp`" width="112" height="112" alt="" class="vx-rematch-art" />
+          <h1 class="vx-result-title">等待牌友确认</h1>
+          <p class="vx-callout vx-result-sub">{{ gameTitle }} · 房号 {{ roomNumber }}</p>
+        </template>
+        <template v-else>
+          <VxAvatar :src="winnerAvatar" :name="winnerName" :size="86" />
+          <h1 class="vx-result-title">{{ resultHeadline }}</h1>
+          <p class="vx-callout vx-result-sub">{{ resultSubline }}</p>
 
-        <!-- 麻将胡牌条展示 -->
-        <div v-if="gameType === 'mahjong' && resultMahjongTiles.length" class="vx-result-tiles">
-          <div v-for="(t, idx) in resultMahjongTiles" :key="`${t}-${idx}`" class="vx-mj-tile is-mini">
-            <TileFace :tile="t" />
-          </div>
-        </div>
-
-        <!-- 座位得分明细卡 -->
-        <div v-if="scoreRows.length" class="vx-card vx-score-card">
-          <div v-for="row in scoreRows" :key="row.key" class="vx-score-row">
-            <VxAvatar :src="row.avatar" :name="row.name" :size="44" />
-            <div class="vx-sr-copy">
-              <strong class="vx-row-title">{{ row.name }}</strong>
-              <span class="vx-caption">{{ row.note }}</span>
+          <!-- 麻将胡牌条展示 -->
+          <div v-if="gameType === 'mahjong' && resultMahjongTiles.length" class="vx-result-tiles">
+            <div v-for="(t, idx) in resultMahjongTiles" :key="`${t}-${idx}`" class="vx-mj-tile is-mini">
+              <TileFace :tile="t" />
             </div>
-            <span class="vx-sr-delta" :class="{ 'is-pos': row.delta > 0, 'is-neg': row.delta < 0 }">
-              {{ row.deltaText }}
-            </span>
           </div>
-        </div>
 
+          <!-- 座位得分明细卡 -->
+          <div v-if="scoreRows.length" class="vx-card vx-score-card">
+            <div v-for="row in scoreRows" :key="row.key" class="vx-score-row">
+              <VxAvatar :src="row.avatar" :name="row.name" :size="44" />
+              <div class="vx-sr-copy">
+                <strong class="vx-row-title">{{ row.name }}</strong>
+                <span class="vx-caption">{{ row.note }}</span>
+              </div>
+              <span class="vx-sr-delta" :class="{ 'is-pos': row.delta > 0, 'is-neg': row.delta < 0 }">
+                {{ row.deltaText }}
+              </span>
+            </div>
+          </div>
+
+        </template>
         <section v-if="waitingRematch" class="vx-card vx-score-card" aria-live="polite">
-          <h2 class="vx-section-title">等待牌友确认</h2>
-          <p class="vx-caption">{{ gameTitle }} · 房号 {{ roomNumber }}</p>
+          <p v-if="!room.seats?.length" class="vx-caption">请求已发出，等待对方确认</p>
           <div v-for="seat in room.seats || []" :key="seat.seatNo" class="vx-score-row">
             <VxAvatar :src="seat.avatar" :name="seat.nickName" :size="38" />
             <strong class="vx-sr-copy">{{ seat.seatNo === room.mySeat ? '你' : seat.nickName || '牌友' }}</strong>
@@ -1469,6 +1475,7 @@ onBeforeUnmount(() => {
   padding: calc(var(--vx-safe-top) + 64px) 20px calc(var(--vx-safe-bottom) + 32px);
 }
 
+.vx-rematch-art { object-fit: contain; filter: drop-shadow(0 8px 14px #22335c26) }
 .vx-result-stage {
   display: flex;
   flex-direction: column;

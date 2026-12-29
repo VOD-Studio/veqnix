@@ -8,19 +8,45 @@
       </template>
     </VxTopBar>
 
-    <div v-if="player.failedTrack" class="vx-player-empty">
-      <section class="vx-card vx-playback-error" role="alert">
-        <VxGlassIcon name="music" :size="74" />
-        <h1>{{ player.failedTrack.title }}</h1>
-        <p>{{ [player.failedTrack.artist, player.failedTrack.albumName].filter(Boolean).join(' · ') }}</p>
+    <section v-if="player.failedTrack" class="vx-player-stage vx-playback-error">
+      <div class="vx-cover-wrap">
+        <img v-if="player.failedTrack.cover" :src="imageVariant(player.failedTrack.cover)"
+             alt="" class="vx-player-cover" referrerpolicy="no-referrer" />
+        <div v-else class="vx-player-cover vx-cover-ph"><VxGlassIcon name="music" :size="96" /></div>
+      </div>
+      <div class="vx-track-head">
+        <div class="vx-track-meta">
+          <h1 class="vx-player-title">{{ player.failedTrack.title }}</h1>
+          <p class="vx-callout vx-player-sub">{{ [player.failedTrack.artist, player.failedTrack.albumName].filter(Boolean).join(' · ') }}</p>
+        </div>
+      </div>
+      <div class="vx-card vx-error-actions" role="alert">
         <strong>这首歌暂时无法播放</strong>
         <p>{{ player.error }}</p>
         <div>
-          <button type="button" class="vx-btn-soft" @click="player.retryPlayback(true)">下一首</button>
+          <button type="button" class="vx-btn-soft" @click="player.retryPlayback(1)">下一首</button>
           <button type="button" class="vx-btn-solid" @click="player.retryPlayback()">重试</button>
         </div>
-      </section>
-    </div>
+      </div>
+      <div class="vx-progress-wrap">
+        <div class="vx-progress-track"></div>
+        <div class="vx-progress-times">
+          <span class="vx-caption">{{ formatTime(0) }}</span>
+          <span class="vx-caption">{{ formatTime((player.failedTrack.durationMs || 0) / 1000) }}</span>
+        </div>
+      </div>
+      <div class="vx-failed-controls">
+        <button type="button" class="vx-ctrl-btn vx-tap" aria-label="上一首" @click="player.retryPlayback(-1)">
+          <VxIcon name="skip-back" :size="26" />
+        </button>
+        <button type="button" class="vx-play-hero vx-tap" aria-label="重新播放" @click="player.retryPlayback()">
+          <VxIcon name="play" :size="28" />
+        </button>
+        <button type="button" class="vx-ctrl-btn vx-tap" aria-label="跳到下一首" @click="player.retryPlayback(1)">
+          <VxIcon name="skip-forward" :size="26" />
+        </button>
+      </div>
+    </section>
     <div v-else-if="!player.currentTrack" class="vx-player-empty">
       <VxStateView
         icon="music"
@@ -350,11 +376,12 @@ function shareTrack() { actionTrack.value = player.currentTrack }
   color: var(--ink);
 }
 
-.vx-playback-error { width: min(calc(100% - 32px), 420px); padding: 26px 20px; text-align: center; overflow-wrap: anywhere }
-.vx-playback-error h1 { font-size: 22px; margin: 16px 0 4px }
-.vx-playback-error p { color: var(--sub); margin: 8px 0 24px }
-.vx-playback-error > div { display: flex; gap: 10px }
-.vx-playback-error button { flex: 1 }
+.vx-player-page .vx-playback-error { flex: 1 0 auto; gap: 16px }
+.vx-error-actions { padding: 16px; overflow-wrap: anywhere }
+.vx-error-actions p { color: var(--sub); margin: 8px 0 14px }
+.vx-error-actions > div { display: flex; gap: 10px }
+.vx-error-actions button { flex: 1; min-height: 46px }
+.vx-failed-controls { display: flex; align-items: center; justify-content: space-evenly }
 .vx-player-empty {
   flex: 1;
   display: flex;

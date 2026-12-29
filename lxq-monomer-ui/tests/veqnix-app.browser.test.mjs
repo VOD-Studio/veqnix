@@ -2266,7 +2266,9 @@ test('歌曲不可用时重试同一首，下一首按请求时的列表切换',
   await alert.getByText('音频加载失败').waitFor()
   await alert.getByText('下一首').tap()
   await alert.getByText('夜航').waitFor()
-  assert.deepEqual(requested, ['951', '951', '952'])
+  await alert.getByRole('button', { name:'上一首' }).tap()
+  await alert.getByText('海边来信').waitFor()
+  assert.deepEqual(requested, ['951', '951', '952', '951'])
 })
 
 test('再来一局显示本桌确认状态，等待时不能反复发送', async t => {

@@ -119,12 +119,13 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   // 获取播放地址失败时，底层队列仍可能停留在上一首。
   const failedRequest = ref(null)
   const failedTrack = computed(() => failedRequest.value?.song || (error.value && !playing.value && !loading.value ? currentTrack.value : null))
-  function retryPlayback(skip = false) {
+  function retryPlayback(direction = 0) {
     const request = failedRequest.value
-    if (!request) return skip ? next() : playTrack(currentTrack.value, queue.value)
+    if (!request) return direction ? (direction > 0 ? next() : prev()) : playTrack(currentTrack.value, queue.value)
     const { song, list } = request
     const index = list.findIndex(item => String(item.id) === String(song.id))
-    return playTrack(skip && list.length ? list[(index + 1) % list.length] : song, list)
+    const target = direction && list.length ? list[(index + direction + list.length) % list.length] : song
+    return playTrack(target, list)
   }
   const volume = ref(1)
   const quality = ref(effectiveQuality())
