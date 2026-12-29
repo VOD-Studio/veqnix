@@ -3,7 +3,7 @@ package com.lxq.cloud.module.im.federation;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import com.lxq.common.core.event.BackendActivated;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +16,7 @@ class ImFederationMediaRepair
 
     private final ImFederationStore store;
 
-    @EventListener(ApplicationReadyEvent.class)
+    @EventListener(BackendActivated.class)
     public void start()
     {
         if (!store.isEnabled()) return;

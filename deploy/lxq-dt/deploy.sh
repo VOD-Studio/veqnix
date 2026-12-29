@@ -102,8 +102,8 @@ compose() {
     shift
     if [[ -s $config ]]; then config_sha=$(sha256sum < "$config"); fi
     LXQ_KIZUNA_CONFIG_SHA="${config_sha%% *}" \
-        LXQ_APP_IMAGE="lxq-monomer:$(cat "$release/commit")" LXQ_KIZUNA_IMAGE="$(cat "$release/kizuna-image")" \
-        "${docker[@]}" compose --project-name "$project" --env-file "$runtime_env" \
+        LXQ_APP_IMAGE="${LXQ_DEPLOY_APP_IMAGE:-lxq-monomer:$(cat "$release/commit")}" LXQ_KIZUNA_IMAGE="$(cat "$release/kizuna-image")" \
+        "${docker[@]}" compose --profile green --project-name "$project" --env-file "$runtime_env" \
         -f "$release/compose.yml" "$@" 8>&-
 }
 
@@ -194,7 +194,7 @@ deploy_frontend_only() {
     fi
     write_pointer current-frontend "$commit"
     install -d -m 0750 -- "$LXQ_ROOT/bin"
-    if [[ ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
+    if [[ -s $LXQ_ROOT/runtime-release && ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
         install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.deploy.sh.new"
         mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
     fi
@@ -226,14 +226,166 @@ verify_service() {
     '
 }
 
-start_runtime() {
+# app 是原有蓝槽。绿槽只在发布脚本明确指定时启动。
+check_capacity() {
+    local available swap
+    read -r available swap < <(awk '/^MemAvailable:/ {a=$2} /^SwapFree:/ {s=$2} END{print a,s+0}' /proc/meminfo)
+    # 生产机后端常驻约 1.1 GiB。资源不足时保留原服务，不降级成停机发布。
+    (( available >= 900*1024 && available + swap >= 1600*1024 )) ||
+        fail "并行启动内存不足（可用 ${available} KiB，空闲交换区 ${swap} KiB）"
+}
+
+# 使用单文件原子替换。模板包含公网 API、WS、SSE、附件和仅在容器网络开放的联邦入口。
+render_route() {
+    local release=$1 slot=$2 live=$LXQ_ROOT/nginx/live
+    [[ $slot == app || $slot == app-green ]] || return 1
+    mkdir -p -- "$live" || return
+    grep -q 'server app:9299;' "$release/nginx-default.conf" || return 1
+    sed -e "s/server app:9299;/server $slot:9299;/" \
+        -e "s/return 200 \"app\";/return 200 \"$slot\";/" \
+        -e "/include .*kizuna.locations;/r $release/nginx-kizuna.locations" \
+        -e '/include .*kizuna.locations;/d' "$release/nginx-default.conf" > "$live/.next" || return
+    mv -fT -- "$live/.next" "$live/default.conf"
+}
+
+reload_route() {
+    local release=$1 slot=$2
+    # 旧容器只读挂载的是历史快照中的单个文件。保留原挂载和历史版本，
+    # 仅在该容器可写层换主配置的 include。新容器直接读取 live 目录。
+    compose "$release" exec -T web sh -ec '
+        if [ -f /etc/nginx/conf.d/kizuna.locations ]; then
+            cd /etc/nginx
+            cat > lxq-live.new
+            mv -f lxq-live.new lxq-live
+            if ! grep -q "include /etc/nginx/lxq-live;" nginx.conf; then
+                sed "s@include /etc/nginx/conf.d/\\*.conf;@include /etc/nginx/lxq-live;@" nginx.conf > nginx.next
+                grep -q "include /etc/nginx/lxq-live;" nginx.next
+                nginx -t -c /etc/nginx/nginx.next
+                mv -f nginx.next nginx.conf
+            fi
+        fi
+        nginx -t
+        nginx -s reload
+        for i in $(seq 1 50); do
+            if [ "$(wget -T 1 -qO- http://127.0.0.1:9300/slot)" = "$1" ]; then exit 0; fi
+            sleep 0.2
+        done
+        exit 1
+    ' sh "$slot" < "$LXQ_ROOT/nginx/live/default.conf"
+}
+
+route_to() {
+    local release=$1 slot=$2
+    render_route "$release" "$slot" && reload_route "$release" "$slot"
+}
+
+start_candidate() {
+    local release=$1 slot=$2
+    LXQ_DEPLOY_APP_IMAGE="lxq-monomer:$(cat "$release/commit")" \
+        compose "$runtime" up -d --no-deps --force-recreate --wait --wait-timeout 210 "$slot" || return
+    if ((legacy)); then return 0; fi
+    compose "$release" exec -T "$slot" sh -ec '
+        test -n "$JWT_SECRET"
+        for i in $(seq 1 30); do
+            test ! -f /tmp/lxq-ready || break
+            sleep 1
+        done
+        test -f /tmp/lxq-ready
+        test ! -f /tmp/lxq-active
+        curl -fsS --max-time 5 http://127.0.0.1:9299/system/release/version |
+            grep -F "\"version\":\"$1\"" >/dev/null
+    ' sh "$(cat "$release/version")"
+}
+
+promote_tasks() {
+    local release=$1 slot=$2
+    compose "$release" exec -T "$slot" sh -ec '
+        touch /tmp/lxq-active
+        for i in $(seq 1 120); do
+            test ! -f /tmp/lxq-running || exit 0
+            sleep 0.5
+        done
+        exit 1
+    '
+}
+
+check_route() {
     local release=$1
-    compose "$release" up -d --no-deps --wait --wait-timeout 210 app || return
-    compose "$release" up -d --no-deps --wait --wait-timeout 90 kizuna || return
-    if [[ ! -f $release/skip-frontend-publish && -s $release/frontend.tar.gz ]]; then
-        publish "$release" || return
+    compose "$release" exec -T web sh -ec '
+        for i in 1 2 3; do
+            wget -T 5 -qO- http://127.0.0.1/screen-api/system/release/version |
+                grep -F "\"version\":\"$1\"" >/dev/null
+            wget -T 5 -qO- "http://127.0.0.1:9299/forum/browse/posts?pageNum=1&pageSize=1" |
+                grep -Eq "\"code\"[[:space:]]*:[[:space:]]*200"
+            sleep 1
+        done
+    ' sh "$(cat "$release/version")"
+}
+
+switch_runtime() {
+    local release=$1
+    start_candidate "$release" "$next" || return
+    if [[ -n $current ]] && ((!legacy)); then
+        # 仅在两个容器之间比较签名配置，不写入日志或命令参数。
+        compose "$runtime" exec -T "$old" sh -ec 'test -n "$JWT_SECRET"; printf "%s\n" "$JWT_SECRET"' |
+            compose "$runtime" exec -T "$next" sh -ec 'IFS= read -r key; test "$key" = "$JWT_SECRET"' ||
+            { log '登录签名配置不一致，取消切换'; return 1; }
     fi
-    compose "$release" up -d --no-deps --wait --wait-timeout 45 web || return
+    log "候选 $next 已就绪，准备切换流量"
+    if [[ -n $current ]]; then
+        routed=1
+        route_to "$runtime" "$next" || return
+    else
+        render_route "$release" "$next" || return
+        publish "$release" || return
+        compose "$release" up -d --no-deps --wait --wait-timeout 45 web || return
+    fi
+    check_route "$release" || return
+    bash "$runtime/kizuna.sh" adapter || return
+    compose "$runtime" up -d --no-deps --wait --wait-timeout 90 kizuna || return
+    verify_service "$release" || return
+    if [[ -n $current && ! -f $release/skip-frontend-publish && -s $release/frontend.tar.gz ]]; then
+        published=1
+        publish "$release" || return
+        verify_service "$release" || return
+    fi
+    publish_notice "$release"
+}
+
+restore_runtime() {
+    local previous=$1 slot=$2 discarded=$3 config=$runtime
+    [[ -n $previous ]] || return 1
+    if grep -q '^  app-green:' "$releases/$previous/compose.yml"; then config=$releases/$previous; fi
+    if ((legacy || promoting)); then
+        compose "$runtime" stop "$discarded" || return
+        compose "$runtime" start --wait --wait-timeout 210 "$slot" || return
+    fi
+    if ((routed)); then
+        route_to "$config" "$slot" || return
+        compose "$config" up -d --no-deps --wait --wait-timeout 90 kizuna || return
+    fi
+    if ((published)); then
+        publish "$releases/$previous" || return
+    fi
+    verify_service "$releases/$previous" || return
+    compose "$runtime" stop "$discarded"
+}
+
+recover_pending() {
+    local previous slot discarded pending
+    read -r previous slot discarded pending < "$LXQ_ROOT/pending-slots" || fail '缺少待恢复的槽位记录'
+    release_id "$previous" && release_id "$pending" &&
+        [[ $slot:$discarded == app:app-green || $slot:$discarded == app-green:app ]] ||
+        fail '待恢复槽位记录无效'
+    runtime=$releases/$pending
+    routed=1
+    if [[ -s $releases/$previous/frontend.tar.gz ]]; then published=1; fi
+    promoting=1
+    restore_runtime "$previous" "$slot" "$discarded" || fail '恢复未完成'
+    write_pointer current-slot "$slot"
+    write_pointer current-release "$previous"
+    rm -f -- "$LXQ_ROOT/pending-release"
+    log "已恢复中断前版本 $previous ($slot)"
 }
 
 publish() {
@@ -259,7 +411,8 @@ migrate_database() {
 }
 
 activate() {
-    local id=$1 action=$2 release current mysql_container target
+    local id=$1 action=$2 release current mysql_container target runtime old next
+    local legacy=0 routed=0 published=0 promoting=0
     release_id "$id" || fail '回滚或启用的提交号无效'
     release=$releases/$id
     [[ -s $release/version && -s $release/kizuna-image ]] || fail "发布 $id 尚未预备"
@@ -279,41 +432,99 @@ activate() {
     if [[ $action == rollback && $id != "$current" && $id != "$(read_pointer previous-release)" ]]; then
         [[ -f $release/activated ]] || fail '回滚目标没有成功运行过'
     fi
+    old=$(read_pointer current-slot)
+    old=${old:-app}
+    [[ $old == app || $old == app-green ]] || fail '当前槽位记录无效'
+    next=app
+    if [[ -n $current && $old == app ]]; then next=app-green; fi
+    if [[ -n $(read_pointer pending-release) && -n $current ]]; then
+        [[ $action == rollback && $id == "$current" ]] ||
+            fail '上次发布未完成，请先执行 --rollback 恢复已验收版本'
+        recover_pending
+        return
+    fi
+    # 旧快照没有任务门控和可切换的 Nginx 模板。回退旧 JAR 时保留兼容的路由和边车。
+    runtime=$release
+    if ! grep -q '^  app-green:' "$release/compose.yml"; then
+        [[ $action == rollback ]] || fail '请用支持双槽的发布包重新预备'
+        runtime=$releases/$(read_pointer runtime-release)
+        [[ -f $runtime/compose.yml ]] || fail '缺少双槽运行配置'
+        legacy=1
+    fi
+    if [[ -n $current ]]; then
+        local actual
+        actual=$(compose "$runtime" exec -T web wget -qO- http://127.0.0.1:9300/slot 2>/dev/null || true)
+        if [[ -z $actual && ! -f $LXQ_ROOT/current-slot ]]; then actual=app; fi
+        [[ $actual == "$old" ]] || fail "Nginx 路由与槽位记录不一致，拒绝覆盖 $next"
+        check_capacity
+    fi
+    if [[ -n $current && ! -f $LXQ_ROOT/current-slot ]]; then
+        # 首次升级时固定入口仍是旧脚本。中断恢复需要保留支持双槽的新入口。
+        install -d -m 0750 -- "$LXQ_ROOT/bin"
+        if [[ ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
+            install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.rollout.sh.new"
+            mv -fT -- "$LXQ_ROOT/bin/.rollout.sh.new" "$LXQ_ROOT/bin/rollout.sh"
+        fi
+    fi
     if [[ $action != rollback ]]; then
-        # 早于此机制预备的发布没有这份脚本，沿用现有配置；合并失败须在迁移数据库前中止。
-        if [[ -f $release/kizuna.sh ]]; then bash "$release/kizuna.sh" sync | tee -a "$log_file"; fi
+        bash "$release/kizuna.sh" sync | tee -a "$log_file"
         compose "$release" up -d --no-recreate --wait --wait-timeout 180 mysql redis
         migrate_database "$release"
     fi
 
+    write_pointer pending-slots "$current $old $next ${runtime##*/}"
     write_pointer pending-release "$id"
-    if start_runtime "$release" && verify_service "$release" && publish_notice "$release"; then
-        if [[ -n $current && $id != "$current" ]]; then write_pointer previous-release "$current"; fi
-        date -Is > "$release/activated"
-        write_pointer current-release "$id"
-        install -d -m 0750 -- "$LXQ_ROOT/bin"
-        if [[ ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
-            install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.deploy.sh.new"
-            mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
-        fi
-        rm -f -- "$LXQ_ROOT/pending-release"
-        log "发布已通过验收 $(cat "$release/version") ($id)"
-        return
+    if ((legacy)); then
+        log "旧版本不支持待机，回退旧 JAR 必须先停用 $old 的调度器"
+        compose "$runtime" stop "$old"
     fi
-    if [[ -n $current && $current != "$id" ]]; then
-        log "候选发布失败，恢复上一套应用、前端和联邦镜像 ($current)"
-        if start_runtime "$releases/$current" &&
-           verify_service "$releases/$current"; then
+    if ! switch_runtime "$release"; then
+        if [[ -n $current ]]; then
+            restore_runtime "$current" "$old" "$next" ||
+                fail "恢复失败，保留 pending-release；请检查 $log_file 与容器日志"
             rm -f -- "$LXQ_ROOT/pending-release"
-            fail '候选发布失败，上一套应用已恢复，数据库留在当前版本'
+            fail '候选发布失败，旧服务已恢复，数据库留在当前版本'
         fi
+        compose "$runtime" stop "$next" || true
+        rm -f -- "$LXQ_ROOT/pending-release"
+        fail '首次启动失败'
     fi
-    fail "运行或验收失败，保留 pending-release；请检查 $log_file 与容器日志"
+
+    if [[ -n $current ]]; then
+        # SIGTERM 由 Spring 优雅停机处理，旧 worker 继续转发正在进行的响应。
+        compose "$runtime" stop "$old"
+    fi
+    if ((!legacy)); then
+        promoting=1
+        promote_tasks "$release" "$next" || {
+            if [[ -z $current ]]; then
+                compose "$runtime" stop "$next"
+                rm -f -- "$LXQ_ROOT/pending-release"
+                fail '首次接管后台任务失败'
+            fi
+            restore_runtime "$current" "$old" "$next" || fail '接管失败，需检查 pending-release'
+            rm -f -- "$LXQ_ROOT/pending-release"
+            fail '后台任务接管失败，已恢复旧服务'
+        }
+    fi
+    if [[ -n $current && $id != "$current" ]]; then write_pointer previous-release "$current"; fi
+    date -Is > "$release/activated"
+    write_pointer runtime-release "${runtime##*/}"
+    write_pointer current-slot "$next"
+    write_pointer current-release "$id"
+    install -d -m 0750 -- "$LXQ_ROOT/bin"
+    if [[ ! $SCRIPT_DIR/deploy.sh -ef $LXQ_ROOT/bin/deploy.sh ]]; then
+        install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.deploy.sh.new"
+        mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
+    fi
+    rm -f -- "$LXQ_ROOT/pending-release"
+    log "发布已通过验收 $(cat "$release/version") ($id) 槽位=$next"
 }
 
 case "$mode" in
     status)
         current=$(read_pointer current-release)
+        printf 'slot=%s\n' "$(read_pointer current-slot)"
         printf 'current=%s\nprevious=%s\npending=%s\nfrontend=%s\n' "$current" \
             "$(read_pointer previous-release)" "$(read_pointer pending-release)" "$(read_pointer current-frontend)"
         "${docker[@]}" ps -a --filter "label=com.docker.compose.project=$project" \
