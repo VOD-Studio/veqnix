@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.ai.entity.AiModelConfig;
 import com.lxq.cloud.module.ai.mapper.AiModelConfigMapper;
 import com.lxq.common.core.config.ExternalApiConfigProvider;
+import com.lxq.common.core.exception.ServiceException;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -107,8 +108,28 @@ public class AiModelManager implements ExternalApiConfigProvider
         }
     }
 
-    private record ConfiguredModel(OpenAiChatModel model, ModelSettings settings, String source)
+    private record ConfiguredModel(OpenAiChatModel model, ModelSettings settings, String source, BotChatModel bot) { }
+
+    private boolean chatRefreshFailed;
+    private String chatProvider = "";
+
+    public synchronized BotChatModel botChat()
     {
+        if (chatRefreshFailed || current == null || FALLBACK_SOURCE.equals(current.source()))
+        {
+            throw new ServiceException("请先在模型配置中启用有效的对话模型");
+        }
+        return current.bot();
+    }
+
+    public synchronized Map<String, Object> botStatus()
+    {
+        if (chatRefreshFailed) return Map.of("error", "模型刷新失败，机器人已暂停调用，请检查配置");
+        if (current == null || FALLBACK_SOURCE.equals(current.source()))
+            return Map.of("error", "请启用对话模型，机器人不会自动使用其他服务商");
+        return Map.of("source", current.source(), "model", current.settings().modelCode(),
+                "provider", chatProvider, "proxy", current.settings().useProxy(),
+                "reasoning", current.settings().reasoning(), "mode", current.bot().mode());
     }
 
     /**
@@ -197,9 +218,12 @@ public class AiModelManager implements ExternalApiConfigProvider
                     log.info("[AiModel] 当前生效模型切换为 {}（{} @ {}）", newSource, row.getModelCode(), row.getBaseUrl());
                 }
             }
+            chatProvider = row == null || row.getProvider() == null ? "" : row.getProvider();
+            chatRefreshFailed = false;
         }
         catch (Exception e)
         {
+            chatRefreshFailed = true;
             log.error("[AiModel] 刷新模型配置失败，保留旧模型: {}", e.getMessage());
         }
         refreshVision();
@@ -546,11 +570,19 @@ public class AiModelManager implements ExternalApiConfigProvider
     {
         if (previous != null && previous.settings().equals(settings))
         {
-            return previous.source().equals(source) ? previous : new ConfiguredModel(previous.model(), settings, source);
+            return previous.source().equals(source) ? previous : new ConfiguredModel(previous.model(), settings, source, previous.bot());
         }
         OpenAiChatModel model = build(settings.baseUrl(), settings.apiKey(), settings.modelCode(),
                 settings.temperature(), settings.maxTokens(), settings.topP(), settings.useProxy(), settings.reasoning());
-        return new ConfiguredModel(model, settings, source);
+        String base = normalizeBaseUrl(settings.baseUrl());
+        ResponsesToolClient responses = null;
+        if ("https://api.openai.com".equalsIgnoreCase(base))
+        {
+            HttpClient http = settings.useProxy() ? proxyHttpClient
+                    : HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build();
+            responses = new ResponsesToolClient(http, base, settings.apiKey(), settings.modelCode(), settings.maxTokens());
+        }
+        return new ConfiguredModel(model, settings, source, new BotChatModel(model, settings.modelCode(), responses));
     }
 
     /**

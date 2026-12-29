@@ -40,6 +40,11 @@ export function delModel(id) {
   return request({ url: '/ai/model/' + id, method: 'delete' })
 }
 
+// 只对当前生效的机器人模型执行无副作用工具测试
+export function testBotModel() {
+  return request({ url: '/ai/model/test-bot', method: 'post', timeout: 90000 })
+}
+
 // 测试连接（真实调用一次，返回耗时与回复）
 export function testModel(data) {
   return request({ url: '/ai/model/test', method: 'post', data })
