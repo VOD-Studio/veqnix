@@ -1300,6 +1300,38 @@ test('群聊短昵称和短消息不会把第三枚头衔挤到隐藏行', async
   }
 })
 
+test('窄屏群消息的昵称、群主、站点标签与三枚头衔完整换行', async t => {
+  const { page, state, begin } = await openChat(t, { width: 360, role: 1 })
+  const labels = [{ label: '超管', tone: 'accent' }, { label: '管理员', tone: 'neutral' }]
+  Object.assign(state.members[0], { groupNickname: '卧龙先生', siteBadges: labels })
+  Object.assign(state.members[1], { groupNickname: '春天里的一只猫', siteBadges: labels })
+  state.groupMessages[11] = { senderId: user.userId, content: '好' }
+  state.appearances[peer.userId] = { titles: [
+    { titleCode: 'core', titleName: '核心成员', colorKey: 'violet', iconKey: 'sparkles' },
+    { titleCode: 'game', titleName: '游戏搭子', colorKey: 'violet', iconKey: 'gamepad' },
+    { titleCode: 'night', titleName: '夜猫子', colorKey: 'slate', iconKey: 'moon' }
+  ] }
+  await begin()
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 840 })
+    for (const [id, name] of [[11, '卧龙先生'], [12, '春天里的一只猫']]) {
+      const row = page.locator(`[data-msg-id="${id}"] .message-row__sender`)
+      await row.getByText(name, { exact: true }).waitFor()
+      await row.getByText('超管').waitFor()
+      if (id === 12) await row.getByText('夜猫子').waitFor()
+      const fits = await row.evaluate(el => {
+        const box = el.getBoundingClientRect()
+        return [...el.querySelectorAll('span')].every(item => {
+          const r = item.getBoundingClientRect()
+          return item.scrollWidth <= item.clientWidth + 1 && item.scrollHeight <= item.clientHeight + 1
+            && r.left >= box.left - 1 && r.right <= box.right + 1 && r.bottom <= box.bottom + 1
+        })
+      })
+      assert.ok(fits, `${width}px ${name}`)
+    }
+  }
+})
+
 test('聊天外观气泡选项显示各自的底色和纹理，双方预览跟随选择', async (t) => {
   const { page, state, begin } = await openChat(t, { theme: 'porcelain' })
   state.groupMessages[state.groupCount] = { senderId: user.userId }

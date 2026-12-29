@@ -54,7 +54,7 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
     const context = await browser.newContext({ userAgent, viewport: { width: 360, height: 740 } })
     await installPortalMotionFixtures(context, { baseUrl, guest: true })
     const page = await context.newPage()
-    await page.goto(baseUrl + '/app/qq-invite?user=701')
+    await page.goto(baseUrl + '/app/qq-invite?user=701', { waitUntil: 'domcontentloaded' })
     if (userAgent.startsWith('Android')) {
       assert.match(await page.getByText('打开云门户 App').getAttribute('href'), /^com\.lxq\.yunmenhu(\.debug)?:\/\/invite\/chat\?user=701$/)
       await page.evaluate(() => {

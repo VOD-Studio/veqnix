@@ -6,7 +6,7 @@ import { imageVariant } from '@/utils/imageVariant'
 
 // 缩略图服务会展平动画。消息、引用、收藏与表情共用同一预览策略。
 export function chatPreview(url, size = 'm') {
-  return /\.(gif|webp|apng)(?:[?#]|$)/i.test(url) ? url : imageVariant(url, size)
+  return /(?:\.(gif|webp|apng)|-apng\.png)(?:[?#]|$)/i.test(url) ? url : imageVariant(url, size)
 }
 
 export function emojiPreview(url) {

@@ -2057,23 +2057,35 @@ button.message-row__avatar { cursor:pointer; }
 }
 .message-row__sender {
   display: inline-flex;
+  box-sizing: border-box;
+  width: max-content;
   max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px 4px;
   padding: 0 4px;
   color: var(--screen-text-secondary);
   font-size: 11px;
   line-height: 1.3;
   white-space: nowrap;
 }
+.message-row.is-mine .message-row__sender { justify-content: flex-end; }
 .message-row__sender-name {
-  flex: 0 1 auto;
-  /* 按内容计算消息宽度时，百分比下限会漏算短昵称的预留空间，挤掉末尾头衔。 */
-  min-width: 3em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.message-row__sender :deep(.im-title-strip) {
+  flex: none;
+  block-size: auto;
+  overflow: visible;
+  justify-content: inherit;
+  row-gap: 3px;
+}
+.message-row__sender :deep(.im-title-strip)::before { content: none; }
 .message-row__sender-origin {
+  max-width: 100%;
   min-width:0;
   overflow:hidden;
   color:var(--screen-text-muted);
@@ -2392,6 +2404,7 @@ html[data-portal-theme='tech'] .message-row__link-card:hover {
   border: 1px solid color-mix(in srgb, var(--screen-color-primary) 34%, transparent);
 }
 .message-row__site-badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
   padding: 0 5px;

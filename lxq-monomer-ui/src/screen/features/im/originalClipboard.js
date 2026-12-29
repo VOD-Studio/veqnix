@@ -43,7 +43,10 @@ export async function copyOriginal(src) {
     if (await supports('copyImage')) {
       await copyNativeImage(file, account)
     } else {
-      const html = new Blob(['<span title="' + marker + '">图片原件</span>'], { type: 'text/html' })
+      const image = document.createElement('img')
+      image.title = marker
+      image.src = url.href
+      const html = new Blob([image.outerHTML], { type: 'text/html' })
       const formats = { ['web ' + type]: file, 'text/html': html }
       if (type === 'image/png') formats[type] = file
       await navigator.clipboard.write([new ClipboardItem(formats)])

@@ -74,6 +74,9 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
         send(`${frame.type}_ack`, frames.at(-1).message)
       })
     })
+    await page.route('**/statics/motion-fixture-cover.svg', route => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle r="20" cx="20" cy="20"/></svg>'
+    }))
     await page.route(/\/(?:screen-api|dev-api)\//, async (route) => {
       const request = route.request()
       const { pathname, searchParams } = new URL(request.url())
