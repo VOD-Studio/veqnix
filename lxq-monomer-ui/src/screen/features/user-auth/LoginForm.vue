@@ -7,7 +7,8 @@
     @submit.prevent="onSubmit"
   >
     <div class="login-form__field">
-      <label class="login-form__label" for="login-username">登录账号、邮箱或手机号</label>
+      <label class="login-form__label" for="login-username">{{ cloud ? '账号' : '登录账号、邮箱或手机号' }}</label>
+      <AppIcon v-if="cloud" name="user" class="login-form__lead-icon" :size="21" />
       <input
         id="login-username"
         ref="usernameInput"
@@ -16,11 +17,12 @@
         :class="{ 'is-error': errors.username }"
         type="text"
         autocomplete="username"
+        :aria-label="cloud ? '登录账号、邮箱或手机号' : undefined"
         :enterkeyhint="prominent ? 'next' : undefined"
         @keydown.enter="prominent && !$event.isComposing && ($event.preventDefault(), passwordInput?.focus())"
         autocapitalize="none"
         spellcheck="false"
-        placeholder="登录账号 / 邮箱 / 手机号"
+        :placeholder="cloud ? '账号、邮箱或手机号' : '登录账号 / 邮箱 / 手机号'"
         :aria-invalid="Boolean(errors.username)"
         :aria-describedby="errors.username ? 'login-username-error' : undefined"
         @blur="validate('username')"
@@ -35,6 +37,7 @@
         <router-link v-if="editorial" :to="{ path: '/forgot-password', query: { redirect: route.query.redirect } }">忘记密码？</router-link>
       </div>
       <div class="login-form__password">
+        <AppIcon v-if="cloud" name="lock" class="login-form__lead-icon" :size="21" />
         <input
           id="login-password"
           ref="passwordInput"
@@ -45,7 +48,7 @@
           autocomplete="current-password"
           :enterkeyhint="prominent ? (captcha.enabled ? 'next' : 'done') : undefined"
           @keydown.enter="prominent && captcha.enabled && !$event.isComposing && ($event.preventDefault(), codeInputRef?.focus())"
-          :placeholder="editorial ? undefined : '请输入密码'"
+          :placeholder="editorial && !cloud ? undefined : '请输入密码'"
           :aria-invalid="Boolean(errors.password)"
           :aria-describedby="errors.password ? 'login-password-error' : undefined"
           @blur="validate('password')"
@@ -102,10 +105,11 @@
 
     <AppButton class="login-form__submit" native-type="submit" block :loading="submitting" :disabled="!captcha.ready || captcha.loading">
       {{ submitting ? '正在登录…' : '登录' }}
+      <AppIcon v-if="cloud && !submitting" name="arrow-right" :size="20" />
     </AppButton>
 
-    <p v-if="editorial" class="login-form__switch">还没有账号？ <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }">注册</router-link></p>
-    <div v-else class="login-form__links">
+    <p v-if="editorial && !cloud" class="login-form__switch">还没有账号？ <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }">注册</router-link></p>
+    <div v-else-if="!editorial" class="login-form__links">
       <router-link :to="{ path: '/forgot-password', query: { redirect: route.query.redirect } }">忘记密码？</router-link>
       <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }">创建账号</router-link>
     </div>
@@ -116,11 +120,13 @@
 
 <script setup>
 import feedback from '@/utils/feedback'
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCaptcha, login, revokeSession } from '@/screen/entities/auth/api'
 import { getToken } from '@/screen/shared/api/token'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import SocialSignIn from './SocialSignIn.vue'
@@ -136,6 +142,8 @@ const props = defineProps({
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud)
 
 const form = reactive({ username: '', password: '', code: '' })
 const errors = reactive({ username: '', password: '', code: '' })
@@ -457,18 +465,18 @@ function loginDestination() {
 }
 .login-form--editorial .login-form__switch a { display: inline-flex; min-height: 32px; align-items: center; color: var(--login-text); font-weight: 600; }
 
-html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .login-form--editorial .login-form__input {
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) .login-form--editorial .login-form__input {
   background-image: var(--portal-paper-texture, none);
   border-radius: 4px;
 }
-html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .login-form--editorial .login-form__input:not(.is-error, :focus) {
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) .login-form--editorial .login-form__input:not(.is-error, :focus) {
   border-color: var(--login-border);
 }
-html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .login-form--editorial .login-form__submit {
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) .login-form--editorial .login-form__submit {
   border-radius: 4px;
   background: var(--portal-primary, var(--login-text));
 }
-html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .login-form--editorial .login-form__submit:hover:not(:disabled) {
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) .login-form--editorial .login-form__submit:hover:not(:disabled) {
   background: var(--portal-primary-hover);
 }
 html:not([data-portal-theme='tech']) .login-form--editorial .login-form__switch a {

@@ -1,3 +1,5 @@
+import { readAppearancePreferences, syncAppearance, SYSTEM_DARK_QUERY } from './theme/appearance.js'
+
 const EMAIL_PATTERN = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,32}$/
 
 async function syncPolicySiteInfo() {
@@ -33,4 +35,13 @@ async function syncPolicySiteInfo() {
   }
 }
 
+const preferences = readAppearancePreferences()
+if (preferences.theme === 'cloud' && globalThis.document?.documentElement) {
+  const system = globalThis.matchMedia?.(SYSTEM_DARK_QUERY)
+  const render = () => syncAppearance(preferences, system?.matches)
+  render()
+  if (preferences.appearance === 'system') system?.addEventListener('change', render)
+  const mark = document.querySelector('a.brand img')
+  if (mark) mark.src = '/images/cloud/mark.svg'
+}
 syncPolicySiteInfo()

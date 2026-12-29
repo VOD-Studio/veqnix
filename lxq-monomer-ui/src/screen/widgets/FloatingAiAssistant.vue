@@ -241,7 +241,7 @@ import {
 } from '@/screen/entities/ai/api'
 import AiCartoonMascot from '@/screen/widgets/AiCartoonMascot.vue'
 
-const ORB_SIZES = { ink: 50, tech: 74, porcelain: 46 }
+const ORB_SIZES = { cloud: 50, ink: 50, tech: 74, porcelain: 46 }
 const PANEL_WIDTH = 428
 const PANEL_HEIGHT = 580
 const ORB_PANEL_GAP = 10
@@ -1651,88 +1651,88 @@ html[data-portal-theme='tech'] .floating-ai-panel {
     0 0 32px -10px color-mix(in srgb, var(--screen-color-accent, #2dd4bf) 38%, transparent);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-orb {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-orb {
   color: var(--portal-ember);
   background: var(--portal-surface);
   border: 1px solid var(--portal-control-border);
   box-shadow: var(--portal-shadow);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-orb:is(:hover, .is-open) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-orb:is(:hover, .is-open) {
   background: var(--portal-accent-soft);
   border-color: var(--portal-accent);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-panel, .floating-ai-orb__tip) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-panel, .floating-ai-orb__tip) {
   color: var(--portal-text);
-  background: var(--porcelain-overlay);
+  background: var(--porcelain-overlay, var(--portal-surface));
   border: 1px solid var(--portal-hairline);
   box-shadow: var(--portal-shadow);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-panel {
-  border-radius: var(--porcelain-panel-radius);
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-panel {
+  border-radius: var(--porcelain-panel-radius, var(--cloud-radius));
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-panel__head {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-panel__head {
   background: var(--portal-surface);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-bubble--user {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-bubble--user {
   color: var(--portal-accent-on);
   background: var(--portal-accent);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-send:not(.is-stop), .floating-ai-action-card__btns button.is-confirm) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-send:not(.is-stop), .floating-ai-action-card__btns button.is-confirm) {
   color: var(--portal-on-primary);
   background: var(--portal-primary);
   border-color: transparent;
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-send.is-stop {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-send.is-stop {
   color: var(--portal-surface);
   background: var(--portal-danger);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-icon-btn, .floating-ai-history__item):is(:hover, .is-active) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-icon-btn, .floating-ai-history__item):is(:hover, .is-active) {
   color: var(--portal-ember);
   background: var(--portal-accent-soft);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-history__new {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-history__new {
   color: var(--portal-ember);
   border-color: var(--portal-control-border);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-action-card, .floating-ai-chips button, .floating-ai-steps) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-action-card, .floating-ai-chips button, .floating-ai-steps) {
   background: var(--portal-accent-soft);
   border-color: var(--portal-border);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-action-card__title em {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-action-card__title em {
   color: var(--portal-ember);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-steps__dot {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-steps__dot {
   background: var(--portal-accent);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-error {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-error {
   color: var(--portal-danger);
   background: color-mix(in srgb, var(--portal-danger) 10%, var(--portal-surface));
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-composer textarea {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-composer textarea {
   background: var(--portal-surface);
   border-color: var(--portal-control-border);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-composer textarea:focus {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-composer textarea:focus {
   border-color: var(--portal-accent);
   box-shadow: 0 0 0 2px var(--portal-halo);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(button, a):focus-visible {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(button, a):focus-visible {
   outline: 2px solid var(--portal-accent);
   outline-offset: 2px;
 }
@@ -1749,12 +1749,12 @@ html[data-portal-theme='porcelain'] .floating-ai-root :is(button, a):focus-visib
   transform: scale(0.92) translateY(8px);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-pop-enter-active, .floating-ai-pop-leave-active) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-pop-enter-active, .floating-ai-pop-leave-active) {
   transition: opacity var(--portal-motion-normal) var(--motion-ease-standard-out),
     transform var(--portal-motion-normal) var(--portal-motion-ease);
 }
 
-html[data-portal-theme='porcelain'] .floating-ai-root :is(.floating-ai-pop-enter-from, .floating-ai-pop-leave-to) {
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .floating-ai-root :is(.floating-ai-pop-enter-from, .floating-ai-pop-leave-to) {
   transform: translateY(4px);
 }
 

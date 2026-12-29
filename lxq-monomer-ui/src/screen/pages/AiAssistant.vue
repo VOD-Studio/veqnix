@@ -11,7 +11,12 @@
       <aside v-show="compact || !sidebarCollapsed" id="assistant-session-sidebar"
              class="assistant-page__sidebar" aria-label="AI 会话列表" @keydown.esc="closeSessionActions">
         <div class="assistant-page__sidebar-head">
-          <h2><ServiceIcon v-if="appPhone" name="sparkles" /><AiAvatar v-else :size="25" /> <span>智能问数</span></h2>
+          <h2>
+            <ServiceIcon v-if="appPhone" name="sparkles" />
+            <CloudGlyph v-else-if="!inApp && theme.isCloud" name="ai" :size="32" />
+            <AiAvatar v-else :size="25" />
+            <span>智能问数</span>
+          </h2>
           <button ref="searchToggle" class="icon-button" type="button" aria-label="搜索会话" title="搜索会话"
                   :aria-expanded="searchOpen" aria-controls="assistant-session-search" @click="toggleSearch">
             <AppIcon v-if="appPhone" name="search" /><i v-else class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -110,7 +115,7 @@
       </header>
 
       <section v-if="showWelcome" class="assistant-page__welcome">
-        <div v-if="appPhone" class="assistant-mascot">
+        <div v-if="appPhone || (!inApp && theme.isCloud)" class="assistant-mascot">
           <ServiceIcon v-if="reducedMotion" name="sparkles" />
           <button v-else type="button" data-no-scene-pulse aria-label="重播智能问数标题动效" @click="welcomeReplay += 1">
             <ServiceIcon name="sparkles" />
@@ -242,6 +247,7 @@
         <div class="assistant-page__examples" v-sliding-highlight="{ items: 'button' }">
           <button v-for="(example, index) in examples" :key="example" type="button" @click="prefillQuestion(example)">
             <ListBadgeIcon v-if="appPhone" :name="['profile', 'updates', 'assistant'][index]" />
+            <CloudGlyph v-else-if="!inApp && theme.isCloud" :name="['user', 'forum', 'calendar'][index] || 'star'" :size="23" />
             <span>{{ example }}</span>
             <AppIcon v-if="appPhone" name="arrow-right" /><i v-else class="fa-solid fa-arrow-right" aria-hidden="true"></i>
           </button>
@@ -264,8 +270,11 @@
 
 <script setup>
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import ListBadgeIcon from '@/screen/shared/ui/ListBadgeIcon.vue'
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
+import { inApp } from '@/screen/shared/native'
+import { useThemeStore } from '@/screen/app/store/theme'
 import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -297,6 +306,7 @@ import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 
 const appPhone = useAppPhone()
+const theme = useThemeStore()
 const sessionHighlight = {
   items: '.assistant-page__session:has(.assistant-page__session-main:not(:disabled))',
   selected: '.assistant-page__session.is-active'

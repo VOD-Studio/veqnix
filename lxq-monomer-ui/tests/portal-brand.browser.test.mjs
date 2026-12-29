@@ -28,6 +28,7 @@ async function brandImage(page, selector, size = 128) {
 test('门户、静态文档和授权回调共用标签图标，手机与桌面的主页标识保持原色', async t => {
   const page = await run.browser.newPage({ reducedMotion: 'reduce' })
   t.after(() => page.close())
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'tech'))
   await installPortalMotionFixtures(page.context(), { baseUrl: run.baseUrl, guest: true })
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
   for (const path of ['/', '/privacy', '/terms', '/app/oauth/callback']) {
@@ -57,6 +58,7 @@ test('门户、静态文档和授权回调共用标签图标，手机与桌面�
 test('HR 工作台、后台侧栏及顶部导航共用门户标识', async t => {
   const page = await run.browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } })
   t.after(() => page.close())
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'tech'))
   await installPortalMotionFixtures(page.context(), { baseUrl: run.baseUrl })
   await installAdminMotionFixtures(page.context())
   await page.route('https://fonts.googleapis.com/**', route => route.abort())

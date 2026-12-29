@@ -375,6 +375,7 @@ test('admin internal navigation and reduced-motion routes never start a view tra
   await assertCallCount(admin, 0)
 
   const reduced = await fixture(t, { reducedMotion: 'reduce' })
+  await reduced.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
   await open(reduced, '/jobs', '[data-job-id="41"]')
   await reduced.locator('[data-job-id="41"]').click()
   await reduced.getByRole('heading', { name: positions[0].name }).waitFor()
@@ -388,6 +389,7 @@ test('admin internal navigation and reduced-motion routes never start a view tra
 
 test('theme ripple uses the button center, suppresses chrome names, and skips an in-flight ripple on repeated clicks', async (t) => {
   const page = await fixture(t)
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
   await open(page, '/jobs', '.position-list')
   const button = page.locator('.site-header__theme-control')
 

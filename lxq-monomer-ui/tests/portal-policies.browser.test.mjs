@@ -19,7 +19,7 @@ test('visitors can find the policies and read both documents without JavaScript 
   const portal = await guest.newPage()
   for (const path of ['/', '/login', '/register']) {
     await portal.goto(baseUrl + path, { waitUntil: 'domcontentloaded' })
-    const scope = portal.locator(path === '/' ? '.site-footer' : '.auth-frame')
+    const scope = portal.locator(path === '/' ? '.site-footer' : '.cloud-auth, .auth-frame')
     for (const [href, title] of documents) {
       const link = scope.getByRole('link', { name: title, exact: true })
       await link.waitFor()

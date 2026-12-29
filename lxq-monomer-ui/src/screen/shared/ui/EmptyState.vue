@@ -3,7 +3,7 @@
     <div class="empty-state__icon" aria-hidden="true">
       <slot name="icon">
         <ListBadgeIcon v-if="inApp && phone" name="assistant" />
-        <AppIcon v-else name="info" :size="44" :stroke-width="1.5" />
+        <AppIcon v-else class="empty-state__default" name="info" :size="44" :stroke-width="1.5" />
       </slot>
     </div>
     <p class="empty-state__title">{{ title }}</p>

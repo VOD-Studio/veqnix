@@ -1,5 +1,11 @@
 <template>
+  <CloudAuthFrame v-if="!inApp && theme.isCloud" :title="title" :description="description"
+                  :show-policies="showPolicies" :wide="wide" :show-download="featured && !workLogin"
+                  @keydown.enter="focusNext">
+    <slot />
+  </CloudAuthFrame>
   <div
+    v-else
     class="auth-frame"
     @keydown.enter="focusNext"
     :class="{
@@ -79,6 +85,7 @@ import { useThemeStore } from '@/screen/app/store/theme'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import InkPageTitle from '@/screen/widgets/ink/InkPageTitle.vue'
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
+import CloudAuthFrame from './CloudAuthFrame.vue'
 
 defineProps({
   title: { type: String, default: '' },

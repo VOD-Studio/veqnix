@@ -132,23 +132,23 @@ test('Android 首页快捷入口支持替换、交换、取消和恢复默认', 
     await page.locator('.vx-hs-grid a').first().waitFor()
     return page.locator('.vx-hs-grid a .vx-hs-label').allTextContents()
   }
-  const initial = ['云音乐', '机会刊', '生活订阅', '智能助手']
+  const initial = ['机会刊', '进度查询', '智能助手', '云音乐']
   assert.deepEqual(await links(), initial)
 
   await edit()
   await editor.waitFor()
   assert.equal(await editor.evaluate(el => el.scrollWidth <= el.clientWidth), true)
-  await choose('进度查询')
+  await choose('生活订阅')
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
   assert.deepEqual(await links(), initial)
 
   await edit()
   await editor.waitFor()
-  await choose('进度查询')
-  await choose('第 2 位，机会刊')
+  await choose('生活订阅')
+  await choose('第 2 位，进度查询')
   await choose('智能助手')
   await choose('完成')
-  const custom = ['进度查询', '智能助手', '生活订阅', '机会刊']
+  const custom = ['生活订阅', '智能助手', '进度查询', '云音乐']
   assert.deepEqual(await links(), custom)
 
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -405,8 +405,8 @@ test('Android 业务页保留小屏触控、搜索、问数预填和表单校验
   // /jobs 搜索过滤与清空
   await page.goto(run.baseUrl + '/jobs', { waitUntil: 'domcontentloaded' })
   await page.locator('.vx-jobs-page .vx-job-row, .vx-jobs-page .vx-jobs-hero').first().waitFor({ timeout: 15000 })
-  await page.getByRole('button', { name: '搜索职位' }).tap()
-  const searchbox = page.getByRole('searchbox')
+  const searchbox = page.getByRole('searchbox', { name: '搜索职位或技能关键词' })
+  await searchbox.tap()
   assert.ok(await searchbox.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16))
   await searchbox.fill('交互设计师')
   await page.waitForFunction(() => document.querySelectorAll('.vx-job-row').length === 1)

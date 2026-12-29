@@ -1,5 +1,6 @@
 <template>
-  <div class="errPage-container" :class="{ 'tech-fx-scope': portalTheme.isTech }">
+  <CloudError v-if="portalTheme.isCloud" :code="401" />
+  <div v-else class="errPage-container" :class="{ 'tech-fx-scope': portalTheme.isTech }">
     <el-button icon="arrow-left" class="pan-back-btn" @click="back">
       返回
     </el-button>
@@ -26,6 +27,7 @@
 </template>
 
 <script setup>
+import CloudError from './CloudError.vue'
 import { useThemeStore } from '@/screen/app/store/theme'
 const portalTheme = useThemeStore()
 import errImage from "@/assets/401_images/401.gif"

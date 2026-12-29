@@ -3,7 +3,7 @@
   <section class="music-page page-container" v-swipe-tabs="'.music-page__tabs'">
     <header class="music-page__head">
       <div>
-        <h1>云音乐<span aria-hidden="true">.</span></h1>
+        <h1>云音乐<CloudGlyph v-if="cloud" name="music" :size="43" /><span v-else aria-hidden="true">.</span></h1>
       </div>
       <form class="music-page__search" data-search-field role="search" @submit.prevent="runSearch(true)">
         <AppIcon name="search" :size="16" />
@@ -25,7 +25,7 @@
       <div class="music-page__layout">
         <aside class="music-page__playing" aria-label="播放器和音乐账号">
           <MusicNowPlaying />
-          <details ref="accountDetails" class="music-page__account" open>
+          <details ref="accountDetails" class="music-page__account" :open="!cloud || !startCompact || showAccountBinding">
             <summary>
               <AppIcon name="music" :size="16" />
               <span>{{ account?.bound ? `已绑定${account.providerName || '音乐账号'}` : '绑定音乐平台账号' }}</span>
@@ -51,6 +51,7 @@
             </button>
             <div v-if="detail.kind === 'playlist'" class="music-page__detail-head">
               <img v-if="detail.data?.cover" :src="imageVariant(detail.data.cover)" alt="" referrerpolicy="no-referrer" />
+              <img v-else-if="cloud && !detail.loading" src="/images/cloud/music.webp" alt="" />
               <div>
                 <h2>{{ detail.data?.name || detail.title }}</h2>
                 <p v-if="detail.data?.creator || detail.data?.trackCount != null">
@@ -143,7 +144,10 @@ import feedback from '@/utils/feedback'
 import { useRoute } from 'vue-router'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import MusicAccountPanel from '@/screen/features/music/MusicAccountPanel.vue'
 import MusicNowPlaying from '@/screen/features/music/MusicNowPlaying.vue'
@@ -165,6 +169,10 @@ import {
 
 const PAGE_SIZE = 30
 const route = useRoute()
+const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud)
+// 仅决定首次展开，后续旋转或调整窗口时保持访客的选择。
+const startCompact = window.matchMedia('(max-width: 767px)').matches
 const accountDetails = ref(null)
 const showAccountBinding = computed(() => route.query.account === 'netease')
 watch([showAccountBinding, accountDetails], ([show, details]) => {

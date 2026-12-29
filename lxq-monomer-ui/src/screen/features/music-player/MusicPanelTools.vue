@@ -300,76 +300,76 @@ button:focus-visible { outline: 2px solid var(--kite-accent); outline-offset: 2p
 :host-context(html[data-app-input]) .stage .cover { border-radius: 24px; box-shadow: 0 18px 44px -10px rgba(0, 0, 0, .38); }
 :host-context(html[data-app-input]) .stage .times { font-family: var(--ark-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
 :host-context(html[data-app-input]) .sheet { border-radius: 28px 28px 0 0; }
-:host([data-porcelain]) .stage {
+:host([data-portal-surface]) .stage {
   color: var(--portal-text);
-  background-color: var(--porcelain-overlay);
-  border-radius: var(--porcelain-panel-radius);
+  background-color: var(--cloud-surface, var(--porcelain-overlay));
+  border-radius: var(--cloud-radius, var(--porcelain-panel-radius));
   box-shadow: var(--portal-shadow);
 }
-:host([data-porcelain]) .stage-amb {
-  background: var(--porcelain-overlay);
+:host([data-portal-surface]) .stage-amb {
+  background: var(--cloud-surface, var(--porcelain-overlay));
 }
-:host([data-porcelain]) :is(.stage-amb .amb, .stage-amb .scrim, .bq-gold, .bq-sheen, .bq-streak) {
+:host([data-portal-surface]) :is(.stage-amb .amb, .stage-amb .scrim, .bq-gold, .bq-sheen, .bq-streak) {
   display: none;
 }
-:host([data-porcelain]) :is(
+:host([data-portal-surface]) :is(
   .stage .meta-sub, .stage .head-sub, .stage .times, .stage .extra, .stage .lyr-trans,
   .stage .tag, .stage .lt, .stage .tr, .stage .lyr-empty, .stage .mode,
   .lyrics.manual .line.cur:not(.focus) .lt, .lyrics.manual .line.cur:not(.focus) .tr
 ) {
   color: var(--portal-muted);
 }
-:host([data-porcelain]) :is(.stage .line.cur, .stage .line.focus) :is(.lt, .tr) {
+:host([data-portal-surface]) :is(.stage .line.cur, .stage .line.focus) :is(.lt, .tr) {
   color: var(--portal-text);
 }
-:host([data-porcelain]) .stage .line.cur .u {
+:host([data-portal-surface]) .stage .line.cur .u {
   background-image: linear-gradient(90deg, var(--portal-ember) 50%, var(--portal-text) 50%);
 }
-:host([data-porcelain]) .stage .line.focus .u {
+:host([data-portal-surface]) .stage .line.focus .u {
   color: var(--portal-text);
   background: none;
 }
-:host([data-porcelain]) :is(.stage .ptrack, .stage .pchorus, .dots button, .lxq-vol-track) {
+:host([data-portal-surface]) :is(.stage .ptrack, .stage .pchorus, .dots button, .lxq-vol-track) {
   background: var(--portal-control-border);
 }
-:host([data-porcelain]) :is(
+:host([data-portal-surface]) :is(
   .stage .pfill, .stage .pthumb, .lxq-vol-fill, .lxq-vol-thumb, .lyr-empty .eq i,
   .kp[data-view=cover] .dots button[data-go=cover], .kp[data-view=lyrics] .dots button[data-go=lyrics]
 ) {
   background: var(--portal-accent);
 }
-:host([data-porcelain]) .lxq-vol-bar:focus-within {
+:host([data-portal-surface]) .lxq-vol-bar:focus-within {
   outline: 2px solid var(--portal-accent);
   outline-offset: 2px;
   border-radius: 6px;
 }
-:host([data-porcelain]) .stage .buttons .blob .blob-shape { fill: var(--portal-primary); }
-:host([data-porcelain]) .stage .buttons .blob :is(.i-play, .i-pause) { fill: var(--portal-on-primary); }
-:host([data-porcelain]) :is(.kp[data-trans] .trans-btn, .stage .seek, .bq-label, .bq-detail) {
+:host([data-portal-surface]) .stage .buttons .blob .blob-shape { fill: var(--portal-primary); }
+:host([data-portal-surface]) .stage .buttons .blob :is(.i-play, .i-pause) { fill: var(--portal-on-primary); }
+:host([data-portal-surface]) :is(.kp[data-trans] .trans-btn, .stage .seek, .bq-label, .bq-detail) {
   color: var(--portal-ember);
   background: var(--portal-accent-soft);
   border-color: var(--portal-control-border);
 }
-:host([data-porcelain]) :is(.stage .tag, .lxq-q-chip) {
+:host([data-portal-surface]) :is(.stage .tag, .lxq-q-chip) {
   color: var(--portal-text);
   background: var(--portal-surface);
   border-color: var(--portal-control-border);
 }
-:host([data-porcelain]) .lxq-q-chip:is(:hover, .is-on) {
+:host([data-portal-surface]) .lxq-q-chip:is(:hover, .is-on) {
   color: var(--portal-ember);
   background: var(--portal-accent-soft);
   border-color: var(--portal-accent);
 }
-:host([data-porcelain]) .lxq-q-menu {
-  --sliding-highlight-background: var(--porcelain-hover);
+:host([data-portal-surface]) .lxq-q-menu {
+  --sliding-highlight-background: var(--cloud-bg, var(--porcelain-hover));
   --sliding-selected-background: var(--portal-accent-soft);
-  background: var(--porcelain-overlay);
+  background: var(--cloud-surface, var(--porcelain-overlay));
   border: 1px solid var(--portal-hairline);
   box-shadow: var(--portal-shadow);
 }
-:host([data-porcelain]) .lxq-q-item { color: var(--portal-text); }
-:host([data-porcelain]) .lxq-q-item.is-active { color: var(--portal-ember); }
-:host([data-porcelain]) :is(.lxq-q-note, .lxq-q-item[disabled], .lxq-q-item[disabled] .lxq-q-note) {
+:host([data-portal-surface]) .lxq-q-item { color: var(--portal-text); }
+:host([data-portal-surface]) .lxq-q-item.is-active { color: var(--portal-ember); }
+:host([data-portal-surface]) :is(.lxq-q-note, .lxq-q-item[disabled], .lxq-q-item[disabled] .lxq-q-note) {
   color: var(--portal-muted);
 }
 @media (pointer: coarse) {

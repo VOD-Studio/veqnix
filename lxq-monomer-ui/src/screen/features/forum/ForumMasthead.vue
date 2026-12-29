@@ -6,6 +6,7 @@
       <div class="forum-masthead__heading">
         <h1 class="forum-masthead__title">
           云端漫谈<span class="forum-masthead__point" aria-hidden="true">.</span>
+          <CloudGlyph v-if="!inApp && theme.isCloud" name="forum" :size="43" />
           <span class="forum-masthead__seal" aria-hidden="true"><InkSeal text="谈" :size="34" /></span>
         </h1>
         <p>分享见闻，展开讨论。</p>
@@ -19,10 +20,14 @@
 
 <script setup>
 import { ref } from 'vue'
+import { inApp } from '@/screen/shared/native'
+import { useThemeStore } from '@/screen/app/store/theme'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import { useContentAtmosphere } from '@/screen/features/content-motion/useContentAtmosphere'
 import InkSeal from '@/screen/widgets/ink/InkSeal.vue'
 
 const header = ref(null)
+const theme = useThemeStore()
 const { ambient } = useContentAtmosphere(header)
 </script>
 

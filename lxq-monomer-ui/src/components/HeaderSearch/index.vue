@@ -108,13 +108,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Brush, Cpu, House, RefreshRight, Search, Sunny } from '@element-plus/icons-vue'
+import { ArrowRight, Brush, Cloudy, Cpu, House, RefreshRight, Search, Sunny } from '@element-plus/icons-vue'
 import Fuse from 'fuse.js'
 import { isHttp } from '@/utils/validate'
 import cache from '@/plugins/cache'
 import tab from '@/plugins/tab'
 import usePermissionStore from '@/store/modules/permission'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { collectMenuItems } from './menuItems'
 
@@ -142,14 +143,20 @@ const error = ref('')
 let returnFocusTo
 let executing = false
 
-const commands = computed(() => [
-  {
+const themeCommand = computed(() => {
+  const toCloud = !inApp && /云朵|cloud/i.test(searched.value)
+  return {
     key: 'command:theme', historyId: 'command:theme', label: '切换主题',
-    commandIcon: ({ porcelain: Sunny, ink: Brush, tech: Cpu })[theme.theme],
-    description: `切换为${theme.nextThemeLabel}主题`,
-    keywords: '配色 轻白 白瓷 水墨 科技 porcelain violet ink tech theme',
-    run: () => theme.toggleAnimated({ currentTarget: trigger.value })
-  },
+    commandIcon: toCloud ? Cloudy : ({ cloud: Cloudy, porcelain: Sunny, ink: Brush, tech: Cpu })[theme.theme],
+    description: `切换为${toCloud ? '云朵' : theme.nextThemeLabel}主题`,
+    keywords: '配色 外观 轻白 白瓷 水墨 科技 porcelain violet ink tech theme' + (inApp ? '' : ' 云朵物语 cloud'),
+    run: () => toCloud
+      ? theme.setThemeAnimated('cloud', { currentTarget: trigger.value })
+      : theme.toggleAnimated({ currentTarget: trigger.value })
+  }
+})
+const commands = computed(() => [
+  themeCommand.value,
   {
     key: 'command:portal', historyId: 'command:portal', label: '打开门户', commandIcon: House,
     keywords: '返回首页 portal',

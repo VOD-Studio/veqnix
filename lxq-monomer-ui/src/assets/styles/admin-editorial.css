@@ -200,7 +200,7 @@ html.admin-editorial-shell {
   --admin-rail-marker: #dda493;
 }
 
-html.admin-workbench-shell:not([data-portal-theme='tech'], [data-portal-theme='porcelain']):not([data-resolved-appearance='dark']) {
+html.admin-workbench-shell:not([data-portal-theme='tech'], [data-portal-theme='porcelain'], [data-portal-theme='cloud']):not([data-resolved-appearance='dark']) {
   --admin-bg: #eeeee9;
   --admin-surface: #fafaf7;
   --admin-header: #ecece6;

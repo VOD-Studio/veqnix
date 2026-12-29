@@ -39,7 +39,7 @@ html.portal-shell[data-game-shell] :is(body, .site-layout, #portal-main) {
   background: var(--game-shell-bg);
 }
 
-html.portal-shell[data-game-shell] :is(.site-header, .site-footer) {
+html.portal-shell[data-game-shell]:not(:where([data-portal-theme='cloud'])) :is(.site-header, .site-footer) {
   color-scheme: dark;
   --portal-bg: var(--game-shell-bg);
   --portal-text: var(--game-text-1);
@@ -76,8 +76,8 @@ html.portal-shell[data-game-shell] :is(.site-header, .site-footer) {
   --dock-fallback: var(--game-surface);
   --ark-glass-btn-bg: var(--game-surface);
 }
-html.portal-shell[data-game-shell] .site-layout.screen-scope .site-header :is(.site-header__bar, .site-header__dock),
-html.portal-shell[data-game-shell] .site-layout .site-footer {
+html.portal-shell[data-game-shell]:not(:where([data-portal-theme='cloud'])) .site-layout.screen-scope .site-header :is(.site-header__bar, .site-header__dock),
+html.portal-shell[data-game-shell]:not(:where([data-portal-theme='cloud'])) .site-layout .site-footer {
   background: color-mix(in srgb, var(--game-shell-bg) 94%, transparent);
   backdrop-filter: blur(16px);
   border-color: var(--game-border);

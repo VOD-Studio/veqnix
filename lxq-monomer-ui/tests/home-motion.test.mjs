@@ -26,6 +26,8 @@ function installProbe({ theme, decoration, probeFirstPaint }) {
 
   const motion = window.homeMotion = { animations: [], windowFrames: 0, windowRequests: 0 }
   if (probeFirstPaint) {
+    // Vite 开发模式按模块加载，默认资源记录上限可能丢掉后加载的装饰组件。
+    performance.setResourceTimingBufferSize(1500)
     const intro = new MutationObserver(() => {
       const landscape = document.querySelector('.home-editorial__landscape')
       if (!document.querySelector('#home-title') || !landscape || document.querySelector('#lxq-boot')) return

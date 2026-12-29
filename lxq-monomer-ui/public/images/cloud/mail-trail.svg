@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 424 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A paper plane flies past the envelope that sits in the middle of this frame. -->
+  <path d="M31 117C61 118 118 92 115 63c-3-27-33-14-22 9s56 18 81 3M256 88c31 19 64 12 67-7 2-19-19-16-19 1s41 22 63-27" stroke="#7398d9" stroke-width="2.2" stroke-dasharray="5 7"/>
+  <g stroke="#7699d9" stroke-width="2.6">
+    <path d="M21 122C4 121 6 98 23 98 26 76 57 74 62 94c18-8 32 24 8 27Z" fill="#fff"/>
+    <path d="M17 116q7 3 13 2l36-1" stroke="#cfe6ff" stroke-width="4"/>
+    <path d="M343 41 397 12l-14 49-20-14-10 7-2-11Z" fill="#fff"/>
+    <path d="m351 43 46-31-34 35-10 7 6-12Z" fill="#a9d5ff"/>
+    <path d="M339 31l-14 4m22 20-11 8" stroke-width="2"/>
+    <path d="M354 111c2-19 25-19 30-3 14-5 19 15 4 15h-34c-11 0-12-12 0-12Z" fill="#fff" stroke="#b0caeb" stroke-width="2"/>
+  </g>
+  <g stroke="#cd8b29" stroke-width="1.7" fill="#ffdd70">
+    <path d="m126 11 4 11 10 4-10 4-4 11-4-11-10-4 10-4Z"/>
+    <path d="m285 121 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>
+  </g>
+  <circle cx="141" cy="109" r="5" fill="#ffac99"/>
+  <circle cx="282" cy="38" r="5.5" fill="#7ad7bd"/>
+  <circle cx="66" cy="50" r="3.5" fill="#88b7f9"/>
+  <circle cx="405" cy="81" r="3" fill="#ffbda8"/>
+</svg>

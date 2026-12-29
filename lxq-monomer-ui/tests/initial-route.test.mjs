@@ -99,7 +99,7 @@ test('首个路由等待和出错时保留可操作反馈', async (t) => {
     }
   })
 
-  await t.test('后台和门户共用轻白、水墨与科技，切换时保留页面实例', async () => {
+  await t.test('后台和门户共用云朵、轻白、水墨与科技，切换时保留页面实例', async () => {
     const page = await fixture({ getAdminMenu: () => ({
       code: 200,
       data: [{
@@ -121,6 +121,31 @@ test('首个路由等待和出错时保留可操作反馈', async (t) => {
       const selectInk = page.getByRole('button', { name: '切换为水墨主题' })
       const selectTech = page.getByRole('button', { name: '切换为科技主题' })
       const selectPorcelain = page.getByRole('button', { name: '切换为轻白主题' })
+      const selectCloud = page.getByRole('button', { name: '切换为云朵主题' })
+      const nav = page.getByRole('navigation', { name: '主导航', exact: true })
+      await nav.waitFor()
+      assert.equal(await html.getAttribute('data-portal-theme'), 'cloud')
+      assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'), '/')
+      const more = page.getByRole('button', { name: '更多服务', exact: true })
+      const menu = page.locator('#site-more-services')
+      for (const width of [768, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        await more.press('Enter')
+        await menu.waitFor()
+        const [trigger, panel] = await Promise.all([more.boundingBox(), menu.boundingBox()])
+        assert.ok(Math.abs(trigger.x + trigger.width / 2 - panel.x - panel.width / 2) < 2)
+        const links = await menu.getByRole('link').evaluateAll(items => items.map(item => item.getAttribute('href')))
+        for (const href of ['/chat', '/forum', '/assistant', '/music', '/game', '/jobs', '/my-resumes', '/progress', '/subscribe', '/admin', '/hr']) {
+          assert.ok(links.includes(href), href)
+        }
+        await page.keyboard.press('Escape')
+        await menu.waitFor({ state: 'hidden' })
+        assert.ok(await more.evaluate(el => document.activeElement === el))
+      }
+      await more.click()
+      await menu.getByRole('button', { name: '系统设置' }).click()
+      await page.locator('.site-settings__swatch--porcelain').click()
+      await page.keyboard.press('Escape')
       await selectInk.waitFor()
       assert.equal(await html.getAttribute('data-portal-theme'), 'porcelain')
       assert.equal(await html.getAttribute('data-resolved-appearance'), 'light')
@@ -132,6 +157,9 @@ test('首个路由等待和出错时保留可操作反馈', async (t) => {
       await layout.waitFor()
       assert.equal(await html.getAttribute('data-portal-theme'), 'tech')
       const previousLayout = await layout.elementHandle()
+      await selectCloud.click()
+      assert.equal(await html.getAttribute('data-portal-theme'), 'cloud')
+      assert.equal(await previousLayout.evaluate(element => element.isConnected), true)
       await selectPorcelain.click()
       assert.equal(await html.getAttribute('data-portal-theme'), 'porcelain')
       assert.equal(await previousLayout.evaluate(element => element.isConnected), true)
@@ -145,7 +173,7 @@ test('首个路由等待和出错时保留可操作反馈', async (t) => {
       assert.equal(await html.getAttribute('data-portal-theme'), null)
       await selectTech.click()
       await page.reload({ waitUntil: 'commit' })
-      await selectPorcelain.waitFor()
+      await selectCloud.waitFor()
       assert.deepEqual(await html.evaluate(el => ({
         preference: localStorage.getItem('lxq-portal-theme'),
         appearance: JSON.parse(localStorage.getItem('lxq-portal-appearance:v1')),

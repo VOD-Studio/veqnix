@@ -1,10 +1,11 @@
 <template>
-  <footer ref="footer" class="site-footer" :class="{ 'site-footer--visible': visible, 'site-footer--home': onHome }">
+  <footer ref="footer" class="site-footer" :class="{ 'site-footer--visible': visible, 'site-footer--home': onHome, 'site-footer--cloud': cloud }">
     <span class="site-footer__trace" aria-hidden="true"></span>
     <div v-home-arrival="homeArrival" class="site-footer__inner">
       <div class="site-footer__brand">
         <router-link :to="{ name: 'Home' }" class="site-footer__brand-row">
-          <AppLogo :size="24" alt="" />
+          <img v-if="cloud" src="/images/cloud/mark.svg" width="35" height="35" alt="" />
+          <AppLogo v-else :size="24" alt="" />
           <span>云门户</span>
         </router-link>
         <p class="site-footer__intro">{{ publicSiteConfig.siteName }}提供职位与简历服务、社区交流、即时协作和智能问答。</p>
@@ -15,13 +16,13 @@
         <p>© {{ year }} 云门户</p>
       </div>
       <nav class="site-footer__group" aria-label="公共服务" v-sliding-highlight="{ items: 'a' }">
-        <h2>公共服务</h2>
+        <h2><CloudGlyph v-if="cloud" name="compass" :size="24" />公共服务</h2>
         <router-link :to="{ name: 'PositionList' }">机会刊</router-link>
         <router-link :to="{ name: 'PortalForum' }">门户论坛</router-link>
         <router-link :to="{ name: 'ProgressQuery' }">流程查询</router-link>
       </nav>
       <nav class="site-footer__group" aria-label="工作空间" v-sliding-highlight="{ items: 'a' }">
-        <h2>工作空间</h2>
+        <h2><CloudGlyph v-if="cloud" name="jobs" :size="24" />工作空间</h2>
         <router-link v-if="!inApp" to="/download">安卓版下载</router-link>
         <router-link v-if="!inApp" to="/hr">招聘工作台</router-link>
         <router-link v-if="!inApp" to="/admin">平台管理后台</router-link>
@@ -35,6 +36,7 @@
 </template>
 
 <script setup>
+import CloudGlyph from './CloudGlyph.vue'
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
 import { inApp } from '@/screen/shared/native'
 import { computed, ref } from 'vue'
@@ -50,6 +52,7 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud)
 const onHome = computed(() => route.name === 'Home')
 const homeArrival = computed(() => onHome.value ? { order: 1, paused: theme.ambientPaused } : undefined)
 const year = new Date().getFullYear()
@@ -164,6 +167,33 @@ html[data-portal-theme='tech'] .site-footer__trace {
   }
 
   .site-footer__brand { grid-column: auto; }
+}
+
+.site-footer--cloud {
+  padding: 0 var(--cloud-gutter);
+  color: var(--cloud-muted);
+}
+.site-footer--cloud .site-footer__inner {
+  width: min(100%, var(--cloud-width) - 2 * var(--cloud-gutter));
+  padding: 26px 0 36px;
+}
+.site-footer--cloud .site-footer__brand-row {
+  font: 800 19px/1.4 var(--portal-sans);
+  color: var(--cloud-ink);
+  letter-spacing: .03em;
+}
+.site-footer--cloud .site-footer__brand p { margin: 5px 0; font-size: 13px; }
+.site-footer--cloud .site-footer__intro { max-width: 26em; }
+.site-footer--cloud .site-footer__group { --sliding-highlight-radius: 10px; }
+.site-footer--cloud .site-footer__group h2 { display:flex; gap:6px; align-items:center; font-size: 15px; margin: 10px 0; color: var(--cloud-ink); }
+.site-footer--cloud .site-footer__group a { color: var(--cloud-muted); font-size: 14px; }
+.site-footer--cloud a:is(:hover, :focus-visible) { color: var(--cloud-link); }
+@media (max-width: 767px) {
+  .site-footer--cloud .site-footer__inner { gap: 10px 24px; padding: 20px 6px 26px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer--cloud .site-footer__brand { grid-column: 1 / -1; }
+  .site-footer--cloud .site-footer__brand-row { font-size: 17px; }
+  .site-footer--cloud .site-footer__group h2 { margin: 8px 0 2px; }
+  .site-footer--cloud .site-footer__group a { font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

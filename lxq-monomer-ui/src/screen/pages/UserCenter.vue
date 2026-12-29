@@ -41,6 +41,7 @@
         <button v-for="(tab, index) in tabs" :key="tab.key" :style="appPhone ? { '--profile-index': index } : undefined" type="button" :class="{ 'is-active': !phone && activeTab === tab.key }"
                 :aria-pressed="phone ? undefined : activeTab === tab.key" :data-profile-tab="tab.key" @click="selectTab(tab.key)">
           <ListBadgeIcon v-if="appPhone" :name="tab.key" />
+          <CloudGlyph v-else-if="theme.isCloud" :name="tab.glyph" :size="28" />
           <i v-else :class="`fa-solid ${tab.icon}`" aria-hidden="true"></i>{{ tab.label }}
           <AppIcon v-if="appPhone" name="chevron-right" :size="17" />
           <i v-else-if="phone" class="fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -143,6 +144,7 @@
             <router-link v-for="entry in entries" :key="entry.title" :to="entry.to">
               <ServiceIcon v-if="appPhone && serviceIcons[entry.to]" :name="serviceIcons[entry.to]" />
               <AppIcon v-else-if="appPhone" name="message" variant="duotone" :size="30" />
+              <CloudGlyph v-else-if="theme.isCloud" :name="entry.glyph" :size="38" />
               <i v-else :class="`fa-solid ${entry.icon}`" aria-hidden="true"></i>
               <span>
                 <strong>
@@ -206,6 +208,8 @@ import LoginDevices from '@/screen/features/user-auth/LoginDevices.vue'
 import WelcomeGuideBubble from '@/screen/features/user-auth/WelcomeGuideBubble.vue'
 import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
 import ReleaseNoteBody from '@/screen/features/release/ReleaseNoteBody.vue'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
+import { useThemeStore } from '@/screen/app/store/theme'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import ListBadgeIcon from '@/screen/shared/ui/ListBadgeIcon.vue'
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
@@ -227,6 +231,7 @@ const pressedButtonHighlight = { items: 'button', selected: 'button[aria-pressed
 
 const router = useRouter()
 const route = useRoute()
+const theme = useThemeStore()
 const auth = useAuthStore()
 const im = useImStore()
 const release = useReleaseStore()
@@ -250,11 +255,11 @@ const currentAvatarUrl = computed(() => resolveAvatarUrl(profile.avatar || auth.
 const imProfile = reactive({ signature: '', patSuffix: '' })
 
 const tabs = computed(() => [
-  { key: 'profile', label: '个人资料', icon: 'fa-user-pen' },
-  { key: 'security', label: '账户安全', icon: 'fa-lock' },
-  ...(desktopAlerts.value || (inApp && alerts.supported) ? [{ key: 'notifications', label: '消息通知', icon: 'fa-bell' }] : []),
-  { key: 'updates', label: '更新日志', icon: 'fa-clock-rotate-left' },
-  { key: 'services', label: '我的服务', icon: 'fa-grip' }
+  { key: 'profile', label: '个人资料', icon: 'fa-user-pen', glyph: 'user' },
+  { key: 'security', label: '账户安全', icon: 'fa-lock', glyph: 'lock' },
+  ...(desktopAlerts.value || (inApp && alerts.supported) ? [{ key: 'notifications', label: '消息通知', icon: 'fa-bell', glyph: 'bell' }] : []),
+  { key: 'updates', label: '更新日志', icon: 'fa-clock-rotate-left', glyph: 'calendar' },
+  { key: 'services', label: '我的服务', icon: 'fa-grip', glyph: 'grid' }
 ])
 const activeTab = computed(() => tabs.value.find(({ key }) => key === route.query.tab)?.key || 'profile')
 
@@ -286,13 +291,13 @@ watch([activeTab, () => auth.userInfo, profileGuide], ([tab, user]) => {
 
 const sexes = [{ value: '0', label: '男' }, { value: '1', label: '女' }, { value: '2', label: '未设置' }]
 const entries = [
-  { icon: 'fa-wand-magic-sparkles', title: '智能助手', desc: '查询和维护个人数据', to: '/assistant' },
-  { icon: 'fa-envelope-open-text', title: '邮件订阅', desc: '天气提醒与邮件设置', to: '/subscribe' },
-  { icon: 'fa-comments', title: '我的消息', desc: '查看聊天与未读消息', to: '/chat', unread: true },
-  { icon: 'fa-address-card', title: '我的简历', desc: '维护职业经历与技能资料', to: '/my-resumes' },
-  { icon: 'fa-file-circle-check', title: '流程查询', desc: '跟踪简历筛选状态', to: '/progress' },
-  { icon: 'fa-briefcase', title: '机会刊', desc: '浏览平台开放机会', to: '/jobs' },
-  { icon: 'fa-user-tie', title: '招聘工作台', desc: '面试官工作台（无招聘权限仅可查看）', to: '/hr' }
+  { icon: 'fa-wand-magic-sparkles', glyph: 'ai', title: '智能助手', desc: '查询和维护个人数据', to: '/assistant' },
+  { icon: 'fa-envelope-open-text', glyph: 'mail', title: '邮件订阅', desc: '天气提醒与邮件设置', to: '/subscribe' },
+  { icon: 'fa-comments', glyph: 'chat', title: '我的消息', desc: '查看聊天与未读消息', to: '/chat', unread: true },
+  { icon: 'fa-address-card', glyph: 'book', title: '我的简历', desc: '维护职业经历与技能资料', to: '/my-resumes' },
+  { icon: 'fa-file-circle-check', glyph: 'compass', title: '流程查询', desc: '跟踪简历筛选状态', to: '/progress' },
+  { icon: 'fa-briefcase', glyph: 'jobs', title: '机会刊', desc: '浏览平台开放机会', to: '/jobs' },
+  { icon: 'fa-user-tie', glyph: 'pencil', title: '招聘工作台', desc: '面试官工作台（无招聘权限仅可查看）', to: '/hr' }
 ].filter(entry => !inApp || entry.to !== '/hr')
 // 后台管理入口：前端合并后为同应用站内跳转（/admin），与管理端共用同一登录态
 const { confirmState, confirm, settle } = useConfirm()

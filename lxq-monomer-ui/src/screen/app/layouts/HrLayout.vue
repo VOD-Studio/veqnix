@@ -4,7 +4,8 @@
       <div ref="topbar" class="hr-layout__topbar-inner">
         <div class="hr-layout__workspace" ref="switcherRef">
           <router-link to="/hr" class="hr-layout__brand" aria-label="返回工作台">
-            <AppLogo :size="34" alt="" />
+            <img v-if="cloudWeb" src="/images/cloud/mark.svg" width="34" height="34" alt="" />
+            <AppLogo v-else :size="34" alt="" />
           </router-link>
           <button
             ref="switcherButton"
@@ -39,6 +40,9 @@
         </div>
 
         <nav class="hr-layout__nav" aria-label="工作台导航">
+          <router-link v-if="cloudWeb" to="/" class="hr-cloud-brand">
+            <img src="/images/cloud/mark.svg" width="42" height="42" alt="" />云门户
+          </router-link>
           <div class="hr-layout__segmented"
                v-sliding-highlight="{ items: '.hr-layout__nav-item', selected: '[aria-current=page]' }">
             <router-link
@@ -49,8 +53,13 @@
               :class="{ 'is-active': isActive(item) }"
               :aria-current="isActive(item) ? 'page' : undefined"
             >
+              <AppIcon v-if="cloudWeb" :name="item.icon" :size="20" />
               {{ item.title }}
             </router-link>
+          </div>
+          <div v-if="cloudWeb" class="hr-cloud-links">
+            <router-link to="/"><AppIcon name="arrow-left" :size="19" />返回门户</router-link>
+            <a href="/admin" @click.prevent="goAdmin('user')"><AppIcon name="dashboard" :size="19" />管理后台</a>
           </div>
         </nav>
 
@@ -77,7 +86,7 @@
 
           <button type="button" class="hr-layout__theme" :aria-label="themeLabel" :title="themeLabel"
                   @click="theme.toggleAnimated">
-            <AppIcon :name="theme.isInk ? 'moon' : 'sun'" :size="17" />
+            <AppIcon :name="cloudWeb ? 'palette' : theme.isInk ? 'moon' : 'sun'" :size="17" />
           </button>
 
           <div class="hr-layout__user" ref="userMenuRef">
@@ -125,6 +134,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { logout } from '@/screen/entities/auth/api'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
@@ -134,16 +144,17 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import '@/screen/app/styles/hr-theme.css'
 
 const menus = [
-  { path: '/hr', title: '工作台' },
-  { path: '/hr/candidates', title: '候选人' },
-  { path: '/hr/positions', title: '职位管理' },
-  { path: '/hr/rules', title: '筛选规则' }
+  { path: '/hr', title: '工作台', icon: 'grid' },
+  { path: '/hr/candidates', title: '候选人', icon: 'users' },
+  { path: '/hr/positions', title: '职位管理', icon: 'briefcase' },
+  { path: '/hr/rules', title: '筛选规则', icon: 'clipboard' }
 ]
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const theme = useThemeStore()
+const cloudWeb = computed(() => !inApp && theme.isCloud)
 const themeLabel = computed(() => `切换为${theme.nextThemeLabel}主题`)
 
 const keyword = ref('')

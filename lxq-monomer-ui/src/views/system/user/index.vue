@@ -1,18 +1,23 @@
 <template>
-  <PageShell title="用户管理" description="按部门查找成员，分配角色和管理账号状态。">
+  <PageShell title="用户管理" :class="{ 'cloud-users': cloudWeb }"
+             :description="cloudWeb ? '' : '按部门查找成员，分配角色和管理账号状态。'">
+    <template #title="{ title: pageTitle }">
+      {{ pageTitle }}
+      <span v-if="cloudWeb && !loading && !loadError" class="cloud-users__count">{{ total }} 个账号</span>
+    </template>
     <template #actions>
-      <el-button v-hasPermi="['system:user:add']" type="primary" plain icon="Plus" :loading="openingEditor" @click="openEditor(undefined, $event)">新增</el-button>
+      <el-button v-hasPermi="['system:user:add']" type="primary" plain icon="Plus" :loading="openingEditor" @click="openEditor(undefined, $event)">{{ cloudWeb ? '新增用户' : '新增' }}</el-button>
       <el-button type="info" plain icon="Upload" @click="handleImport" v-hasPermi="['system:user:import']">导入</el-button>
       <el-button type="warning" plain icon="Download" @click="handleExport" v-hasPermi="['system:user:export']">导出</el-button>
-      <right-toolbar v-model:showSearch="showSearch" :gutter="0" @queryTable="getList" :columns="columns" storageKey="xxxxxxxx" />
+      <right-toolbar v-if="!cloudWeb" v-model:showSearch="showSearch" :gutter="0" @queryTable="getList" :columns="columns" storageKey="xxxxxxxx" />
     </template>
     <div class="app-container tree-sidebar-manage-wrap">
-      <div v-if="compactUsers" class="user-mobile-tools">
+      <div v-if="compactUsers && !cloudWeb" class="user-mobile-tools">
         <el-button @click="showDepartments = !showDepartments" :aria-expanded="showDepartments">组织机构</el-button>
         <el-button @click="showSearch = !showSearch" :aria-expanded="showSearch">筛选</el-button>
         <el-button @click="assistant.emit()">智能助手</el-button>
       </div>
-      <tree-panel v-show="!compactUsers || showDepartments" title="组织机构" :tree-data="deptOptions" search-placeholder="请输入部门名称" storage-key="dept-sidebar-width" :defaultExpandAll="true" @node-click="handleNodeClick" @refresh="getDeptTree" ref="deptTreeRef" />
+      <tree-panel v-if="!cloudWeb" v-show="!compactUsers || showDepartments" title="组织机构" :tree-data="deptOptions" search-placeholder="请输入部门名称" storage-key="dept-sidebar-width" :defaultExpandAll="true" @node-click="handleNodeClick" @refresh="getDeptTree" ref="deptTreeRef" />
       <div class="tree-sidebar-content">
         <div class="content-inner">
           <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
@@ -21,6 +26,12 @@
             </el-form-item>
             <el-form-item label="手机号码" prop="phonenumber">
               <el-input v-model="queryParams.phonenumber" placeholder="请输入手机号码" clearable style="width: 240px" @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item v-if="cloudWeb" label="所属部门" prop="deptId">
+              <el-tree-select v-model="queryParams.deptId" :data="deptOptions" node-key="id"
+                              placeholder="全部部门" check-strictly filterable clearable
+                              :props="{ value: 'id', label: 'label', children: 'children' }"
+                              @visible-change="refreshDepartments" />
             </el-form-item>
             <el-form-item label="状态" prop="status">
               <el-select v-model="queryParams.status" placeholder="用户状态" clearable style="width: 240px">
@@ -36,6 +47,17 @@
             </el-form-item>
           </el-form>
 
+          <div v-if="cloudWeb" class="cloud-users__heading">
+            <h2>用户列表</h2>
+            <span v-if="!cardMode">已选 {{ ids.length }} 项</span>
+            <label v-if="cardMode && userList.length && !loadError">
+              <input type="checkbox" :checked="ids.length === userList.length" :disabled="loading"
+                     @change="ids = $event.target.checked ? userList.map(user => user.userId) : []" />全选本页
+            </label>
+            <el-button v-if="compactUsers" circle icon="MagicStick" aria-label="智能助手" title="智能助手" @click="assistant.emit()" />
+            <right-toolbar :key="cardMode ? 'cards' : 'table'" v-model:showSearch="showSearch" :gutter="0" @queryTable="getList"
+                           :columns="cardMode ? {} : columns" storageKey="xxxxxxxx" />
+          </div>
           <AdminTableState ref="tableState" role="region" aria-label="用户列表" tabindex="-1"
                            :loading="loading" :error="loadError" :rows="userList" :selected="ids.length"
                            empty-text="没有符合条件的用户" @retry="getList">
@@ -44,12 +66,45 @@
               <el-button type="danger" plain icon="Delete" @click="handleDelete()"
                          v-hasPermi="['system:user:remove']">删除</el-button>
             </template>
-            <el-table ref="userTable" :data="userList" max-height="max(300px, calc(100dvh - 260px))"
+            <div v-if="cardMode" class="cloud-users__cards">
+              <article v-for="row in userList" :key="row.userId" class="cloud-user" :class="{ 'is-selected': selectedIds.has(row.userId) }"
+                       :aria-label="row.userName">
+                <header>
+                  <input v-model="ids" type="checkbox" :value="row.userId" :aria-label="`选择用户 ${row.userName}`" />
+                  <el-avatar :size="38" :src="adminAvatar(row.avatar)">{{ userInitial(row) }}</el-avatar>
+                  <div class="cloud-user__name">
+                    <button v-if="canQueryUser" type="button" @click="handleViewData(row)">{{ row.nickName || row.userName }}</button>
+                    <strong v-else>{{ row.nickName || row.userName }}</strong>
+                    <small v-if="row.nickName">{{ row.userName }}</small>
+                  </div>
+                  <el-switch v-model="row.status" :aria-label="`启用用户 ${row.userName}`" active-value="0" inactive-value="1"
+                             :disabled="!canEditUser || row.userId === 1" @change="handleStatusChange(row)" />
+                  <span>{{ row.status === '0' ? '正常' : '停用' }}</span>
+                </header>
+                <p>{{ row.dept?.deptName || '未分配部门' }}<span v-if="row.phonenumber"> · {{ row.phonenumber }}</span></p>
+                <footer>
+                  <details>
+                    <summary>账号信息</summary>
+                    <p>用户编号 {{ row.userId }}</p>
+                    <p>创建于 {{ parseTime(row.createTime) || '—' }}</p>
+                  </details>
+                  <div v-if="row.userId !== 1" class="cloud-user__actions">
+                    <el-button v-if="canOpenUserEditor" link type="primary" icon="Edit" aria-label="修改" @click="openEditor(row.userId, $event)" />
+                    <el-button v-if="canOpenUserEditor" link type="primary" icon="CircleCheck" aria-label="分配角色" @click="handleAuthRole(row)" />
+                    <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" icon="Key" aria-label="重置密码" @click="handleResetPwd(row)" />
+                    <el-button v-hasPermi="['system:user:remove']" link type="danger" icon="Delete" aria-label="删除" @click="handleDelete(row)" />
+                  </div>
+                </footer>
+              </article>
+            </div>
+            <el-table v-else ref="userTable" :data="userList" max-height="max(300px, calc(100dvh - 260px))"
                       :row-class-name="rowClassName" @selection-change="handleSelectionChange">
               <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="50" align="center" />
               <el-table-column label="用户编号" align="center" key="userId" prop="userId" v-if="columns.userId.visible" />
-              <el-table-column label="用户名称" align="center" key="userName" v-if="columns.userName.visible" :show-overflow-tooltip="true">
+              <el-table-column label="用户名称" :align="cloudWeb ? 'left' : 'center'" :min-width="cloudWeb ? 140 : 80"
+                               key="userName" v-if="columns.userName.visible" :show-overflow-tooltip="true">
                 <template #default="scope">
+                  <el-avatar v-if="cloudWeb" :size="34" :src="adminAvatar(scope.row.avatar)">{{ userInitial(scope.row) }}</el-avatar>
                   <el-button v-if="canQueryUser" link type="primary" @click="handleViewData(scope.row)">{{ scope.row.userName }}</el-button>
                   <span v-else>{{ scope.row.userName }}</span>
                 </template>
@@ -210,6 +265,9 @@ import { usePasswordRule } from "@/utils/passwordRule"
 import { focusFirstInvalidField } from '@/utils/adminForm'
 import { changeUserStatus, listUser, resetUserPwd, delUser, getUser, updateUser, addUser, deptTreeSelect } from "@/api/system/user"
 import { useDevice } from '@/composables/useDevice'
+import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
+import { adminAvatar } from '@/utils/adminImage'
 
 const router = useRouter()
 const { proxy } = getCurrentInstance()
@@ -231,11 +289,15 @@ let editorTrigger
 const loading = ref(true)
 const loadError = ref('')
 const compactUsers = useMediaQuery('(max-width: 700px)')
+const theme = useThemeStore()
+const cloudWeb = computed(() => !inApp && theme.isCloud)
+const cardMode = computed(() => cloudWeb.value && isMobile.value)
 const assistant = useEventBus('portal:assistant-toggle')
 const showDepartments = ref(false)
-const showSearch = ref(!compactUsers.value)
+const showSearch = ref(cloudWeb.value || !compactUsers.value)
 const ids = ref([])
 const selectedIds = computed(() => new Set(ids.value))
+watch(cardMode, () => { ids.value = [] })
 const total = ref(0)
 let listRequest = 0
 const title = ref("")
@@ -276,6 +338,14 @@ const data = reactive({
 
 const { queryParams, form, rules } = toRefs(data)
 
+function userInitial(row) {
+  return Array.from(row.nickName || row.userName || '用')[0]
+}
+
+function refreshDepartments(opened) {
+  if (opened) getDeptTree()
+}
+
 /** 查询用户列表 */
 async function getList() {
   const request = ++listRequest
@@ -285,6 +355,7 @@ async function getList() {
     const response = await listUser(proxy.addDateRange({ ...queryParams.value }, dateRange.value))
     if (request !== listRequest) return
     userList.value = response.rows ?? []
+    if (cardMode.value) ids.value = []
     total.value = response.total ?? 0
   } catch {
     if (request === listRequest) loadError.value = '暂时无法加载用户列表'
@@ -336,7 +407,7 @@ function resetQuery() {
   dateRange.value = []
   proxy.resetForm("queryRef")
   queryParams.value.deptId = undefined
-  proxy.$refs.deptTreeRef.setCurrentKey(null)
+  proxy.$refs.deptTreeRef?.setCurrentKey(null)
   handleQuery()
 }
 

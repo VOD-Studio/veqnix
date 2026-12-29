@@ -489,7 +489,8 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   federation = { ...base, role: 'mirror', canManage: false, ownerDomain: 'peer.example' }
   await page.setViewportSize({ width: 390, height: 760 })
   await page.reload({ waitUntil: 'commit' })
-  await page.getByRole('button', { name: '更多聊天功能' }).click()
+  const composerTools = page.getByRole('group', { name: '聊天工具' })
+  await composerTools.waitFor()
   await page.getByRole('button', { name: '相册，选择图片和视频', exact: true }).waitFor()
   await manage.click()
   await federationEntry.click()
@@ -500,7 +501,7 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   send('group_event', { groupId: 18, action: 'federation_changed', memberCount: 2 })
   await page.getByText('跨站群聊已归档，仅可查看历史消息。', { exact: true }).waitFor()
   assert.equal(await composer.isDisabled(), true)
-  assert.equal(await page.getByRole('button', { name: '更多聊天功能' }).count(), 0)
+  assert.equal(await composerTools.count(), 0)
   assert.equal(await page.getByRole('button', { name: '相册，选择图片和视频', exact: true }).count(), 0)
   await panel.getByText('远端群聊已归档', { exact: true }).waitFor()
   assert.equal(await panel.getByRole('button', { name: '发送邀请' }).count(), 0)

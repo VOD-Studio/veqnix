@@ -6,6 +6,14 @@
         <p>查看投递信息、筛选进度与评估结果</p>
       </div>
       <span v-if="!loading && !loadError" class="candidates__count">共 {{ total }} 位</span>
+      <div v-if="cloudWeb" class="candidate-mode" role="group" aria-label="候选人展示方式">
+        <button type="button" :aria-pressed="showBoard" @click="setView('board')">
+          <AppIcon name="grid" :size="16" />看板
+        </button>
+        <button type="button" :aria-pressed="!showBoard" @click="setView('list')">
+          <AppIcon name="menu" :size="16" />列表
+        </button>
+      </div>
     </header>
 
     <div class="candidates__controls">
@@ -18,7 +26,7 @@
       </nav>
 
       <form class="candidates__extra-filters" aria-label="岗位与等级筛选" @submit.prevent="applyExtraFilters">
-        <label>意向岗位<input v-model.trim="positionInput" type="search" data-search-field placeholder="输入岗位名称" /></label>
+        <label>意向岗位<input v-model.trim="positionInput" type="search" data-search-field :placeholder="cloudWeb ? '岗位名称' : '输入岗位名称'" /></label>
         <label>最终等级
           <select v-model="gradeInput">
             <option value="">全部等级</option>
@@ -52,6 +60,50 @@
         <AppButton plain @click="clearAll">重置筛选</AppButton>
       </template>
     </EmptyState>
+
+    <section v-else-if="showBoard" aria-label="候选人看板">
+      <p v-if="total > query.size" class="candidate-scope">按本页 {{ rows.length }} 位候选人的筛选状态分组</p>
+      <div class="candidate-board" :class="{ 'is-filtered': query.status }">
+        <section v-for="lane in lanes" :key="lane.value" :class="['candidate-lane', statusClass(lane.value)]"
+                 :aria-label="lane.label">
+          <h2>
+            <AppIcon :name="lane.icon" :size="19" />{{ lane.label }}
+            <span>{{ lane.rows.length }}</span>
+          </h2>
+          <p v-if="!lane.rows.length" class="candidate-lane__empty">本页暂无候选人</p>
+          <article v-for="row in lane.rows" :key="row.flowId || row.candidateId" class="candidate-card">
+            <div class="candidates__person">
+              <AppAvatar :name="row.name" :src="row.avatarUrl || row.avatar" :size="43" />
+              <div>
+                <router-link v-if="row.flowId" class="candidates__name" :data-candidate-flow="row.flowId"
+                             :to="{ name: 'FlowResult', params: { id: row.flowId } }"
+                             @click="rememberVisit(row, $event)">
+                  {{ row.name || '未命名候选人' }}
+                </router-link>
+                <button v-else type="button" class="candidates__name" @click="openCandidateDetail(row, $event)">
+                  {{ row.name || '未命名候选人' }}
+                </button>
+                <p class="candidates__position">{{ row.targetPosition || '未填写意向岗位' }}</p>
+              </div>
+            </div>
+            <div class="candidate-card__summary">
+              <span>{{ stageLabel(row) }}</span>
+              <small v-if="row.finalScore != null">{{ row.finalScore }} 分</small>
+              <button v-if="row.flowId" type="button" :aria-label="`复制 ${row.name || '该候选人'} 的投递进度链接`"
+                      title="复制投递进度链接" @click="copyFlowLink(row)">
+                <AppIcon :name="copiedId === row.flowId ? 'check' : 'copy'" :size="16" />
+              </button>
+            </div>
+            <footer>
+              <time :title="formatDate(row.createdAt)">{{ formatDate(row.createdAt).slice(5) || '时间待确认' }}</time>
+              <button type="button" :aria-label="`查看 ${row.name || '该候选人'} 详情`" @click="openCandidateDetail(row, $event)">
+                查看档案 <AppIcon name="chevron-right" :size="14" />
+              </button>
+            </footer>
+          </article>
+        </section>
+      </div>
+    </section>
 
     <section v-else class="candidates__results" aria-label="候选人列表">
       <div class="candidates__columns" aria-hidden="true">
@@ -119,7 +171,10 @@ import { copyText } from '@/utils/clipboard'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchCandidateFlows } from '@/screen/entities/candidate/api'
-import { FLOW_REVIEW_STATUS_TEXT } from '@/screen/entities/flow/nodes'
+import { FLOW_NODES, FLOW_REVIEW_STATUS_TEXT } from '@/screen/entities/flow/nodes'
+import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
+import { readStorage, writeStorage } from '@/screen/shared/theme/appearance'
 import { formatDate } from '@/screen/shared/utils/formatDate'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
@@ -131,10 +186,10 @@ import CandidateDetailModal from './CandidateDetailModal.vue'
 
 const statusTabs = [
   { value: '', label: '全部' },
-  { value: 'RUNNING', label: '筛选进行中' },
-  { value: 'WAITING_HUMAN', label: '待人工处理' },
-  { value: 'FINISHED_PASSED', label: '已通过' },
-  { value: 'FINISHED_REJECTED', label: '未通过' }
+  { value: 'RUNNING', label: '筛选进行中', icon: 'clock' },
+  { value: 'WAITING_HUMAN', label: '待人工处理', icon: 'user' },
+  { value: 'FINISHED_PASSED', label: '已通过', icon: 'check-circle' },
+  { value: 'FINISHED_REJECTED', label: '未通过', icon: 'file' }
 ]
 const grades = ['S', 'A', 'B', 'C', 'D']
 
@@ -153,6 +208,34 @@ const query = reactive({ page: 1, size: 12, status: '', position: '', grade: '' 
 let requestId = 0
 
 const hasFilter = computed(() => Boolean(query.status || query.position || query.grade || keyword.value))
+const theme = useThemeStore()
+const cloudWeb = computed(() => !inApp && theme.isCloud)
+const viewKey = 'lxq-hr-candidates-view'
+const displayMode = ref(!inApp && readStorage(viewKey) === 'list' ? 'list' : 'board')
+const showBoard = computed(() => cloudWeb.value && displayMode.value === 'board')
+
+function setView(mode) {
+  displayMode.value = mode
+  writeStorage(viewKey, mode)
+}
+
+// Keep every returned record, including failed flows and statuses introduced by a newer API.
+const lanes = computed(() => {
+  const columns = new Map(statusTabs.slice(1).filter(tab => !query.status || tab.value === query.status)
+    .map(tab => [tab.value, { ...tab, rows: [] }]))
+  for (const row of rows.value) {
+    if (!columns.has(row.status)) {
+      columns.set(row.status, { value: row.status, label: shortStatus(row.status), icon: 'warning', rows: [] })
+    }
+    columns.get(row.status).rows.push(row)
+  }
+  return [...columns.values()]
+})
+
+function stageLabel(row) {
+  if (row.finalGrade) return row.finalGrade + ' 级'
+  return FLOW_NODES.find(node => node.key === row.currentNode)?.name || shortStatus(row.status)
+}
 
 function shortStatus(status) {
   return FLOW_REVIEW_STATUS_TEXT[status] || status || '待处理'
@@ -287,6 +370,7 @@ async function load(visit = null) {
   await nextTick()
   if (request !== requestId) return
   const element = findCandidate(visit.id)
+  if (showBoard.value) element?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   window.scrollTo({ top: element ? window.scrollY + element.getBoundingClientRect().top - visit.top : visit.scrollTop, behavior: 'instant' })
   element?.focus({ preventScroll: true })
 }

@@ -25,11 +25,17 @@
 
     <aside class="position-list__services">
       <h2>求职服务</h2>
-      <router-link to="/my-resumes"><AppIcon name="file" :size="21" />我的简历 <AppIcon name="chevron-right" :size="16" /></router-link>
-      <router-link to="/progress"><AppIcon name="chart" :size="21" />投递进度 <AppIcon name="chevron-right" :size="16" /></router-link>
+      <router-link to="/my-resumes">
+        <CloudGlyph v-if="theme.isCloud" name="book" :size="30" />
+        <AppIcon v-else name="file" :size="21" />我的简历 <AppIcon name="chevron-right" :size="16" />
+      </router-link>
+      <router-link to="/progress">
+        <CloudGlyph v-if="theme.isCloud" name="compass" :size="30" />
+        <AppIcon v-else name="chart" :size="21" />投递进度 <AppIcon name="chevron-right" :size="16" />
+      </router-link>
     </aside>
     <div v-if="!appPhone" id="position-popularity" class="page-container position-list__ranking">
-      <PopularPositions :compact="wide && theme.isPorcelain" />
+      <PopularPositions :compact="theme.isCloud || (wide && theme.isPorcelain)" />
     </div>
 
     <details v-else class="page-container android-ranking">
@@ -111,6 +117,7 @@ import { fetchEnabledPositions } from '@/screen/entities/position/api'
 import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import PopularPositions from '@/screen/features/position/PopularPositions.vue'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import PositionCard from '@/screen/widgets/PositionCard.vue'
 import InkPageTitle from '@/screen/widgets/ink/InkPageTitle.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -521,30 +528,30 @@ html[data-portal-theme='tech'] .position-list__progress-note {
 .position-list__services { display: none; }
 .position-list__intro-inner .position-list__search { width: min(100%, 415px); margin-top: 16px; }
 .position-list .position-list__tools { grid-template-columns: minmax(0,1fr); }
-html[data-portal-theme='porcelain'] .position-list { --position-accent: color-mix(in srgb, var(--portal-accent), var(--portal-text) 22%); }
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list { --position-accent: color-mix(in srgb, var(--portal-accent), var(--portal-text) 22%); }
 html[data-portal-theme='porcelain'] .position-list__intro-inner {
   background: linear-gradient(98deg,var(--portal-accent-soft) 34%,transparent 83%),url('/images/carousel/jobs-studio.webp') right center/60% auto no-repeat;
   border-radius: 22px; padding: 30px 38px 18px;
 }
 .position-list__intro .position-list__browse-link { color: var(--position-accent); }
 @media (min-width: 960px) {
-  html[data-portal-theme='porcelain'] .position-list {
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list {
     width: min(1200px, 100% - 56px); margin: 28px auto 64px; display:grid;
     grid-template-columns:minmax(0,2.45fr) minmax(260px,1fr);
     grid-template-rows: auto auto 1fr; gap:20px; align-items:start;
   }
   .position-list__intro { grid-column: 1/-1; }
-  html[data-portal-theme='porcelain'] .position-list :is(.position-list__intro-inner,.position-list__content,.position-list__ranking,.position-list__services) { width:100%; max-width:none; min-width:0; }
-  html[data-portal-theme='porcelain'] .position-list :is(.position-list__content,.position-list__services,.position-list__ranking) {
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list :is(.position-list__intro-inner,.position-list__content,.position-list__ranking,.position-list__services) { width:100%; max-width:none; min-width:0; }
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list :is(.position-list__content,.position-list__services,.position-list__ranking) {
     padding: 20px 26px; background:var(--portal-surface); border:1px solid var(--portal-border); border-radius:20px;
   }
-  html[data-portal-theme='porcelain'] .position-list__content { grid-column:1; grid-row:2/4; }
-  html[data-portal-theme='porcelain'] .position-list__services { grid-column:2; display:grid; gap:8px; }
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list__content { grid-column:1; grid-row:2/4; }
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list__services { grid-column:2; display:grid; gap:8px; }
   .position-list__services h2 { font-size:18px; margin: 2px 0 10px; }
   .position-list__services a { display:flex; gap:12px; align-items:center; min-height:54px; font-weight:600; }
   .position-list__services a svg:first-child { color:var(--position-accent); }
   .position-list__services a svg:last-child { margin-left:auto; }
-  html[data-portal-theme='porcelain'] .position-list__ranking { grid-column:2; overflow:auto; }
+  html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) .position-list__ranking { grid-column:2; overflow:auto; }
 }
 @media(max-width:959px){
   html[data-portal-theme='porcelain'] .position-list .position-list__intro-inner { width:calc(100% - 32px); margin:16px auto; padding:20px 18px 8px; background:var(--portal-accent-soft); }

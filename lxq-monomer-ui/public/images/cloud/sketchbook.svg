@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 412" width="480" height="412" fill="none">
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#89b6ed" opacity=".24"/>
+    </pattern>
+    <path id="cloud" d="M13 38C-2 38-2 19 11 18q3-11 15-8C32-6 54-1 55 14q11-1 12 9c13 0 13 15 1 15Z" fill="#fff" stroke="#b9dcff" stroke-width="2.2" stroke-linejoin="round"/>
+    <path id="star" d="m1 10 7-2 2-7 2 7 7 2-7 2-2 7-2-7Z" stroke="#edba51" fill="#ffe896" stroke-width="1.8" stroke-linejoin="round"/>
+  </defs>
+  <path fill="url(#dots)" d="M0 0h480v412H0z"/>
+  <g opacity=".68">
+    <use href="#cloud" x="18" y="63"/>
+    <use href="#cloud" transform="translate(301 280) scale(1.22)"/>
+    <use href="#star" x="392" y="54"/>
+    <use href="#star" transform="translate(29 325) scale(.8)"/>
+    <use href="#star" transform="translate(202 162) scale(.7)"/>
+  </g>
+</svg>

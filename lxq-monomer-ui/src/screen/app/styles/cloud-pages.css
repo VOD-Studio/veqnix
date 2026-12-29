@@ -1,0 +1,614 @@
+/* 云朵物语 · 求职、订阅和个人空间。页面与导航共用同一条内容边线。 */
+html.portal-shell[data-portal-theme='cloud'] .site-layout {
+  --page-mint: color-mix(in srgb, #71dbc8 17%, var(--cloud-surface));
+  --page-lemon: color-mix(in srgb, #ffd35d 24%, var(--cloud-surface));
+  --page-highlight: linear-gradient(-2deg, transparent 4%, #ffcf5659 5% 25%, transparent 27%);
+  --page-raised: 0 3px 0 var(--cloud-edge);
+  --cloud-inset: clamp(18px, 2vw, 28px);
+  --cloud-page-width: calc(100% - 2 * var(--cloud-gutter));
+}
+
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.ink-page-title,.ink-page-title__words) {
+  color:var(--cloud-ink);
+  font:760 clamp(25px,2.25vw,34px)/1.36 var(--portal-sans);
+  letter-spacing:0;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .ink-page-title__seal { display:none; }
+
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+  .position-list,.profile-page,.job-detail,.resumes-page,.subscribe,.moments-page,.screening-flow
+) {
+  width:var(--cloud-page-width);
+  max-width:1250px;
+  padding:0;
+  margin:0 auto 38px;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+  .progress-query__card,.apply-success__card,.job-detail__head,.job-detail__info,.job-detail__apply,
+  .subscribe__form-card,.subscribe__list-card,.position-list__content,.position-list__ranking,
+  .position-list__services,.screening-flow__overview,.screening-flow__timeline,.resume-card,
+  .profile-tabs,.profile-content,.moment-card,.download-page > section,.resumes-page .empty-state
+) {
+  background:var(--cloud-surface);
+  border:1.5px solid var(--cloud-line);
+  border-radius:var(--cloud-radius);
+  padding:var(--cloud-inset);
+  box-shadow:var(--cloud-card-shadow);
+  min-width:0;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+  .resumes-page__header,.subscribe__header,.position-list__intro-inner,
+  .profile-hero,.moments-hero,:where(.download-page) > header
+) {
+  width:100%;
+  max-width:none;
+  margin:0 auto var(--cloud-gap);
+  border:1.5px solid var(--cloud-line);
+  box-shadow:var(--cloud-card-shadow);
+  border-radius:var(--cloud-radius);
+  background:linear-gradient(100deg,var(--cloud-soft) 46%,transparent 82%),
+    var(--cloud-picture) right 42% / 54% auto no-repeat var(--cloud-soft);
+  padding:var(--cloud-inset);
+  --cloud-picture:url('/images/cloud/coast.webp');
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.resumes-page,.position-list) :is(.resumes-page__header,.position-list__intro-inner) {
+  --cloud-picture:url('/images/cloud/desk.webp');
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.resumes-page__header,.subscribe__header,.download-page > header) p {
+  max-width:56%;
+  color:var(--cloud-secondary);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.moments-page,.profile-page) :is(.moments-hero,.profile-hero) {
+  background-position:right 55%;
+  background-image:linear-gradient(100deg,var(--cloud-soft) 34%,transparent 90%),url('/images/cloud/hero.webp');
+  background-size:cover;
+}
+
+/* 搜索区和职位大列表、简历快捷入口、热门投递。 */
+html.portal-shell[data-portal-theme='cloud'] .position-list {
+  --position-accent:var(--cloud-link);
+  --position-text:var(--cloud-ink);
+  --position-muted:var(--cloud-secondary);
+  gap:var(--cloud-gap);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .position-list__intro {
+  padding:0;
+  border:none;
+  background:none;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .position-list__intro-inner { margin:0; }
+html.portal-shell[data-portal-theme='cloud'] .position-list__intro .position-list__search {
+  background:var(--cloud-surface);
+  box-shadow:0 3px 0 var(--cloud-edge), inset 0 2px 2px #35547b0d;
+  border:1px solid var(--cloud-line);
+  border-radius:22px;
+  display:inline-flex;
+  width:min(52%,430px);
+  vertical-align:middle;
+  min-height:46px;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__search:focus-within {
+  outline:2px solid var(--cloud-link);
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__browse-link {
+  background:var(--cloud-primary); color:#fff; border-radius:18px; padding:0 19px;
+  box-shadow:var(--cloud-button-shadow);
+  margin:16px 0 0 10px; vertical-align:middle; font-weight:600;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list :is(.position-list__content,.position-list__services,.position-list__ranking) {
+  width:100%;
+  margin:0;
+  max-width:none;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__categories {
+  justify-self:start;
+  --sliding-selected-background:var(--cloud-soft);
+  --sliding-selected-shadow:inset 0 0 0 1px var(--cloud-line), var(--page-raised);
+  max-width:100%;
+  gap:7px;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__categories button {
+  border-radius:18px; background:var(--portal-soft); color:var(--cloud-secondary);
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__categories button.is-active {
+  color:var(--cloud-link); background:var(--cloud-soft); border-color:var(--cloud-line); box-shadow:var(--page-raised);
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__grid {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .job-card {
+  background:none;
+  border:0;
+  border-top:1px dashed var(--cloud-line);
+  border-radius:0;
+  padding:19px 4px;
+  min-height:86px;
+  box-shadow:none;
+  align-items:center;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .job-card:is(:hover,:focus-visible) {
+  background:var(--portal-soft);
+  border-radius:14px;
+}
+html.portal-shell[data-portal-theme='cloud'] .position-list .job-card__title { font:700 17px/1.4 var(--portal-sans); }
+html.portal-shell[data-portal-theme='cloud'] .position-list .job-card__salary { color:var(--cloud-link); font-weight:700; }
+html.portal-shell[data-portal-theme='cloud'] .position-list .popular-list a { padding-block:13px; }
+
+html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__services a { min-height:40px; }
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.job-detail__layout,.subscribe__columns,.profile-page__body) {
+  gap:var(--cloud-gap);
+  align-items:start;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .job-detail .job-detail__head {
+  margin-bottom:var(--cloud-gap);
+  background:var(--cloud-soft);
+}
+html.portal-shell[data-portal-theme='cloud'] .job-detail .job-detail__name {
+  font:750 clamp(23px,2.5vw,34px)/1.42 var(--portal-sans);
+}
+html.portal-shell[data-portal-theme='cloud'] .job-detail .job-detail__section:first-child { padding-top:0; border:0; }
+html.portal-shell[data-portal-theme='cloud'] .job-detail .job-detail__section-title {
+  font:700 19px/1.45 var(--portal-sans);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+  .position-list__progress-note,.resumes-page__tips,.progress-query__help,.apply-success__link-box
+) {
+  background:var(--page-lemon);
+  color:var(--cloud-secondary);
+  padding:16px;
+  border:1px dashed color-mix(in srgb,#f4b941 70%,var(--cloud-surface));
+  border-radius:14px;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.progress-query,.apply-success) {
+  width:var(--cloud-page-width);
+  max-width:620px;
+  padding:clamp(8px,4vh,44px) 0;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.progress-query__card,.apply-success__card) {
+  max-width:none; width:100%; padding:clamp(20px,3.2vw,46px);
+}
+html.portal-shell[data-portal-theme='cloud'] .progress-query__card::before {
+  content:''; display:block; width:62px; height:53px; margin-bottom:16px;
+  background:url('/images/cloud/glyphs/compass.svg') left center / contain no-repeat;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+  .progress-query__input,.subscribe__input,.profile-form input,.apply-form input,.resume-form input,.resume-form textarea
+):not(:focus,:invalid,.is-error,[type='checkbox'],[type='radio']) {
+  background:var(--portal-soft);
+  border-color:var(--cloud-line);
+  border-radius:12px;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.profile-page,.moments-page) {
+  max-width:1100px;
+  background:none;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout :is(.profile-hero__inner,.profile-page__body,.moments-main,.moments-hero__inner) {
+  width:100%; padding:0; margin:0; border:none; max-width:none;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .profile-page .profile-tabs { padding:10px; }
+html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-content { overflow:clip; }
+html.portal-shell[data-portal-theme='cloud'] .profile-tabs button {
+  padding:0 14px; min-height:48px; border-radius:13px;
+}
+html.portal-shell[data-portal-theme='cloud'] .profile-tabs button.is-active {
+  background:var(--cloud-soft); color:var(--cloud-link);
+}
+html.portal-shell[data-portal-theme='cloud'] .profile-hero__side :is(a,button) {
+  background:var(--cloud-surface); border:1px solid var(--cloud-line); border-radius:16px; box-shadow:var(--page-raised);
+}
+html.portal-shell[data-portal-theme='cloud'] .profile-hero__side .profile-hero__admin {
+  color:var(--cloud-link);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .profile-panel { background:none; padding:0; border:0; }
+html.portal-shell[data-portal-theme='cloud'] .profile-panel header h2 { font:720 22px/1.5 var(--portal-sans); }
+html.portal-shell[data-portal-theme='cloud'] .moments-page .moment-item { border:0; margin-bottom:var(--cloud-gap); }
+html.portal-shell[data-portal-theme='cloud'] .site-layout .download-page {
+  padding:0; margin:0 auto 36px; width:var(--cloud-page-width); max-width:870px;
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .download-page > header h1 {
+  font:750 clamp(24px,2.55vw,34px)/1.35 var(--portal-sans);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .download-page > section { margin-top:var(--cloud-gap); }
+html.portal-shell[data-portal-theme='cloud'] .site-layout .download-page__package { border-radius:var(--cloud-radius); }
+html.portal-shell[data-portal-theme='cloud'] .site-layout .download-page > header { --cloud-picture:url('/images/cloud/camp.webp'); }
+
+/* 目录跟随网页主题，进入对局后保留每款游戏的专属色板。 */
+html.portal-shell[data-portal-theme='cloud'][data-game-shell='hub'] {
+  --game-shell-bg:var(--cloud-bg);
+}
+html.portal-shell[data-portal-theme='cloud'] .site-layout .game-center.screen-scope {
+  --lobby-serif:var(--portal-sans);
+  --lobby-muted:var(--cloud-muted);
+  padding:6px var(--cloud-gutter) 34px;
+  color:var(--cloud-ink);
+  background:transparent;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-center__head h1 {
+  font:760 clamp(23px,2vw,30px)/1.4 var(--portal-sans);
+  letter-spacing:0;
+  color:var(--cloud-ink);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-feature {
+  min-height:clamp(265px,26vw,390px);
+  border-radius:var(--cloud-radius);
+  border:3px solid var(--cloud-surface);
+  box-shadow:0 0 0 1.5px var(--cloud-line),var(--cloud-card-shadow);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-feature h2 {
+  font-size:clamp(34px,4vw,58px); letter-spacing:0; color:#fff; text-shadow:0 3px 16px #08132b77;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-feature__enter {
+  background:#ffda68; color:#3a2e38; border:2px solid #fff0bb; border-radius:18px;
+  box-shadow:0 4px 0 #b9752e; font-weight:740;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .feature-actions span { color:#fff; }
+html.portal-shell[data-portal-theme='cloud'] .game-center :is(.game-entry,.game-center__demo) {
+  color:var(--cloud-ink);
+  background:var(--cloud-surface);
+  border:1.5px solid var(--cloud-line);
+  border-radius:var(--cloud-radius);
+  box-shadow:var(--cloud-card-shadow);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry {
+  padding:clamp(98px,10vw,166px) 15px 12px; min-height:auto;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry[data-active=true] {
+  border-color:var(--cloud-primary);
+  box-shadow:0 0 0 1px var(--cloud-primary),0 4px 0 var(--cloud-line);
+  background:var(--page-lemon);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry img {
+  height:calc(clamp(98px,10vw,166px) - 10px); transform-origin:bottom;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry::before { content:none; }
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry[data-active=true]::before {
+  content:''; inset:8px auto auto 8px; width:33px; height:33px;
+  background:url('/images/cloud/glyphs/star.svg') center / contain no-repeat;
+  filter:drop-shadow(0 2px 2px #35251538); transform:rotate(-12deg);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry strong {
+  color:var(--cloud-ink); font-size:17px; text-shadow:none; letter-spacing:0;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry small {
+  color:var(--cloud-muted); text-shadow:none;
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center :is(.game-entry svg,.gomoku-demo__replay) {
+  color:var(--cloud-link);
+}
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-entry svg { align-self:center; }
+html.portal-shell[data-portal-theme='cloud'] .game-center .game-center__demo {
+  --lobby-gold:var(--cloud-link); --portal-text:var(--cloud-ink); --portal-muted:var(--cloud-secondary);
+}
+
+/* 每个入口都有自己的贴纸，页面内沿用导航的图案。 */
+html.portal-shell[data-portal-theme='cloud'] .site-layout {
+  & .position-list__intro-inner { --sticker:url('/images/cloud/glyphs/jobs.svg'); }
+  & .resumes-page__header { --sticker:url('/images/cloud/glyphs/book.svg'); align-items:flex-start; flex-direction:column; }
+  & .subscribe__header { --sticker:url('/images/cloud/glyphs/mail.svg'); }
+  & .download-page > header { --sticker:url('/images/cloud/glyphs/download.svg'); }
+  & .game-center__head { --sticker:url('/images/cloud/glyphs/game.svg'); align-items:center; gap:12px; }
+  & .screening-flow__title { min-width:0; --sticker:url('/images/cloud/glyphs/compass.svg'); font-size:clamp(24px,3vw,36px); }
+  & :is(.position-list__intro-inner,.resumes-page__header,.subscribe__header,.game-center__head,.download-page > header) h1,
+  & .screening-flow__title {
+    display:flex; align-items:center; gap:10px;
+    &::before {
+      content:""; width:1.35em; height:1.35em; flex:none;
+      background:var(--sticker) center / contain no-repeat;
+      transform:rotate(-6deg); filter:drop-shadow(0 2px 0 var(--cloud-surface));
+    }
+  }
+  & :is(.position-list__intro-inner,.resumes-page__header,.subscribe__header) .ink-page-title__words,
+  & .profile-hero__copy h1, & .profile-panel header h2 { background:var(--page-highlight); width:fit-content; }
+
+  & .position-list__services h2, & .profile-panel, & .subscribe__form-card h2 { --sticker:url('/images/cloud/glyphs/pencil.svg'); }
+  & .popular-list h2 { --sticker:url('/images/cloud/glyphs/star.svg'); }
+  & .job-detail__apply h2, & .progress-query__help-title { --sticker:url('/images/cloud/glyphs/mail.svg'); }
+  & .screening-flow__timeline h2, & .subscribe__list-card h2 { --sticker:url('/images/cloud/glyphs/calendar.svg'); }
+  & .moments-main__heading h2 { --sticker:url('/images/cloud/glyphs/heart.svg'); }
+  & .profile-panel--security, & .resumes-page__tips { --sticker:url('/images/cloud/glyphs/lock.svg'); }
+  & .profile-panel:has(.service-grid) { --sticker:url('/images/cloud/glyphs/grid.svg'); }
+  & .profile-panel:has(.release-history__list) { --sticker:url('/images/cloud/glyphs/clock.svg'); }
+  & .download-page > section { --sticker:url('/images/cloud/glyphs/book.svg'); }
+  & .download-page > section:last-child { --sticker:url('/images/cloud/glyphs/chat.svg'); }
+
+  & :is(.position-list__services,.popular-list,.job-detail__apply,.screening-flow__timeline,.subscribe__form-card,
+    .subscribe__list-card,.moments-main__heading,.profile-panel > header,.download-page > section) h2::before,
+  & .progress-query__help-title::before, & .resumes-page__tips::before {
+    content:""; display:inline-block; width:1.5em; height:1.5em; flex:none; vertical-align:-.39em; margin-inline-end:.35em;
+    background:var(--sticker) center / contain no-repeat;
+  }
+  & .subscribe__columns { padding-top:0; }
+  & .resumes-page__tips { margin-bottom:var(--cloud-gap); }
+  & :is(.position-list,.subscribe,.resumes-page,.moments-page) .empty-state__icon {
+    width:70px; height:65px; background:url('/images/cloud/mark.svg') center / contain no-repeat;
+    & > * { display:none; }
+  }
+  & .subscribe .empty-state__icon {
+    width:min(100%,355px); height:auto; aspect-ratio:424/150;
+    background:url('/images/cloud/glyphs/mail.svg') center / 20% auto no-repeat, url('/images/cloud/mail-trail.svg') center / contain no-repeat;
+  }
+  & .subscribe__item { border-bottom:1px dashed var(--cloud-line); }
+  & .subscribe__item-status.is-on { background:var(--page-mint); color:var(--portal-success); }
+  & .subscribe__action { border-radius:14px; border-color:var(--cloud-line); box-shadow:var(--page-raised); }
+  & .resumes-page .empty-state__icon { background-image:url('/images/cloud/glyphs/book.svg'); }
+  & .position-list .empty-state__icon { background-image:url('/images/cloud/glyphs/compass.svg'); }
+  & .resumes-page__tips::before { margin:0; width:25px; height:25px; }
+  & .resumes-page__tips > i { display:none; }
+  & .resumes-page__header > div > span { color:var(--cloud-secondary); }
+  & .resume-card footer { padding-top:16px; border-top:1px dashed var(--cloud-line); }
+  & :is(.resumes-page__action,.resumes-page__ai,.resume-card footer button,.moments-hero__actions > *) {
+    box-shadow:var(--page-raised); border-radius:15px;
+    &:not(.is-primary,.is-danger) { border-color:var(--cloud-line); }
+    &.is-primary { box-shadow:var(--cloud-button-shadow); font-weight:650; }
+  }
+  & :is(.profile-hero__avatar-view,.moments-hero__portrait,.resume-card__portrait) {
+    border-radius:50%; box-shadow:0 0 0 4px var(--cloud-surface),0 0 0 6px var(--cloud-line),0 5px 0 4px #2136611a;
+  }
+  & .profile-hero__avatar { position:relative; }
+  & .profile-hero__avatar::after {
+    content:""; position:absolute; inset:-11px -12px auto auto; width:34px; height:34px; pointer-events:none;
+    transform:rotate(13deg); background:url('/images/cloud/glyphs/star.svg') center / contain no-repeat;
+  }
+  & .profile-tabs button { font-size:14px; font-weight:600; gap:11px; }
+  & .profile-tabs button.is-active { box-shadow:inset 0 0 0 1px var(--cloud-line); }
+  & .service-grid a { border-radius:16px; border-color:var(--cloud-line); box-shadow:var(--page-raised); }
+  & .service-grid a:hover { border-color:var(--cloud-primary); }
+  & .service-grid a strong { font-size:15px; }
+  & :is(.job-detail__section:not(:first-child),.download-page details) { border-color:var(--cloud-line); border-top-style:dashed; border-top-width:1px; }
+  & .download-page li::marker { color:var(--cloud-link); font-weight:760; }
+  & .download-page > section ol { padding-inline-start:1.35em; }
+
+  /* 求职列表像一本机会刊，浅色标签用于快速区分排序和操作。 */
+  & .position-list__services a {
+    background:var(--page-mint); color:var(--cloud-ink); border-radius:15px; padding-inline:12px; min-height:54px;
+  }
+  & .position-list__services a + a { background:var(--page-lemon); }
+  & .position-list__services a:hover { box-shadow:inset 0 0 0 1.5px var(--cloud-line); }
+  & .position-list__tools { padding:0; border:none; }
+  & .position-list__tools::after { display:none; }
+  & .position-list .position-list__results-summary { padding-block:16px 10px; color:var(--cloud-secondary); }
+  & .position-list .popular-list a {
+    color:var(--cloud-ink);
+    & + a { border-top:1px dashed var(--cloud-line); }
+    &:hover { color:var(--cloud-link); }
+  }
+  & .position-list .popular-list a b {
+    display:grid; place-items:center; flex:none; width:27px; height:27px; border-radius:40% 44% 40% 47%;
+    color:var(--cloud-ink); background:var(--cloud-soft); box-shadow:inset 0 -2px 0 #31517a24;
+  }
+  & .position-list .popular-list a:nth-of-type(1) b { background:#ffdc71; color:#74420a; transform:rotate(-7deg); }
+  & .position-list .popular-list a:nth-of-type(2) b { background:#b8ddff; color:#214981; transform:rotate(5deg); }
+  & .position-list .popular-list a:nth-of-type(3) b { background:#ffbea2; color:#753827; transform:rotate(-6deg); }
+  & .job-mark { background:none; border:none; }
+  & .job-card:nth-of-type(3n+2) .job-mark img { filter:hue-rotate(115deg); transform:rotate(6deg); }
+  & .job-card:nth-of-type(3n) .job-mark img { filter:hue-rotate(-42deg); }
+  & .job-card__side > svg, & .game-entry > svg {
+    box-sizing:content-box; color:var(--cloud-link); background:var(--cloud-soft); padding:6px; border-radius:50%; flex:none;
+  }
+  & .job-card:is(:focus-visible,:hover) .job-card__side > svg,
+  & .game-entry[data-active=true] > svg { background:var(--cloud-primary); color:white; }
+  & :is(.job-detail__skill,.resume-card__skills span) {
+    color:var(--cloud-secondary); background:var(--cloud-soft); border-radius:11px; font-weight:570;
+    &:nth-child(3n+2) { background:var(--page-mint); }
+    &:nth-child(3n) { background:var(--page-lemon); }
+  }
+  & .job-detail__section-title { width:fit-content; background:var(--page-highlight); }
+  & .job-detail__head .job-detail__salary { color:var(--cloud-link); }
+
+  /* 投递节点按流程编号，仍用原有勾、叉和人工介入标识表示结果。 */
+  & .screening-flow { --screen-color-violet:var(--cloud-link); }
+  & .screening-flow .screening-flow__overview {
+    margin-bottom:var(--cloud-gap);
+    background:linear-gradient(103deg,var(--cloud-surface) 42%,transparent 95%),
+      url('/images/cloud/coast.webp') right 47% / 53% auto no-repeat var(--cloud-surface);
+  }
+  & .screening-flow__status {
+    background:var(--cloud-surface); border:1px solid var(--cloud-line); box-shadow:var(--page-raised);
+    &.is-running { color:var(--cloud-link); }
+    &.is-waiting { color:var(--portal-warning); }
+    &.is-passed { color:var(--portal-success); }
+    &:is(.is-rejected,.is-failed) { color:var(--portal-danger); }
+    & i { background:currentColor; }
+  }
+  & .screening-flow .screening-flow__waiting {
+    border:1px dashed var(--cloud-line); border-radius:var(--cloud-radius);
+    background:var(--page-lemon); color:var(--cloud-ink);
+  }
+  & .screening-flow__waiting h3::before {
+    content:""; display:inline-block; width:30px; height:30px; margin-right:7px; vertical-align:-.55em;
+    background:url('/images/cloud/glyphs/pencil.svg') center / contain no-repeat;
+  }
+  & .screening-flow__waiting h3 > i { display:none; }
+  & .screening-flow .screening-flow__result {
+    border:1px solid var(--cloud-line); border-radius:var(--cloud-radius); box-shadow:var(--cloud-card-shadow);
+  }
+  & .screening-flow__result-icon.is-passed, & .apply-success__icon {
+    position:relative; color:var(--portal-success); background:var(--page-mint);
+    box-shadow:0 0 0 4px var(--cloud-surface),0 4px 0 4px var(--cloud-edge);
+    &::after {
+      content:""; position:absolute; inset:-8px -11px auto auto; width:29px; height:29px;
+      background:url('/images/cloud/glyphs/star.svg') center / contain no-repeat; transform:rotate(13deg);
+    }
+  }
+  & .screening-flow__progress-track { height:11px; background:var(--cloud-soft); border-radius:9px; box-shadow:inset 0 0 0 1px var(--cloud-line); }
+  & .screening-flow__progress-bar { border-radius:9px; background-image:repeating-linear-gradient(-45deg,#ffffff45 0 5px,transparent 5px 10px); }
+  & .screening-flow__timeline { margin-block:var(--cloud-gap); }
+  & .flow-timeline { counter-reset:node; }
+  & .flow-timeline__item { counter-increment:node; gap:14px; padding-bottom:18px; }
+  & .flow-timeline__item:not(:last-child)::before { left:16px; top:33px; width:0; background:none; border-left:2px dashed var(--cloud-line); }
+  & .flow-timeline__item.is-passed:not(:last-child)::before { border-color:var(--portal-success); }
+  & .flow-timeline__dot { width:34px; height:34px; font-size:14px; }
+  & .is-pending .flow-timeline__dot {
+    color:var(--cloud-link); background:var(--cloud-soft); border-color:var(--cloud-line); box-shadow:0 2px 0 var(--cloud-edge);
+    &::before { content:counter(node); }
+  }
+  & .flow-timeline__content { flex:1; min-width:0; overflow-wrap:anywhere; }
+  & .flow-timeline__item:last-child { padding-bottom:0; }
+  & .flow-timeline__name { font-size:15px; font-weight:640; color:var(--cloud-ink); }
+  & .flow-timeline__hitl-badge { color:var(--portal-warning); background:var(--page-lemon); font-weight:600; padding:2px 10px; }
+  & :is(.progress-query .progress-query__card,.apply-success .apply-success__card) {
+    background:linear-gradient(165deg, var(--cloud-soft), transparent 43%), var(--cloud-surface);
+  }
+
+  /* 游戏卡片用白边相框，金色星星标记当前预览。 */
+  & .game-center .game-center__head span {
+    border:1px solid var(--cloud-line); background:var(--cloud-surface); color:var(--cloud-secondary);
+    font-weight:600; border-radius:16px; padding:4px 12px;
+  }
+  & .game-center .feature-arrows button {
+    background:var(--cloud-surface); color:var(--cloud-ink); box-shadow:var(--page-raised); border:1px solid var(--cloud-line);
+    &:hover { background:var(--page-lemon); }
+  }
+  & .game-center .game-entry img { inset:5px; width:calc(100% - 10px); border-radius:calc(var(--cloud-radius) - 6px); }
+  & .game-center .game-entry:hover img, & .game-center .game-entry:focus-visible img { transform:none; }
+  & :is(.position-list__browse-link,.resumes-page__action,.resumes-page__ai,.resume-card footer button,
+    .game-center .feature-arrows button,.game-center .game-feature__enter,.service-grid a):active {
+    translate:0 2px; box-shadow:none;
+  }
+}
+
+@media(min-width:900px) {
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .screening-flow:has(.screening-flow__timeline) {
+    display:grid; max-width:1120px; grid-template-columns:minmax(0, 4fr) minmax(0, 5fr);
+    grid-template-rows:auto 1fr; column-gap:var(--cloud-gap); align-items:start;
+    & .screening-flow__overview {
+      --scene-height:clamp(155px,16vw,209px);
+      padding-top:var(--scene-height);
+      background:linear-gradient(transparent calc(var(--scene-height) - 95px), var(--cloud-surface) var(--scene-height)),
+        url('/images/cloud/coast.webp') center top / 100% auto no-repeat var(--cloud-surface);
+    }
+    & .screening-flow__title { font-size:clamp(23px,2.3vw,30px); }
+    & .screening-flow__overview-top { flex-direction:column; align-items:flex-start; }
+    & .screening-flow__timeline { grid-area:1 / 2 / 3; margin:0; }
+    & .flow-timeline__content { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; }
+    & .flow-timeline__status { margin:0; font-size:13px; }
+    @media(max-width:1240px) { & .flow-timeline__content { padding-right:40px; } }
+  }
+}
+@media(min-width:768px) and (max-width:1023px) {
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-page__body {
+    grid-template-columns:160px minmax(0,1fr);
+  }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page :is(.profile-form__grid,.service-grid) {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media(max-width:959px) {
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .position-list {
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+  }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .position-list .position-list__services {
+    display:flex; gap:10px; padding:0; background:none; box-shadow:none; border:none;
+  }
+  html.portal-shell[data-portal-theme='cloud'] .position-list__services h2 { display:none; }
+  html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__services a {
+    min-width:0; flex:1; display:flex; gap:6px; align-items:center; padding:0 10px;
+    font-size:14px; font-weight:640; color:var(--cloud-secondary); min-height:48px;
+    border:1px solid var(--cloud-line); border-radius:17px; box-shadow:var(--page-raised);
+  }
+  html.portal-shell[data-portal-theme='cloud'] .position-list__services a svg { color:var(--cloud-link); }
+  html.portal-shell[data-portal-theme='cloud'] .position-list__services a svg:last-child { margin-left:auto; }
+  html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__ranking { order:4; }
+}
+@media(max-width:767px) {
+  html.portal-shell[data-portal-theme='cloud'] .site-layout {
+    & .screening-flow .screening-flow__overview {
+      background:linear-gradient(95deg,var(--cloud-surface) 29%,color-mix(in srgb,var(--cloud-surface) 84%,transparent) 78%,transparent),
+        url('/images/cloud/coast.webp') right center / cover no-repeat;
+    }
+    & .resumes-page__header > div > span { max-width:82%; font-size:14px; }
+    & .profile-tabs button + button { border-top:1px dashed var(--cloud-line); }
+    & .profile-hero__copy h1 { margin-inline:auto; }
+    & .profile-hero__avatar-view { outline-color:var(--cloud-surface); }
+    & .job-card__side > svg, & .game-entry > svg { padding:4px; }
+    & .position-list .job-card { gap:8px; }
+    & .position-list .position-list__categories button { padding-inline:11px; min-height:44px; }
+    & .game-center .game-entry { padding-inline:10px; }
+    & .game-center .game-entry strong { font-size:clamp(14px,4vw,17px); }
+  }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout { --cloud-inset:16px; }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+    .resumes-page__header,.subscribe__header,.position-list__intro-inner,.download-page > header
+  ) {
+    background-image:linear-gradient(100deg,var(--cloud-soft) 40%,color-mix(in srgb,var(--cloud-soft) 86%,transparent) 68%,transparent 100%),var(--cloud-picture);
+    background-size:cover,auto max(100%, 160px); background-position:right center;
+  }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout :is(
+    .position-list__intro-inner,.resumes-page__header,.subscribe__header,.download-page > header
+  ) p { max-width:74%; font-size:14px; }
+  html.portal-shell[data-portal-theme='cloud'] .position-list__intro .position-list__search {
+    display:flex; width:100%; margin:12px 0 0;
+  }
+  html.portal-shell[data-portal-theme='cloud'] .position-list .position-list__browse-link { display:none; }
+  html.portal-shell[data-portal-theme='cloud'] .position-list .job-card { padding-inline:0; }
+  html.portal-shell[data-portal-theme='cloud'] .position-list .job-card__title { font-size:16px; }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .site-layout__main .profile-page:not(.is-detail) {
+    background:linear-gradient(to bottom,transparent 0,var(--cloud-bg) 166px),url('/images/cloud/coast.webp') center top/100% 220px no-repeat;
+    border-radius:var(--cloud-radius);
+  }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-hero__avatar-view { outline:4px solid white; border-radius:50%; }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-hero__copy {
+    padding-bottom:18px; background:linear-gradient(transparent,var(--cloud-bg) 65%);
+  }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .profile-page .profile-tabs { padding:4px 14px; }
+  html.portal-shell[data-portal-theme='cloud'] .profile-tabs button { border-radius:0; padding:0; min-height:56px; }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-hero__logout { border-radius:var(--cloud-radius); }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-page__back { margin-bottom:10px; border-radius:15px; }
+  html.portal-shell[data-portal-theme='cloud'] .profile-page .profile-content { padding:0; overflow:hidden; }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .profile-page .profile-content .profile-panel { padding:14px; }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .moments-page .moments-hero {
+    background:linear-gradient(110deg,var(--cloud-soft) 28%,color-mix(in srgb,var(--cloud-soft) 83%,transparent)),
+      url('/images/cloud/coast.webp') center 43%/cover;
+  }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout .progress-query { padding-top:0; }
+  html.portal-shell[data-portal-theme='cloud'] .site-layout--cloud .site-layout__main > :is(.subscribe,.profile-page,.resumes-page,.position-list,.download-page,.progress-query,.moments-page) { margin-top:8px; }
+}
+@media(max-width:355px) {
+  html.portal-shell[data-portal-theme='cloud'] .site-layout {
+    & .position-list .position-list__services a { gap:4px; padding-inline:7px; font-size:13px; }
+    & .position-list .position-list__categories button { padding-inline:9px; }
+    & .resumes-page__actions :is(a,button) { font-size:13px; padding-inline:6px; }
+  }
+}
+
+/* 对局保留各自的夜间棋桌配色，沿用门户的贴纸、圆角和按键层次。 */
+html.portal-shell[data-portal-theme='cloud'][data-game-shell] {
+  & .screen-scope:is(.lobby,.game-archive) {
+    --lobby-serif:var(--portal-sans);
+    --lobby-line:color-mix(in srgb,var(--game-accent) 28%,transparent);
+    background:
+      radial-gradient(circle at 1px 1px,#ffffff0e 1px,transparent 1.5px) 0 0/21px 21px,
+      linear-gradient(180deg,var(--game-surface),var(--game-shell-bg) 680px);
+  }
+  & :is(.lobby,.game-archive) :is(.hall-overview,.lobby__panel,.archive-cover,.archive-empty) {
+    border:2px solid color-mix(in srgb,var(--game-accent) 30%,transparent);
+    border-radius:var(--cloud-radius);
+    box-shadow:0 4px 0 #0003;
+  }
+  & .lobby .lobby__panel-head h2::before {
+    width:24px; height:24px; flex:none; transform:none; margin:0; border:0; box-shadow:none;
+    background:url('/images/cloud/glyphs/star.svg') center/contain no-repeat;
+  }
+  & :is(.archive-heading,.hall-copy,.archive-cover) :is(h1,h2) { font-family:var(--portal-sans); }
+  & :is(.archive-heading h2,.hall-copy h1,.archive-cover h1)::after {
+    display:inline-block; content:''; width:1.1em; height:1.1em; margin-left:.3em;
+    background:url('/images/cloud/glyphs/game.svg') center/contain no-repeat; vertical-align:middle;
+  }
+  & .archive-heading h2::after { background-image:url('/images/cloud/glyphs/clock.svg'); }
+  & :is(.lobby,.lobby__focus-mask,.game-archive) :is(button.is-primary,.archive-empty a) {
+    border-radius:15px; box-shadow:inset 0 2px 0 #ffffff57,0 3px 0 #7b5226;
+  }
+  & .match-stage .match-bar {
+    background-image:radial-gradient(circle at 1px 1px,#ffffff0e 1px,transparent 1.5px);
+    background-size:16px 16px;
+    border-bottom:1px dashed #f5cf8857;
+  }
+  & .match-stage .match-bar button { border-radius:14px; }
+  & .match-stage .room-status__action { text-decoration:underline #ffdc704a 3px; text-underline-offset:3px; }
+  @media(max-width:640px) {
+    & .lobby .hall-copy h1::after, & .game-archive .archive-cover h1::after { width:.85em; height:.85em; }
+    & .archive-heading h2::after { display:none; }
+  }
+}

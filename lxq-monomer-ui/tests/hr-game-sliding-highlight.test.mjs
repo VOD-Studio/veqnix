@@ -112,7 +112,7 @@ test('HR 区域的当前导航、筛选选项和候选人列表共享滑动交�
   const nav = page.locator('.hr-layout__segmented')
   const current = nav.getByRole('link', { name: '候选人' })
   const positions = nav.getByRole('link', { name: '职位管理' })
-  await assertSlide(nav, current, positions)
+  await assertSlide(nav, current, positions, { axis: 'y' })
   assert.equal(await current.getAttribute('aria-current'), 'page')
 
   const filters = page.getByRole('navigation', { name: '候选人状态筛选' })
@@ -124,6 +124,8 @@ test('HR 区域的当前导航、筛选选项和候选人列表共享滑动交�
   await page.waitForURL((url) => url.searchParams.get('status') === 'FINISHED_PASSED')
   await page.waitForFunction(() => document.querySelector('.candidates__filters [aria-pressed=true]')?.textContent.trim() === '已通过')
 
+  await page.locator('.candidate-card').nth(1).waitFor()
+  await page.getByRole('button', { name: '列表', exact: true }).click()
   const list = page.locator('.candidates__list')
   const rows = list.locator('.candidates__row')
   await assertSlide(list, rows.nth(0), rows.nth(1), { axis: 'y' })
@@ -131,11 +133,28 @@ test('HR 区域的当前导航、筛选选项和候选人列表共享滑动交�
   await waitForHighlight(list, rows.nth(1))
   assert.equal(await rows.nth(1).getByRole('link').evaluate((node) => node.matches(':focus-visible')), true)
 
-  await assertSlide(nav, current, positions, { trigger: 'click' })
+  await assertSlide(nav, current, positions, { axis: 'y', trigger: 'click' })
   await page.waitForURL((url) => url.pathname === '/hr/positions')
   assert.equal(await positions.getAttribute('aria-current'), 'page')
   await page.mouse.move(4, 250)
   await waitForHighlight(nav, positions, '::before')
+})
+
+test('手机招聘看板保留没有流程状态的候选人，切换列表后岗位筛选仍然有效', async (t) => {
+  const page = await fixture(t, '/hr/candidates')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.candidate-card').nth(1).waitFor()
+  assert.equal(await page.locator('.candidate-lane:visible').count(), 1)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.getByRole('searchbox', { name: '意向岗位' }).fill('工程师')
+  await page.getByRole('button', { name: '应用筛选' }).click()
+  await page.waitForURL((url) => url.searchParams.get('position') === '工程师')
+  await page.getByRole('button', { name: '列表', exact: true }).click()
+  await page.locator('.candidates__row').nth(1).waitFor()
+  assert.equal(await page.getByRole('searchbox', { name: '意向岗位' }).inputValue(), '工程师')
+  await page.getByRole('button', { name: '看板', exact: true }).click()
+  await page.locator('.candidate-card').nth(1).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('position'), '工程师')
 })
 
 test('职位分类点击后保留滑入的新选中项与过滤结果', async (t) => {

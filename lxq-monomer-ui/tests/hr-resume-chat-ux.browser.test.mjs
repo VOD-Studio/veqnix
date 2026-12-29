@@ -28,7 +28,7 @@ test('desktop More menu aligns beneath the More button instead of pinning far ri
   })
 
   await page.goto(`${run.baseUrl}/`, { waitUntil: 'commit' })
-  await page.locator('header.site-header .site-header__brand').waitFor({ timeout: 45_000 })
+  await page.locator('header.site-header .cloud-brand').waitFor({ timeout: 45_000 })
   await page.locator('#lxq-boot').waitFor({ state: 'detached' })
 
   const moreBtn = page.getByRole('button', { name: '更多服务', exact: true })
@@ -228,7 +228,7 @@ test('MyResumes supports create, delete, password-protected share and public unl
   await page.getByRole('button', { name: '切换深色模式' }).click()
   const appearanceKey = 'lxq-portal-appearance:v1'
   assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), appearanceKey),
-    { theme: 'porcelain', appearance: 'dark' })
+    { theme: 'cloud', appearance: 'dark' })
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ theme: 'tech', appearance: 'light' })), appearanceKey)
   await page.reload({ waitUntil: 'commit' })
   const fixedAppearance = page.getByRole('button', { name: '科技终端固定为深色视图' })

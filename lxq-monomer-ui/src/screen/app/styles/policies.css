@@ -103,6 +103,50 @@ footer { min-height: 96px; border-top: 1px solid var(--line); }
   h2 { gap: 10px; }
 }
 
+@media screen {
+  html[data-portal-theme='cloud'] {
+    color-scheme: light;
+    --paper: #f3f7ff;
+    --ink: #20314e;
+    --body: #304767;
+    --muted: #526783;
+    --line: #dce6f6;
+    --accent: #215ccc;
+    --card: white;
+  }
+  html[data-portal-theme='cloud'][data-resolved-appearance='dark'] {
+    color-scheme: dark;
+    --paper: #101a2b;
+    --ink: #edf4ff;
+    --body: #dae5f4;
+    --muted: #b3c6e3;
+    --line: #304561;
+    --accent: #94bdff;
+    --card: #19273e;
+  }
+  html[data-portal-theme='cloud'] :is(header, .contents, article) {
+    background: var(--card);
+  }
+  html[data-portal-theme='cloud'] .heading {
+    padding-block: clamp(24px, 4vw, 45px) 0;
+    border: 0;
+  }
+  html[data-portal-theme='cloud'] h1 { font-size: clamp(27px, 3vw, 38px); }
+  html[data-portal-theme='cloud'] h1::after {
+    content:''; display:inline-block; width:1.4em; height:1.4em; vertical-align:middle;
+    margin-left:.28em; background:url('/images/cloud/glyphs/book.svg') center/contain no-repeat;
+  }
+  html[data-portal-theme='cloud'] .contents a:hover { background:var(--paper); border-radius:10px; }
+  html[data-portal-theme='cloud'] header { box-shadow:0 2px 0 var(--line); }
+  html[data-portal-theme='cloud'] .layout { gap: 22px; padding-top: 24px; }
+  html[data-portal-theme='cloud'] :is(.contents, article) {
+    padding: clamp(14px, 2vw, 22px);
+    border-radius: 22px;
+    border: 2px solid color-mix(in srgb,var(--line) 76%,var(--accent));
+    box-shadow:0 4px 0 var(--line);
+  }
+  html[data-portal-theme='cloud'] article { max-width: none; padding: clamp(18px, 3vw, 37px); }
+}
 @media print {
   :root { color-scheme: light; --paper: white; --ink: black; --body: black; --accent: black; --muted: black; }
   header, footer, .contents { display: none; }

@@ -2,7 +2,8 @@
   <div class="share-page" :class="{ 'screen-scope vx-legacy-vars': inApp }">
     <header class="share-page__bar">
       <router-link to="/" class="share-page__brand">
-        <AppLogo v-if="!inApp" :size="28" alt="" />
+        <img v-if="theme.isCloud" src="/images/cloud/mark.svg" width="33" height="33" alt="" />
+        <AppLogo v-else-if="!inApp" :size="28" alt="" />
         <span>{{ inApp ? 'veqnix 简历分享' : '云门户简历分享' }}</span>
       </router-link>
       <div class="share-page__tools">
@@ -197,7 +198,7 @@ const fileError = ref('')
 const localDark = ref(document.documentElement.getAttribute('data-resolved-appearance') === 'dark')
 const isDark = computed(() => {
   if (inApp && vxTheme) return vxTheme.isDark
-  return theme.isPorcelain ? theme.isDark : localDark.value
+  return theme.isPorcelain || theme.isCloud ? theme.isDark : localDark.value
 })
 const colorModeLabel = computed(() => {
   if (theme.isTech) return '科技终端固定为深色视图'
@@ -272,7 +273,7 @@ function toggleColorMode() {
     vxTheme.setMode(next)
     return
   }
-  if (theme.isPorcelain) {
+  if (theme.isPorcelain || theme.isCloud) {
     theme.setAppearance(next)
     return
   }
@@ -596,7 +597,7 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--portal-border);
 }
 
-html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) .share-sheet__head {
+html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) .share-sheet__head {
   border-bottom: 3px double var(--portal-border);
 }
 
@@ -713,6 +714,35 @@ html:not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])
   font-size: 12px;
 }
 
+@media screen {
+  html[data-portal-theme='cloud'] .share-page { background: var(--cloud-sky), var(--cloud-bg); }
+  html[data-portal-theme='cloud'] .share-page :is(.share-gate, .share-sheet) {
+    border: 1.5px solid var(--cloud-line);
+    border-radius: var(--cloud-radius);
+    background: var(--cloud-surface);
+    box-shadow: var(--cloud-card-shadow);
+  }
+  html[data-portal-theme='cloud'] .share-sheet__head {
+    border-bottom: 1px dashed var(--cloud-line);
+    padding-right: clamp(36px,6vw,70px);
+    background: url('/images/cloud/glyphs/book.svg') right top / clamp(32px,5vw,60px) auto no-repeat;
+  }
+  html[data-portal-theme='cloud'] .share-sheet__head :deep(.app-avatar) {
+    box-shadow: 0 0 0 4px var(--cloud-surface), 0 0 0 6px var(--cloud-line);
+  }
+  html[data-portal-theme='cloud'] .share-sheet__section h2 {
+    width: fit-content;
+    border: 0;
+    padding: 0;
+    background: linear-gradient(-2deg, transparent 3%, #ffcf565e 4% 26%, transparent 27%);
+  }
+  html[data-portal-theme='cloud'] .share-page__tools button,
+  html[data-portal-theme='cloud'] .share-gate input {
+    border-color: var(--cloud-line);
+    border-radius: 13px;
+    box-shadow: 0 2px 0 var(--cloud-edge);
+  }
+}
 html[data-portal-theme='tech'] .share-gate,
 html[data-portal-theme='tech'] .share-sheet {
   border-radius: 10px;

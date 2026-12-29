@@ -10,6 +10,7 @@ test('forum heat ranking loads independently and keeps ordinary results when ret
   })
 
   const page = await browser.newPage({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
   const post = {
     postId: 91,
     title: '讨论最多的帖子',

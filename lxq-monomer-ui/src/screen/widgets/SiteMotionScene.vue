@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!isAdmin && !theme.isPorcelain" class="site-motion-scene" aria-hidden="true">
+  <div v-if="!isAdmin && !theme.isPorcelain && !theme.isCloud" class="site-motion-scene" aria-hidden="true">
     <div v-if="moving && !theme.ambientPaused && !isAuth && !isHome" class="site-motion-scene__rails"
          :class="{ 'site-motion-scene__rails--focused': isWorkspace }">
       <div class="site-motion-scene__rail site-motion-scene__rail--left">
@@ -49,7 +49,7 @@ function removePulse(id) {
 }
 
 useEventListener('click', (event) => {
-  if (isAdmin.value || theme.isPorcelain || !moving.value || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  if (isAdmin.value || theme.isPorcelain || theme.isCloud || !moving.value || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const target = event.target instanceof Element
     ? event.target.closest('button, a[href], [role="button"], input[type="button"], input[type="submit"]')
     : null
@@ -82,7 +82,7 @@ useEventListener('click', (event) => {
   }]
 }, { capture: true, passive: true })
 
-const canAnimateArt = computed(() => moving.value && !theme.isPorcelain && !theme.ambientPaused && !isAdmin.value && !isWorkspace.value && !isAuth.value && !isHome.value)
+const canAnimateArt = computed(() => moving.value && !theme.isPorcelain && !theme.isCloud && !theme.ambientPaused && !isAdmin.value && !isWorkspace.value && !isAuth.value && !isHome.value)
 
 watch([moving, () => theme.ambientPaused], ([active, paused]) => {
   document.documentElement.toggleAttribute('data-ambient-inactive', !active)
@@ -136,8 +136,8 @@ function clearPressEffects() {
   pulses.value = []
 }
 
-watch([moving, isAdmin, () => theme.isPorcelain], ([enabled, admin, porcelain]) => {
-  if (!enabled || admin || porcelain) clearPressEffects()
+watch([moving, isAdmin, () => theme.isPorcelain || theme.isCloud], ([enabled, admin, quiet]) => {
+  if (!enabled || admin || quiet) clearPressEffects()
 })
 onBeforeUnmount(() => {
   window.clearTimeout(artTimer)
