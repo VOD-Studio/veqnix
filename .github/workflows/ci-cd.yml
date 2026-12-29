@@ -4,8 +4,8 @@ name: CI / CD
 #
 # 一、Push 到 main 的提交指令（无指令时自动按改动路径仅运行受影响模块的检查，不部署）：
 #   - [deploy] / [deploy:web] / [deploy:fullstack] : 前后端全栈发布（后端 + 数据库迁移 + 前端 + GitHub Release）
-#   - [deploy:frontend]                            : 仅前端发布（原子切换静态资源，不重启后端）
-#   - [deploy:backend]                             : 仅后端发布（后端 JAR + 数据库迁移 + Kizuna，不重打前端）
+#   - [deploy:frontend] [hotfix]                   : 仅前端紧急修复（沿用线上版本，不发公告）
+#   - [deploy:backend] [hotfix]                    : 仅后端紧急修复（后端 JAR + 数据库迁移 + Kizuna，不重打前端）
 #   - [deploy:app-hotfix] / [deploy:app-ota]       : 仅 APP 热更新（不重发 APK 版本号，原子热更 App WebView 资源）
 #   - [deploy:app] / [deploy:app-release]          : 仅 APP 发新版（递增 versionCode，正式签名并发布 APK）
 #   - [deploy:all]                                 : 全量发布（后端 + 前端 + 数据库迁移 + APP 发新版 APK + GitHub Release）
@@ -44,6 +44,11 @@ on:
           - check-only
           - rollback
           - status
+      hotfix:
+        description: "明确按单端紧急修复发布，沿用已发布版本，不新增公告（含单端 + APK）"
+        required: false
+        type: boolean
+        default: false
       dry_run:
         description: "演练模式：完成构建与前置校验，但不执行线上切换"
         required: false
@@ -337,6 +342,22 @@ jobs:
             echo "| 运维动作 | \`${ops_mode}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify site version, changelog and announcement
+        if: steps.decide.outputs.deploy_web == 'true' || steps.decide.outputs.run_scripts == 'true'
+        env:
+          SITE_MODE: ${{ steps.decide.outputs.web_mode }}
+          HOTFIX: ${{ inputs.hotfix || steps.decide.outputs.scenario == 'app-hotfix' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[hotfix]')) }}
+        run: |
+          set -euo pipefail
+          policy=normal
+          if [[ "$HOTFIX" == true ]]; then policy=hotfix; fi
+          node scripts/site-release.mjs "$SITE_MODE" "$policy"
+          if [[ "$SITE_MODE" == full ]]; then
+            echo "正式发布将在站点验收后同步系统公告和 GitHub Release。" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$SITE_MODE" != none ]]; then
+            echo "单端热修复沿用原版本，不新增系统公告或版本日志。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   backend:
     name: Backend Build & Test
     needs: [plan]
@@ -493,6 +514,11 @@ jobs:
           bash deploy/lxq-dt/tests/kizuna-config.sh
           bash deploy/lxq-dt/tests/publish-android.sh
 
+      - name: Verify announcement on disposable MySQL
+        env:
+          CI_HOST: ${{ runner.environment }}
+        run: bash deploy/lxq-dt/tests/release-notice.sh
+
       - name: Pack deployment bundle
         if: >-
           github.event_name != 'pull_request' &&
@@ -507,6 +533,10 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::无法解析发布版本号"; exit 1; }
           printf '%s\n' "$version" > ci_out/scripts/version
           git ls-files -z -- deploy/lxq-dt sql/monomer/baseline sql/monomer/migrations release/changelog.json > deployment-files
+          if [[ "${{ needs.plan.outputs.web_mode }}" == full ]]; then
+            node scripts/site-release.mjs pack release/site-notice.txt
+            printf 'release/site-notice.txt\0' >> deployment-files
+          fi
           tar --exclude='deploy/lxq-dt/tests/*' --exclude=deploy/lxq-dt/README.md \
             --null -czf ci_out/scripts/deployment.tar.gz --files-from=deployment-files
           (cd ci_out/scripts && sha256sum deployment.tar.gz > deployment.tar.gz.sha256)
@@ -856,6 +886,7 @@ jobs:
               ;;
             full)
               "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --release-notice "$work_dir/scripts/release/site-notice.txt" \
                 --backend-dir "$work_dir" \
                 --frontend-pkg "$work_dir/frontend.tar.gz" \
                 --sql-dir "$work_dir/scripts/sql/monomer" \
@@ -1033,6 +1064,7 @@ jobs:
               ;;
             full)
               "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
+                --release-notice "$work_dir/scripts/release/site-notice.txt" \
                 --backend-dir "$work_dir" \
                 --frontend-pkg "$work_dir/frontend.tar.gz" \
                 --sql-dir "$work_dir/scripts/sql/monomer" \
