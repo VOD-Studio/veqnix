@@ -172,7 +172,16 @@ public class GroupBotActions
                     redis.opsForValue().set(key(token),json.writeValueAsString(plan),Duration.ofMinutes(3));
                     var card = new LinkedHashMap<String,Object>();
                     card.put("token", token);
-                    card.put("title", name);
+                    card.put("action", name);
+                    card.put("initiatorId", String.valueOf(user));
+                    card.put("groupId", String.valueOf(group));
+                    card.put("expiresAtMs", System.currentTimeMillis() + 180000L);
+                    card.put("title", switch (name) {
+                        case "mute" -> "确认禁言";
+                        case "unmute" -> "确认解除禁言";
+                        case "remove" -> "确认移出群聊";
+                        default -> name;
+                    });
                     card.put("preview", preview);
                     card.put("expiresAt", java.time.LocalDateTime.now().plusMinutes(3).toString());
                     card.put("botName", request.botName());
@@ -226,6 +235,32 @@ public class GroupBotActions
             return propose(cap.name(),args,cap.displayLabel() + " " + args);
         }
 
+        // 明确的群管请求只预览，不依赖模型是否选择工具。成员身份仍由群服务核验。
+        String moderationPreview()
+        {
+            String prompt = request.userPrompt().strip();
+            if (request.botName() != null && !request.botName().isBlank())
+                prompt = prompt.replaceFirst("^@?" + java.util.regex.Pattern.quote(request.botName()), "");
+            String text = prompt.replaceAll("[\\s\\p{Z}，,：:。！!]+", "");
+            var match = java.util.regex.Pattern.compile("^(?:请|麻烦)?(?:帮我|给我)?(?:把|将)?(.*?)(解除禁言|取消禁言|解禁|禁言|踢出群聊|踢出群|踢出去|踢掉|踢出|踢|移出群聊|移出群|移出|移除)(.*)$").matcher(text);
+            if (!match.matches() || text.matches(".*(不要|别踢|别禁|不许|为什么|怎么|如何|能否|[?？]).*")) return null;
+            if (globalBotService != null && !globalBotService.isGroupAdminEnabled()) return "群管理功能未开启。";
+            String action = switch(match.group(2)) {
+                case "解除禁言", "取消禁言", "解禁" -> "unmute";
+                case "禁言" -> "mute";
+                default -> "remove";
+            };
+            if (role > 2 || (role != 1 && action.equals("remove"))) return "权限不足，只有群主可移出成员，群主或管理员可禁言。";
+            if (text.matches(".*[0-9一二三四五六七八九十半]+(分钟|小时|天|秒).*"))
+                return "暂不支持定时禁言。请发送“禁言 @成员”，解除时发送“解禁 @成员”。";
+            var targets = scope.mentioned();
+            String label = (match.group(1) + match.group(3)).replaceFirst("^@","").replaceFirst("(一下|吧|出群|出去)$","");
+            Long target = targets.size() == 1 ? targets.iterator().next()
+                    : targets.isEmpty() && !label.isBlank() ? scope.uniqueAlias(label) : null;
+            if (target == null) return "请在同一条消息中点选一位目标成员，例如 @" + request.botName() + " 禁言 @成员。";
+            return result(administer(action, target, ""));
+        }
+
         @Tool(name="group_administration", description="提议管理操作。action为mute/unmute/remove/rename。target填当前群成员ID。未加@时可按本群唯一匹配的备注、用户昵称、群昵称或账号识别，重名时必须要求用户点选或明确@。改名时target=0并填name。仅群主可移出。")
         public String administer(String action,long target,String name)
         {
@@ -241,7 +276,7 @@ public class GroupBotActions
             String label = switch(action) { case "remove" -> "移出"; case "mute" -> "禁言"; default -> "解除禁言"; };
             return propose(action,Map.of("target",target),label + " " + groups.members(user,group).stream()
                     .filter(m -> m.getUserId() == target).map(m -> m.getGroupNickname() == null || m.getGroupNickname().isBlank()
-                            ? m.getNickName() : m.getGroupNickname()).findFirst().orElse("成员") + "（ID " + target + "）");
+                            ? m.getNickName() : m.getGroupNickname()).filter(java.util.Objects::nonNull).findFirst().orElse("成员") + "（ID " + target + "）");
         }
 
         @Tool(name="invite_group_member", description="邀请新成员。必须由提问者明确提供本站用户数字ID，不能凭昵称猜测。")
@@ -330,6 +365,8 @@ public class GroupBotActions
         {
             Map<String,Object> a = plan.args();
             long id = ((Number)a.getOrDefault("target",0)).longValue();
+            if (Set.of("mute","unmute","remove").contains(plan.action())
+                    && globalBotService != null && !globalBotService.isGroupAdminEnabled()) return "群管理功能已关闭，未执行。";
             switch (plan.action())
             {
                 case "mute", "unmute" -> groups.mute(user,group,id,plan.action().equals("mute"));

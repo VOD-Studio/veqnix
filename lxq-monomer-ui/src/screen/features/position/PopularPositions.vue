@@ -1,5 +1,14 @@
 <template>
-  <FeaturedCarousel
+  <section v-if="compact" id="popular-positions" class="popular-list" aria-labelledby="popular-title">
+    <h2 id="popular-title">{{ title }}</h2>
+    <p v-if="loading" role="status">正在加载榜单…</p>
+    <AppButton v-else-if="error && !items.length" type="plain" @click="load">加载失败，重试</AppButton>
+    <p v-else-if="!items.length">开放职位暂时没有投递记录。</p>
+    <router-link v-for="(item, index) in items" :key="item.id" :to="item.to">
+      <b>{{ index+1 }}</b><strong>{{ item.title }}</strong><small>{{ item.eyebrow }}</small>
+    </router-link>
+  </section>
+  <FeaturedCarousel v-else
     id="popular-positions"
     :title="title"
     :description="description"
@@ -39,6 +48,7 @@ import { fetchPopularPositions } from '@/screen/entities/position/api'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import FeaturedCarousel from '@/screen/shared/ui/FeaturedCarousel.vue'
 
+defineProps({ compact: Boolean })
 const title = '热门投递'
 const description = '按在招职位的累计投递数排名，最多展示 10 个。'
 const palettes = ['jade', 'amber', 'indigo', 'cinnabar']
@@ -102,4 +112,11 @@ onBeforeUnmount(() => { disposed = true })
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.popular-list h2 { font-size:18px; margin:0 0 12px; }
+.popular-list a { display:flex; align-items:center; gap:10px; min-height:56px; font-size:14px; }
+.popular-list a + a { border-top:1px solid var(--portal-border); }
+.popular-list b { color:var(--position-accent); }
+.popular-list strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.popular-list small { margin-left:auto; flex:none; color:var(--portal-muted); font-size:12px; }
 </style>

@@ -62,7 +62,7 @@
             class="candidates__row"
             tabindex="0"
             @click="onRowClick(row, $event)"
-            @keydown.enter.prevent="openCandidateDetail(row, $event)">
+            @keydown.enter.self.prevent="openCandidateDetail(row, $event)">
           <div class="candidates__person">
             <AppAvatar :name="row.name" :src="row.avatarUrl || row.avatar" :size="38" />
             <div>
@@ -608,5 +608,15 @@ html[data-portal-theme='tech'] .candidates__columns {
   }
   .candidates__pager { gap: 6px; }
   .candidates__pager :deep(button) { padding-inline: 8px; }
+}
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.candidates__controls,.candidates__results) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.candidates__controls,.candidates__results) { padding: 22px 26px; }
 }
 </style>

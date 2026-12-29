@@ -127,6 +127,11 @@ public class CandidateController {
         validate(phone, "phone");
         validate(email, "email");
         validate(targetPosition, "targetPosition");
+        String positionId = request.getParameter("positionId");
+        var vacancy = (positionId == null ? jobPositionRepository.findByName(targetPosition.trim())
+                : jobPositionRepository.findById(Long.valueOf(positionId)))
+                .filter(p -> Boolean.TRUE.equals(p.getEnabled()) && p.getName().equals(targetPosition.trim()))
+                .orElseThrow(() -> new IllegalArgumentException("职位已下线或变更，请刷新后重新选择"));
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("请上传简历附件（PDF/DOC/DOCX）");
         }
@@ -139,15 +144,10 @@ public class CandidateController {
         candidate.setName(name);
         candidate.setPhone(phone);
         candidate.setEmail(email);
-        candidate.setTargetPosition(targetPosition);
+        candidate.setTargetPosition(vacancy.getName());
         candidate.setIp(clientIp);
-        // 岗位类别：岗位表匹配到启用岗位则以其类别为准，否则按关键词推断
-        String category = jobPositionRepository.findByName(targetPosition.trim())
-                .filter(p -> Boolean.TRUE.equals(p.getEnabled()))
-                .map(p -> p.getCategory())
-                .filter(c -> c != null && !c.isBlank())
-                .orElse(inferCategory(targetPosition));
-        candidate.setPositionCategory(category);
+        candidate.setPositionCategory(vacancy.getCategory() == null || vacancy.getCategory().isBlank()
+                ? inferCategory(targetPosition) : vacancy.getCategory());
         candidateRepository.save(candidate);
 
         Path storedPath = null;
@@ -217,7 +217,7 @@ public class CandidateController {
             case "name" -> value != null && NAME_PATTERN.matcher(value.trim()).matches();
             case "phone" -> value != null && PHONE_PATTERN.matcher(value.trim()).matches();
             case "email" -> value != null && EMAIL_PATTERN.matcher(value.trim()).matches();
-            case "targetPosition" -> value != null && !value.isBlank() && value.length() <= 30;
+            case "targetPosition" -> value != null && !value.isBlank() && value.length() <= 128;
             default -> true;
         };
         if (!ok) {
@@ -485,7 +485,7 @@ public class CandidateController {
         if (patch.getEducation() != null) {
             candidate.setEducation(validatedText(patch.getEducation(), "学历", 32));
         }
-        candidate.setFullTime(patch.getFullTime() != null ? patch.getFullTime() : true);
+        candidate.setFullTime(patch.getFullTime());
         if (patch.getTechStack() != null) {
             candidate.setTechStack(validatedText(patch.getTechStack(), "技能栈", 2048));
         }
@@ -719,6 +719,15 @@ public class CandidateController {
                 .body(new org.springframework.core.io.FileSystemResource(path));
     }
 
+    @RequiresLogin
+    @Log(title = "招聘背景人工核验", businessType = BusinessType.UPDATE)
+    @PostMapping("/review/{flowId}")
+    public Map<String, Boolean> review(@PathVariable("flowId") String flowId, @RequestParam("passed") boolean passed) {
+        if (!SecurityUtils.isAdmin()) throw new ServiceException("仅站点管理员可核验录用决定");
+        flowEngineService.reviewBackground(flowId, passed, SecurityUtils.getUserId());
+        return Map.of("accepted", true);
+    }
+
     /** 提取失败时人工补录 */
     @RequiresLogin
     @Log(title = "简历资料维护", businessType = BusinessType.UPDATE)
@@ -789,7 +798,7 @@ public class CandidateController {
         if (candidate.getOwnerUserId() == null && currentUserOwns) {
             candidate.setOwnerUserId(SecurityUtils.getUserId());
         }
-        candidate.setExtractStatus("SUCCESS");
+        candidate.setExtractStatus(com.lxq.cloud.module.resume.graph.node.ExtractNode.incomplete(candidate) ? "FAILED" : "SUCCESS");
         Candidate saved = candidateRepository.save(candidate);
         // HR/管理员补录他人简历档案 → 通知原属主（无主档案被认领不通知；本人维护由监听器过滤）
         if (ownerBefore != null && !ownerBefore.equals(SecurityUtils.getUserId())) {

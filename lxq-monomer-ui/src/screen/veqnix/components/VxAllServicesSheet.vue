@@ -71,6 +71,8 @@
 </template>
 
 <script setup>
+import { inject as injectPolicy } from 'vue'
+const openPolicy = injectPolicy('open-policy', () => {})
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { phoneServices } from '@/screen/shared/data/mobileNav'
@@ -130,8 +132,8 @@ const prefRows = computed(() => [
   { id: 'settings', label: '系统设置', icon: 'gear', terms: '缓存 权限 麦克风 跨站 设置', path: { path: '/me', query: { tab: 'settings' } } },
   { id: 'updates', label: '版本札记', icon: 'update', hint: appVersion ? `v${appVersion}` : '', terms: '更新日志 版本 新功能', path: { path: '/me', query: { tab: 'updates' } } },
   { id: 'check-update', label: '检查更新', icon: 'update', hint: appVersion ? `v${appVersion}` : '', terms: '升级 新版本 更新', action: () => { checkUpdate() } },
-  { id: 'privacy', label: '隐私政策', icon: 'shield', terms: '隐私 个人信息 权限 说明', path: { path: '/me', query: { tab: 'privacy' } } },
-  { id: 'terms', label: '用户服务协议', icon: 'terms', terms: '协议 条款 服务条款 法律', path: { path: '/me', query: { tab: 'terms' } } }
+  { id: 'privacy', label: '隐私政策', icon: 'shield', terms: '隐私 个人信息 权限 说明', action: () => openPolicy('privacy') },
+  { id: 'terms', label: '用户服务协议', icon: 'terms', terms: '协议 条款 服务条款 法律', action: () => openPolicy('terms') }
 ])
 
 const filteredPrefs = computed(() => {

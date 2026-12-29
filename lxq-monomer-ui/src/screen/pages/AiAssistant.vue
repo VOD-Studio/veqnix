@@ -785,15 +785,15 @@ async function confirmDelete() {
 async function ask(question) {
   const value = String(question || '').trim()
   if (sending.value || historyLoading.value || historyError.value) return
-  // 附件就绪检查：上传中阻断，失败项自动剔除并提示
+  // 附件就绪检查：上传中阻断，失败时保留草稿与附件
   if (attachments.value.some((a) => a.status === 'uploading')) {
     feedback.warning('附件还在上传中，请稍候')
     return
   }
   const failedCount = attachments.value.filter((a) => a.status === 'failed').length
   if (failedCount) {
-    attachments.value = attachments.value.filter((a) => a.status !== 'failed')
-    feedback.error(`${failedCount} 个附件上传失败已移除，可重新添加后再发送`)
+    feedback.error('附件上传失败，请重试或移除失败的附件后再发送')
+    return
   }
   const ready = attachments.value.filter((a) => a.status === 'done')
   if (!value && !ready.length) return
@@ -1452,4 +1452,12 @@ html[data-portal-theme='tech'] .assistant-message__status:is(.is-pending, .is-st
   .assistant-page__input-tools { padding: 0; }
   .assistant-page__input-hint { display: none; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.assistant-page__composer-box) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>

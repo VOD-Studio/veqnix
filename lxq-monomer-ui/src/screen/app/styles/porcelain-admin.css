@@ -527,3 +527,25 @@ html[data-portal-theme='porcelain'] :is(.errPage-container, .wscn-http404-contai
   outline: 2px solid var(--admin-accent);
   outline-offset: 3px;
 }
+
+/* 后台工作区保留侧栏和顶栏，统一列表、检索和主要操作。 */
+:root[data-portal-theme='porcelain'] .page-shell {
+  --admin-action: #6144e9;
+  --admin-action-hover: #4e32ce;
+  --admin-panel-shadow: 0 4px 12px rgb(34 38 80 / 3%);
+}
+:root[data-portal-theme='porcelain'] .page-shell .el-table {
+  --el-table-header-bg-color: var(--admin-header);
+  --el-table-row-hover-bg-color: var(--admin-hover);
+  --el-table-border-color: var(--admin-divider);
+}
+:root[data-portal-theme='porcelain'] .page-shell .el-table th.el-table__cell { padding-block: 12px; }
+:root[data-portal-theme='porcelain'] .page-shell .el-table td.el-table__cell { padding-block: 13px; }
+:root[data-portal-theme='porcelain'] .page-shell .page-shell__actions .el-button--primary:not(.is-link) {
+  border-radius: 11px;
+  background: var(--admin-action);
+  border-color: var(--admin-action);
+  color: white;
+  min-height: 38px;
+}
+:root[data-portal-theme='porcelain'] .page-shell .page-shell__actions .el-button--primary:not(.is-link):hover { background: var(--admin-action-hover); }

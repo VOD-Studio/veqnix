@@ -666,4 +666,14 @@ html[data-portal-theme='tech'] .music-page :deep(.music-card__play) {
     color: var(--onbrand);
   }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.music-page__playing,.music-page__library) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.music-page__playing,.music-page__library) { padding: 22px 26px; }
+}
 </style>

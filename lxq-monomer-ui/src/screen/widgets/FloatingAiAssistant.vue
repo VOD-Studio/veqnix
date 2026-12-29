@@ -1,6 +1,6 @@
 <template>
   <!-- 全站悬浮卡通 AI 助手（类百度云 AI 悬浮助手：靠边悬浮、可自由拖动到任意位置、与智能问数共用持久化会话与历史记录） -->
-  <div ref="rootEl" class="floating-ai-root" aria-label="全站悬浮智能助手">
+  <div ref="rootEl" class="floating-ai-root" role="region" aria-label="全站悬浮智能助手">
     <!-- 悬浮对话窗 -->
     <Transition name="floating-ai-pop">
       <section
@@ -192,7 +192,7 @@
 
     <!-- 悬浮可拖动 2D 卡通按钮 -->
     <button
-      v-show="!hideChatOrb"
+      v-show="!hideChatOrb && !inlineUserAssistant"
       ref="orbEl"
       type="button"
       data-no-scene-pulse
@@ -256,6 +256,8 @@ const QUICK_PROMPTS = [
 ]
 
 const router = useRouter()
+const smallAdmin = useMediaQuery('(max-width: 700px)')
+const inlineUserAssistant = computed(() => smallAdmin.value && router.currentRoute.value.path.endsWith('/system/user'))
 useEventBus('portal:assistant-toggle').on(togglePanel)
 const auth = useAuthStore()
 const theme = useThemeStore()
@@ -393,7 +395,7 @@ function initPosition() {
   } catch { /* 忽略无效缓存 */ }
   if (!orbLoaded) {
     // 默认靠右侧偏中下位置，与右下角漂流瓶/聊天发送区错开
-    const defaultY = theme.isPorcelain && viewport.w <= 540 ? viewport.h - orbSize.value - 80 : Math.round(viewport.h * .56)
+    const defaultY = viewport.w <= 540 ? viewport.h - orbSize.value - 80 : Math.round(viewport.h * .56)
     const defaultPos = clampPosition(viewport.w - orbSize.value - 14, defaultY)
     pos.x = defaultPos.x
     pos.y = defaultPos.y

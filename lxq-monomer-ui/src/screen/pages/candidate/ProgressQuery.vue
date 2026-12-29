@@ -248,4 +248,12 @@ html[data-portal-theme='tech'] .progress-query__form .app-button:hover:not(:disa
 @keyframes progress-error-show {
   from { opacity: .35; clip-path: inset(0 70% 0 0); }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.progress-query__card) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>

@@ -349,4 +349,14 @@ onMounted(load)
   .position-manage__row { display: block; padding-inline: 0; }
   .position-manage__row-actions { margin-top: 5px; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.position-manage__list) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.position-manage__list) { padding: 22px 26px; }
+}
 </style>

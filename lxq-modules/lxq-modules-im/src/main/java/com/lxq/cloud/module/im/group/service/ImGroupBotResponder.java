@@ -117,7 +117,10 @@ public class ImGroupBotResponder
         }
         String configuredBotName = botService.resolveBotName(msg.getGroupId());
         boolean isConfirm = isConfirmationMessage(msg.getContent(), configuredBotName);
-        boolean mentioned = mentionsBot(msg.getMentionList()) || isConfirm;
+        boolean directCommand = configuredBotName != null && !configuredBotName.isBlank()
+                && Objects.toString(msg.getContent(), "").strip().matches("@?" + java.util.regex.Pattern.quote(configuredBotName)
+                    + "[\\s，,：:]*.{0,50}(禁言|解禁|踢|移出|移除).*");
+        boolean mentioned = mentionsBot(msg.getMentionList()) || isConfirm || directCommand;
         boolean replyToBot = !mentioned && isReplyToBotMessage(msg);
         boolean groupEnabled = botService.isEnabledForGroup(msg.getGroupId());
         // 异步采集群成员风格样本与群聊长期记忆（遵循后台 style_memory 开关与跨站可见边界）
@@ -960,6 +963,13 @@ public class ImGroupBotResponder
         @Override public boolean shared() { return floor != null; }
         @Override public boolean active(long id) { return id > 0 && memberNames.containsKey(id)
                 && groupService.requireActiveMember(groupId,id) != null; }
+        @Override public Long uniqueAlias(String alias)
+        {
+            var matches = memberAliases.entrySet().stream()
+                    .filter(e -> e.getValue().stream().anyMatch(n -> n != null && alias.equalsIgnoreCase(n.strip())))
+                    .map(Map.Entry::getKey).distinct().limit(2).toList();
+            return matches.size() == 1 ? matches.get(0) : null;
+        }
         @Override public boolean namedInRequest(long id)
         {
             if (!active(id) || originalContent == null) return false;

@@ -116,6 +116,11 @@ public class NodeStatusDecorator {
         sseService.broadcast(flowId, "node", toEvent(record));
     }
 
+    public void recordBackgroundReview(String flowId, boolean passed, String result) {
+        markFinished(flowId, "backgroundCheck", passed ? FlowNodeRecord.PASSED : FlowNodeRecord.FAILED,
+                result, System.currentTimeMillis());
+    }
+
     private void markFinished(String flowId, String nodeKey, String status, String detail, long start) {
         FlowNodeRecord record = recordRepository.findByFlowIdAndNodeKey(flowId, nodeKey)
                 .orElseGet(() -> new FlowNodeRecord(flowId, nodeKey, FlowNodes.nameOf(nodeKey)));

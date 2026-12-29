@@ -93,7 +93,7 @@
       <router-link v-if="auth.isLoggedIn" class="vx-btn-text vx-back-link" :to="{ name: 'UserCenter', query: { tab: 'security' } }">
         返回账户安全
       </router-link>
-      <router-link v-else class="vx-btn-text vx-back-link" to="/login">
+      <router-link v-else class="vx-btn-text vx-back-link" :to="{ path: '/login', query: { redirect: route.query.redirect } }">
         返回登录
       </router-link>
     </div>
@@ -201,7 +201,7 @@ async function submit() {
       feedback.success('密码已重置。')
       return
     }
-    await router.replace({ name: 'UserLogin', query: { reset: '1' } })
+    await router.replace({ name: 'UserLogin', query: { reset: '1', redirect: route.query.redirect } })
   } catch (err) {
     errorMsg.value = err?.message || '密码重置失败'
   } finally {

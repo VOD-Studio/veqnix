@@ -9,6 +9,11 @@
       以下 {{ questions.length }} 个话题由 AI 结合你的经历生成。写下思路与判断，一次性提交即可；提交后 AI 会继续整理评估，进度将在本页实时更新。
     </p>
 
+    <div class="exam-progress" role="status">
+      <strong>已答 {{ answered }} / {{ questions.length }}</strong>
+      <span>{{ draftState }}</span>
+      <button v-if="dirty" type="button" @click="flushDraft">保存草稿</button>
+    </div>
     <form novalidate @submit.prevent="onSubmit">
       <fieldset v-for="(question, index) in questions" :key="question.id" class="written-exam__thread">
         <legend class="written-exam__legend">
@@ -31,7 +36,7 @@
               :class="{ 'is-error': errors[question.id], 'is-coding': question.type === 'CODING' }"
               :rows="question.type === 'CODING' ? 9 : 6"
               :placeholder="question.type === 'CODING' ? '写下代码与解题思路…' : '从你的判断出发，完整说说方案…'"
-              @blur="validateOne(question.id)"
+              @input="scheduleDraft" @blur="validateOne(question.id); flushDraft()" :disabled="submitting"
             ></textarea>
             <p v-if="errors[question.id]" class="written-exam__error" role="alert">{{ errors[question.id] }}</p>
           </div>
@@ -51,7 +56,8 @@
 
 <script setup>
 import feedback from '@/utils/feedback'
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch, onBeforeUnmount, computed } from 'vue'
+import { saveExamDraft } from '@/screen/veqnix/api'
 import { submitExamAnswers } from '@/screen/entities/flow/api'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -70,6 +76,55 @@ const errors = reactive({})
 const submitting = ref(false)
 const submitError = ref('')
 
+const draftState = ref('')
+const dirty = ref(false)
+const answered = computed(() => props.questions.filter(q => answers[q.id]?.trim()).length)
+let timer
+let revision = 0
+let pending = Promise.resolve()
+watch(() => props.flowId, () => {
+  clearTimeout(timer)
+  revision++
+  dirty.value = false
+  draftState.value = ''
+  for (const k of Object.keys(answers)) delete answers[k]
+  for (const k of Object.keys(errors)) delete errors[k]
+})
+watch([() => props.questions, () => props.flowId], ([questions]) => {
+  for (const q of questions) {
+    if (!(q.id in answers)) answers[q.id] = q.answer || ''
+  }
+  if (!dirty.value && !draftState.value && answered.value) draftState.value = '已恢复草稿'
+}, { immediate: true })
+function scheduleDraft() {
+  dirty.value = true
+  revision++
+  draftState.value = '尚未保存'
+  clearTimeout(timer)
+  timer = setTimeout(flushDraft, 450)
+}
+function flushDraft() {
+  clearTimeout(timer)
+  if (!dirty.value || submitting.value) return
+  const id = props.flowId
+  const rev = revision
+  const payload = props.questions.map(q => ({ questionId: q.id, answer: answers[q.id] || '' }))
+  dirty.value = false
+  draftState.value = '保存中…'
+  pending = pending.then(() => saveExamDraft(id, payload)).then(() => {
+    if (rev === revision) draftState.value = '草稿已保存'
+  }).catch(() => {
+    if (rev !== revision) return
+    dirty.value = true
+    draftState.value = '保存失败，请勿刷新'
+  })
+}
+watch(() => props.open, open => { if (!open) flushDraft() })
+window.addEventListener('online', flushDraft)
+onBeforeUnmount(() => {
+  window.removeEventListener('online', flushDraft)
+  flushDraft()
+})
 function threadIndex(index) {
   return ['其一', '其二', '其三', '其四', '其五', '其六'][index] || `第 ${index + 1} 题`
 }
@@ -85,12 +140,16 @@ async function onSubmit() {
     return
   }
 
+  if (submitting.value || !window.confirm('确认提交全部答案？交卷后无法再修改。')) return
+  clearTimeout(timer)
   submitting.value = true
   submitError.value = ''
   try {
+    await pending
     await submitExamAnswers(props.flowId, {
       answers: props.questions.map((question) => ({ questionId: question.id, answer: answers[question.id] }))
     })
+    dirty.value = false
     emit('update:open', false)
     feedback.success('笔试答案已提交')
     emit('submitted')
@@ -103,6 +162,9 @@ async function onSubmit() {
 </script>
 
 <style scoped>
+.exam-progress { display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;color:var(--screen-text-primary);background:rgba(113,83,237,.09);border-radius:14px;font-size:14px }
+.exam-progress strong { margin-right:auto }
+.exam-progress button { border:0;background:transparent;color:inherit;text-decoration:underline;min-height:40px }
 .written-exam__desc {
   margin: 0 0 var(--screen-space-sm);
   color: var(--screen-text-regular);

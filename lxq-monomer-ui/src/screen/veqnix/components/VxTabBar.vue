@@ -30,7 +30,8 @@
         >
           <span class="vx-tab-icon-slot">
             <span class="vx-tab-icon-glass mv" :class="{ 'is-on': idx === activeIndex }">
-              <VxGlassIcon :name="item.key" :size="30" />
+              <VxGlassIcon v-if="item.key === 'forum'" :name="item.key" :size="30" />
+              <VxTabIcon v-else :name="item.key" :size="24" />
             </span>
             <span class="vx-tab-icon-flat mv" :class="{ 'is-on': idx !== activeIndex }">
               <VxTabIcon :name="item.key" :size="24" />

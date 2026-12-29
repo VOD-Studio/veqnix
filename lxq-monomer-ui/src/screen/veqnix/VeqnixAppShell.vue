@@ -1,5 +1,5 @@
 <template>
-  <div class="vx-shell" :class="{ 'is-dark': vxTheme.isDark, 'is-keyboard': keyboard, 'is-managed': appManaged }">
+  <div class="vx-shell" :data-view="pageView.id" :class="{ 'is-dark': vxTheme.isDark, 'is-keyboard': keyboard, 'is-managed': appManaged }">
     <!-- 供旧原生启动兜底探测 #app[data-v-app] .site-layout 命中，零视觉副作用 -->
     <span class="site-layout vx-native-sentinel" hidden aria-hidden="true"></span>
 
@@ -14,7 +14,7 @@
           :key="pageInstanceKey"
           class="vx-fullscreen-host vx-pane"
         >
-          <component :is="activePageComponent" />
+          <component :is="activePageComponent" @vue:mounted="pageReady" />
         </main>
         <main
           v-else
@@ -24,12 +24,17 @@
           @scroll.passive="onScroll"
         >
           <component
-            :is="activePageComponent"
+            :is="activePageComponent" @vue:mounted="pageReady"
             :edge-fade="edgeFade"
           />
         </main>
       </Transition>
     </div>
+
+    <AppModal :model-value="!!policy" :title="policy === 'privacy' ? '隐私政策' : '用户服务协议'"
+              placement="sheet" @update:model-value="policy = ''">
+      <iframe v-if="policy" :src="'/' + policy" title="协议正文" style="border:0;width:100%;height:70dvh"></iframe>
+    </AppModal>
 
     <!-- 全局搜索覆盖层（浮于当前页面之上，不卸载原页面，关闭后保留滚动与表单状态） -->
     <div v-if="isSearchOpen" class="vx-search-overlay">
@@ -99,6 +104,7 @@
 </template>
 
 <script setup>
+import AppModal from '@/screen/shared/ui/AppModal.vue'
 import { computed, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
@@ -139,46 +145,63 @@ const props = defineProps({
 
 // 业务页面按需分块加载
 const loadNowPage = () => import('./pages/VxNowPage.vue')
+const policy = ref('')
+provide('open-policy', key => { policy.value = key })
 const loadInboxPage = () => import('./pages/VxInboxPage.vue')
 const loadForumPage = () => import('./pages/VxForumPage.vue')
 const loadGamesPage = () => import('./pages/VxGamesPage.vue')
 const loadMePage = () => import('./pages/VxMePage.vue')
 
-const VxLoginPage = defineAsyncComponent(() => import('./pages/VxLoginPage.vue'))
-const VxSignupPage = defineAsyncComponent(() => import('./pages/VxSignupPage.vue'))
-const VxResetPage = defineAsyncComponent(() => import('./pages/VxResetPage.vue'))
-const VxNowPage = defineAsyncComponent(loadNowPage)
-const VxInboxPage = defineAsyncComponent(loadInboxPage)
-const VxForumPage = defineAsyncComponent(loadForumPage)
-const VxGamesPage = defineAsyncComponent(loadGamesPage)
-const VxMePage = defineAsyncComponent(loadMePage)
-const VxThemePage = defineAsyncComponent(() => import('./pages/VxThemePage.vue'))
-const VxSearchPage = defineAsyncComponent(() => import('./pages/VxSearchPage.vue'))
-const VxChatRoomPage = defineAsyncComponent(() => import('./pages/VxChatRoomPage.vue'))
-const VxNewChatPage = defineAsyncComponent(() => import('./pages/VxNewChatPage.vue'))
-const VxGroupInfoPage = defineAsyncComponent(() => import('./pages/VxGroupInfoPage.vue'))
-const VxChatLogPage = defineAsyncComponent(() => import('./pages/VxChatLogPage.vue'))
-const VxMomentsPage = defineAsyncComponent(() => import('./pages/VxMomentsPage.vue'))
-const VxPostDetailPage = defineAsyncComponent(() => import('./pages/VxPostDetailPage.vue'))
-const VxComposePage = defineAsyncComponent(() => import('./pages/VxComposePage.vue'))
-const VxMusicPage = defineAsyncComponent(() => import('./pages/VxMusicPage.vue'))
-const VxPlayerPage = defineAsyncComponent(() => import('./pages/VxPlayerPage.vue'))
-const VxHelperPage = defineAsyncComponent(() => import('./pages/VxHelperPage.vue'))
-const VxSubscribePage = defineAsyncComponent(() => import('./pages/VxSubscribePage.vue'))
-const VxJobsPage = defineAsyncComponent(() => import('./pages/VxJobsPage.vue'))
-const VxJobDetailPage = defineAsyncComponent(() => import('./pages/VxJobDetailPage.vue'))
-const VxApplyPage = defineAsyncComponent(() => import('./pages/VxApplyPage.vue'))
-const VxResumePage = defineAsyncComponent(() => import('./pages/VxResumePage.vue'))
+function asyncScreen(loader) {
+  return defineAsyncComponent({
+    loader, timeout: 16000,
+    errorComponent: {
+      setup() {
+        onMounted(() => nativeRequest('ready').catch(() => {}))
+        return () => h('section', { class: 'vx-page', role: 'alert', style: 'padding:25vh 24px;text-align:center' }, [
+          h('h2', '页面暂时无法加载'), h('p', '请检查网络连接后重新尝试。'),
+          h('button', { type: 'button', class: 'vx-btn-solid', onClick: () => window.location.reload() }, '重新加载')
+        ])
+      }
+    }
+  })
+}
+function pageReady() { nativeRequest('ready').catch(() => {}) }
+const VxLoginPage = asyncScreen(() => import('./pages/VxLoginPage.vue'))
+const VxSignupPage = asyncScreen(() => import('./pages/VxSignupPage.vue'))
+const VxResetPage = asyncScreen(() => import('./pages/VxResetPage.vue'))
+const VxNowPage = asyncScreen(loadNowPage)
+const VxInboxPage = asyncScreen(loadInboxPage)
+const VxForumPage = asyncScreen(loadForumPage)
+const VxGamesPage = asyncScreen(loadGamesPage)
+const VxMePage = asyncScreen(loadMePage)
+const VxThemePage = asyncScreen(() => import('./pages/VxThemePage.vue'))
+const VxSearchPage = asyncScreen(() => import('./pages/VxSearchPage.vue'))
+const VxChatRoomPage = asyncScreen(() => import('./pages/VxChatRoomPage.vue'))
+const VxNewChatPage = asyncScreen(() => import('./pages/VxNewChatPage.vue'))
+const VxGroupInfoPage = asyncScreen(() => import('./pages/VxGroupInfoPage.vue'))
+const VxChatLogPage = asyncScreen(() => import('./pages/VxChatLogPage.vue'))
+const VxMomentsPage = asyncScreen(() => import('./pages/VxMomentsPage.vue'))
+const VxPostDetailPage = asyncScreen(() => import('./pages/VxPostDetailPage.vue'))
+const VxComposePage = asyncScreen(() => import('./pages/VxComposePage.vue'))
+const VxMusicPage = asyncScreen(() => import('./pages/VxMusicPage.vue'))
+const VxPlayerPage = asyncScreen(() => import('./pages/VxPlayerPage.vue'))
+const VxHelperPage = asyncScreen(() => import('./pages/VxHelperPage.vue'))
+const VxSubscribePage = asyncScreen(() => import('./pages/VxSubscribePage.vue'))
+const VxJobsPage = asyncScreen(() => import('./pages/VxJobsPage.vue'))
+const VxJobDetailPage = asyncScreen(() => import('./pages/VxJobDetailPage.vue'))
+const VxApplyPage = asyncScreen(() => import('./pages/VxApplyPage.vue'))
+const VxResumePage = asyncScreen(() => import('./pages/VxResumePage.vue'))
 const PelicanPage = defineAsyncComponent(() => import('@/screen/pages/game/PelicanPage.vue'))
-const VxGameLobbyPage = defineAsyncComponent(() => import('./pages/VxGameLobbyPage.vue'))
-const VxGameTablePage = defineAsyncComponent(() => import('./pages/VxGameTablePage.vue'))
-const VxGameRecordPage = defineAsyncComponent(() => import('./pages/VxGameRecordPage.vue'))
-const VxProfilePage = defineAsyncComponent(() => import('./pages/VxProfilePage.vue'))
-const VxNoticePage = defineAsyncComponent(() => import('./pages/VxNoticePage.vue'))
-const VxSettingsPage = defineAsyncComponent(() => import('./pages/VxSettingsPage.vue'))
-const VxGlobalBotPage = defineAsyncComponent(() => import('./pages/VxGlobalBotPage.vue'))
-const VxSecurityPage = defineAsyncComponent(() => import('./pages/VxSecurityPage.vue'))
-const VxLegalUpdatesPage = defineAsyncComponent(() => import('./pages/VxLegalUpdatesPage.vue'))
+const VxGameLobbyPage = asyncScreen(() => import('./pages/VxGameLobbyPage.vue'))
+const VxGameTablePage = asyncScreen(() => import('./pages/VxGameTablePage.vue'))
+const VxGameRecordPage = asyncScreen(() => import('./pages/VxGameRecordPage.vue'))
+const VxProfilePage = asyncScreen(() => import('./pages/VxProfilePage.vue'))
+const VxNoticePage = asyncScreen(() => import('./pages/VxNoticePage.vue'))
+const VxSettingsPage = asyncScreen(() => import('./pages/VxSettingsPage.vue'))
+const VxGlobalBotPage = asyncScreen(() => import('./pages/VxGlobalBotPage.vue'))
+const VxSecurityPage = asyncScreen(() => import('./pages/VxSecurityPage.vue'))
+const VxLegalUpdatesPage = asyncScreen(() => import('./pages/VxLegalUpdatesPage.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -635,7 +658,7 @@ onMounted(() => {
   if (!props.appManaged) {
     vxPlayer.initPublicConfig()
     loadPublicSiteConfig()
-    nativeRequest('ready').catch(() => {})
+
   }
   scheduleTabPrefetch()
 })

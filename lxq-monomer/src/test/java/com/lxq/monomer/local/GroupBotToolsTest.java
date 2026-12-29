@@ -145,6 +145,40 @@ class GroupBotToolsTest
         }
     }
 
+    @Test void moderationRequiresOneTargetAndExplicitConfirmation()
+    {
+        @SuppressWarnings("unchecked") ValueOperations<String,String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        Map<String,String> saved = new HashMap<>();
+        doAnswer(i -> { saved.put(i.getArgument(0),i.getArgument(1)); return null; })
+                .when(ops).set(anyString(),anyString(),any(Duration.class));
+        when(ops.getAndDelete(anyString())).thenAnswer(i -> saved.remove((String)i.getArgument(0)));
+        when(ops.setIfAbsent(anyString(),anyString(),any(Duration.class))).thenReturn(true);
+        var member = new ImGroupMember();
+        member.setRole(1);
+        when(groups.requireActiveMember(8L,6L)).thenReturn(member);
+        when(scope.originalRequestVisible(100)).thenReturn(true);
+        var target = new ImGroupMember();
+        target.setRole(3);
+        when(groups.requireActiveMember(8L,7L)).thenReturn(target);
+        when(scope.active(7)).thenReturn(true);
+        when(scope.mentioned()).thenReturn(Set.of(7L));
+        String preview = actions.turn(request(1,100,"请把 @小北 禁言"),scope).moderationPreview();
+        assertTrue(preview.startsWith("@@IM_BOT_CONFIRM_CARD@@"),preview);
+        assertTrue(preview.contains("initiatorId"));
+        verify(groups,never()).mute(any(),any(),any(),anyBoolean());
+        String key = saved.keySet().iterator().next();
+        String command = "确认 " + key.substring(key.lastIndexOf(':')+1);
+        actions.turn(request(1,101,command),scope).confirm();
+        actions.turn(request(1,102,command),scope).confirm();
+        verify(groups,times(1)).mute(6L,8L,7L,true);
+        assertTrue(actions.turn(request(2,103,"踢出 @小北"),scope).moderationPreview().contains("权限"));
+        assertTrue(actions.turn(request(1,104,"踢出 @小北"),scope).moderationPreview().contains("确认移出"));
+        when(scope.mentioned()).thenReturn(Set.of(7L,8L));
+        assertTrue(actions.turn(request(1,105,"禁言 @甲 @乙"),scope).moderationPreview().contains("一位"));
+        verify(groups,never()).removeMember(any(),any(),any());
+    }
+
     @Test void approvalIsScopedConsumedOnceAndRechecksRole()
     {
         @SuppressWarnings("unchecked") ValueOperations<String,String> ops = mock(ValueOperations.class);

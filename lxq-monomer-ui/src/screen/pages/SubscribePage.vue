@@ -27,7 +27,7 @@
             />
             <p v-if="errors.email" class="subscribe__error" role="alert">{{ errors.email }}</p>
           </div>
-          <div class="subscribe__field">
+          <div v-if="!verifiedRecipient" class="subscribe__field">
             <label class="subscribe__label" for="sub-code">邮箱验证码 <i class="subscribe__required">*</i></label>
             <div class="subscribe__code">
               <input
@@ -157,6 +157,8 @@ const errors = reactive({ email: '', province: '', city: '', code: '' })
 const userEmail = computed(() => auth.userInfo?.email || auth.userInfo?.phonelikeEmail || '')
 const mySubscriptions = computed(() => recipients.value)
 /** 超级管理员视角：后端返回全平台订阅并附订阅人昵称 */
+const verifiedRecipient = computed(() => auth.hasVerifiedEmail && !!userEmail.value &&
+  userEmail.value.trim().toLowerCase() === form.email.trim().toLowerCase())
 const isAdmin = computed(() => auth.roles.includes('admin'))
 const cityOptions = computed(() => citiesOf(form.province))
 
@@ -173,7 +175,7 @@ function validateCity() {
 }
 
 function validateCode() {
-  errors.code = /^\d{6}$/.test(form.code) ? '' : '请输入 6 位邮箱验证码'
+  errors.code = verifiedRecipient.value ? '' : /^\d{6}$/.test(form.code) ? '' : '请输入 6 位邮箱验证码'
 }
 
 function onCodeSent() {
@@ -212,7 +214,7 @@ async function onSubmit() {
   // 二次确认：订阅前明确告知邮箱与城市，验证码校验通过才会真正创建
   const ok = await confirm({
     title: '确认订阅',
-    message: `将向 ${form.email} 订阅「${form.province} ${form.city}」的每日天气邮件，提交时自动核验你已填写的验证码。确定订阅吗？`,
+    message: `将向 ${form.email} 订阅「${form.province} ${form.city}」的每日天气邮件。确定订阅吗？`,
     confirmText: '订阅'
   })
   if (!ok) return
@@ -224,7 +226,7 @@ async function onSubmit() {
       email: form.email,
       province: form.province,
       city: form.city,
-      verifyCode: form.code,
+      verifyCode: verifiedRecipient.value ? '' : form.code,
       enabled: true,
       remark: '门户自助订阅'
     })
@@ -547,5 +549,15 @@ html[data-portal-theme='tech'] .subscribe__item-status {
 @media (max-width: 350px) {
   .subscribe__code { display: grid; }
   .subscribe__field-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.subscribe__list-card,.subscribe__form-card) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.subscribe__list-card,.subscribe__form-card) { padding: 22px 26px; }
 }
 </style>

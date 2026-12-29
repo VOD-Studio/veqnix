@@ -110,7 +110,7 @@
                 </div>
                 <p v-if="botConfirmOf(msg).preview" class="vx-bot-confirm__desc">{{ botConfirmOf(msg).preview }}</p>
                 <div class="vx-bot-confirm__foot">
-                  <button type="button" class="vx-btn-solid sm vx-tap" @click="confirmBotActionMsg(botConfirmOf(msg))">
+                  <button v-if="botConfirmOf(msg).allowed" type="button" class="vx-btn-solid sm vx-tap" @click="confirmBotActionMsg(botConfirmOf(msg))">
                     确认执行
                   </button>
                   <span class="vx-caption">3 分钟内有效 · 忽略即取消</span>
@@ -385,9 +385,11 @@
       <img :src="lightboxUrl" alt="" />
     </div>
   </div>
+  <BotApproval />
 </template>
 
 <script setup>
+import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOnline } from '@vueuse/core'
@@ -708,6 +710,8 @@ function botConfirmOf(msg) {
     const data = JSON.parse(String(msg.content || ''))
     if (!data || !data.token) return null
     return {
+      allowed: (!data.initiatorId || String(data.initiatorId) === String(auth.userInfo?.userId))
+        && (!data.expiresAtMs || data.expiresAtMs > Date.now()),
       token: String(data.token),
       title: String(data.title || '操作确认'),
       preview: String(data.preview || ''),

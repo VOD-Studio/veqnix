@@ -208,4 +208,12 @@ html[data-portal-theme='tech'] .apply-success__link-box {
     flex-direction: row;
   }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.apply-success__card) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>

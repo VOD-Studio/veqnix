@@ -1065,4 +1065,12 @@ html[data-portal-theme='porcelain'] .profile-form__choices button[aria-pressed='
   html.portal-shell .profile-page .profile-form input:not(:focus) { background: transparent; border: 0; padding-inline: 0; text-align: right; font-weight: 400; text-overflow: ellipsis; }
   .profile-page .profile-form__choices button { padding-inline: 6px; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.profile-tabs,.profile-content) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>

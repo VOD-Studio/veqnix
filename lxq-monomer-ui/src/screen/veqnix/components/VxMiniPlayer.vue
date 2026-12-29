@@ -83,6 +83,7 @@
       class="vx-mini-orb-wrap site-music-dock is-orb"
       :class="{ 'is-dragging': orbDrag.active, 'is-playing': player.playing }"
       :style="orbWrapStyle"
+      @dragstart.prevent
       @pointerdown="onOrbPointerDown"
     >
       <button
@@ -372,6 +373,7 @@ function onOrbPointerDown(e) {
   if (e.pointerType === 'mouse' && e.button !== 0) return
   const rect = e.currentTarget.getBoundingClientRect()
   orbDragEl = e.currentTarget
+  if (e.pointerType === 'mouse') e.preventDefault()
   orbDrag.pointerId = e.pointerId
   orbDrag.startX = e.clientX
   orbDrag.startY = e.clientY

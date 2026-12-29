@@ -12,6 +12,11 @@ import java.util.Optional;
 
 public interface FlowInstanceRepository extends JpaRepository<FlowInstance, Long> {
 
+    @org.springframework.transaction.annotation.Transactional("resumeTransactionManager")
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE FlowInstance f SET f.status = 'RUNNING' WHERE f.flowId = :id AND f.status = 'WAITING_HUMAN' AND f.currentNode = 'backgroundCheck'")
+    int claimReview(@Param("id") String id);
+
     Optional<FlowInstance> findByFlowId(String flowId);
 
     List<FlowInstance> findByCandidateId(Long candidateId);

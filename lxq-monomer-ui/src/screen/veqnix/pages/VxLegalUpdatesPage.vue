@@ -55,6 +55,7 @@
       </div>
 
       <div v-else-if="policyParagraphs.length" class="vx-card vx-policy-card">
+        <a v-if="publicSiteConfig.contactEmail && publicSiteConfig.contactEmail !== 'contact@example.com'" :href="'mailto:' + publicSiteConfig.contactEmail">{{ publicSiteConfig.contactEmail }}</a>
         <template v-for="(blk, i) in policyParagraphs" :key="i">
           <h2 v-if="blk.heading" class="vx-policy-h">{{ blk.text }}</h2>
           <p v-else class="vx-body vx-policy-p">{{ blk.text }}</p>
@@ -80,6 +81,7 @@ import { useRoute } from 'vue-router'
 import { useReleaseStore } from '@/screen/app/store/release'
 import ReleaseNoteBody from '@/screen/features/release/ReleaseNoteBody.vue'
 import { appVersion, checkUpdate } from '@/screen/shared/native'
+import { publicSiteConfig, loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { fetchPolicyHtml } from '../api'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -133,8 +135,12 @@ async function loadPolicy() {
   policyLoading.value = true
   policyParagraphs.value = []
   try {
+    await loadPublicSiteConfig()
     const html = await fetchPolicyHtml(tab.value === 'privacy' ? '/privacy' : '/terms')
-    policyParagraphs.value = extractBlocksFromHtml(html)
+    const email = publicSiteConfig.contactEmail
+    const hasEmail = email && email !== 'contact@example.com'
+    const text = hasEmail ? html : html.replace('如已无法登录，也可以通过该邮箱联系。', '')
+    policyParagraphs.value = extractBlocksFromHtml(text.replaceAll('contact@example.com', hasEmail ? email : '请通过站内消息联系管理员'))
   } catch {
     policyParagraphs.value = []
   } finally {

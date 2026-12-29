@@ -398,7 +398,7 @@ async function getPositionsCached() {
   if (cachedPositions.list && Date.now() - cachedPositions.ts < JOBS_CACHE_TTL) {
     return cachedPositions.list
   }
-  const list = await fetchEnabledPositions(60)
+  const list = await fetchEnabledPositions()
   const arr = Array.isArray(list) ? list : []
   cachedPositions = { ts: Date.now(), list: arr }
   return arr
@@ -463,6 +463,10 @@ async function runSearch(save = false) {
 }
 
 watch(trimmed, (val) => {
+  seq++
+  activeController?.abort()
+  for (const key of Object.keys(results)) results[key] = []
+  searchError.value = ''
   clearTimeout(debounceTimer)
   if (!val) {
     seq++

@@ -118,7 +118,7 @@
               v-for="(att, idx) in visibleRestImages"
               :key="att.url + idx"
               type="button"
-              class="vx-gallery-item vx-tap"
+              class="vx-gallery-item vx-tap" :aria-label="'查看帖子图片 ' + (idx + 2)"
               @click="openLightbox(idx + 1)"
             >
               <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async" />

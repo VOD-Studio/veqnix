@@ -145,6 +145,7 @@ async function onApply(formData) {
     })
     if (!accepted || revision !== applicationRevision) return
     submitting.value = true
+    formData.set('positionId', String(position.value.id))
     const result = await submitCandidate(formData)
     if (revision !== applicationRevision) return
     if (!result?.flowId) {
@@ -429,5 +430,15 @@ html[data-portal-theme='tech'] .job-detail__apply {
 }
 @media (min-width: 900px) {
   .job-detail__layout { grid-template-columns: minmax(0, 1fr) minmax(315px, 36%); }
+}
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.job-detail__head,.job-detail__info,.job-detail__apply) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.job-detail__head,.job-detail__info,.job-detail__apply) { padding: 22px 26px; }
 }
 </style>

@@ -318,6 +318,13 @@ function resolveDiscard(ok) {
   discardOpen.value = false
   const fn = discardResolver
   discardResolver = null
+  if (ok) {
+    Object.assign(form, { name: '', phone: '', email: '' })
+    file.value = null
+    selectedResumeId.value = null
+    if (fileInputRef.value) fileInputRef.value.value = ''
+    initialSnap = currentSnap()
+  }
   fn?.(ok)
 }
 
@@ -391,6 +398,7 @@ async function submitApply() {
     fd.append('name', form.name)
     fd.append('phone', form.phone)
     fd.append('email', form.email)
+    fd.append('positionId', String(job.value.id))
     fd.append('targetPosition', job.value.name)
     fd.append('file', file.value)
     const res = await submitCandidate(fd)

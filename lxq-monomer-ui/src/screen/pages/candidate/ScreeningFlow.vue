@@ -41,7 +41,17 @@
       </div>
 
       <!-- HITL 交互区：信息确认 / 在线笔试（均为弹框自动弹出，卡片提供重新打开入口） -->
-      <div v-if="waitingFor === 'confirmExtract'" class="screening-flow__hitl screening-flow__waiting">
+      <div v-if="waitingFor === 'backgroundCheck'" class="screening-flow__hitl screening-flow__waiting">
+        <h3>等待人工复核</h3><p>资料已进入招聘方核验环节，无需重复提交。</p>
+      </div>
+      <div v-else-if="waitingFor === 'confirmExtract' && candidate?.extractStatus === 'FAILED'" class="screening-flow__hitl screening-flow__waiting">
+        <h3>简历信息不完整</h3><p>请核对年龄、学历、学习形式、工作年限和技能栈。保存后返回并刷新进度。无法编辑时请联系招聘方补录。</p>
+        <div class="screening-flow__waiting-actions">
+          <router-link to="/my-resumes">完善我的简历</router-link>
+          <AppButton :loading="refreshing" @click="onRefreshClick">刷新状态</AppButton>
+        </div>
+      </div>
+      <div v-else-if="waitingFor === 'confirmExtract'" class="screening-flow__hitl screening-flow__waiting">
         <h3><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> 请确认你的信息</h3>
         <p>AI 识别的联系方式与你填写的不完全一致，需要在弹窗中逐项确认后流程才能继续。</p>
         <div class="screening-flow__waiting-actions">
@@ -174,7 +184,7 @@ let linkCopiedTimer = null
 const waitingFor = computed(() => {
   if (flow.value?.status !== 'WAITING_HUMAN') return ''
   // 优先后端写入的 currentNode；为空（存量数据未写）时从节点记录里找 WAITING_HUMAN 的 HITL 节点兜底
-  if ([HITL_CONFIRM_EXTRACT, HITL_WRITTEN_EXAM].includes(flow.value?.currentNode)) {
+  if ([HITL_CONFIRM_EXTRACT, HITL_WRITTEN_EXAM, 'backgroundCheck'].includes(flow.value?.currentNode)) {
     return flow.value.currentNode
   }
   const hitlWaiting = FLOW_NODES.find(
@@ -217,9 +227,9 @@ const resultTitle = computed(() => {
   return '很遗憾，这次未能通过'
 })
 const resultDesc = computed(() => {
-  if (isPassed.value) return '你的表现令人印象深刻，Offer 详情将发送至你的邮箱，请留意查收。'
-  if (flow.value?.status === 'FAILED') return '筛选流程出现异常，结果将通过邮件告知，如有疑问请联系招聘方。'
-  return '感谢你的投递与参与，结果反馈已发送至你的邮箱。每一次尝试都是积累，祝下次顺利！'
+  if (isPassed.value) return offer.value?.emailSent ? '录用通知已发送，请查收邮件。' : '录用通知尚未发出，请联系招聘方确认。'
+  if (flow.value?.status === 'FAILED') return '筛选流程出现异常，请联系招聘方人工复核。'
+  return '感谢你的投递与参与，每一次尝试都是积累，祝下次顺利！'
 })
 const offerText = computed(() => {
   const o = offer.value
@@ -251,7 +261,7 @@ async function onHitlDone() {
 // 进入 HITL 等待态时自动弹出对应操作框（首屏加载与 SSE 推送触发都覆盖；
 // 笔试需等题目就绪——watch 同时盯 questions，题目晚到也能补弹）
 watch([waitingFor, () => questions.value.length], ([w, qLen]) => {
-  if (w === 'confirmExtract') confirmOpen.value = true
+  if (w === 'confirmExtract' && candidate.value?.extractStatus !== 'FAILED') confirmOpen.value = true
   if (w === 'writtenExam' && qLen > 0) examOpen.value = true
 })
 
@@ -581,4 +591,12 @@ html[data-portal-theme='tech'] .screening-flow__waiting {
 @keyframes flow-node-read {
   from { opacity: .38; translate: 15px 0; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.screening-flow__overview) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>

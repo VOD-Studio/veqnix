@@ -76,7 +76,7 @@
         <AppButton native-type="submit" block :loading="submitting">{{ submitting ? '正在创建账号' : '注册账号' }}</AppButton>
       </form>
 
-      <p class="auth-frame__switch">已有账号？<router-link to="/login">直接登录</router-link></p>
+      <p class="auth-frame__switch">已有账号？<router-link :to="{ path: '/login', query: { redirect: route.query.redirect } }">直接登录</router-link></p>
       <SocialSignIn />
   </AuthFrame>
 </template>
@@ -84,13 +84,14 @@
 <script setup>
 import feedback from '@/utils/feedback'
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { checkRegisterAvailability, register } from '@/screen/entities/auth/api'
 import EmailCodeButton from '@/screen/features/user-auth/EmailCodeButton.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AuthFrame from '@/screen/features/user-auth/AuthFrame.vue'
 import SocialSignIn from '@/screen/features/user-auth/SocialSignIn.vue'
 
+const route = useRoute()
 const router = useRouter()
 const form = reactive({ username: '', realName: '', email: '', phone: '', password: '', confirmPassword: '', code: '' })
 const fieldErrors = reactive({ username: '', realName: '', email: '', phone: '', password: '', confirmPassword: '', code: '' })
@@ -167,7 +168,7 @@ async function submit() {
   submitting.value = true
   try {
     await register(form)
-    router.push({ name: 'UserLogin', query: { registered: '1' } })
+    router.push({ name: 'UserLogin', query: { registered: '1', redirect: route.query.redirect } })
   } catch (exception) { feedback.error(exception.message || '注册失败，请稍后重试') }
   finally { submitting.value = false }
 }

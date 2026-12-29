@@ -26,7 +26,7 @@
       </p>
       <p class="auth-frame__switch">
         <router-link v-if="auth.isLoggedIn" :to="accountSecurity"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 返回账户安全</router-link>
-        <router-link v-else to="/login"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 返回登录</router-link>
+        <router-link v-else :to="{ path: '/login', query: { redirect: route.query.redirect } }"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 返回登录</router-link>
       </p>
   </AuthFrame>
 </template>
@@ -34,13 +34,14 @@
 <script setup>
 import feedback from '@/utils/feedback'
 import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { resetPassword } from '@/screen/entities/auth/api'
 import EmailCodeButton from '@/screen/features/user-auth/EmailCodeButton.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AuthFrame from '@/screen/features/user-auth/AuthFrame.vue'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const needsEmail = computed(() => Boolean(auth.userInfo) && !auth.hasVerifiedEmail)
@@ -71,7 +72,7 @@ async function submit() {
       feedback.success('密码已重置。')
       return
     }
-    await router.replace({ name: 'UserLogin', query: { reset: '1' } })
+    await router.replace({ name: 'UserLogin', query: { reset: '1', redirect: route.query.redirect } })
   } catch (exception) { feedback.error(exception.message || '密码重置失败') }
   finally { submitting.value = false }
 }

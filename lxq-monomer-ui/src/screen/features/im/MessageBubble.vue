@@ -68,10 +68,10 @@
           <p class="message-row__collab-desc">{{ botConfirmation.preview }}</p>
           <p v-if="botConfirmation.expiresAt" class="message-row__collab-meta"><AppIcon name="clock" :size="12" /> 3 分钟内有效</p>
           <footer>
-            <button type="button" class="message-row__collab-action is-primary" @click.stop="confirmBotAction">
+            <button v-if="botConfirmation.allowed" type="button" class="message-row__collab-action is-primary" @click.stop="confirmBotAction">
               <AppIcon name="check" :size="12" /> 确认执行
             </button>
-            <span class="message-row__collab-stats">忽略即可取消</span>
+            <span class="message-row__collab-stats">{{ botConfirmation.allowed ? '忽略即可取消' : '仅发起人可在有效期内确认' }}</span>
           </footer>
         </div>
         <!-- 群任务卡片（msgType=10，2026-12-09 群协作）：确认跟踪 + 到点提醒，点击看确认名单 -->
@@ -799,6 +799,8 @@ const botConfirmation = computed(() => {
     const data = JSON.parse(props.message.content)
     if (!data || !data.token) return null
     return {
+      allowed: !props.archived && (!data.initiatorId || String(data.initiatorId) === String(props.currentUserId))
+        && (!data.expiresAtMs || data.expiresAtMs > Date.now()),
       token: String(data.token),
       title: String(data.title || '操作确认'),
       preview: String(data.preview || ''),
@@ -811,7 +813,7 @@ const botConfirmation = computed(() => {
 })
 
 function confirmBotAction() {
-  if (!botConfirmation.value?.token) return
+  if (!botConfirmation.value?.allowed || !botConfirmation.value.token) return
   emit('confirm-bot-action', {
     token: botConfirmation.value.token,
     botName: botConfirmation.value.botName

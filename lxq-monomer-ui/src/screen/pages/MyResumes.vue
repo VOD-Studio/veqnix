@@ -201,6 +201,13 @@
             </select>
           </label>
         </div>
+        <label><span>学习形式</span>
+          <select v-model="draft.fullTime">
+            <option :value="null">请选择</option>
+            <option :value="true">全日制</option>
+            <option :value="false">非全日制</option>
+          </select>
+        </label>
         <label><span>技能栈</span><textarea v-model.trim="draft.techStack" rows="3" maxlength="2048" placeholder="用逗号分隔，例如：Java, Spring Cloud, MySQL, Vue"></textarea></label>
         <label><span>工作经历</span><textarea v-model.trim="draft.workExperience" rows="6" maxlength="20000" placeholder="按时间描述公司、岗位、职责与成果"></textarea></label>
         <label><span>项目经历</span><textarea v-model.trim="draft.projectExperience" rows="6" maxlength="20000" placeholder="描述项目背景、你的职责、技术方案与结果"></textarea></label>
@@ -224,6 +231,10 @@
     <AppModal v-model="shareOpen" title="简历分享链接与密码设置" :placement="isMobile ? 'sheet' : 'dialog'" width="min(560px, 94vw)" :dismissible="!shareSaving">
       <div v-if="shareLoading" class="resumes-page__skeletons">
         <SkeletonBlock height="120px" />
+      </div>
+      <div v-else-if="!shareReady" role="alert">
+        <p>{{ shareError }}</p>
+        <AppButton @click="openShareModal(shareTarget)">重新加载</AppButton>
       </div>
       <form v-else id="resume-share-form" class="share-form" @submit.prevent="submitShare">
         <div class="share-form__summary">
@@ -318,7 +329,7 @@
       </form>
       <template #footer>
         <AppButton type="plain" :disabled="shareSaving" @click="shareOpen = false">关闭</AppButton>
-        <AppButton native-type="submit" form="resume-share-form" :loading="shareSaving">保存分享设置</AppButton>
+        <AppButton v-if="shareReady" native-type="submit" form="resume-share-form" :loading="shareSaving">保存分享设置</AppButton>
       </template>
     </AppModal>
 
@@ -391,7 +402,7 @@ const draft = reactive({
   age: null,
   workYears: null,
   school: '',
-  education: '',
+  education: '', fullTime: null,
   techStack: '',
   workExperience: '',
   projectExperience: '',
@@ -413,7 +424,7 @@ function draftSnapshot() {
     age: draft.age,
     workYears: draft.workYears,
     school: draft.school,
-    education: draft.education,
+    education: draft.education, fullTime: draft.fullTime,
     techStack: draft.techStack,
     workExperience: draft.workExperience,
     projectExperience: draft.projectExperience,
@@ -452,6 +463,8 @@ const quickAttachResume = ref(null)
 // 分享弹窗
 const shareOpen = ref(false)
 const shareLoading = ref(false)
+const shareReady = ref(false)
+let shareSequence = 0
 const shareSaving = ref(false)
 const shareUnlocking = ref(false)
 const shareTarget = ref(null)
@@ -534,7 +547,7 @@ async function load() {
 function resetDraft() {
   Object.assign(draft, {
     id: null, name: '', phone: '', email: '', targetPosition: '', gender: '',
-    age: null, workYears: null, school: '', education: '', techStack: '',
+    age: null, workYears: null, school: '', education: '', fullTime: null, techStack: '',
     workExperience: '', projectExperience: '', rawText: '', hasResume: false, fileName: ''
   })
 }
@@ -550,7 +563,7 @@ function fillDraft(resume) {
     age: resume.age ?? null,
     workYears: resume.workYears ?? null,
     school: resume.school || '',
-    education: resume.education || '',
+    education: resume.education || '', fullTime: resume.fullTime ?? null,
     techStack: resume.techStack || '',
     workExperience: resume.workExperience || '',
     projectExperience: resume.projectExperience || '',
@@ -597,7 +610,7 @@ async function saveResume() {
       age: draft.age === '' || draft.age == null ? null : Number(draft.age),
       workYears: draft.workYears === '' || draft.workYears == null ? null : Number(draft.workYears),
       school: draft.school,
-      education: draft.education,
+      education: draft.education, fullTime: draft.fullTime,
       techStack: draft.techStack,
       workExperience: draft.workExperience,
       projectExperience: draft.projectExperience
@@ -747,6 +760,12 @@ async function previewAttachment(resume) {
 
 // ===== 分享链接与密码设置 =====
 async function openShareModal(resume) {
+  if (!resume || shareSaving.value || shareUnlocking.value) return
+  const requestId = ++shareSequence
+  shareReady.value = false
+  applyShareState(null)
+  shareForm.enabled = false
+  shareForm.allowAttachment = false
   shareTarget.value = resume
   shareError.value = ''
   shareCopied.value = false
@@ -757,14 +776,17 @@ async function openShareModal(resume) {
   shareLoading.value = true
   try {
     const info = await fetchResumeShare(resume.id)
+    if (requestId !== shareSequence || shareTarget.value?.id !== resume.id) return
+    if (!info || typeof info !== 'object') throw new Error('分享设置不可用')
     applyShareState(info)
+    shareReady.value = true
     // 初次打开且尚未开启时，默认勾选开启便于一步生成
     shareForm.enabled = info.shareToken ? Boolean(info.enabled) : true
     shareForm.allowAttachment = info.allowAttachment !== false
   } catch (error) {
-    shareError.value = error.message || '加载分享设置失败'
+    if (requestId === shareSequence) shareError.value = error.message || '加载分享设置失败'
   } finally {
-    shareLoading.value = false
+    if (requestId === shareSequence) shareLoading.value = false
   }
 }
 
@@ -815,7 +837,7 @@ function markClearPassword() {
 }
 
 async function submitShare() {
-  if (!shareTarget.value || shareSaving.value) return
+  if (!shareReady.value || !shareTarget.value || shareSaving.value) return
   if (shareForm.password && (shareForm.password.length < 4 || shareForm.password.length > 32)) {
     shareError.value = '访问密码长度需在 4 到 32 位之间'
     return
@@ -842,7 +864,7 @@ async function submitShare() {
 }
 
 async function regenerateShareToken() {
-  if (!shareTarget.value || shareSaving.value) return
+  if (!shareReady.value || !shareTarget.value || shareSaving.value) return
   shareSaving.value = true
   shareError.value = ''
   try {
@@ -863,7 +885,7 @@ async function regenerateShareToken() {
 }
 
 async function handleRevokeShare() {
-  if (!shareTarget.value || shareSaving.value) return
+  if (!shareReady.value || !shareTarget.value || shareSaving.value) return
   shareSaving.value = true
   shareError.value = ''
   try {
@@ -1625,4 +1647,12 @@ html[data-portal-theme='tech'] .resume-form :is(input, select, textarea):not(:fo
     border-color: var(--portal-border);
   }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.resume-card,.resumes-page__tips) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+
 </style>
