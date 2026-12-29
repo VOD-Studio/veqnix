@@ -623,7 +623,7 @@ class MainActivity : ComponentActivity() {
                 "theme" -> {
                     val color = data.optString("color")
                     if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) {
-                        GlassPalette.save(this, data, color.toColorInt())
+                        if (data.has("accent")) GlassPalette.save(this, data, color.toColorInt())
                         themeColor(color.toColorInt())
                     }
                     else response.put("ok", false)

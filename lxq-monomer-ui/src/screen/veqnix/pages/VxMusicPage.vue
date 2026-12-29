@@ -283,31 +283,15 @@
         <template v-else>
           <!-- 主角卡：已绑定展示每日推荐，未绑定明确展示新歌速递（不再伪装成每日推荐） -->
           <div class="vx-daily-hero">
+            <img v-if="heroCover" :src="imageVariant(heroCover)" alt="" referrerpolicy="no-referrer" class="daily-photo" />
+            <div class="vx-daily-date">{{ todayLabel }}</div>
             <div class="vx-daily-left">
-              <span class="vx-daily-kicker">{{ isDailyMode ? '每日推荐' : '新歌速递' }}</span>
-              <div class="vx-daily-day">{{ todayDay }}</div>
-              <div class="vx-caption">{{ todayLabel }}</div>
-              <button
-                type="button"
-                class="vx-daily-play vx-tap"
-                :disabled="!heroPool.length"
-                @click="playHeroAll"
-              >
-                <VxIcon name="play" :size="15" />
-                <span>播放 {{ heroPool.length || 0 }} 首</span>
-              </button>
+              <strong>{{ isDailyMode ? '每日推荐' : '新歌速递' }}</strong>
+              <span>{{ heroPool.length }} 首</span>
             </div>
-            <div class="vx-daily-stack">
-              <div
-                v-for="(cov, idx) in heroCovers"
-                :key="idx"
-                class="vx-stack-cov"
-                :class="`is-s${idx}`"
-              >
-                <img v-if="cov" :src="imageVariant(cov, 's')" alt="" referrerpolicy="no-referrer" />
-                <div v-else class="vx-stack-ph"><VxGlassIcon name="music" :size="36" /></div>
-              </div>
-            </div>
+            <button type="button" class="vx-daily-play vx-tap" :disabled="!heroPool.length" :aria-label="'播放 ' + heroPool.length + ' 首'" @click="playHeroAll">
+              <VxIcon name="play" :size="20" />
+            </button>
           </div>
 
           <!-- 推荐歌单横滑 -->
@@ -639,17 +623,11 @@ const musicTabs = computed(() => {
 })
 
 const now = new Date()
-const todayDay = now.getDate()
-const todayLabel = `${now.getMonth() + 1} 月，星期${['日', '一', '二', '三', '四', '五', '六'][now.getDay()]}`
+const todayLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日，星期${['日', '一', '二', '三', '四', '五', '六'][now.getDay()]}`
 
 const isDailyMode = computed(() => Boolean(account.value?.bound && dailySongs.value.length))
 const heroPool = computed(() => isDailyMode.value ? dailySongs.value : newSongs.value)
-const heroCovers = computed(() => {
-  const fromPool = heroPool.value.map((s) => s.cover).filter(Boolean)
-  const fromRec = recommend.value.map((p) => p.cover).filter(Boolean)
-  const merged = [...fromPool, ...fromRec]
-  return [merged[0] || '', merged[1] || '', merged[2] || '']
-})
+const heroCover = computed(() => heroPool.value.find(song => song.cover)?.cover || recommend.value.find(pl => pl.cover)?.cover)
 
 const qrSrc = computed(() => {
   const img = qrData.value?.qrImage
@@ -1094,72 +1072,17 @@ onBeforeUnmount(stopQrPoll)
 }
 
 .vx-daily-hero {
-  border-radius: 28px;
-  padding: 20px 20px 22px;
-  background: linear-gradient(145deg, var(--own), var(--btn));
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 142px;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 20px;
+  position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:end;justify-content:space-between;
+  min-height:clamp(168px,48vw,228px);margin-bottom:22px;padding:20px;color:white;background:var(--lg-action);
 }
-
-.vx-daily-kicker {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--on);
-}
-
-.vx-daily-day {
-  font-size: 48px;
-  line-height: 52px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.vx-daily-play {
-  margin-top: 12px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 22px;
-  background: var(--solid);
-  color: var(--solidT);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.vx-daily-play:disabled { opacity: .45; }
-
-.vx-daily-stack {
-  position: relative;
-  height: 128px;
-}
-
-.vx-stack-cov {
-  position: absolute;
-  width: 90px;
-  height: 90px;
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: var(--vx-sh-float);
-  background: var(--card);
-}
-
-.vx-stack-cov img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.vx-stack-cov.is-s0 { right: 0; top: 18px; z-index: 3; }
-.vx-stack-cov.is-s1 { right: 26px; top: 8px; z-index: 2; transform: rotate(-6deg); }
-.vx-stack-cov.is-s2 { right: 48px; top: 24px; z-index: 1; transform: rotate(-12deg); }
+.daily-photo,.vx-daily-hero::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.vx-daily-hero::after {content:"";background:linear-gradient(#1223491c 25%,#070f2ecd);z-index:-1}
+.vx-daily-date,.vx-daily-play {background:#12204950;backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px #fff9;border-radius:25px}
+.vx-daily-date {position:absolute;left:18px;top:16px;font-size:13px;padding:6px 12px}
+.vx-daily-left {display:grid;gap:6px;font-size:14px}
+.vx-daily-left strong {font-size:23px}
+.vx-daily-play {width:46px;height:46px;display:grid;place-items:center;color:white}
+.vx-daily-play:disabled {opacity:.45}
 
 .vx-stack-ph {
   width: 100%;

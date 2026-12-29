@@ -5,7 +5,7 @@
         <VxGlass v-if="auth.isLoggedIn" tag="button" type="button" class="vx-top-icon-btn" :radius="22" aria-label="收藏的帖子" @click="removed=null; savedOpen=true">
           <VxIcon name="bookmark" :size="20" />
         </VxGlass>
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" @click="openSearch">
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" :aria-expanded="searchVisible" @click="searchVisible = !searchVisible">
           <VxIcon name="search" :size="20" />
         </VxGlass>
         <VxNotifyBell />
@@ -26,8 +26,8 @@
     </VxSheet>
 
     <!-- 坛内搜索框（F9） -->
-    <form class="vx-forum-search" role="search" @submit.prevent="applyKeyword">
-      <VxIcon name="search" :size="18" class="vx-fs-ic" />
+    <form v-if="searchVisible || kwInput" class="vx-forum-search" role="search" @submit.prevent="applyKeyword">
+      <button class="vx-fs-ic" type="button" aria-label="全局搜索" style="min-width:44px;height:44px" @click="openSearch"><VxIcon name="search" :size="18" /></button>
       <input
         v-model="kwInput"
         type="search"
@@ -323,6 +323,7 @@ function resolveInitialScope() {
 }
 
 const scope = ref(resolveInitialScope())
+const searchVisible = ref(false)
 const kwInput = ref(String(route.query.kw || ''))
 const activeKw = ref(String(route.query.kw || '').trim())
 const loading = ref(true)

@@ -1124,6 +1124,11 @@ watch([lbGame, lbSort, lbPeriod], loadLeaderboard)
 
 .vx-games-page .vx-game-hero {position:relative;padding:15px 17px;text-align:left;color:white;background:linear-gradient(180deg,#06173620,#071737cc),var(--scene) center/cover;overflow:hidden;min-height:210px;display:flex;align-items:flex-start;flex-direction:column;justify-content:flex-end}
 .vx-game-hero .vx-table-board {display:none}
+.vx-game-hero .vx-table-board.is-werewolf {
+  display:flex;position:absolute;top:5px;left:50%;margin-left:-98px;
+  transform:scale(.58);transform-origin:top center;pointer-events:none;
+  background:#17134363;backdrop-filter:blur(8px);box-shadow:inset 0 1px 3px #fff8;
+}
 .vx-game-hero .vx-table-stage .vx-seat-plus {position:static;transform:none;width:44px;height:44px;margin-left:auto;flex-shrink:0;background:#17245080;backdrop-filter:blur(12px);border:1px solid #ffffff80}
 .vx-game-hero .vx-table-stage .vx-seat-cap {display:none}
 .vx-game-hero .vx-game-hero-title {max-width:calc(100% - 98px);overflow-wrap:anywhere}

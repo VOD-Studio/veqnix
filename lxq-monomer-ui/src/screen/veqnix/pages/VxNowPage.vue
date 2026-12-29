@@ -1,5 +1,5 @@
 <template>
-  <div class="vx-page vx-now-page cloud-home">
+  <div class="vx-page vx-now-page">
     <VxTopBar mode="tab" :edge-fade="edgeFade">
       <template #actions>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" @click="openSearch">

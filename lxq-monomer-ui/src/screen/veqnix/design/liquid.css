@@ -41,7 +41,7 @@ html[data-liquid] :is(.vx-card,.vx-group-card,.vx-card-hero,.vx-hex-card,.vx-the
   backdrop-filter:var(--lg-blur);
 }
 html[data-liquid] :is(.vx-seg,.vx-field,.vx-job-search,.vx-music-search,.vx-forum-search,.vx-search-bar) { border-radius:23px }
-html[data-liquid] .vx-seg__thumb,html[data-liquid] .vx-tabbar-lens {
+html[data-liquid] .vx-seg__thumb {
   background:radial-gradient(ellipse at 9% 0,var(--lg-reflect),transparent 75%),linear-gradient(135deg,#fff2,#fff1 60%,#d4ecff4d);
   box-shadow:inset 1px 1.6px 1px var(--lg-rim),inset -.8px -1.3px 1px var(--lg-rim),inset 0 -3px 4px #7294ec30,inset 0 0 8px var(--lg-glow),0 4px 9px #3045941b;
 }
@@ -54,7 +54,11 @@ html[data-liquid] .vx-btn-soft { background:var(--lg-surface);box-shadow:var(--l
 html[data-liquid] :is(.vx-btn-soft.lg,.vx-btn-solid:not(.sm)) {min-height:50px;font-weight:650}
 html[data-liquid] .vx-tabbar-wrap {width:min(480px,calc(100vw - 40px));bottom:calc(22px + var(--vx-safe-bottom))}
 html[data-liquid] .vx-tabbar-wrap .vx-tab-btn {color:var(--sub)}
-html[data-liquid] .vx-tabbar-wrap .vx-tab-btn.is-active {color:var(--on)}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-btn.is-active {color:white}
+html[data-liquid] .vx-tabbar-wrap .vx-tabbar-lens {
+  background:var(--lg-action);
+  box-shadow:inset 0 1px 2px #fff9,inset 0 -3px 6px #b3e9ff99,0 4px 14px #3640b23d;
+}
 html[data-liquid] .vx-tabbar-wrap .vx-tab-label {font-size:11px;line-height:14px;font-weight:650}
 html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-glass {display:none}
 html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-flat {opacity:1;transform:none}
@@ -113,4 +117,59 @@ html[data-liquid] .share-page.vx-legacy-vars :is(.share-gate,.share-page__bar) {
 }
 @media (prefers-reduced-motion:reduce) {
   html[data-liquid] .vx-shell .mv {transition:none!important}
+}
+
+/* Let page-level accents follow the saved palette after lazy routes load. */
+html[data-liquid] .vx-shell :is(.vx-job-list,.vx-job-actions,.vx-game-card,.vx-wf-card,.vx-social-btn,.vx-sub-list,.vx-sub-row,.vx-pl-card,.vx-login-social .vx-social-btn) {
+  background:var(--lg-surface);
+  box-shadow:var(--lg-depth);
+  backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] .vx-shell .vx-job-actions {bottom:var(--vx-safe-bottom);border-radius:30px}
+html[data-liquid] .vx-shell .vx-job-actions .vx-btn-solid,
+html[data-liquid] .vx-shell .vx-btn-solid:not(:disabled,.danger,.is-danger,.is-muted) {
+  background:var(--lg-action);
+  color:white;
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) {
+  padding:4px;border-radius:26px;
+  background:var(--lg-surface);backdrop-filter:var(--lg-blur);box-shadow:var(--lg-depth);
+  gap:2px;scroll-padding-inline:8px;
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) .vx-chip {
+  flex:1 0 auto;min-height:38px;background:transparent;box-shadow:none;color:var(--sub);
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) .vx-chip.is-active {
+  background:var(--lg-surface);box-shadow:var(--lg-depth);color:var(--on);
+}
+html[data-liquid] .vx-shell .vx-sub-row.is-selected {box-shadow:inset 0 0 0 2px var(--on),var(--lg-depth)}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-hero {min-height:clamp(205px,61vw,260px)}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-cta:not(:disabled) {
+  background:#f7fbffed;color:#172243;backdrop-filter:blur(12px);
+}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-grid {gap:12px}
+html[data-liquid] .vx-games-page .vx-game-grid .vx-game-card {min-height:124px;border-radius:22px}
+html[data-liquid] .vx-shell .vx-job-list .vx-co-mark {background:var(--btn);color:var(--on)}
+html[data-liquid] .vx-shell .vx-job-list .vx-job-salary {color:var(--on)}
+html[data-liquid] .vx-shell .vx-forum-page .vx-wf-grid .vx-wf-card {border-radius:23px}
+html[data-liquid] .vx-legacy-host :is(.screening-flow__overview,.screening-flow__hitl,.resumes-page__tips,.resume-card,.resumes-page__empty-actions,.assistant-page__composer-box) {
+  border-radius:24px!important;background:var(--lg-surface)!important;box-shadow:var(--lg-depth)!important;backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] :is(.app-modal__dialog.screen-scope,.vx-legacy-host) :is(.app-button--primary,.resumes-page__action.is-primary,.compact-chat-panel__button.is-primary) {
+  border-radius:24px;background:var(--lg-action);color:white
+}
+html[data-liquid] .vx-legacy-host :is(.app-input,.app-textarea,.app-select,.app-form input:not([type=checkbox],[type=radio])) {
+  border-radius:18px;font-size:16px;color:var(--ink)
+}
+html[data-liquid] .vx-legacy-host .chat-sidebar__content:has(.conversation-entry) {
+  border-radius:23px;background:var(--lg-surface)!important;box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur)
+}
+html[data-liquid][data-veqnix-legacy] #portal-main .chat-sidebar__content .conversation-entry:not(.is-active,.is-pinned) {
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none;margin-bottom:0;
+  border-radius:0!important;border-bottom:1px solid var(--line);
+}
+@media(max-width:360px) {
+  html[data-liquid] .vx-shell .vx-track-row {gap:2px;padding-inline:0}
+  html[data-liquid] .vx-shell .vx-track-row .vx-track-sub-btn {flex:0 0 40px;padding:0}
+  html[data-liquid] .vx-shell .vx-game-hero .vx-game-hero-title {font-size:18px}
 }

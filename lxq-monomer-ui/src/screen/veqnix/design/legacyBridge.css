@@ -758,8 +758,8 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
   }
 
   html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .message-row.is-mine .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
-    background: var(--own);
-    color: var(--ink);
+    background: var(--lg-action, var(--own));
+    color: white;
     border: 0;
     border-radius: 20px 20px 6px 20px;
     box-shadow: var(--vx-sh-card);

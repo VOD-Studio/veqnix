@@ -5,22 +5,11 @@
         <VxIcon name="home" :size="18" />
         <span>回到此刻</span>
       </router-link>
+      <span class="login-mark"><img src="/images/app-cloud-mark.svg" width="26" height="26" alt="">veqnix</span>
     </div>
 
-    <!-- 顶部照片拼图 + 居中玻璃气泡图标 -->
-    <div class="vx-login-collage" aria-hidden="true">
-      <div class="vx-tile t-main"></div>
-      <div class="vx-tile t-tl"></div>
-      <div class="vx-tile t-tr"></div>
-      <div class="vx-tile t-bl"></div>
-      <div class="vx-tile t-br"></div>
-      <div class="vx-login-icon">
-        <VxGlassIcon name="chat" :size="58" />
-      </div>
-    </div>
-
+    <div class="vx-login-collage" aria-hidden="true"></div>
     <div class="vx-login-head">
-      <span class="vx-login-brand">veqnix</span>
       <h1 class="vx-display">欢迎回来</h1>
     </div>
 
@@ -343,87 +332,18 @@ onMounted(async () => {
 .vx-login-collage {
   position: relative;
   height: clamp(110px,20dvh,184px);
-  background:url('/images/portal-sky.webp') right 30% / auto 135% no-repeat;
+  width:clamp(110px,20dvh,184px);
+  flex-shrink:0;
+  align-self:center;
+  background:url('/img/cloud-cat.webp') 50% 54.5% / cover no-repeat;
+  mask:url('/img/cloud-cat-mask.svg') center/100% 100% no-repeat;
   border-radius:24px;
   overflow:hidden;
   margin: 2px 0 14px;
 }
 
-.vx-tile {
-  position: absolute;
-  border-radius: 22px;
-  box-shadow: var(--vx-sh-float);
-}
-
-.vx-tile.t-main {
-  left: 50%;
-  top: 6px;
-  width: 170px;
-  height: 172px;
-  transform: translateX(-50%);
-  border-radius: 26px;
-  background: linear-gradient(155deg, var(--a1), var(--a2));
-  opacity: .88;
-}
-
-.vx-tile.t-tl {
-  left: 4px;
-  top: 20px;
-  width: 96px;
-  height: 86px;
-  transform: rotate(-7deg);
-  background: linear-gradient(140deg, var(--f1), var(--btn));
-}
-
-.vx-tile.t-tr {
-  right: 6px;
-  top: 12px;
-  width: 92px;
-  height: 84px;
-  transform: rotate(7deg);
-  background: linear-gradient(145deg, var(--own), var(--f2));
-}
-
-.vx-tile.t-bl {
-  left: 16px;
-  bottom: 4px;
-  width: 90px;
-  height: 76px;
-  transform: rotate(6deg);
-  background: linear-gradient(145deg, var(--btn), var(--f1));
-}
-
-.vx-tile.t-br {
-  right: 12px;
-  bottom: 2px;
-  width: 94px;
-  height: 80px;
-  transform: rotate(-5deg);
-  background: linear-gradient(145deg, var(--f2), var(--a1));
-}
-
-.vx-login-icon {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 12px 24px rgba(var(--sh), .24));
-}
-
-.vx-login-head {
-  margin-bottom: 16px;
-}
-
-.vx-login-brand {
-  display: inline-block;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  color: var(--on);
-  margin-bottom: 4px;
-}
-
+.vx-login-head {margin:0 0 18px;text-align:center}
+.login-mark {display:flex;align-items:center;gap:6px;font-weight:750;margin-left:auto}
 .vx-login-form {
   display: flex;
   flex-direction: column;
@@ -618,7 +538,10 @@ onMounted(async () => {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.vx-login-collage > * {display:none}
+.vx-login .vx-login-form {background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur);padding:18px;border-radius:28px}
+.vx-login .vx-auth-home {background:var(--lg-surface);box-shadow:var(--lg-depth)}
+.vx-login .vx-login-form .vx-field {border-radius:30px}
+@media(max-height:690px){.vx-login .vx-login-collage{width:92px;height:92px}.vx-login .vx-login-form {padding:12px;gap:8px}}
 .vx-login .vx-field { border-radius:15px }
 @media (orientation:landscape) and (max-height:500px) {
  .vx-login {display:grid;grid-template-columns:36% 1fr;gap:6px 24px;justify-content:stretch;align-content:start;padding-block:8px}

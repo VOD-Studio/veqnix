@@ -209,7 +209,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     if (!Number.isFinite(value)) return
     texture.value = Math.min(100, Math.max(0, value))
     if (commit) persist()
-    applyToDocument({ notifyNative: false })
+    applyToDocument({ notifyNative: commit })
   }
 
   function resetGlass() {
