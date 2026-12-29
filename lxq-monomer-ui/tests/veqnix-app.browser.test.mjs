@@ -941,6 +941,14 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
   // 游客从首页直接点常用服务「机会刊」与「全部」→「进度查询」
   await gPage.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
   await gPage.locator('.vx-home-services').waitFor({ timeout: 15000 })
+  const homeIcons = gPage.locator('.vx-hs-grid .vx-glass-icon')
+  assert.equal(await homeIcons.count(), 5)
+  await gPage.getByRole('button', { name: '编辑常用服务' }).click()
+  const editor = gPage.getByRole('dialog', { name: '编辑常用服务' })
+  await editor.locator('.vx-ed-slot .vx-glass-icon').first().waitFor()
+  const shapes = icons => icons.evaluateAll(nodes => nodes.map(svg => svg.querySelector('clipPath path').getAttribute('d')))
+  assert.deepEqual((await shapes(homeIcons)).slice(0, 4), await shapes(editor.locator('.vx-ed-slot .vx-glass-icon')))
+  await editor.getByRole('button', { name: '完成' }).click()
   await gPage.locator('.vx-home-services a[href="/jobs"]').click()
   await gPage.locator('.vx-jobs-page').waitFor({ timeout: 15000 })
   await gPage.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
@@ -1731,7 +1739,7 @@ test('veqnix APP 发帖底部工具栏不换行、游戏页底部排行榜默认
 })
 
 for (const app of [false, true]) {
-  test((app ? 'APP' : 'Web') + ' 群管理卡片仅发起人能确认，取消不发送指令', { timeout: 45000 }, async (t) => {
+  test((app ? 'APP' : 'Web') + ' 群管理卡片仅发起人能确认或取消，头像打开 AI 资料', { timeout: 45000 }, async (t) => {
     const context = await run.browser.newContext({
       viewport: { width: app ? 390 : 1440, height: 844 },
       hasTouch: app,
@@ -1762,23 +1770,33 @@ for (const app of [false, true]) {
     await page.goto(run.baseUrl + '/chat?groupId=18', { waitUntil: 'domcontentloaded' })
     await page.locator('.chat-window').getByText('看一下这条').waitFor()
     const dialog = page.locator('dialog[open]').filter({ hasText: '确认执行' })
+    await context.route('**/api/im/global-bot/info', route => route.fulfill({ json: { code: 200, data: {
+      botName: '本站小爱', signature: '群聊助手', welcomeMessage: '欢迎提问', enabled: true,
+      privateChatEnabled: true, botUserId: 9001
+    } } }))
     function card(id, action, initiatorId, token) {
       const title = action === 'mute' ? '确认禁言' : '确认移出群聊'
-      const content = JSON.stringify({ action, title, preview: '林清（ID 602）', initiatorId, groupId: '18', token, expiresAtMs: Date.now() + 180000 })
+      const content = JSON.stringify({ action, title, targetId: '602', targetName: '林清', targetAvatar: '/apple-touch-icon.png', initiatorId, groupId: '18', token, expiresAtMs: Date.now() + 180000 })
       chatSocket.send(JSON.stringify({ type: 'group_message', data: { ...message(id, content), senderBot: true, senderId: -2, msgType: 13 } }))
     }
     card(901, 'mute', '701', '11111111')
     await page.locator('.chat-window').getByText('确认禁言').first().waitFor()
     assert.equal(await dialog.count(), 0)
     card(902, 'mute', '501', '1234abef')
-    await dialog.getByText('确认禁言').waitFor()
-    await dialog.getByRole('button', { name: '取消', exact: true }).click()
-    await dialog.waitFor({ state: 'hidden' })
-    assert.deepEqual(outgoing, [])
+    const cards = page.getByRole('group', { name: '机器人操作确认' })
+    await cards.nth(1).getByText('操作对象').waitFor()
+    assert.equal(await dialog.count(), 0)
+    assert.equal(await cards.first().getByRole('button').count(), 0)
+    await page.locator('.message-row.is-bot .message-row__avatar').last().click()
+    const profile = page.getByRole('dialog', { name: 'AI 资料' })
+    await profile.getByText('本站小爱').waitFor()
+    await profile.getByText('欢迎提问').waitFor()
+    await profile.getByRole('button', { name: '关闭 AI 资料' }).click()
+    await cards.nth(1).getByRole('button', { name: '取消', exact: true }).click()
     card(903, 'remove', '501', '7654abcd')
-    await dialog.getByText('确认移出群聊').waitFor()
-    await dialog.getByText('确认执行').click()
-    await dialog.waitFor({ state: 'hidden' })
-    assert.deepEqual(outgoing, ['确认 7654abcd'])
+    await cards.nth(2).getByText('确认执行').click()
+    assert.equal(await dialog.count(), 0)
+    await cards.nth(2).getByText('已提交').waitFor()
+    assert.deepEqual(outgoing, ['取消 1234abef', '确认 7654abcd'])
   })
 }

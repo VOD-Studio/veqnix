@@ -59,21 +59,7 @@
         <!-- 外站机器人的权限申请或执行确认 -->
         <FederationCard v-else-if="message.federationCard && !isRevoked" :message="message" :read-only="archived" />
         <!-- 群机器人操作确认卡片（msgType=13）：确认指令作为消息发回当前群。 -->
-        <div v-else-if="botConfirmation" class="message-row__collab-card is-bot-confirm" role="group" aria-label="机器人操作确认">
-          <header>
-            <span class="message-row__collab-icon is-task"><AppIcon name="shield" :size="15" /></span>
-            <strong class="message-row__collab-title">{{ botConfirmation.title || '操作确认' }}</strong>
-            <em class="message-row__collab-chip">待确认</em>
-          </header>
-          <p class="message-row__collab-desc">{{ botConfirmation.preview }}</p>
-          <p v-if="botConfirmation.expiresAt" class="message-row__collab-meta"><AppIcon name="clock" :size="12" /> 3 分钟内有效</p>
-          <footer>
-            <button v-if="botConfirmation.allowed" type="button" class="message-row__collab-action is-primary" @click.stop="confirmBotAction">
-              <AppIcon name="check" :size="12" /> 确认执行
-            </button>
-            <span class="message-row__collab-stats">{{ botConfirmation.allowed ? '忽略即可取消' : '仅发起人可在有效期内确认' }}</span>
-          </footer>
-        </div>
+        <BotApproval v-else-if="Number(message.msgType) === 13" :message="message" :archived="archived" />
         <!-- 群任务卡片（msgType=10，2026-12-09 群协作）：确认跟踪 + 到点提醒，点击看确认名单 -->
         <div v-else-if="taskCard" class="message-row__collab-card" role="group" aria-label="群任务卡片">
           <header @click="emit('open-task', { taskId: taskCard.taskId, groupId: message.groupId })">
@@ -502,6 +488,7 @@ function emojiClusterCount(text) {
 </script>
 
 <script setup>
+import BotApproval from './BotApproval.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -523,7 +510,7 @@ import ChatVideo from '@/screen/features/im/ChatVideo.vue'
 import ChatMusicCard from '@/screen/features/im/ChatMusicCard.vue'
 import { saveCustomSticker } from '@/screen/entities/im/customStickers'
 import { isKnownBubbleTheme, isKnownTitle } from '@/screen/entities/im/appearance'
-import { emojiPreview, FILE_MESSAGE_TYPE, galleryItems, galleryQuoteIndex, isInlineEmojiGallery, isInlineEmojiMedia, isSmallEmojiDimensions, parseAttachmentContent, parseInlineEmojiCaption, parseMediaContent } from '@/screen/entities/im/media'
+import { mediaPreviewText, emojiPreview, FILE_MESSAGE_TYPE, galleryItems, galleryQuoteIndex, isInlineEmojiGallery, isInlineEmojiMedia, isSmallEmojiDimensions, parseAttachmentContent, parseInlineEmojiCaption, parseMediaContent } from '@/screen/entities/im/media'
 import { GROUP_NOTICE_MESSAGE_TYPE, formatGroupNotice } from '@/screen/entities/im/groupNotice'
 import { extractUrls, fallbackLinkPreview, getCachedLinkPreview, loadLinkPreview, splitUrlSegments } from '@/screen/entities/im/linkPreview'
 import { isStandaloneMusicShare, readCatalogMusicShare, resolveMusicShare } from '@/screen/entities/im/musicShare'
@@ -592,12 +579,12 @@ const props = defineProps({
   nextVoiceMessage: Function
 })
 
-const emit = defineEmits(['retry', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat', 'confirm-bot-action',
+const emit = defineEmits(['retry', 'bot-profile', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat',
   'message-federated', 'group-readers', 'open-task', 'open-vote', 'favorite', 'pin', 'unpin'])
 
 const isBotMessage = computed(() => props.message.senderBot === true || Number(props.message.senderId) === -2 || props.senderRole === 4)
 const avatarLabel = computed(() => {
-  if (isBotMessage.value) return `@ ${props.name || '群机器人'}`
+  if (isBotMessage.value) return `查看 AI 资料 · ${props.name || '群机器人'}`
   return props.senderDomain ? `${props.name || '远端成员'}的操作` : `查看${props.name || '发送者'}资料`
 })
 const senderRoleLabel = computed(() => {
@@ -793,32 +780,6 @@ const gameInvite = computed(() => {
 const gameInviteStatusLabel = computed(() =>
   GAME_INVITE_STATUS_LABELS[gameInvite.value?.status] || '')
 
-const botConfirmation = computed(() => {
-  if (Number(props.message.msgType) !== 13) return null
-  try {
-    const data = JSON.parse(props.message.content)
-    if (!data || !data.token) return null
-    return {
-      allowed: !props.archived && (!data.initiatorId || String(data.initiatorId) === String(props.currentUserId))
-        && (!data.expiresAtMs || data.expiresAtMs > Date.now()),
-      token: String(data.token),
-      title: String(data.title || '操作确认'),
-      preview: String(data.preview || ''),
-      expiresAt: String(data.expiresAt || ''),
-      botName: String(data.botName || '')
-    }
-  } catch {
-    return null
-  }
-})
-
-function confirmBotAction() {
-  if (!botConfirmation.value?.allowed || !botConfirmation.value.token) return
-  emit('confirm-bot-action', {
-    token: botConfirmation.value.token,
-    botName: botConfirmation.value.botName
-  })
-}
 
 async function openGameRoom(roomId, gameType, status) {
   if (!roomId) return
@@ -1024,7 +985,7 @@ function onAvatarClick(event) {
     return
   }
   if (isBotMessage.value) {
-    if (props.canMention) emit('mention', props.message)
+    emit('bot-profile', props.message)
     return
   }
   if (props.senderDomain && avatarInteractive.value) {
@@ -1053,7 +1014,7 @@ const avatarMenuActions = computed(() => {
   return actions
 })
 const avatarInteractive = computed(() => isBotMessage.value
-  ? props.canMention
+  ? true
   : Boolean(props.message.senderId && (!props.senderDomain || (props.popupEnabled && avatarMenuActions.value.length))))
 
 function onAvatarContextmenu(event) {
@@ -1080,7 +1041,7 @@ function splitMentionText(text, offset) {
 const rawTextBody = computed(() => (Number(props.message.msgType) === 5
   ? String(quoteData.value?.text ?? '')
   : Number(props.message.msgType) === 1
-    ? String(props.message.content || '')
+    ? mediaPreviewText(1, props.message.content, props.message.groupId ? displayNameOf : undefined)
     : ''))
 // 机器人的回复逐字写出：草稿跟随更新，刚到达的整条回复从头写，历史消息直接显示。
 const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')

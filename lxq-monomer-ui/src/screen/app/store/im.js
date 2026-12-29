@@ -706,8 +706,15 @@ export const useImStore = defineStore('im', {
     currentDrafts(state) {
       return Object.values(state.draftsByConversation[state.currentConversationId] || {})
     },
-    groupDisplayName: (state) => (groupId, userId, fallback) =>
-      groupNameById(state.groupMembers[groupId], useRemarkStore(), userId, fallback),
+    groupDisplayName: (state) => (groupId, userId, fallback, federationId) => {
+      const members = state.groupMembers[groupId]
+      // Shadow IDs are local to a site. Resolve portable references before looking up a private remark.
+      if (federationId) {
+        const member = members?.find(entry => entry.federationId === federationId)
+        return member ? groupMemberName(member, useRemarkStore()) : fallback
+      }
+      return groupNameById(members, useRemarkStore(), userId, fallback)
+    },
     liveProfileFor: (state) => (profile) => {
       if (!profile?.userId) return profile
       const id = String(profile.userId)

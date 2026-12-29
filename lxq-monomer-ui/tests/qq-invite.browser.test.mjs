@@ -56,9 +56,7 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
     const page = await context.newPage()
     await page.goto(baseUrl + '/app/qq-invite?user=701')
     if (userAgent.startsWith('Android')) {
-      const href = await page.getByText('打开云门户 App').getAttribute('href')
-      assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
-      assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
+      assert.match(await page.getByText('打开云门户 App').getAttribute('href'), /^com\.lxq\.yunmenhu(\.debug)?:\/\/invite\/chat\?user=701$/)
       await page.evaluate(() => {
         document.querySelector('.open-app').addEventListener('click', e => e.preventDefault())
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
@@ -66,6 +64,9 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
       await page.getByText('打开云门户 App').click()
       await page.getByText('正在打开云门户…').waitFor()
       await page.getByText('复制邀请链接', { exact: true }).click()
+      const href = await page.getByText('换一种方式打开 App').getAttribute('href')
+      assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
+      assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
       assert.equal(await page.evaluate(() => window.copied), baseUrl + '/app/qq-invite?user=701')
       await page.getByText('继续使用网页版').click()
     }

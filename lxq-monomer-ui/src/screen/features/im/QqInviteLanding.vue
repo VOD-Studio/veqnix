@@ -3,12 +3,13 @@
     <img src="/apple-touch-icon.png" width="78" height="78" alt="云门户" />
     <h1>好友邀请你来云门户聊天</h1>
     <p>登录后会打开与邀请人的对话。</p>
-    <a class="open-app" :href="intent" :aria-busy="opening" @click="launch">
+    <a class="open-app" :href="qq ? scheme : intent" :aria-busy="opening" @click="launch">
       {{ opening ? '正在打开云门户…' : '打开云门户 App' }}
     </a>
     <section v-if="failed" class="help" role="status">
       <strong>还没打开云门户？</strong>
       <p>{{ embedded ? '请从右上角菜单选择在浏览器中打开，或复制链接到系统浏览器。' : '已安装请检查系统的应用链接设置，未安装可下载客户端或继续使用网页版。' }}</p>
+      <a class="retry" :href="qq ? intent : scheme" @click="launch">换一种方式打开 App</a>
       <button type="button" @click="copyInvite">{{ copied ? '已复制邀请链接' : '复制邀请链接' }}</button>
       <input v-if="manual" readonly aria-label="长按复制邀请链接" :value="inviteUrl" @focus="$event.target.select()" />
     </section>
@@ -27,13 +28,15 @@ import { inviteUser } from './qqInvite'
 const route = useRoute()
 const user = computed(() => inviteUser(route.query.user))
 const chat = computed(() => '/chat?user=' + user.value)
+const qq = /\bQQ\//i.test(navigator.userAgent)
 const embedded = /\bQQ\/|MicroMessenger/i.test(navigator.userAgent)
 // Use the same HTTPS origin as the release manifest, even on a site alias.
 const debug = import.meta.env.DEV && location.origin !== appDownload.site
 const origin = debug || appDownload.site === 'https://example.com' ? location.origin : appDownload.site
 const inviteUrl = computed(() => origin + '/app/qq-invite?user=' + user.value)
+const pkg = debug ? 'com.lxq.yunmenhu.debug' : 'com.lxq.yunmenhu'
+const scheme = computed(() => pkg + '://invite/chat?user=' + user.value)
 const intent = computed(() => {
-  const pkg = debug ? 'com.lxq.yunmenhu.debug' : 'com.lxq.yunmenhu'
   return 'intent://' + new URL(inviteUrl.value).host + '/app/qq-invite?user=' + user.value +
     '#Intent;scheme=https;package=' + pkg + ';S.browser_fallback_url=' +
     encodeURIComponent(origin + chat.value) + ';end'
@@ -89,6 +92,7 @@ p { color: #53657b; font-size: 15px; line-height: 1.65; margin: 0 0 36px; }
 a { display: grid; place-items: center; min-height: 48px; color: #0867af; text-decoration: none; font-size: 15px; }
 .help { max-width: 300px; margin: 14px auto; }
 .help p { margin: 6px 0; }
+.help .retry { font-weight: 650; margin: 0 0 8px; }
 .help button { border: 0; border-radius: 12px; background: #dceeff; color: #074b80; padding: 12px 24px; font-size: 15px; }
 .help input { width: 100%; margin-top: 8px; font-size: 16px; }
 .invite-landing:has(.help) { padding-top: 6vh; }

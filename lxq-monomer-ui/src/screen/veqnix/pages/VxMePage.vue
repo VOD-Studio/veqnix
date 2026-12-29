@@ -186,6 +186,7 @@ import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { useVeqnixThemeStore } from '../store/veqnixTheme'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
+import { SERVICE_ICON_MAP } from '../design/serviceIcons'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
@@ -208,12 +209,12 @@ const signingOut = ref(false)
 let loadSeq = 0
 
 const services = [
-  { icon: 'job', label: '机会刊', path: '/jobs' },
-  { icon: 'progress', label: '进度查询', path: '/progress' },
-  { icon: 'resume', label: '我的简历', path: '/my-resumes' },
-  { icon: 'mail', label: '生活订阅', path: '/subscribe' },
-  { icon: 'music', label: '云音乐', path: '/music' },
-  { icon: 'bot', label: '智能助手', path: '/assistant' }
+  { icon: SERVICE_ICON_MAP.PositionList, label: '机会刊', path: '/jobs' },
+  { icon: SERVICE_ICON_MAP.ProgressQuery, label: '进度查询', path: '/progress' },
+  { icon: SERVICE_ICON_MAP.MyResumes, label: '我的简历', path: '/my-resumes' },
+  { icon: SERVICE_ICON_MAP.Subscribe, label: '生活订阅', path: '/subscribe' },
+  { icon: SERVICE_ICON_MAP.PortalMusic, label: '云音乐', path: '/music' },
+  { icon: SERVICE_ICON_MAP.AiAssistant, label: '智能助手', path: '/assistant' }
 ]
 
 const displayName = computed(() => auth.isLoggedIn ? (auth.displayName || auth.userInfo?.userName || 'veqnix 用户') : '登录 veqnix')

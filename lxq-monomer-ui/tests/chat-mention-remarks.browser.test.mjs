@@ -86,11 +86,22 @@ async function checkMentionViews(t, target) {
   const sockets = new Map()
   let receiveFrame
   const outgoing = new Promise((resolve) => { receiveFrame = resolve })
-  const history = [outgoingMessage(201, `旧消息 @${snapshot.nickName} 请核对`, { mentionList: [snapshot] })]
+  const approval = outgoingMessage(199, JSON.stringify({
+    targetId: String(target.userId), targetName: target.nickName, targetFederationId: target.federationId,
+    targetAvatar: '/apple-touch-icon.png', initiatorId: '501', groupId: '18', token: '11aa22bb',
+    action: 'mute', title: '确认禁言', expiresAtMs: Date.now() + 180000
+  }), { msgType: 13, senderBot: true, senderId: -2 })
+  const history = [approval, outgoingMessage(201, `旧消息 @${snapshot.nickName} 请核对`, { mentionList: [snapshot] })]
   const pages = await Promise.all(viewers.map((viewer) => openViewer(t, run, viewer,
     (id, send) => sockets.set(id, send), receiveFrame, history, target)))
 
   const displayName = (viewer) => viewer.remark || snapshot.nickName
+  for (const [index, page] of pages.entries()) {
+    const card = page.getByRole('group', { name: '机器人操作确认' })
+    await card.locator('.target').getByText(displayName(viewers[index]), { exact: true }).waitFor({ timeout: 6000 })
+    assert.equal(await card.locator('.target img').count(), 1)
+    assert.equal(await card.getByText('确认执行').count(), index === 0 ? 1 : 0)
+  }
   const row = (page, id) => messageLog(page).locator(`[data-msg-id="${id}"]`)
   const expectName = async (page, id, viewer) => {
     const message = row(page, id)
@@ -191,4 +202,22 @@ test('反复艾特机器人，手输和点选都发送相同的真实成员身�
     const { writeFile } = await import('node:fs/promises')
     await writeFile(process.env.LXQ_BOT_FRAME_FILE, JSON.stringify(frames), { flag: 'wx' })
   }
+})
+
+test('跨站 AI 只显示远端资料，支持从资料卡 @，不请求本站 AI', async t => {
+  const run = await startBrowserTestServer('remote-bot-profile')
+  t.after(async () => { await run.browser.close(); await run.server.close() })
+  const bot = { userId: 8000000000000003, nickName: '远站助手', bot: true, role: 4,
+    status: '0', federationId: 'assistant@peer.example' }
+  const reply = outgoingMessage(201, '有什么需要帮忙的？', { senderId: bot.userId, senderBot: true, senderFederationId: bot.federationId })
+  const page = await openViewer(t, run, viewers[0], () => {}, () => {}, [reply], remote, [bot])
+  let requests = 0
+  await page.route('**/api/im/global-bot/info', route => { requests++; return route.abort() })
+  await page.getByRole('button', { name: '查看 AI 资料 · 远站助手' }).click({ timeout: 6000 })
+  const profile = page.getByRole('dialog', { name: 'AI 资料' })
+  await profile.getByText('跨站 AI · peer.example').waitFor({ timeout: 6000 })
+  assert.equal(await profile.getByText('发消息').count(), 0)
+  await profile.getByText('@ 提问').click()
+  assert.match(await page.locator('.chat-window textarea').first().inputValue(), /@远站助手/)
+  assert.equal(requests, 0)
 })

@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = back()
         })
         val route = savedInstanceState?.getString("route")?.let { portal.restorable(portal.origin + it) }
-        val inviter = if (intent.action == Intent.ACTION_VIEW) portal.inviteUser(intent.dataString) else null
+        val inviter = if (intent.action == Intent.ACTION_VIEW) portal.incomingInvite(intent.dataString, packageName) else null
         start(inviter?.let { "/chat?user=$it" } ?: route ?: "/")
         VendorPush.onRegistered = { runOnUiThread { if (startup.ready) event("pushRegistered") } }
         if (inviter != null) intent.data = null else handleLink(intent)
@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action != Intent.ACTION_VIEW) return
         val link = intent.dataString.orEmpty()
         intent.data = null
-        portal.inviteUser(link)?.let { user ->
+        portal.incomingInvite(link, packageName)?.let { user ->
             if (startup.ready && channel != null && portal.classify(page?.url) == Destination.PAGE) {
                 event("qqInviteOpen", JSONObject().put("user", user))
             } else {

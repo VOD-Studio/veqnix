@@ -58,7 +58,7 @@
           :key="u.userId"
           type="button"
           class="vx-online-item vx-tap"
-          @click="openDirectByUser(u.userId)"
+          @click="u.raw.peerBot ? botProfile.show(u.raw) : openDirectByUser(u.userId)"
         >
           <VxAvatar :src="u.avatar" :name="u.displayName" :size="54" :online="u.online" />
           <span class="vx-caption vx-online-name">{{ u.displayName }}</span>
@@ -125,6 +125,7 @@
             <VxAvatar :src="c.memberAvatars[0].avatar" :name="c.memberAvatars[0].name" :size="34" class="vx-gp-a" />
             <VxAvatar :src="c.memberAvatars[1].avatar" :name="c.memberAvatars[1].name" :size="34" class="vx-gp-b" />
           </div>
+          <VxAvatar v-else-if="c.peerBot" :src="c.rawAvatar" :name="c.title" :size="52" :online="c.online" @click.stop="botProfile.show(c.raw)" />
           <VxAvatar v-else :src="c.rawAvatar" :name="c.title" :size="52" :online="!c.isGroup && c.online" />
 
           <div class="vx-conv-copy">
@@ -166,10 +167,14 @@
         </button>
       </div>
     </VxSheet>
+    <BotProfile ref="botProfile" />
   </div>
 </template>
 
 <script setup>
+import { groupMemberName, groupPreviewText } from '@/screen/entities/im/mentions'
+import { mediaPreviewText } from '@/screen/entities/im/media'
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -197,6 +202,7 @@ import VxSheet from '../components/VxSheet.vue'
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const router = useRouter()
+const botProfile = ref(null)
 const auth = useAuthStore()
 const im = useImStore()
 const remarks = useRemarkStore()
@@ -228,13 +234,14 @@ function formatConvTime(val) {
 }
 
 function summarizePreview(c) {
-  if (c.lastMsgPreview) return c.lastMsgPreview
-  const t = Number(c.lastMsgType || 1)
-  if (t === 2) return '[图片]'
-  if (t === 3) return '[语音]'
-  if (t === 6) return '[视频]'
-  if (t === 9) return '[文件]'
-  return c.lastMsgContent || '打个招呼吧'
+  const type = c.lastMessageType || c.lastMsgType || 1
+  const body = c.lastMessageContent || c.lastMsgContent || c.lastMsgPreview || '打个招呼吧'
+  const resolve = (id, fallback, address) => im.groupDisplayName(c.groupId, id, fallback, address)
+  const preview = mediaPreviewText(type, body, resolve)
+  if (!c.groupId) return preview
+  const sender = resolve(c.lastSenderId, c.lastSenderNickName)
+  const text = groupPreviewText(preview, type, c.lastMessageMentionList, im.groupMembers[c.groupId], remarks)
+  return sender && ![4, 8, 12].includes(Number(type)) ? sender + '：' + text : text
 }
 
 const allConversations = computed(() => {
@@ -249,7 +256,7 @@ const allConversations = computed(() => {
     const rawAvatar = isGroup ? (c.groupAvatar || c.avatar || '') : (c.peerAvatar || c.avatar || '')
     const stationTag = c.federated || c.federatedDirect ? (c.remoteDomain || c.peerDomain || '跨站') : ''
     const memberAvatars = (c.memberPreviews || c.members || []).map((m) => ({
-      name: m.nickName || m.username || '',
+      name: groupMemberName(m, remarks),
       avatar: m.avatar || ''
     }))
     const typingBucket = im.typingByConversation?.[String(convKey)] || {}
@@ -285,6 +292,7 @@ const onlineFriends = computed(() => {
   const directs = allConversations.value.filter((c) => !c.isGroup && c.peerUserId)
   const sorted = [...directs].sort((a, b) => Number(b.online) - Number(a.online))
   return sorted.slice(0, 10).map((c) => ({
+    raw: c.raw,
     userId: c.peerUserId,
     displayName: c.title,
     avatar: c.rawAvatar,

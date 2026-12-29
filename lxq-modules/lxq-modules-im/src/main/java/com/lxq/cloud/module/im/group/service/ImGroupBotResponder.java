@@ -415,9 +415,9 @@ public class ImGroupBotResponder
     private static boolean isConfirmationMessage(String content, String botName)
     {
         String text = Objects.toString(content, "").strip();
-        if (text.matches("确认 [0-9a-f]{8}")) return true;
+        if (text.matches("(?:确认|取消) [0-9a-f]{8}")) return true;
         return botName != null && !botName.isBlank()
-                && text.matches("@" + java.util.regex.Pattern.quote(botName) + "\\s+确认 [0-9a-f]{8}");
+                && text.matches("@" + java.util.regex.Pattern.quote(botName) + "\\s+(?:确认|取消) [0-9a-f]{8}");
     }
 
     private String extractSampleText(ImGroupMessageVO msg)
@@ -729,7 +729,7 @@ public class ImGroupBotResponder
             {
                 if (m.getUserId() == null || m.isBot() || !ImGroupMember.STATUS_ACTIVE.equals(m.getStatus())) continue;
                 // 群内展示继续优先使用群名片，备注、昵称和账号名都保留在别名表中参与匹配。
-                String name = firstNonBlank(m.getGroupNickname(), m.getNickName(), m.getRemark(), m.getUserName());
+                String name = firstNonBlank(m.getGroupNickname(), m.getNickName(), m.getUserName());
                 map.put(m.getUserId(), name == null || name.isBlank() ? "成员" + m.getUserId() : name);
             }
         }

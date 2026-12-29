@@ -333,6 +333,16 @@ export function buildMessageRows(messages) {
 export function mediaPreviewText(msgType, content, resolveName) {
   const type = Number(msgType)
   const value = String(content || '')
+  if (type === 1 && resolveName && /^(确认|取消) [a-f0-9]{8}$/.test(value)) {
+    return value.startsWith('取消') ? '取消本次操作' : '确认执行操作'
+  }
+  if (type === 13) {
+    try {
+      const card = JSON.parse(value)
+      const target = card.targetId && (resolveName?.(card.targetId, card.targetName, card.targetFederationId) || card.targetName)
+      return '[群管理] ' + (card.title || '操作确认') + (target ? ' · ' + target : '')
+    } catch { return '[群管理] 操作确认' }
+  }
   if (type === 4) return '撤回了一条消息'
   if (type === 5) {
     try { return JSON.parse(value).text || '引用回复' } catch { return '引用回复' }

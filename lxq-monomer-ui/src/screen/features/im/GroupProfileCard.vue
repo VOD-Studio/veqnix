@@ -39,13 +39,15 @@
             <small>展示前 {{ Math.min(memberCount, 9) }} 位</small>
           </div>
           <div class="group-profile-card__members" :aria-label="`${memberCount} 位群成员`">
-            <span v-for="(member, index) in visibleMembers" :key="member.userId || `${member.avatar}-${index}`"
+            <component :is="isBotMember(member) ? 'button' : 'span'" v-for="(member, index) in visibleMembers"
+                  :type="isBotMember(member) ? 'button' : undefined"
+                  @click="isBotMember(member) && botProfile.show(member)" :key="member.userId || `${member.avatar}-${index}`"
                   class="group-profile-card__member" :title="memberName(member)">
               <AvatarPendant :name="memberName(member)" :src="member.avatar" :size="34"
                              :frame="imAppearance.appearanceFor(member.userId)?.avatarFrameId" />
               <em v-if="Number(member.role) === 1">群主</em>
               <em v-else-if="isBotMember(member)">AI</em>
-            </span>
+            </component>
             <span v-if="memberCount > visibleMembers.length" class="group-profile-card__more">
               +{{ memberCount - visibleMembers.length }}
             </span>
@@ -82,10 +84,13 @@
       </footer>
     </section>
   </Teleport>
+  <BotProfile ref="botProfile" />
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+const botProfile = ref(null)
 import { fetchImGroup } from '@/screen/entities/im/api'
 import { useImStore } from '@/screen/app/store/im'
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'

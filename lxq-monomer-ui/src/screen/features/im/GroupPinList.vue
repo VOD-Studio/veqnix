@@ -2,20 +2,20 @@
   <ul class="group-pin-list" :class="{ 'is-compact': compact }" aria-label="置顶消息">
     <li v-for="pin in pins" :key="pin.messageId" class="group-pin-list__row">
       <button type="button" class="group-pin-list__jump" @click="emit('jump', pin.messageId)">
-        <AppAvatar :name="pin.senderNickName" :src="pin.senderAvatar" :size="34" />
+        <AppAvatar :name="pinSender(pin)" :src="pin.senderAvatar" :size="34" />
         <span class="group-pin-list__copy">
           <span class="group-pin-list__meta">
-            <strong>{{ pin.senderNickName }}</strong>
+            <strong>{{ pinSender(pin) }}</strong>
             <time v-if="pin.sendTime" :datetime="pin.sendTime.replace(' ', 'T')">{{ pin.sendTime.slice(0, 16) }}</time>
           </span>
           <GroupPinPreview :pin="pin" />
         </span>
       </button>
-      <div v-if="pin.pinnedByName || canManage" class="group-pin-list__details">
-        <span v-if="pin.pinnedByName" class="group-pin-list__attribution">
+      <div v-if="pinnedBy(pin) || canManage" class="group-pin-list__details">
+        <span v-if="pinnedBy(pin)" class="group-pin-list__attribution">
           <span>置顶者</span>
-          <AppAvatar :name="pin.pinnedByName" :src="pin.pinnedByAvatar" :size="16" />
-          <span>{{ pin.pinnedByName }}</span>
+          <AppAvatar :name="pinnedBy(pin)" :src="pin.pinnedByAvatar" :size="16" />
+          <span>{{ pinnedBy(pin) }}</span>
         </span>
         <div v-if="canManage" class="group-pin-list__controls">
           <template v-if="armedId === pin.messageId">
@@ -33,6 +33,10 @@
 </template>
 
 <script setup>
+import { useImStore } from '@/screen/app/store/im'
+const im = useImStore()
+const pinnedBy = pin => im.groupDisplayName(pin.groupId, pin.pinnedBy, pin.pinnedByName)
+const pinSender = pin => im.groupDisplayName(pin.groupId, pin.senderId, pin.senderNickName)
 import { nextTick, ref, watch } from 'vue'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import GroupPinPreview from './GroupPinPreview.vue'

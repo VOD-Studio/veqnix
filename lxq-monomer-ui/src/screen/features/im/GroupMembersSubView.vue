@@ -10,8 +10,8 @@
            :class="`is-role-${member.role || 3}`">
         <component :is="canOpenMember(member) ? 'button' : 'span'" class="group-drawer__member-btn"
                 :type="canOpenMember(member) ? 'button' : undefined"
-                :title="isBotMember(member) ? '在群内 @ 提问' : member.federationId || '查看成员资料'"
-                :aria-label="member.federationId && canOpenMember(member) ? `跨站私聊 ${groupMemberName(member, remarkStore)}` : undefined"
+                :title="isBotMember(member) ? '查看 AI 资料' : member.federationId || '查看成员资料'"
+                :aria-label="isBotMember(member) ? '查看 AI 资料' : member.federationId && canOpenMember(member) ? `跨站私聊 ${groupMemberName(member, remarkStore)}` : undefined"
                 :disabled="member.federationId && canOpenMember(member) ? !!federatedDirectPending : undefined"
                 @click.stop="emit('activate', member, $event)">
           <span class="group-drawer__member-avatar">
@@ -25,7 +25,7 @@
             {{ groupMemberName(member, remarkStore) }}
           </span>
           <small v-if="!preview && member.federationId" class="group-drawer__member-origin">{{ member.federationId.split('@')[1] }}</small>
-          <small v-if="!preview && member.federationId && canOpenMember(member)" class="group-drawer__member-direct">
+          <small v-if="!preview && !isBotMember(member) && member.federationId && canOpenMember(member)" class="group-drawer__member-direct">
             {{ federatedDirectPending === member.federationId ? '打开中…' : '跨站私聊' }}
           </small>
           <em v-if="!preview && member.role === 1" class="group-drawer__role is-owner">群主</em>

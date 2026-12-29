@@ -227,11 +227,14 @@
                @message="startMemberConversation" @context-action="runMemberAction"
                @appearance="emit('appearance', $event)"
                @error="feedback.error" />
+  <BotProfile ref="botProfile" />
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+const botProfile = ref(null)
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { useMediaQuery } from '@vueuse/core'
 import DrawerLandscape from '@/screen/shared/ui/DrawerLandscape.vue'
@@ -426,7 +429,7 @@ const myRoleText = computed(() =>
 
 const activeMembers = computed(() => members.value.filter((item) => item.status === '0'))
 const leftMembers = computed(() => members.value.filter((item) => item.status !== '0' && !isBotMember(item)))
-const canOpenMember = (member) => !isBotMember(member) && (!member.federationId || canMessageFederatedMembers.value)
+const canOpenMember = (member) => isBotMember(member) || (!member.federationId || canMessageFederatedMembers.value)
 
 const memberCount = computed(() => props.conversation?.memberCount || activeMembers.value.length)
 const rosterProps = computed(() => ({
@@ -542,6 +545,7 @@ function memberActions(member) {
 }
 
 async function activateMember(member, event) {
+  if (isBotMember(member)) return botProfile.value.show(member)
   if (!canOpenMember(member)) return
   if (member.federationId) {
     if (canMessageFederatedMembers.value) emit('message-federated', member.federationId)
@@ -551,6 +555,7 @@ async function activateMember(member, event) {
 }
 
 async function openMemberProfile(member, event) {
+  if (isBotMember(member)) return botProfile.value.show(member)
   if (!member.userId) return
   const requestId = ++memberProfileRequestId
   memberProfileUserId.value = member.userId

@@ -138,7 +138,6 @@
       @create-vote="openVoteCreate"
       @open-task="openTaskDetail"
       @open-vote="openVoteDetail"
-      @confirm-bot-action="confirmBotAction"
       @appearance="openAppearance"
       @search-history="openHistorySearch"
     >
@@ -225,11 +224,9 @@
     <AppConfirm :state="confirmState" :container="confirmOutlet" @settle="settleConfirmation" />
 
   </div>
-  <BotApproval />
 </template>
 
 <script setup>
-import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -756,12 +753,6 @@ function jumpFromHistorySearch(messageId, options) {
 /** 从编辑区提交普通文字或引用，群聊提及继续走现有 WS 协议。 */
 function sendText({ text, quote, mentions }) {
   return quote ? im.sendQuotedText(text, quote, mentions) : im.sendText(text, mentions)
-}
-
-function confirmBotAction({ token }) {
-  if (!token || !currentIsGroupChat.value) return
-  // 群机器人会把确认码绑定到当前发起人和原始消息，卡片按钮只负责发送一条普通群消息。
-  im.sendText(`确认 ${token}`).catch(showChatFeedback)
 }
 
 /** 视频消息：store 内完成"上屏→读时长→上传→发送"，失败保留本地可重发。 */
