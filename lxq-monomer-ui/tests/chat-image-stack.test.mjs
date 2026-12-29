@@ -60,7 +60,8 @@ async function openChat(page, { theme = 'ink', history = HISTORY, passthrough = 
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   await page.context().addCookies([{ url: baseUrl, name: 'Admin-Token', value: 'stack-fixture' }])
   await page.addInitScript((currentTheme) => {
-    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: currentTheme, appearance: 'system' }))
+    const key = navigator.userAgent.includes('YunmenhuApp') ? 'lxq-portal-appearance:v1' : 'lxq-portal-appearance:v2'
+    localStorage.setItem(key, JSON.stringify({ theme: currentTheme, appearance: 'system' }))
     localStorage.setItem('im-desktop-notify-dismissed', '1')
   }, theme)
   await page.route(/\/(?:screen-api|dev-api|statics)\//, (route) => {
