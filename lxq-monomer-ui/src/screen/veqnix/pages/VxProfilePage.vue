@@ -7,9 +7,10 @@
           class="vx-save-pill vx-tap"
           :class="{ 'is-saved': savedFlash }"
           :disabled="saving || loading"
+          :aria-label="saving ? '保存中' : savedFlash ? '已保存' : '保存'"
           @click="saveAll"
         >
-          {{ saving ? '保存中…' : (savedFlash ? '已保存' : '保存') }}
+          <VxIcon name="check" :size="21" />
         </button>
       </template>
     </VxTopBar>
@@ -98,6 +99,9 @@
         </div>
 
         <p v-if="profileError" class="vx-field-err" role="alert" style="margin-top: 10px;">{{ profileError }}</p>
+        <button type="submit" :disabled="saving || loading" class="vx-btn-solid vx-tap vx-profile-submit">
+          {{ saving ? '保存中…' : savedFlash ? '已保存' : '保存修改' }}
+        </button>
       </form>
     </template>
 
@@ -134,6 +138,7 @@ import { resolveAvatarUrl } from '@/screen/shared/media/avatarUrl'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
+import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxLegacy from '../components/VxLegacy.vue'
 import { useLeaveGuard } from '../composables/useBackLayer'
@@ -290,18 +295,26 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.vx-profile-submit {
+  width: 100%;
+  margin: 20px 0 4px;
+}
 .vx-save-pill {
+  display: grid;
+  place-items: center;
+  width: 44px;
   height: 44px;
-  padding: 0 22px;
+  padding: 0;
   border-radius: 22px;
-  background: var(--solid);
-  color: var(--solidT);
+  background: var(--btn);
+  color: var(--ink);
   font-size: 15px;
   font-weight: 600;
   transition: background 0.2s ease;
 }
 
 .vx-save-pill.is-saved {
+  color: var(--solidT);
   background: var(--ok);
 }
 

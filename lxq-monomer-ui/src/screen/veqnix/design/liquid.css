@@ -173,3 +173,55 @@ html[data-liquid][data-veqnix-legacy] #portal-main .chat-sidebar__content .conve
   html[data-liquid] .vx-shell .vx-track-row .vx-track-sub-btn {flex:0 0 40px;padding:0}
   html[data-liquid] .vx-shell .vx-game-hero .vx-game-hero-title {font-size:18px}
 }
+
+/* Teleported IM views and bottom sheets sit outside the shell. */
+html[data-liquid] .im-overlay:is(.group-profile-card,.profile-card) {
+  background: var(--bg);
+  isolation: isolate;
+}
+html[data-liquid] .im-overlay:is(.group-profile-card,.profile-card)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/images/liquid/A2.jpg") center/cover;
+  filter: var(--lg-filter);
+  opacity: calc(.74 * var(--lg-texture));
+}
+html[data-liquid][data-veqnix-mode=dark] .im-overlay:is(.group-profile-card,.profile-card)::before {
+  background-image: url("/images/liquid/C2.jpg");
+  opacity: calc(.46 * var(--lg-texture));
+}
+html[data-liquid] .im-overlay .group-profile-card__head,
+html[data-liquid] .im-overlay .group-profile-card__actions { background: transparent; border: 0 }
+html[data-liquid] .im-overlay :is(.group-profile-card__summary span,.group-profile-card__rows,
+  .group-profile-card__section,.group-profile-card__actions button,.group-profile-card__close) {
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+  border-radius: 22px;
+  border: none;
+  box-shadow: var(--lg-depth);
+}
+html[data-liquid] .im-overlay .group-profile-card__body :is(.group-profile-card__section,.group-profile-card__rows) {
+  padding: 16px;
+  margin-block: 14px;
+}
+html[data-liquid] .im-overlay .group-profile-card__actions button { min-height: 46px; font-size: 15px }
+html[data-liquid] .im-overlay .group-profile-card__actions button.is-primary {
+  background: var(--lg-action);
+  color: white;
+}
+html[data-liquid] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer__mask) {
+  --lg-panel: linear-gradient(135deg,var(--lg-reflect),transparent 48%),
+    color-mix(in srgb,var(--bg) 82%,transparent);
+}
+html[data-liquid][data-veqnix-solid-glass] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer__mask) {
+  --lg-panel: var(--card);
+}
+html.portal-shell[data-liquid] .portal-overlay.app-modal__dialog:not([data-fullscreen]) .app-modal__sheet,
+html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
+  background: var(--lg-panel);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}

@@ -1,3 +1,4 @@
+import { maybeShot } from './app-screenshots.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
@@ -76,6 +77,7 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
   for (const [game, room] of Object.entries(rooms)) {
     await page.goto(`${baseUrl}/game/${game}/room/${room.roomId}`, { waitUntil: 'domcontentloaded' })
     await page.locator('.vx-table-root').waitFor({ timeout: 15_000 })
+    await maybeShot(page,'gm-table-' + game)
     assert.equal(await page.locator('.site-layout:visible').count(), 0, `${game} 不应加载旧门户布局`)
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy || ''), '')
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixApp), '1')

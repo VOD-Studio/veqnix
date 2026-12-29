@@ -1,3 +1,4 @@
+import { maybeShot } from './app-screenshots.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -519,6 +520,7 @@ test('Android 壳层返回键矩阵、握手就绪、邀请深链、卸载清理
   })
   await page.goto(run.baseUrl + '/resume/share/tok-dark', { waitUntil: 'domcontentloaded' })
   await page.getByText('深色测试简历').waitFor({ timeout: 15000 })
+  await maybeShot(page,'resume-share')
   const shareColors = await page.locator('.share-page').evaluate(el => ({
     bg: getComputedStyle(el).backgroundColor,
     fg: getComputedStyle(el).color,

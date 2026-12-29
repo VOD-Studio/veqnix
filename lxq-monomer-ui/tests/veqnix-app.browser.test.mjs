@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
+import { maybeShot } from './app-screenshots.mjs'
 import { after, before, test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
 import { installPortalMotionFixtures } from './motion-regression-portal.mjs'
@@ -13,20 +12,6 @@ after(async () => {
   await run?.browser.close()
   await run?.server.close()
 })
-
-const SHOT_DIR = process.env.VEQNIX_SHOTS || ''
-async function maybeShot(page, name) {
-  if (!SHOT_DIR) return
-  fs.mkdirSync(SHOT_DIR, { recursive: true })
-  if (!name.includes('slide-mid')) {
-    await page.evaluate(async () => {
-      await document.fonts.ready
-      await Promise.race([Promise.allSettled(Array.from(document.images, img => img.decode())), new Promise(resolve => setTimeout(resolve, 550))])
-    })
-    await page.waitForTimeout(320)
-  }
-  await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) })
-}
 
 async function installExtraVeqnixFixtures(context) {
   const ok = (route, data) => route.fulfill({ json: { code: 200, data } })
@@ -189,12 +174,14 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
     ['/progress', '.vx-apply-page', '09-progress'],
     ['/music', '.vx-music-page', '11-music'],
     ['/subscribe', '.vx-sub-page', '12-subscribe'],
+    ['/apply/success/flow-demo-1', '.vx-done-card', 'application-done'],
+    ...['gomoku','ddz','nms','werewolf'].map(game => ['/game/' + game, '.vx-lobby-page', 'gm-lobby-' + game]),
     ['/game/mahjong', '.vx-lobby-page', '14-lobby'],
     ['/me?tab=profile', '.vx-profile-page', '16-profile'],
     ['/me?tab=notice', '.vx-notice-page', '17-notice'],
     ['/me?tab=settings', '.vx-settings-page', '18-settings'],
     ['/me?tab=security', '.vx-security-page', '19-security'],
-    ['/me?tab=updates', '.vx-legal-page', null]
+    ['/me?tab=updates', '.vx-legal-page', 'more-versions']
   ]
   for (const [url, selector, shot] of innerRoutes) {
     await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
@@ -213,12 +200,14 @@ test('veqnix APP 5 个主标签页、外观调色、深浅切换与全部业务�
     await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
     await page.locator(selector).first().waitFor({ timeout: 15000 })
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy), '1', `缺少 data-veqnix-legacy: ${url}`)
+    if (url === '/assistant') await maybeShot(page,'assistant')
     assert.equal(await page.locator('.vx-shell').count(), 0, `旧路由不应挂载新壳层: ${url}`)
   }
 
   for (const url of ['/game/mahjong/history', '/game/ddz/history', '/game/gomoku/history', '/game/nms/history', '/game/werewolf/history']) {
     await page.goto(run.baseUrl + url, { waitUntil: 'domcontentloaded' })
     await page.locator('.vx-record-page').waitFor({ timeout: 15000 })
+    await maybeShot(page,'gm-history-' + url.split('/')[2])
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy || ''), '')
   }
 
@@ -687,6 +676,7 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
   await page.locator('.vx-sheet-panel').waitFor({ state: 'hidden', timeout: 5000 })
   assert.equal(deletedPostCalled, 0, '取消删帖不应调用删除接口')
 
+  await maybeShot(page, 'more-article')
   // 4. 打开 ImageLightbox 灯箱，按返回键只关灯箱不离页
   await page.locator('.vx-post-hero').click()
   await page.locator('dialog.image-lightbox[open]').waitFor({ timeout: 5000 })
@@ -717,6 +707,7 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
   await page.locator('.vx-moments').waitFor({ timeout: 15000 })
   assert.ok((await page.locator('.vx-mo-count').innerText()).includes('25'))
   assert.equal(await page.locator('.vx-tl-item').count(), 20)
+  await maybeShot(page, 'more-moments')
   await page.getByRole('button', { name: '加载更早动态' }).click()
   await page.waitForFunction(() => document.querySelectorAll('.vx-tl-item').length === 25)
 
@@ -966,6 +957,7 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
   // 注册 3 步：第 2 步系统返回先退回第 1 步，最终提交载荷包含 realName/phone/confirmPassword/code
   await gPage.goto(run.baseUrl + '/register', { waitUntil: 'domcontentloaded' })
   await gPage.getByLabel('用户名').fill('newuser99')
+  await maybeShot(gPage, 'signup')
   await gPage.getByLabel('真实姓名').fill('林清')
   await gPage.getByLabel('手机号码').fill('13800138000')
   await gPage.getByLabel('邮箱').fill('newuser99@example.com')
@@ -991,6 +983,7 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
   // 找回密码：包含 confirmPassword 与 code
   await gPage.goto(run.baseUrl + '/forgot-password', { waitUntil: 'domcontentloaded' })
   await gPage.getByLabel('绑定邮箱').fill('newuser99@example.com')
+  await maybeShot(gPage, 'forgot-password')
   await gPage.getByRole('button', { name: '发验证码' }).click()
   await gPage.getByLabel('邮箱验证码').fill('654321')
   await gPage.getByLabel('新密码', { exact: true }).fill('NewPass123')
@@ -1184,6 +1177,7 @@ test('veqnix APP 机会刊/订阅/云音乐修复与筛选流程、简历原生�
   await page.locator('.vx-job-row[data-job-id="41"]').click()
   await page.waitForURL(/\/job\/41/, { timeout: 10000 })
   await page.locator('.vx-job-detail-page .vx-jd-title').waitFor({ timeout: 10000 })
+  await maybeShot(page, 'job-detail')
   assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixApp), '1')
 
   // 2. 订阅非本人邮箱请求体字段为 verifyCode（J3）
@@ -1223,8 +1217,10 @@ test('veqnix APP 机会刊/订阅/云音乐修复与筛选流程、简历原生�
   await context.addCookies([{ name: 'Admin-Token', value: 'portal-motion-fixture', url: run.baseUrl }])
   await page.goto(run.baseUrl + '/flow/flow-demo-1', { waitUntil: 'domcontentloaded' })
   await page.locator('.site-layout').first().waitFor({ timeout: 15000 })
+  await maybeShot(page, 'screening-flow')
   await page.goto(run.baseUrl + '/my-resumes', { waitUntil: 'domcontentloaded' })
   await page.locator('.site-layout .resume-card').first().waitFor({ timeout: 15000 })
+  await maybeShot(page, 'resumes')
   await page.locator('.resume-card__btns button', { hasText: '附件' }).click()
   await page.waitForFunction(() => (window.nativeSaves || []).includes('saveEnd'), { timeout: 10000 })
   const saves = await page.evaluate(() => window.nativeSaves)

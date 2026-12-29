@@ -1,3 +1,4 @@
+import { maybeShot } from './app-screenshots.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
@@ -49,6 +50,7 @@ test('鹈鹕狂飙从网页与 App 进入、操作、暂停并返回，不调用
       const frame = page.frameLocator('iframe[title="鹈鹕狂飙"]')
       await frame.locator('#loading[hidden]').waitFor({ state: 'attached' })
       assert.equal(await frame.locator('#scene').isVisible(), true)
+      if (mobile) await maybeShot(page,'gm-pelican')
       if (mobile) {
         const ride = frame.locator('#feet [data-key="ride"]')
         const { x, y, width, height } = await ride.boundingBox()

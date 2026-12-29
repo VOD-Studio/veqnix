@@ -2,26 +2,6 @@
   <div class="vx-page vx-settings-page">
     <VxTopBar mode="detail" title="系统设置" back-label="返回我的" :edge-fade="edgeFade" />
 
-    <!-- 本地存储占用卡（仅展示真实估算总量，不做虚假分类比例） -->
-    <div class="vx-card-hero vx-storage-card">
-      <div class="vx-st-top">
-        <div>
-          <div class="vx-st-val">
-            <template v-if="totalMb !== null">
-              <strong>{{ totalMb }}</strong>
-              <span>MB</span>
-            </template>
-            <strong v-else class="vx-st-na">暂不支持估算</strong>
-          </div>
-          <span class="vx-caption">浏览器与本地缓存占用</span>
-        </div>
-        <button type="button" class="vx-btn-soft sm vx-tap" :disabled="cleaning" @click="clearLocalCache">
-          {{ cleaning ? '清理中…' : '清理缓存' }}
-        </button>
-      </div>
-      <progress v-if="cleaning" :value="cleanProgress" max="100" aria-label="缓存清理进度" style="width:100%;accent-color:var(--on)" />
-    </div>
-
     <!-- AI 设置入口（仅 AI 管理员与超级管理员可见，普通成员自动隐藏） -->
     <section v-if="auth.isLoggedIn && auth.canManageGlobalBot" class="vx-ai-admin-wrap" aria-label="AI 设置">
       <div class="vx-ai-sec-head">
@@ -56,6 +36,7 @@
       </div>
     </section>
 
+    <h2 class="vx-settings-title">偏好与安全</h2>
     <!-- 分组 1：外观 / 通知（仅支持时显示）/ 安全 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'theme' } })">
@@ -115,6 +96,7 @@
       </VxLegacy>
     </div>
 
+    <h2 class="vx-settings-title">关于 veqnix</h2>
     <!-- 分组 4：版本札记 / 检查更新 / 隐私与协议 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'updates' } })">
@@ -150,6 +132,26 @@
           <VxIcon name="chevron-right" :size="18" />
         </span>
       </button>
+    </div>
+
+    <!-- 本地存储占用卡（仅展示真实估算总量，不做虚假分类比例） -->
+    <div class="vx-card-hero vx-storage-card">
+      <div class="vx-st-top">
+        <div>
+          <div class="vx-st-val">
+            <template v-if="totalMb !== null">
+              <strong>{{ totalMb }}</strong>
+              <span>MB</span>
+            </template>
+            <strong v-else class="vx-st-na">暂不支持估算</strong>
+          </div>
+          <span class="vx-caption">浏览器与本地缓存占用</span>
+        </div>
+        <button type="button" class="vx-btn-soft sm vx-tap" :disabled="cleaning" @click="clearLocalCache">
+          {{ cleaning ? '清理中…' : '清理缓存' }}
+        </button>
+      </div>
+      <progress v-if="cleaning" :value="cleanProgress" max="100" aria-label="缓存清理进度" style="width:100%;accent-color:var(--on)" />
     </div>
 
     <!-- 退出登录（带二次确认） -->
@@ -333,6 +335,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.vx-settings-title {
+  margin: 18px 2px 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
 .vx-storage-card {
   padding: 20px;
   margin-bottom: 18px;
@@ -382,7 +389,7 @@ onMounted(() => {
 
 .vx-set-row {
   width: 100%;
-  min-height: 58px;
+  min-height: 52px;
   padding: 6px 0;
   display: flex;
   align-items: center;

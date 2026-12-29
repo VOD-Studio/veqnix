@@ -29,18 +29,16 @@
         </WelcomeGuideBubble>
       </VxLegacy>
 
-      <!-- 登录方式数量大卡 -->
       <div class="vx-sec-hero">
+        <VxAvatar :src="auth.userInfo?.avatar" :name="auth.displayName || auth.userInfo?.userName || '我'" :size="52" />
         <div class="vx-sh-copy">
-          <div class="vx-sh-num">{{ boundCount }}</div>
-          <strong class="vx-row-title">种方式能登录你的账号</strong>
-          <p class="vx-callout vx-sh-sub">
-            {{ boundCount >= 2 ? `丢了一种，还有 ${boundCount - 1} 种能找回来` : '再多绑一种方式，忘密码也能找回来' }}
-          </p>
+          <strong class="vx-row-title">{{ auth.displayName || auth.userInfo?.userName }}</strong>
+          <p class="vx-caption">{{ boundCount }} 种登录方式{{ boundCount < 2 ? ' · 建议再绑定一种' : '' }}</p>
         </div>
-        <VxGlassIcon name="shield" :size="108" />
+        <VxGlassIcon name="shield" :size="48" />
       </div>
 
+      <h2 class="vx-section-title">登录方式</h2>
       <!-- 4 项认证方式：邮箱 / 密码 / QQ / Google -->
       <div class="vx-card vx-methods-card" aria-label="管理登录方式和邮箱">
         <div class="vx-method-row">
@@ -281,6 +279,7 @@ import feedback from '@/utils/feedback'
 import googleLogo from '@/assets/logo/google-connect.svg'
 import qqLogo from '@/assets/logo/qq-login-small.png'
 import VxTopBar from '../components/VxTopBar.vue'
+import VxAvatar from '../components/VxAvatar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxSheet from '../components/VxSheet.vue'
@@ -703,7 +702,7 @@ onBeforeUnmount(stopCodeTimer)
 
 .vx-sec-hero {
   border-radius: 30px;
-  padding: 22px;
+  padding: 16px;
   background: linear-gradient(145deg, var(--own), var(--btn));
   display: flex;
   align-items: center;
@@ -712,20 +711,13 @@ onBeforeUnmount(stopCodeTimer)
   margin-bottom: 18px;
 }
 
-.vx-sh-num {
-  font-size: 68px;
-  line-height: 70px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+.vx-sh-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-
-.vx-sh-sub {
-  margin: 8px 0 0;
-  color: var(--sub);
-}
-
+.vx-sh-copy p { margin: 4px 0 0; }
+.vx-security-page > .vx-section-title { margin: 0 2px 10px; }
 .vx-methods-card {
   padding: 8px 16px;
   display: flex;
@@ -735,7 +727,7 @@ onBeforeUnmount(stopCodeTimer)
 }
 
 .vx-method-row, .vx-dev-row {
-  min-height: 64px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   gap: 12px;
