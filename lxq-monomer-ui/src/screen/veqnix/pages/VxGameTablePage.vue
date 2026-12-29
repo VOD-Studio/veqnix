@@ -54,7 +54,16 @@
           </div>
         </div>
 
-        <button type="button" class="vx-btn-solid vx-rematch-btn vx-tap" :disabled="rematching" @click="doRematch">
+        <section v-if="waitingRematch" class="vx-card vx-score-card" aria-live="polite">
+          <h2 class="vx-section-title">等待牌友确认</h2>
+          <p class="vx-caption">{{ gameTitle }} · 房号 {{ roomNumber }}</p>
+          <div v-for="seat in room.seats || []" :key="seat.seatNo" class="vx-score-row">
+            <VxAvatar :src="seat.avatar" :name="seat.nickName" :size="38" />
+            <strong class="vx-sr-copy">{{ seat.seatNo === room.mySeat ? '你' : seat.nickName || '牌友' }}</strong>
+            <span class="vx-caption">{{ seat.seatNo === room.mySeat || Number(seat.rematch) === 1 ? '已确认' : '等待回应' }}</span>
+          </div>
+        </section>
+        <button v-else-if="!isSpectator" type="button" class="vx-btn-solid vx-rematch-btn vx-tap" :disabled="rematching" @click="doRematch">
           {{ rematching ? '正在准备…' : rematchLabel }}
         </button>
         <button type="button" class="vx-back-hall-link" @click="backHall">回大厅</button>
@@ -712,6 +721,10 @@ const busy = ref(false)
 const actionBusy = ref(false)
 const chatSending = ref(false)
 const rematching = ref(false)
+const rematchRequested = ref(false)
+const waitingRematch = computed(() => isSettled.value && !room.value?.match?.nextRoomId && (
+  rematchRequested.value || room.value?.seats?.some(s => s.seatNo === room.value.mySeat && Number(s.rematch) === 1)
+))
 const nowTick = ref(Date.now())
 
 // 交互状态
@@ -1261,16 +1274,21 @@ async function doLeaveOrCancel() {
 }
 
 async function doRematch() {
-  if (rematching.value) return
+  if (rematching.value || waitingRematch.value || isSpectator.value) return
+  const target = roomId.value
   rematching.value = true
   try {
     const fn = { mahjong: rematchMahjong, ddz: rematchDdz, gomoku: rematchGame, werewolf: rematchWerewolf, nms: rematchNms }[gameType.value]
-    const res = await fn(roomId.value)
+    const res = await fn(target)
+    if (target !== roomId.value) return
     if (res?.newRoomId) router.replace(`/game/${gameType.value}/room/${res.newRoomId}`)
-    else feedback.success('已发出再来一局请求，等待其他人确认')
+    else {
+      rematchRequested.value = true
+      await loadRoom(true)
+    }
   } catch (err) {
     feedback.error(err?.message || '操作失败')
-  } finally { rematching.value = false }
+  } finally { if (target === roomId.value) rematching.value = false }
 }
 
 async function sendTableChat() {
@@ -1344,6 +1362,8 @@ let pollTimer = null
 let roomRequestId = 0
 
 function resetTransientState() {
+  rematching.value = false
+  rematchRequested.value = false
   boardZoomed.value = false
   selectedMjIdx.value = null
   selectedDdz.value = []
@@ -1375,6 +1395,8 @@ onMounted(async () => {
       room.value = data
     } else if (['move.made', 'game.started', 'game.over', 'room.updated', 'mahjong.over', 'ddz.over', 'werewolf.over', 'nms.over'].includes(type)) {
       loadRoom(true)
+    } else if (type.endsWith('rematch.offered')) {
+      loadRoom(true)
     } else if (type.endsWith('rematch.started') && data.newRoomId) {
       router.replace(`/game/${gameType.value}/room/${data.newRoomId}`)
     } else if (type === 'room.message') {
@@ -1383,7 +1405,7 @@ onMounted(async () => {
   })
   tickTimer = setInterval(() => { nowTick.value = Date.now() }, 500)
   pollTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && !isSettled.value) loadRoom(true)
+    if (document.visibilityState === 'visible' && (!isSettled.value || waitingRematch.value)) loadRoom(true)
   }, 4000)
 })
 

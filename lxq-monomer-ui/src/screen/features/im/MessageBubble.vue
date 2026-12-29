@@ -37,6 +37,11 @@
         <AvatarPendant :name="name" :src="avatar" :size="36" :frame="appearance.avatarFrameId" />
       </component>
       <div class="message-row__body">
+        <div v-if="inApp && selectable" class="message-row__selection" role="group" aria-label="文字选择"
+             @pointerdown.stop.prevent @mousedown.prevent @click.stop>
+          <button type="button" @click="copySelection">复制所选文字</button>
+          <button type="button" @click="enableSelect">全选</button>
+        </div>
         <time v-if="hoverTime" class="message-row__hover-time">{{ hoverTime }}</time>
         <span v-if="showSender" class="message-row__sender">
           <span v-if="showName" class="message-row__sender-name">{{ name }}</span>
@@ -1669,6 +1674,14 @@ function onQuotedClick() {
   emit('jump', quoteData.value?.quoteId, { mediaIndex: galleryQuoteIndex(quoteData.value?.quoteText) })
 }
 
+async function copySelection() {
+  const text = selectedTextWithinRow()
+  if (!text) return
+  const copied = await copyText(text)
+  if (copied && text === selectedTextWithinRow()) rootEl.value?.ownerDocument.getSelection()?.removeAllRanges()
+  emit('notice', copied ? { message: '已复制', tone: 'success' } : { message: '复制失败，请使用系统复制功能' })
+}
+
 async function enableSelect() {
   selectable.value = true
   await nextTick()
@@ -1992,6 +2005,25 @@ async function switchVoiceRoute() {
 }
 .message-menu button { display:block;width:100%;min-height:36px;padding:0 12px;color:var(--screen-text-primary);background:transparent;border:0;border-radius:8px;font-size:13px;line-height:1;text-align:left;cursor:pointer; }
 .message-menu .message-menu__danger { color:var(--screen-color-danger); }
+.message-row__selection {
+  display: flex;
+  align-self: center;
+  max-width: 100%;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  user-select: none;
+}
+.message-row__selection button {
+  padding: 0 12px;
+  min-height: 44px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .message-row__time { justify-self:center;margin-block:6px 11px;color:var(--screen-text-secondary);font-family:var(--portal-mono,var(--screen-font-numeric));font-size:11px; }
 .message-row__line { display:flex;align-items:flex-start;gap:10px; }
 .message-row__avatar { display:grid;flex:0 0 auto;place-items:center;border-radius:50%; }

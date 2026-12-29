@@ -1,14 +1,27 @@
 <template>
   <div class="vx-player-page">
     <VxTopBar mode="detail" title="正在播放">
-      <template #actions>
+      <template v-if="player.currentTrack && !player.failedTrack" #actions>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="分享歌曲" @click="shareTrack">
           <VxIcon name="share" :size="20" />
         </VxGlass>
       </template>
     </VxTopBar>
 
-    <div v-if="!player.currentTrack" class="vx-player-empty">
+    <div v-if="player.failedTrack" class="vx-player-empty">
+      <section class="vx-card vx-playback-error" role="alert">
+        <VxGlassIcon name="music" :size="74" />
+        <h1>{{ player.failedTrack.title }}</h1>
+        <p>{{ [player.failedTrack.artist, player.failedTrack.albumName].filter(Boolean).join(' · ') }}</p>
+        <strong>这首歌暂时无法播放</strong>
+        <p>{{ player.error }}</p>
+        <div>
+          <button type="button" class="vx-btn-soft" @click="player.retryPlayback(true)">下一首</button>
+          <button type="button" class="vx-btn-solid" @click="player.retryPlayback()">重试</button>
+        </div>
+      </section>
+    </div>
+    <div v-else-if="!player.currentTrack" class="vx-player-empty">
       <VxStateView
         icon="music"
         :icon-size="150"
@@ -337,6 +350,11 @@ function shareTrack() { actionTrack.value = player.currentTrack }
   color: var(--ink);
 }
 
+.vx-playback-error { width: min(calc(100% - 32px), 420px); padding: 26px 20px; text-align: center; overflow-wrap: anywhere }
+.vx-playback-error h1 { font-size: 22px; margin: 16px 0 4px }
+.vx-playback-error p { color: var(--sub); margin: 8px 0 24px }
+.vx-playback-error > div { display: flex; gap: 10px }
+.vx-playback-error button { flex: 1 }
 .vx-player-empty {
   flex: 1;
   display: flex;

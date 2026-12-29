@@ -90,7 +90,8 @@
             v-if="item.kind === 'image' && idx > 0"
             type="button"
             class="vx-cover-badge"
-            @click.stop="promoteCover(idx)"
+            :disabled="submitting"
+            @click.stop="coverChoice = item"
           >
             设为封面
           </button>
@@ -125,6 +126,25 @@
       </div>
     </div>
 
+    <VxSheet fullscreen :open="!!coverChoice" title="调整封面" @close="coverChoice = null">
+      <div v-if="coverChoice" class="vx-cover-picker">
+        <strong>封面预览</strong>
+        <article class="vx-card">
+          <img :src="coverChoice.preview || coverChoice.url" alt="封面预览" />
+          <h2>{{ title.trim() || '未命名帖子' }}</h2>
+        </article>
+        <strong>选择一张照片 <small>{{ coverImages.indexOf(coverChoice) + 1 }} / {{ coverImages.length }}</small></strong>
+        <div class="vx-cover-strip">
+          <button v-for="(image, i) in coverImages" :key="image.id" type="button"
+                  :aria-pressed="image === coverChoice" @click="coverChoice = image">
+            <img :src="image.preview || image.url" :alt="'第 ' + (i + 1) + ' 张照片'" />
+          </button>
+        </div>
+        <p>选中的照片会移到首位，作为帖子封面。</p>
+        <button type="button" class="vx-btn-solid" :disabled="submitting" @click="applyCover">设为封面</button>
+        <button type="button" class="vx-btn-soft" @click="coverChoice = null">取消</button>
+      </div>
+    </VxSheet>
     <VxSheet fullscreen :open="mentionOpen" title="提到好友" @close="mentionOpen=false">
       <button type="button" class="vx-btn-text" @click="mentionOpen=false;insertAtCursor('@')">只插入 @</button>
       <VxPeople @select="mention" />
@@ -261,7 +281,14 @@ const media = useStagedMedia({
 })
 
 const hasBodyOrMedia = computed(() => Boolean(content.value.trim() || media.staged.value.length))
-const imageCount = computed(() => media.staged.value.filter((m) => m.kind === 'image').length)
+const coverChoice = ref(null)
+const coverImages = computed(() => media.staged.value.filter(m => m.kind === 'image'))
+const imageCount = computed(() => coverImages.value.length)
+function applyCover() {
+  const idx = media.staged.value.indexOf(coverChoice.value)
+  coverChoice.value = null
+  promoteCover(idx)
+}
 const videoCount = computed(() => media.staged.value.filter((m) => m.kind === 'video').length)
 const canSubmit = computed(() => Boolean(!editLoadError.value && title.value.trim() && hasBodyOrMedia.value))
 
@@ -453,6 +480,16 @@ onBeforeUnmount(() => {
   padding-top: 10px;
 }
 
+.vx-cover-picker { display: grid; gap: 14px; min-width: 0; color: var(--ink) }
+.vx-cover-picker article { padding: 10px; min-width: 0 }
+.vx-cover-picker article img { display: block; width: 100%; height: clamp(130px, 30dvh, 330px); border-radius: 18px; object-fit: cover }
+.vx-cover-picker h2 { margin: 12px 6px 6px; font-size: 18px; overflow-wrap: anywhere }
+.vx-cover-picker p, .vx-cover-picker small { margin: 0; color: var(--sub); font-size: 14px }
+.vx-cover-picker small { float: right }
+.vx-cover-strip { display: flex; gap: 8px; overflow-x: auto; min-width: 0 }
+.vx-cover-strip button { width: 80px; flex-shrink: 0; padding: 3px; border: 2px solid transparent; border-radius: 18px; background: transparent }
+.vx-cover-strip button[aria-pressed=true] { border-color: var(--on) }
+.vx-cover-strip img { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover }
 .vx-title-wrap {
   display: flex;
   align-items: baseline;

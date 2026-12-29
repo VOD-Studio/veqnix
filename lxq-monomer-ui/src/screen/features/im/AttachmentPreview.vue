@@ -1,6 +1,7 @@
 <template>
-  <dialog ref="dialog" class="file-view" aria-labelledby="im-file-caption" @cancel.prevent="close" @click.self="close">
+  <dialog ref="dialog" class="file-view" :class="{ 'is-document': inApp && !warning && ['text', 'document', 'pdf'].includes(kind) }" aria-labelledby="im-file-caption" @cancel.prevent="close" @click.self="close">
     <section>
+      <div v-if="inApp && !warning" class="app-page-bar">文件预览</div>
       <header>
         <div>
           <strong id="im-file-caption" :title="file.name">{{ file.name }}</strong>
@@ -38,6 +39,7 @@
 
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { inApp } from '@/screen/shared/native'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import { downloadImAttachment, fetchAttachmentText } from '@/screen/entities/im/api'
 import { formatAttachmentSize, mediaMime, previewKind, previewText } from '@/screen/entities/im/attachmentFiles'
@@ -95,7 +97,37 @@ onBeforeUnmount(() => {
 .file-view__retry { display:grid;gap:8px;justify-content:stretch;text-align:center }
 .file-view:has(.file-view__retry) main { max-height:32dvh }
 .file-view__retry p {overflow-wrap:anywhere}
-:global(html[data-liquid]) .file-view {border-radius:26px;background:var(--vx-glass-bg,var(--screen-bg-card));backdrop-filter:blur(32px)}
+html[data-liquid] .file-view { border-radius: 26px; background: var(--lg-surface); backdrop-filter: var(--lg-blur) }
+.file-view.is-document {
+  width: 100vw;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.file-view.is-document section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: var(--vx-safe-bottom, 0px);
+  background: linear-gradient(145deg, var(--lg-surface), transparent);
+}
+.file-view.is-document header { border: 0 }
+.file-view.is-document main {
+  flex: 1;
+  margin: 0 16px;
+  max-height: none;
+  min-height: 0;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  border-radius: 24px;
+}
+.file-view.is-document pre { padding: 22px; font: 16px/1.8 var(--portal-sans, sans-serif) }
+.file-view.is-document iframe { height: 100% }
+.file-view.is-document .file-view__confirm { width: 100%; background: var(--lg-action) }
 .file-view footer button {min-height:44px;border-radius:20px}
 header,footer { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; gap:12px; }
 header { border-bottom:1px solid var(--screen-border-hairline); }

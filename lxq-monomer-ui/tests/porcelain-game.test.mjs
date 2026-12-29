@@ -1,4 +1,4 @@
-import { measure } from './rendered-contrast.mjs'
+import { measure, measureLabelBackdrop } from './rendered-contrast.mjs'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
@@ -67,8 +67,8 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell || ''), '')
   t.diagnostic(await measure(page, [
     { label: 'App 顶栏', selector: '.vx-games-page .vx-tab-title', minimum: 4.5 },
-    { label: 'App 导航', selector: '.vx-tabbar-wrap .vx-tab-btn.is-active', minimum: 4.5 },
   ]))
+  t.diagnostic('App 导航 ' + await measureLabelBackdrop(page, '.vx-tabbar-wrap .vx-tab-btn.is-active .vx-tab-label', 4.5))
   const portal = await colors()
   assert.deepEqual(record, portal)
   const hexToRgb = hex => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`

@@ -2245,3 +2245,52 @@ test('音乐登录过期时可以重新扫码、刷新状态或取消解绑', as
   await button('取消').last().tap()
   await button('重新扫码').waitFor()
 })
+
+test('歌曲不可用时重试同一首，下一首按请求时的列表切换', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  const requested = []
+  await context.route('**/screen-api/api/music/recommend/new-songs**', route => ok(route, [
+    { id:951, title:'海边来信', artist:'南屿' }, { id:952, title:'夜航', artist:'星海' }
+  ]))
+  await context.route('**/screen-api/api/music/player/tracks/**', route => {
+    const endpoint = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (endpoint === 'lyrics') return ok(route, {})
+    requested.push(endpoint)
+    return ok(route, { playable:false, playbackIssue:{ message:'音频加载失败' } })
+  })
+  await visit('/music')
+  await page.locator('.vx-track-main', { hasText:'海边来信' }).first().tap()
+  const alert = page.locator('.vx-playback-error')
+  await alert.getByText('海边来信').waitFor()
+  await button('重试').tap()
+  await alert.getByText('音频加载失败').waitFor()
+  await alert.getByText('下一首').tap()
+  await alert.getByText('夜航').waitFor()
+  assert.deepEqual(requested, ['951', '951', '952'])
+})
+
+test('再来一局显示本桌确认状态，等待时不能反复发送', async t => {
+  const { context, page, visit, ok } = await glassScenario(t)
+  let requests = 0
+  await context.route('**/screen-api/api/game/ddz/rooms/18**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/rematch')) {
+      requests++
+      return ok(route, {})
+    }
+    if (path.endsWith('/messages')) return ok(route, { records:[] })
+    return ok(route, {
+      roomId:18, roomNo:'D308', status:'SETTLED', mySeat:0,
+      seats:['我','小乔','林清'].map((nickName, seatNo) => ({
+        nickName, seatNo, rematch: requests && seatNo < 2 ? 1 : 0
+      }))
+    })
+  })
+  await visit('/game/ddz/room/18')
+  await page.locator('.vx-rematch-btn').tap()
+  await page.getByText('等待牌友确认').waitFor()
+  await page.getByText('等待回应').waitFor()
+  assert.equal(await page.getByText('已确认', { exact:true }).count(), 2)
+  assert.equal(await page.locator('.vx-rematch-btn').count(), 0)
+  assert.equal(requests, 1)
+})
