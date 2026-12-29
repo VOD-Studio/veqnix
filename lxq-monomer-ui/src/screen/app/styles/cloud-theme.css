@@ -196,6 +196,11 @@ html[data-portal-theme='cloud'] .site-header :is(.site-header__profile-btn,.site
 html[data-portal-theme='cloud'] .site-footer { background:var(--cloud-surface); border-top:2px dashed var(--cloud-line); margin-top:24px; }
 html[data-portal-theme='cloud'] .site-footer__trace { display:none; }
 
+/* 对局使用独立的 screen-scope，沿用门户实际顶栏占位，避免回落到通用高度。 */
+html[data-portal-theme='cloud'] .site-layout--cloud .screen-scope.match-stage {
+  --screen-nav-height: inherit;
+}
+
 /* 桌面门户的横向导航。高度含顶栏与内容的间隔，聊天和助手据此计算可用高度。 */
 @media(min-width:768px) {
   html[data-portal-theme='cloud'] .site-layout--cloud {
