@@ -20,15 +20,17 @@ import java.util.List;
 final class ResponsesToolClient
 {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private final AiUsageRecorder recorder;
     private final HttpClient http;
     private final URI endpoint;
     private final String key;
     private final String model;
     private final int tokenLimit;
 
-    ResponsesToolClient(HttpClient http, String base, String key, String model, Integer tokenLimit)
+    ResponsesToolClient(HttpClient http, String base, String key, String model, Integer tokenLimit, AiUsageRecorder recorder)
     {
         this.http = http;
+        this.recorder = recorder;
         this.endpoint = URI.create(base + "/v1/responses");
         this.key = key;
         this.model = model;
@@ -80,6 +82,7 @@ final class ResponsesToolClient
             if (response.statusCode() != 200)
                 throw new NonTransientAiException(response.statusCode() + " - Responses request failed");
             JsonNode result = JSON.readTree(response.body());
+            recorder.responses(model, result.path("usage"));
             if (!"completed".equals(result.path("status").asText()) || !result.path("output").isArray())
                 throw new IllegalStateException("模型未完成回复");
             var text = new StringBuilder();

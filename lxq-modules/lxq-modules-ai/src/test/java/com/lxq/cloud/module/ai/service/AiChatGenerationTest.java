@@ -51,6 +51,7 @@ class AiChatGenerationTest
     private final AiGenerationOutput output = mock(AiGenerationOutput.class);
     private final AiSession session = new AiSession();
     private AiChatServiceImpl chat;
+    private final AiUsageService usage = mock(AiUsageService.class);
 
     @BeforeEach
     void setUp()
@@ -72,7 +73,7 @@ class AiChatGenerationTest
                 mock(AiUserStatService.class), mock(AiContextCompressor.class), mock(DatabaseQueryTool.class),
                 actions, mock(PortalReadTools.class), mock(PortalWriteTools.class), mock(MusicReadTools.class),
                 mock(KnowledgeSearchService.class), mock(KnowledgeSearchTool.class),
-                mock(AiIntentFallbackService.class), new ObjectMapper());
+                mock(AiIntentFallbackService.class), usage, new ObjectMapper());
     }
 
     @Test
@@ -194,6 +195,20 @@ class AiChatGenerationTest
 
         verify(output).content("无法从本轮记录确定要处理的操作，请在对应的操作卡片上确认或取消。");
         verifyNoInteractions(actions, model);
+    }
+
+    @Test
+    void billingQuestionsUseTheAuthenticatedRoleAndNeverPromptAnExternalModel()
+    {
+        String question = "DeepSeek和GPT余额还剩多少？";
+        when(usage.answer(question, false)).thenReturn("仅限管理员");
+        when(usage.answer(question, true)).thenReturn("【模型用量与余额】余额 5 CNY");
+        assertEquals(0, generate(question));
+        verify(output).content("仅限管理员");
+        assertEquals(0, chat.generate(1L, "admin", true, session, 30L,
+                new AiChatServiceImpl.PreparedChat(question, List.of(), null), output));
+        verify(output).content("【模型用量与余额】余额 5 CNY");
+        verifyNoInteractions(model, actions);
     }
 
     private int generate(String question)
