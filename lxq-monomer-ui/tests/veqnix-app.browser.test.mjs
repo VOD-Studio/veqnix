@@ -2294,3 +2294,37 @@ test('再来一局显示本桌确认状态，等待时不能反复发送', async
   assert.equal(await page.locator('.vx-rematch-btn').count(), 0)
   assert.equal(requests, 1)
 })
+
+test('普通成员从群资料直接查看置顶、编辑昵称和取消退出群聊', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  const group = { groupId:18, groupName:'周末小组', memberCount:3, myRole:3, ownerUserId:701, unreadCount:0 }
+  let writes = 0
+  await context.route('**/screen-api/api/im/groups/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (route.request().method() !== 'GET' && /leave|dissolve/.test(path)) writes++
+    if (path.endsWith('/conversations')) return ok(route, [group])
+    if (path.endsWith('/bot')) return ok(route, { botName:'小云', enabled:true, canEdit:false })
+    if (path.endsWith('/bot/personal')) return ok(route, { sources:[], preference:'简短回答' })
+    if (path.endsWith('/members')) return ok(route, [
+      { userId:501, nickName:'林屿', role:3, status:'0' }, { userId:701, nickName:'苏晴', role:1, status:'0' },
+      { userId:-2, nickName:'小云', role:4, bot:true, status:'0' }
+    ])
+    if (path.endsWith('/messages')) return ok(route, { records:[], pageNum:1, hasMore:false })
+    return ok(route, path.endsWith('/18') ? group : [])
+  })
+  for (const action of ['群置顶', '我的群昵称', '我的回复偏好', '退出群聊']) {
+    await visit('/chat?groupId=18')
+    await button('查看群资料').first().tap()
+    const card = page.locator('.group-profile-card')
+    assert.equal(await card.getByText('群管理', { exact:true }).count(), 0)
+    await card.getByRole('button', { name:new RegExp('^' + action) }).tap()
+    if (action === '群置顶') await page.locator('.group-drawer .empty-pins').waitFor()
+    if (action === '我的回复偏好') assert.equal(await page.getByRole('textbox', { name: action }).inputValue(), '简短回答')
+    if (action === '我的群昵称') await page.getByRole('textbox', { name:action }).waitFor()
+    if (action === '退出群聊') {
+      await button('确认退出').waitFor()
+      await button('取消').last().tap()
+    }
+  }
+  assert.equal(writes, 0)
+})

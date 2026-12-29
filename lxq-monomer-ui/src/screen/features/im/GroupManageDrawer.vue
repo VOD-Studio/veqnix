@@ -400,8 +400,22 @@ const detail = ref(null)
 const titles = { members: '群成员', pins: '群置顶', activities: '群历史动态', bot: '群机器人配置', federation: '跨站群聊管理' }
 let viewTrigger
 
+// Only open a subview after the selected conversation and permissions agree.
+function openProfileAction(id, action) {
+  if (!inApp || !props.visible || String(id) !== String(groupId.value)) return
+  if (action === 'pins') openView('pins')
+  else if (action === 'members') openView('members')
+  else if (action === 'bot' && localBotGroupId.value) {
+    if (botState.value) openView('bot')
+    else if (botPending.value) openBotAfterLoad = true
+  }
+  else if (action === 'nickname' && !isArchived.value && !editingIdentity.value) toggleIdentity()
+  else if (action === 'leave' && canLeave.value) requestExit('leave')
+}
+defineExpose({ openProfileAction })
+
 function openView(name, event) {
-  viewTrigger = event.currentTarget
+  viewTrigger = event?.currentTarget
   if (name === 'federation') federationVisited.value = true
   view.value = name
   nextTick(() => {
@@ -468,6 +482,7 @@ const federationSummary = computed(() => {
 
 const botState = ref(null)
 const botPending = ref(false)
+let openBotAfterLoad = false
 
 // 镜像群只展示归属站同步的机器人成员，不读取或创建本站配置。
 const localBotGroupId = computed(() => props.visible && federation.value?.role !== 'mirror'
@@ -476,6 +491,7 @@ const canEditBot = computed(() => Boolean(localBotGroupId.value && canEditGroupI
 
 watch(localBotGroupId, async (id, _, onCleanup) => {
   botState.value = null
+  openBotAfterLoad = false
   botPending.value = Boolean(id)
   if (!id) return
   let stale = false
@@ -484,6 +500,8 @@ watch(localBotGroupId, async (id, _, onCleanup) => {
   if (stale) return
   botPending.value = false
   if (config?.botName) botState.value = config
+  if (openBotAfterLoad && botState.value && !view.value && !inviteVisible.value) openView('bot')
+  openBotAfterLoad = false
 }, { immediate: true })
 
 watch(localBotGroupId, allowed => {

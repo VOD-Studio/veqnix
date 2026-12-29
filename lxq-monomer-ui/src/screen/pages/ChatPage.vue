@@ -165,7 +165,7 @@
     <template v-if="windowMode === 'full'">
       <GroupCreateDialog :visible="groupCreateVisible" @close="groupCreateVisible = false"
                        @created="onGroupCreated" />
-      <GroupManageDrawer :visible="groupManageVisible && currentIsGroupChat"
+      <GroupManageDrawer ref="groupManageDrawer" :visible="groupManageVisible && currentIsGroupChat"
                        :conversation="im.currentConversation"
                        :current-user-id="auth.userInfo?.userId"
                        :federated-direct-pending="federatedDirectPending" :federated-direct-error="federatedDirectError"
@@ -305,6 +305,7 @@ const workspaceInert = computed(() => Boolean(compactPanel.value) || (contained.
   (confirmState.value.open || announcementVisible.value || favoritesVisible.value || settingsVisible.value)))
 const viewing = computed(() => props.windowMode !== 'hidden' && !compactPanel.value && Boolean(im.currentConversation))
 const groupCreateVisible = ref(false)
+const groupManageDrawer = ref(null)
 const groupManageVisible = ref(false)
 const federatedDirectPending = ref('')
 const federatedDirectError = ref('')
@@ -644,11 +645,15 @@ async function openGroupConversation(groupId) {
   await selectConversation(`g${groupId}`)
 }
 
-async function openGroupManagement(groupId) {
+async function openGroupManagement(groupId, action) {
   groupProfileVisible.value = false
   await selectConversation(`g${groupId}`)
   if (currentIsGroupChat.value && String(im.currentConversation.groupId) === String(groupId)) {
     groupManageVisible.value = true
+    if (action) {
+      await nextTick()
+      groupManageDrawer.value?.openProfileAction(groupId, action)
+    }
   }
 }
 
