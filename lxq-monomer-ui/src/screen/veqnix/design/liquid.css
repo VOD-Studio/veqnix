@@ -225,3 +225,20 @@ html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
   box-shadow: var(--lg-depth);
   backdrop-filter: var(--lg-blur);
 }
+
+/* Printed résumés retain their paper palette. On screen the App owns both text and surface. */
+@media screen {
+  html[data-liquid] .share-page.vx-legacy-vars .share-sheet {
+    --portal-text: var(--ink);
+    --portal-muted: var(--sub);
+    --portal-accent: var(--on);
+    --portal-accent-soft: var(--btn);
+    --portal-soft: var(--fill);
+    --portal-border: var(--line);
+    color: var(--ink);
+    border-radius: 24px;
+    background: var(--lg-surface);
+    backdrop-filter: var(--lg-blur);
+    box-shadow: var(--lg-depth);
+  }
+}

@@ -9,7 +9,8 @@ const rooms = {
     roomId: 17, status: 'PLAYING', mySeat: 0, currentSeat: 0, myTurn: true,
     deadline: Date.now() + 30_000, turnNo: 3, wallCount: 48,
     myHand: ['1m', '3m', '5m', '8m', '9m', '9m', '9m', '6p', '7p', '1s', '4s', '4s', '5s', 'zhong'],
-    seats: [0, 1, 2, 3].map(seatNo => ({ seatNo, userId: 501 + seatNo, nickName: `牌友${seatNo + 1}`, handCount: 13 })),
+    seats: [0, 1, 2, 3].map(seatNo => ({ seatNo, userId: 501 + seatNo, nickName: `牌友${seatNo + 1}`, handCount: 13,
+      discards: [{tile:'1m'}, {tile:'3s',claimed:true}, {tile:'5p'}, {tile:'9m'}] })),
     myOptions: { canPass: true }
   },
   ddz: {
@@ -77,6 +78,11 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
   for (const [game, room] of Object.entries(rooms)) {
     await page.goto(`${baseUrl}/game/${game}/room/${room.roomId}`, { waitUntil: 'domcontentloaded' })
     await page.locator('.vx-table-root').waitFor({ timeout: 15_000 })
+    if (game === 'mahjong') {
+      await page.locator('.vx-turn-ring').waitFor()
+      assert.ok(await page.locator('.vx-mj-hand').evaluate(el => el.scrollWidth <= el.clientWidth + 1), '常规手机宽度应可完整看到 14 张手牌')
+      assert.equal(await page.locator('.vx-river-tile').count(), 12, '四家弃牌应排除已被取走的牌')
+    }
     await maybeShot(page,'gm-table-' + game)
     assert.equal(await page.locator('.site-layout:visible').count(), 0, `${game} 不应加载旧门户布局`)
     assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixLegacy || ''), '')

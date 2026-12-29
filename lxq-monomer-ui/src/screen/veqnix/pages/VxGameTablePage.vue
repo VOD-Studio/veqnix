@@ -222,7 +222,7 @@
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="backHall">
           <VxIcon name="chevron-left" :size="20" />
         </VxGlass>
-        <div class="vx-felt-pill">第 {{ room.turnNo || 1 }} 巡，剩 {{ room.wallCount ?? 0 }} 张<template v-if="room.match"> · {{ matchText(room.match) }}</template></div>
+        <div class="vx-felt-pill">红中麻将 · 第 {{ room.turnNo || 1 }} 巡，剩 {{ room.wallCount ?? 0 }} 张<template v-if="room.match"> · {{ matchText(room.match) }}</template></div>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
           <VxIcon name="message-circle" :size="20" />
         </VxGlass>
@@ -241,6 +241,10 @@
 
       <!-- 中央倒计时环 + 最近弃牌 -->
       <div class="vx-table-mid">
+        <div v-for="pile in discardPiles" :key="pile.side" class="vx-river"
+             :class="'side-' + pile.side" :aria-label="pile.name + '的弃牌'">
+          <span v-for="(tile, i) in pile.tiles" :key="i" class="vx-river-tile"><TileFace :tile="tile" /></span>
+        </div>
         <div class="vx-turn-ring">
           <strong>{{ countdownSec }}</strong>
           <span>{{ room.myTurn ? '轮到你' : '等待中' }}</span>
@@ -289,7 +293,7 @@
           <VxIcon name="chevron-left" :size="20" />
         </VxGlass>
         <div class="vx-felt-pill">
-          底分 {{ room.bidScore || 1 }}，{{ room.multiplier || 1 }} 倍<template v-if="room.match"> · {{ matchText(room.match) }}</template>
+          斗地主 · 底分 {{ room.bidScore || 1 }}，{{ room.multiplier || 1 }} 倍<template v-if="room.match"> · {{ matchText(room.match) }}</template>
         </div>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
           <VxIcon name="message-circle" :size="20" />
@@ -343,7 +347,7 @@
       </div>
 
       <!-- 自己手牌 -->
-      <div class="vx-ddz-hand">
+      <div class="vx-ddz-hand" :style="{ '--hand-count': room.myHand?.length || 1 }">
         <button
           v-for="c in room.myHand || []"
           :key="c"
@@ -372,8 +376,9 @@
       <!-- 圆形座位阵 + 中央夜/昼提示 -->
       <div class="vx-wolf-arena">
         <div class="vx-wolf-center">
+          <GameEmblem game="werewolf" :size="84" />
           <span class="vx-caption">第 {{ room.dayNo || 1 }} 天</span>
-          <strong class="vx-wolf-phase">{{ room.phaseName || '天黑请闭眼' }}</strong>
+          <strong class="vx-wolf-phase">{{ room.phaseName || (room.phase === 'SEER' ? '预言家请睁眼' : '天黑请闭眼') }}</strong>
           <span class="vx-wolf-cd">还有 {{ countdownSec }} 秒</span>
         </div>
 
@@ -672,6 +677,20 @@ const otherSeats = computed(() => {
   const seats = room.value?.seats || []
   const my = room.value?.mySeat
   return seats.filter((s) => s.seatNo !== my)
+})
+
+const discardPiles = computed(() => {
+  const state = room.value
+  const base = Math.max(state?.mySeat ?? 0, 0)
+  return (state?.seats || []).map(seat => {
+    const mine = seat.seatNo === state.mySeat
+    const discards = mine ? state.myDiscards ?? seat.discards : seat.discards
+    return {
+      side: (seat.seatNo - base + 4) % 4,
+      name: mine ? '我' : seat.nickName || (seat.seatNo + 1) + '号',
+      tiles: (discards || []).filter(d => !d.claimed).map(d => d.tile)
+    }
+  })
 })
 
 const myReady = computed(() => {
@@ -1714,5 +1733,128 @@ onBeforeUnmount(() => {
   .vx-nms-grid { gap: 7px; }
   .vx-nms-player { padding-inline: 5px; }
   .vx-nms-card { width: 84px; }
+}
+
+/* 夜场牌桌把主题色留给桌面反光和操作按钮，白色牌面保持原色。 */
+.vx-felt-stage, .vx-wolf-stage {
+  --ink: #f8fbff;
+  --sub: #e0edff;
+  --on: #edf6ff;
+  --card: #172a53b0;
+  --btn: #345993;
+  --btnT: #eef9ff;
+  --lg-surface: linear-gradient(145deg,#ccedff35,#3051ae21), #0a20415c;
+  min-height: 0;
+  overflow-y: auto;
+  isolation: isolate;
+  position: relative;
+  color: var(--ink);
+  background: #0c1b3d;
+}
+.vx-felt-stage::before,.vx-wolf-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg,#071a4573,#133f6e27 50%,#10102c8f), url("/images/liquid/C2.jpg") center/cover;
+  opacity: var(--lg-texture);
+  filter: var(--lg-filter);
+}
+.vx-felt-stage { gap: 10px; }
+.vx-felt-stage > *, .vx-wolf-stage > .vx-wolf-panel { flex-shrink: 0; }
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp,.vx-felt-pill,.vx-turn-ring),
+.vx-wolf-stage .vx-wolf-panel {
+  background: var(--lg-surface);
+  box-shadow: inset 0 0 0 1px #def6ff70, inset 0 2px 4px #fff3, 0 8px 24px #00132e35;
+  backdrop-filter: var(--lg-blur);
+}
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp) { min-width: 0; padding: 8px; gap: 5px; }
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp).is-turn { outline: 2px solid #93e9ff; }
+.vx-ddz-ocopy { min-width: 0; }
+.vx-felt-stage .vx-caption { overflow-wrap: anywhere; }
+.vx-felt-stage .vx-table-mid {
+  margin-inline: auto;
+  width: min(100%, 410px);
+  border-radius: 48px;
+  position: relative;
+  background: radial-gradient(ellipse, #286b9861, #16315835);
+  box-shadow: inset 0 0 0 1px #cff5ff38;
+  min-height: clamp(120px,23dvh,210px);
+}
+.is-mahjong .vx-table-mid {
+  background: radial-gradient(ellipse at 40% 30%, #7ac2bc91,#0c5f68bf);
+  box-shadow: inset 0 0 0 2px #d3f7ff85,inset 0 6px 30px #80eed044,0 10px 22px #06193755;
+  min-height: clamp(232px,36dvh,340px);
+}
+.vx-turn-ring { color: white; }
+.vx-river {
+  position: absolute;
+  width: 116px;
+  max-height: 62px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(6, 18px);
+  gap: 1px;
+}
+.vx-river.side-0 { bottom: 8px; }
+.vx-river.side-1 { right: -18px; transform: rotate(-90deg); }
+.vx-river.side-2 { top: 10px; transform: rotate(180deg); }
+.vx-river.side-3 { left: -18px; transform: rotate(90deg); }
+.vx-river-tile { display: grid; place-items: center; height: 23px; border-radius: 3px; background: white; overflow: hidden; }
+.vx-river-tile :deep(svg) { width: 100%; height: 22px; }
+.vx-last-discard { position: absolute; top: calc(50% + 44px); }
+.vx-mj-hand {
+  gap: 1px;
+  justify-content: safe center;
+  padding: 17px 3px 7px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px #d3f7ff70;
+  background: #14326177;
+}
+.vx-mj-hand .vx-mj-tile {
+  width: clamp(22px, calc((100% - 13px) / 14),38px);
+  height: clamp(44px,11vw,56px);
+  border-radius: 5px;
+}
+.vx-mj-hand .vx-mj-tile :deep(svg) { width: 100%; }
+.is-gomoku .vx-gm-player {
+  border-radius: 22px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  padding: 8px 12px;
+}
+.vx-nms-stage :is(.vx-nms-player, .vx-nms-event) {
+  box-shadow: var(--lg-depth);
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+}
+.vx-nms-stage .vx-nms-player.is-picked { outline: 2px solid var(--on); }
+.vx-ddz-btns > button { min-height: 46px; flex: 1; padding-inline: 6px; }
+.vx-ddz-hand { justify-content: safe center; padding-inline: 0; }
+.vx-ddz-hand .vx-pcard + .vx-pcard {
+  margin-left: clamp(-25px, calc((100vw - 80px) / max(1, var(--hand-count) - 1) - 48px), -10px);
+}
+.vx-wolf-stage { gap: 24px; }
+.vx-wolf-stage .vx-wolf-panel { --ink: #fff; --sub: #deefff; }
+.vx-wolf-stage .vx-wolf-arena { margin: auto 0; }
+.vx-wolf-stage .vx-wolf-arena::before {
+  content: ""; position: absolute; inset: 9% 10%; border-radius: 50%;
+  border: 1px solid #d8f5ff63; background: radial-gradient(circle, #3466ac27, #daefff0e);
+}
+.vx-wolf-phase { font-size: clamp(16px,5vw,21px); }
+.vx-wolf-cd { color: #bce7ff; }
+.vx-wolf-panel .vx-caption { color: var(--sub); }
+html[data-veqnix-solid-glass] :is(.vx-wolf-stage,.vx-felt-stage) { --lg-surface: #162d54; }
+@media(max-width: 380px) {
+  .vx-mj-seat,.vx-ddz-opp { flex-direction: column; text-align: center; }
+  .vx-felt-stage .vx-felt-pill { font-size: 12px; padding: 7px 10px; }
+}
+@media(max-height: 660px) {
+  .vx-felt-stage { gap: 6px; }
+  .vx-felt-stage .vx-table-mid { min-height: 90px; }
+  .is-mahjong .vx-table-mid { min-height: 232px; }
+  .vx-river { max-height: 36px; }
+  .vx-last-discard { top: calc(50% + 35px); }
 }
 </style>

@@ -676,6 +676,7 @@ test('veqnix APP 论坛/发帖/详情/动态：真实作者昵称、删帖删评
   await page.locator('.vx-sheet-panel').waitFor({ state: 'hidden', timeout: 5000 })
   assert.equal(deletedPostCalled, 0, '取消删帖不应调用删除接口')
 
+  await page.locator('.vx-post-hero').scrollIntoViewIfNeeded()
   await maybeShot(page, 'more-article')
   // 4. 打开 ImageLightbox 灯箱，按返回键只关灯箱不离页
   await page.locator('.vx-post-hero').click()

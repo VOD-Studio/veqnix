@@ -67,7 +67,7 @@
     <template v-else-if="post">
       <!-- 全宽头图 -->
       <div v-if="heroImage" class="vx-post-hero" @click="openLightbox(0)">
-        <img :src="thumbOf(heroImage, 'l')" alt="" decoding="async" />
+        <img :key="heroImage" :src="thumbOf(heroImage, 'l')" alt="" decoding="async" @error="recoverPhoto($event, heroImage)" />
       </div>
 
       <article class="vx-post-sheet" :class="{ 'has-hero': Boolean(heroImage) }">
@@ -125,7 +125,8 @@
               class="vx-gallery-item vx-tap" :aria-label="'查看帖子图片 ' + (idx + 2)"
               @click="openLightbox(idx + 1)"
             >
-              <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async" />
+              <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async"
+                   @error="recoverPhoto($event, resolveMediaUrl(att.url))" />
             </button>
           </div>
           <button
@@ -497,6 +498,18 @@ function commentImages(item) {
   return (item?.attachments || [])
     .filter((a) => a.kind === 'image' && a.url)
     .map((a) => resolveMediaUrl(a.url))
+}
+
+function recoverPhoto(event, original) {
+  const image = event.currentTarget
+  if (image.dataset.fallback) return
+  if (image.getAttribute('src') !== original && original) {
+    image.src = original
+    return
+  }
+  image.dataset.fallback = 'true'
+  image.alt = '图片加载失败，点按查看原图'
+  image.src = '/images/liquid/A1.jpg'
 }
 
 function thumbOf(url, size = 'm') {
