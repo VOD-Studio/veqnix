@@ -1021,4 +1021,41 @@ class ImGroupServiceTest
         when(memberMapper.selectMember(groupId, userId)).thenReturn(member);
         return member;
     }
+
+    @Test
+    void timedMuteStoresDeadlineAndTrimmedReason()
+    {
+        stubActiveGroup(10L, "项目组", 1L);
+        stubMember(10L, 1L, ImGroupMember.ROLE_OWNER, ImGroupMember.STATUS_ACTIVE);
+        ImGroupMember target = stubMember(10L, 2L, ImGroupMember.ROLE_MEMBER, ImGroupMember.STATUS_ACTIVE);
+        target.setMuted(false);
+        when(memberMapper.selectActiveMemberIds(10L)).thenReturn(List.of(1L, 2L, 3L));
+        when(userMapper.selectAvailableUserById(any())).thenAnswer(invocation -> {
+            ImUserVO user = new ImUserVO();
+            user.setUserId(invocation.getArgument(0));
+            user.setNickName("用户" + invocation.getArgument(0));
+            return user;
+        });
+
+        LocalDateTime start = LocalDateTime.now();
+        groupService.mute(1L, 10L, 2L, true, 60, "  重复发送  ");
+        ArgumentCaptor<LocalDateTime> deadline = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(memberMapper).updateMuteDetails(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.eq(2L),
+                org.mockito.ArgumentMatchers.eq(true), deadline.capture(), org.mockito.ArgumentMatchers.eq("重复发送"));
+        assertThat(deadline.getValue()).isBetween(start.plusHours(1), LocalDateTime.now().plusHours(1));
+        target.setMuted(true);
+        target.setFederationMutedUntil(deadline.getValue());
+        assertThat(target.getMuted()).isTrue();
+        target.setFederationMutedUntil(start.minusSeconds(1));
+        assertThat(target.getMuted()).isFalse();
+    }
+
+    @Test
+    void invalidMuteOptionsAreRejected()
+    {
+        assertThatThrownBy(() -> groupService.mute(1L, 10L, 2L, true, -1, null))
+                .isInstanceOf(ServiceException.class).hasMessageContaining("禁言时长");
+        assertThatThrownBy(() -> groupService.mute(1L, 10L, 2L, true, 10, "长".repeat(201)))
+                .isInstanceOf(ServiceException.class).hasMessageContaining("禁言原因");
+    }
 }

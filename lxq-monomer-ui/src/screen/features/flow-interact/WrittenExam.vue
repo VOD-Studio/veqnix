@@ -12,7 +12,8 @@
     <div class="exam-progress" role="status">
       <strong>已答 {{ answered }} / {{ questions.length }}</strong>
       <span>{{ draftState }}</span>
-      <button v-if="dirty" type="button" @click="flushDraft">保存草稿</button>
+      <button v-if="dirty && draftState === '保存失败，请勿刷新'" class="exam-retry" type="button" @click="flushDraft">重试保存</button>
+      <button v-else-if="dirty" type="button" @click="flushDraft">保存草稿</button>
     </div>
     <form novalidate @submit.prevent="onSubmit">
       <fieldset v-for="(question, index) in questions" :key="question.id" class="written-exam__thread">
@@ -52,9 +53,12 @@
       </AppButton>
     </template>
   </AppModal>
+  <AppConfirm :state="confirmState" placement="sheet" @settle="settle" />
 </template>
 
 <script setup>
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import feedback from '@/utils/feedback'
 import { reactive, ref, watch, onBeforeUnmount, computed } from 'vue'
 import { saveExamDraft } from '@/screen/veqnix/api'
@@ -71,6 +75,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:open', 'submitted'])
+const { confirmState, confirm, settle } = useConfirm()
 const answers = reactive({})
 const errors = reactive({})
 const submitting = ref(false)
@@ -140,13 +145,22 @@ async function onSubmit() {
     return
   }
 
-  if (submitting.value || !window.confirm('确认提交全部答案？交卷后无法再修改。')) return
+  if (submitting.value || !props.questions.length || confirmState.value.open) return
+  const currentFlow = props.flowId
+  const ok = await confirm({
+    title: '确认交卷？',
+    message: '已回答全部 ' + answered.value + ' 道题。交卷后无法再修改。',
+    confirmText: '确认交卷',
+    cancelText: '继续检查'
+  })
+  if (!ok || submitting.value || !props.open || props.flowId !== currentFlow) return
   clearTimeout(timer)
   submitting.value = true
   submitError.value = ''
   try {
     await pending
-    await submitExamAnswers(props.flowId, {
+    if (!props.open || currentFlow !== props.flowId) return
+    await submitExamAnswers(currentFlow, {
       answers: props.questions.map((question) => ({ questionId: question.id, answer: answers[question.id] }))
     })
     dirty.value = false
@@ -162,6 +176,7 @@ async function onSubmit() {
 </script>
 
 <style scoped>
+.exam-retry { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--screen-bg-soft); color: var(--screen-color-primary); }
 .exam-progress { display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;color:var(--screen-text-primary);background:rgba(113,83,237,.09);border-radius:14px;font-size:14px }
 .exam-progress strong { margin-right:auto }
 .exam-progress button { border:0;background:transparent;color:inherit;text-decoration:underline;min-height:40px }

@@ -45,6 +45,14 @@ internal fun Activity.portalSheet(
         text = message
         TextViewCompat.setLineHeight(this, (textSize * 1.55f).roundToInt())
     }
+    val density = resources.displayMetrics.density
+    val accent = GlassPalette.accent(this)
+    val surface = if (dark) 0xff142343.toInt() else 0xfff3f8ff.toInt()
+    sheet.background = GlassPalette.wash(this, surface).apply {
+        val radius = 30 * density
+        cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+        setStroke(1, if (dark) 0x66ffffff else 0xddffffff.toInt())
+    }
     mask.setOnClickListener { panel.cancel() }
     panel.setOnCancelListener { answer(false) }
     panel.findViewById<Button>(R.id.guide_later).apply {
@@ -53,6 +61,11 @@ internal fun Activity.portalSheet(
     }
     panel.findViewById<Button>(R.id.guide_confirm).apply {
         text = confirm
+        backgroundTintList = null
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, GlassPalette.actionColors(accent)
+        ).apply { cornerRadius = 28 * density }
+        setTextColor(android.graphics.Color.WHITE)
         setOnClickListener {
             isEnabled = false
             panel.dismiss()

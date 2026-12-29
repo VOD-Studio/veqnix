@@ -125,7 +125,7 @@
       </div>
     </div>
 
-    <VxSheet :open="mentionOpen" title="提到好友" @close="mentionOpen=false">
+    <VxSheet fullscreen :open="mentionOpen" title="提到好友" @close="mentionOpen=false">
       <button type="button" class="vx-btn-text" @click="mentionOpen=false;insertAtCursor('@')">只插入 @</button>
       <VxPeople @select="mention" />
     </VxSheet>

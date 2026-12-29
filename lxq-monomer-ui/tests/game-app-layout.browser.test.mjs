@@ -31,7 +31,8 @@ test('五款游戏的邀请面板不透底，长房号不裁切且可完整复�
       const dialog = page.locator('.opponent-picker')
       const bg = await dialog.evaluate(e => getComputedStyle(e).backgroundColor)
       assert.match(bg, /^rgb\(/, game + mode + bg)
-      assert.equal(bg === 'rgb(255, 255, 255)', mode === 'light')
+      // 邀请面板使用整套主题的不透明卡片色，浅色是淡蓝白。
+      assert.equal(bg, mode === 'light' ? 'rgb(246, 249, 255)' : 'rgb(25, 36, 73)', game + mode)
       await dialog.locator('.opponent-picker__user').first().click()
       assert.equal(await dialog.locator('.opponent-picker__submit').isEnabled(), true)
       await dialog.locator('.opponent-picker__cancel').click()

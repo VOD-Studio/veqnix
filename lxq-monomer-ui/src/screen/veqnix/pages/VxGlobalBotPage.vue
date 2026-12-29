@@ -499,7 +499,7 @@
     </template>
 
     <!-- 底部抽屉：新增 / 编辑 / 删除关键词分组 -->
-    <VxSheet :open="kwSheetOpen" :title="kwForm.id ? '编辑关键词分组' : '新建关键词分组'" @close="kwSheetOpen = false">
+    <VxSheet fullscreen :open="kwSheetOpen" :title="kwForm.id ? '编辑关键词分组' : '新建关键词分组'" @close="kwSheetOpen = false">
       <div class="vx-gb-sheet-form">
         <input v-model="kwForm.groupName" class="vx-field vx-gb-input" placeholder="词组名称，例如：内部项目词" maxlength="60" />
         <select v-model="kwForm.responsePolicy" class="vx-field vx-gb-input vx-gb-select">
@@ -530,7 +530,7 @@
     </VxSheet>
 
     <!-- 底部抽屉：添加 / 编辑群级例外 -->
-    <VxSheet :open="ovSheetOpen" :title="ovEditingGroup ? `编辑「${ovEditingGroup.groupName}」` : '添加群级例外'" @close="ovSheetOpen = false">
+    <VxSheet fullscreen :open="ovSheetOpen" :title="ovEditingGroup ? `编辑「${ovEditingGroup.groupName}」` : '添加群级例外'" @close="ovSheetOpen = false">
       <div class="vx-gb-sheet-form">
         <input
           v-if="!ovEditingGroup"

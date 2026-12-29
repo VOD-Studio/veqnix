@@ -517,6 +517,12 @@ test('任务发起人能在详情确认和取消，投票发起人能投票、�
   await voteDialog.getByRole('button', { name: /周五/ }).click()
   await voteDialog.getByRole('button', { name: '改票' }).click()
   await voteDialog.getByRole('button', { name: '截止投票' }).click()
+  const confirmation = page.getByRole('dialog', {name:'提前截止投票？'})
+  await confirmation.getByRole('button', {name:'取消', exact:true}).click()
+  await confirmation.waitFor({state:'hidden'})
+  assert.equal(state.collaborationWrites.some(write => write.action === 'close'), false)
+  await voteDialog.getByRole('button', { name: '截止投票' }).click()
+  await confirmation.getByRole('button', {name:'确认截止', exact:true}).click()
   await voteDialog.getByText('投票已截止，以上为最终结果').waitFor()
   assert.deepEqual(state.collaborationWrites, [
     { action: 'confirm' }, { action: 'finish', cancel: true }, { action: 'cast', optionIds: [501] },

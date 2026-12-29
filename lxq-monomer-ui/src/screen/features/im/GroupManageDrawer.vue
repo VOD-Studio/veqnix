@@ -229,9 +229,21 @@
                @appearance="emit('appearance', $event)"
                @error="feedback.error" />
   <BotProfile ref="botProfile" />
+  <AppModal :model-value="!!avatarPreview" placement="center" title="设置群头像" width="350px"
+            @update:model-value="clearAvatarPreview">
+    <img v-if="avatarPreview" class="avatar-preview" :src="avatarPreview" alt="新群头像预览" />
+    <template #footer>
+      <AppButton type="plain" @click="clearAvatarPreview">取消</AppButton>
+      <AppButton @click="saveAvatar">保存头像</AppButton>
+    </template>
+  </AppModal>
+  <GroupMemberConfirm ref="memberConfirm" />
 </template>
 
 <script setup>
+import AppModal from '@/screen/shared/ui/AppModal.vue'
+import AppButton from '@/screen/shared/ui/AppButton.vue'
+import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
@@ -331,7 +343,9 @@ const avatarInputEl = ref(null)
 const avatarValue = ref('')
 
 // ---- 成员资料卡：与聊天资料卡共用数据接口与展示，只追加群管理动作。 ----
+const memberConfirm = ref(null)
 const memberProfileVisible = ref(false)
+watch([() => props.conversation?.groupId, memberProfileVisible], () => memberConfirm.value?.cancel())
 const memberProfileLoading = ref(false)
 const memberProfileData = ref(null)
 const memberProfileUserId = ref(null)
@@ -833,7 +847,17 @@ function pickAvatar() {
   avatarInputEl.value?.click()
 }
 
-async function onAvatarPicked(event) {
+const avatarPreview = ref('')
+let avatarCandidate
+function clearAvatarPreview() {
+  if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
+  avatarPreview.value = ''
+  avatarCandidate = null
+}
+watch([groupId, canEditGroupInfo, () => props.visible], clearAvatarPreview)
+onBeforeUnmount(clearAvatarPreview)
+
+function onAvatarPicked(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!canEditGroupInfo.value || acting.value || !file) return
@@ -845,6 +869,15 @@ async function onAvatarPicked(event) {
     feedback.warning('图片不能超过 10MB')
     return
   }
+  clearAvatarPreview()
+  avatarCandidate = file
+  avatarPreview.value = URL.createObjectURL(file)
+}
+
+async function saveAvatar() {
+  const file = avatarCandidate
+  clearAvatarPreview()
+  if (!props.visible || !canEditGroupInfo.value || acting.value || !file) return
   const targetGroupId = groupId.value
   acting.value = true
   try {
@@ -900,7 +933,11 @@ async function runMemberAction(key) {
   acting.value = true
   memberActionKey.value = key
   try {
-    await executeGroupMemberAction(groupId.value, member, key)
+    const originalGroup = groupId.value
+    const options = await memberConfirm.value.ask(action, member, props.conversation)
+    if (!options || !memberProfileVisible.value || props.conversation?.groupId !== originalGroup
+        || selectedMember.value?.userId !== member.userId) return
+    await executeGroupMemberAction(originalGroup, member, key, options)
     await afterAction()
     if (key === 'remove') closeMemberProfile()
     feedback.success(action.successLabel || `${action.label}成功`)
@@ -1003,6 +1040,7 @@ async function requestExit(kind) {
 </script>
 
 <style scoped>
+.avatar-preview { width:min(56vw,208px);aspect-ratio:1;object-fit:cover;border-radius:50%;margin:16px auto;display:block }
 :global(html:has(.group-drawer__mask)) { overflow: hidden; }
 
 .group-drawer__mask {

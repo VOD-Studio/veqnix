@@ -160,8 +160,10 @@
       </section>
     </template>
 
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
+
     <!-- 邮箱绑定 / 更换抽屉 -->
-    <VxSheet :open="sheet === 'email'" :title="methods?.emailVerified ? '更换邮箱' : '绑定邮箱'" @close="closeSheet">
+    <VxSheet fullscreen :open="sheet === 'email'" :title="methods?.emailVerified ? '更换邮箱' : '绑定邮箱'" @close="closeSheet">
       <form class="vx-sec-form" @submit.prevent="submitEmail">
         <p class="vx-callout" style="color: var(--sub); margin: 0;">
           邮箱可用于验证码和找回密码。设置平台密码后，也可以用它登录。
@@ -181,7 +183,7 @@
     </VxSheet>
 
     <!-- 修改 / 设置 / 移除密码抽屉 -->
-    <VxSheet :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" :before-close="beforeClosePassword" @close="closeSheet">
+    <VxSheet fullscreen :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" :before-close="beforeClosePassword" @close="closeSheet">
       <div v-if="needsEmailForPassword" class="vx-sec-form">
         <p class="vx-body" style="margin: 0; color: var(--sub);">请先绑定并验证邮箱，再设置账号密码。</p>
         <button type="button" class="vx-btn-solid" style="width: 100%;" @click="bindEmailForPassword">去绑定邮箱</button>
@@ -292,6 +294,8 @@ import feedback from '@/utils/feedback'
 import googleLogo from '@/assets/logo/google-connect.svg'
 import qqLogo from '@/assets/logo/qq-login-small.png'
 import { useBackLayer } from '../composables/useBackLayer'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -316,6 +320,7 @@ const devices = ref([])
 const devicesError = ref('')
 const devBusy = ref(false)
 
+const { confirmState, confirm, settle } = useConfirm()
 const verifiedAddress = ref('')
 useBackLayer(verifiedAddress, () => { verifiedAddress.value = '' })
 const sheet = ref('')
@@ -593,6 +598,13 @@ async function submitSocial() {
 }
 
 async function signOutOne(d) {
+  if (devBusy.value || d.current) return
+  if (!await confirm({
+    title: '退出该设备？',
+    message: (d.deviceName || '这台设备') + ' 需要重新登录后才能继续使用。',
+    danger: true,
+    confirmText: '确认退出'
+  })) return
   devBusy.value = true
   try {
     await revokeLoginDevice(d.id)
@@ -606,6 +618,14 @@ async function signOutOne(d) {
 }
 
 async function signOutAllOthers() {
+  const count = otherDevices.value.length
+  if (devBusy.value || !count) return
+  if (!await confirm({
+    title: '退出其他设备？',
+    message: '当前设备将保持登录，其他 ' + count + ' 台设备需要重新登录。',
+    danger: true,
+    confirmText: '确认退出'
+  })) return
   devBusy.value = true
   try {
     await revokeOtherLoginDevices()

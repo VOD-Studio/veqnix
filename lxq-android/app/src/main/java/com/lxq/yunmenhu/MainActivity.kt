@@ -114,9 +114,7 @@ class MainActivity : ComponentActivity() {
             else current.deny()
         }
         if (permanentlyDenied && micGuide == null && startup.ready) {
-            micGuide = portalSheet(dark, R.drawable.guide_mic, "需要麦克风权限",
-                "发送语音消息需要使用麦克风。请在系统设置中选择「权限 → 麦克风」，允许云门户在使用时录音。",
-                "前往设置", "暂不开启") { accepted ->
+            micGuide = microphonePrompt { accepted ->
                 if (accepted && !openMicSettings()) toast("请在系统设置中找到云门户并允许录音")
             }.apply { setOnDismissListener { if (micGuide === it) micGuide = null } }
         }
@@ -147,6 +145,19 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var page: WebView? = null
+
+    internal fun microphonePrompt(answer: (Boolean) -> Unit) = portalSheet(dark, R.drawable.guide_mic, "需要麦克风权限",
+                "发送语音消息需要使用麦克风。请在系统设置中选择「权限 → 麦克风」，允许云门户在使用时录音。",
+                "前往设置", "暂不开启", answer)
+
+    internal fun vendorPushPrompt(answer: (Boolean) -> Unit) = portalSheet(dark, R.drawable.notification_bell, "开启备用推送？",
+            "极光和已接入的手机厂商会处理设备标识、应用和网络信息，用于传递新消息提示和会话跳转编号。不会发送聊天正文。可在消息通知中随时关闭。",
+            "同意并开启", "取消", answer)
+
+    internal fun currentVersionPrompt() = portalSheet(dark, R.drawable.glass_mascot, "已是最新版本",
+        "云门户 ${BuildConfig.VERSION_NAME}", "查看版本札记", "完成") { openNotes ->
+        if (openNotes && !isFinishing && !isDestroyed) page?.loadUrl(portal.origin + "/me?tab=updates")
+    }
     private var channel: JavaScriptReplyProxy? = null
     private var safeRoute: String? = null
     private var keyboard = false
@@ -525,9 +536,7 @@ class MainActivity : ComponentActivity() {
                                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
                                         reply.postMessage(response.toString())
                                 }
-                                portalSheet(dark, R.drawable.notification_bell, "开启备用推送？",
-                                    "极光和已接入的手机厂商会处理设备标识、应用和网络信息，用于传递新消息提示和会话跳转编号。不会发送聊天正文。可在消息通知中随时关闭。",
-                                    "同意并开启", "取消", ::finish)
+                                vendorPushPrompt(::finish)
                                 return
                             }
                         }

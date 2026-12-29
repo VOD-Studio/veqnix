@@ -1,7 +1,7 @@
 <template>
   <!-- 群任务详情弹窗：确认统计 + 已确认/未确认名单 + 确认/完结操作；
        外壳用系统 AppModal，主题贴合/焦点圈定/遮罩关闭由其统一保证 -->
-  <AppModal :model-value="visible" title="群任务详情" placement="center" width="400px"
+  <AppModal :fullscreen="inApp" :model-value="visible" title="群任务详情" placement="center" width="400px"
             :dismissible="!acting" @update:model-value="emit('close')">
     <div v-if="loadError" class="collab-dialog__loading" role="alert">{{ loadError }}</div>
     <div v-else-if="loading || !task" class="collab-dialog__loading tech-loading tech-loading--inline">任务详情加载中…</div>
@@ -27,7 +27,7 @@
             </p>
           </section>
 
-          <section v-if="task.items?.length" class="task-detail__items" aria-label="任务清单">
+          <section v-if="task.items?.length && (!inApp || task.status !== 2)" class="task-detail__items" aria-label="任务清单">
             <h4>清单 {{ task.itemDoneCount }}/{{ task.items.length }}</h4>
             <label v-for="item in task.items" :key="item.itemId" :class="{ 'is-done': item.done }">
               <input type="checkbox" :checked="item.done" :disabled="!canToggle(item)"
@@ -38,6 +38,11 @@
             </label>
           </section>
 
+          <p v-if="inApp && task.status === 2" role="status">这项任务已取消，无需继续确认。你仍然可以查看取消前的确认名单。</p>
+          <p v-else-if="inApp && task.status === 1" role="status">{{ participantName(task.creatorId, task.creatorName) }}已完结这项任务。</p>
+          <p v-else-if="inApp && !task.myConfirmed && task.items?.some(item => item.done && sameId(item.doneBy, accountId))" role="status">
+            清单进度已保存。准备就绪后，还需点下方的「我确认」。
+          </p>
           <!-- 名单页签：未确认在前（默认），已确认名单随后 -->
           <div class="task-detail__tabs" role="tablist">
             <button type="button" role="tab" :aria-selected="tab === 'pending'" :class="{ 'is-active': tab === 'pending' }"
@@ -81,6 +86,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, ref, watch } from 'vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'

@@ -22,7 +22,11 @@ after(async () => {
 
 async function openChat(t, origin, initScript) {
   const context = await run.browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  t.after(() => context.close())
+  t.after(async () => {
+    // A non-loopback page can still be proxying lazy module imports when the last assertion finishes.
+    await context.unrouteAll({ behavior: 'wait' })
+    await context.close()
+  })
   await context.addCookies([{ name: 'Admin-Token', value: 'microphone-fixture', url: origin }])
   if (origin !== run.baseUrl) {
     // Serve the actual app through a non-loopback HTTP origin without DNS or LAN dependencies.

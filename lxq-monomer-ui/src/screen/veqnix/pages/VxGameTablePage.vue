@@ -1,5 +1,5 @@
 <template>
-  <div class="vx-table-root" :class="[`is-${gameType}`, { 'is-werewolf-night': gameType === 'werewolf' }]">
+  <div class="vx-table-root" :class="[`is-${gameType}`, { 'is-werewolf-night': gameType === 'werewolf' && !wolfDay }]">
     <!-- ==================== 加载中 / 无房间 ==================== -->
     <div v-if="loading" class="vx-table-center">
       <VxTopBar mode="detail" :title="gameTitle" />
@@ -364,7 +364,7 @@
     </div>
 
     <!-- ==================== 4. 狼人杀牌桌（AppRoom2 1:1 复刻：固定深夜） ==================== -->
-    <div v-else-if="gameType === 'werewolf'" class="vx-wolf-stage">
+    <div v-else-if="gameType === 'werewolf'" class="vx-wolf-stage" :class="{ 'is-day':wolfDay }">
       <VxTopBar mode="detail" title="狼人杀" :on-back="backHall">
         <template #actions>
           <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
@@ -388,13 +388,15 @@
           type="button"
           class="vx-wolf-seat"
           :class="{ 'is-dead': s.alive === false, 'is-picked': selectedWolfSeat === s.seatNo }"
-          :disabled="actionBusy || !wolfActionSpec?.needTarget"
+          :disabled="actionBusy || !wolfTargetAllowed(s.seatNo)"
           :style="wolfSeatStyle(idx, (room.seats || []).length)"
           @click="pickWolfTarget(s.seatNo)"
         >
           <span class="vx-ws-num" :class="{ 'is-picked': selectedWolfSeat === s.seatNo }">{{ s.seatNo + 1 }}</span>
           <VxAvatar :src="s.avatar" :name="s.nickName || `${s.seatNo + 1}号`" :size="48" />
           <span class="vx-ws-name">{{ s.seatNo === room.mySeat ? '你' : (s.nickName || `${s.seatNo + 1}号`) }}</span>
+          <small v-if="room.myOptions?.wolfMates?.includes(s.seatNo)">同伴</small>
+          <small v-else-if="room.myOptions?.seerChecks?.[s.seatNo] != null">{{ room.myOptions.seerChecks[s.seatNo] ? '狼人' : '好人' }}</small>
         </button>
       </div>
 
@@ -408,23 +410,25 @@
           </div>
         </div>
 
-        <div v-if="room.phase === 'SPEECH' && room.currentSeat === room.mySeat" class="vx-wp-speech">
-          <input v-model.trim="speechDraft" type="text" placeholder="写点发言内容，留空直接过麦" class="vx-field" />
-          <button type="button" class="vx-btn-solid" style="width: 100%;" @click="doWolfSpeech">结束发言</button>
+        <div v-if="wolfActions.includes('WOLF_CHAT')" class="vx-wp-speech">
+          <div class="vx-wolf-private" aria-label="狼频道">
+            <p v-for="chat in room.myOptions.wolfChats" :key="chat.no">{{ chat.seat + 1 }} 号 · {{ chat.text }}</p>
+          </div>
+          <input v-model.trim="wolfChatText" maxlength="200" class="vx-field" placeholder="狼频道发言（仅同伴可见）" />
+          <button type="button" class="vx-btn-soft lg" :disabled="actionBusy || !wolfChatText" @click="sendWolfChat">发送给同伴</button>
         </div>
-
-        <div v-else-if="wolfActionSpec" class="vx-wp-acts">
-          <button
-            type="button"
-            class="vx-btn-solid"
-            style="width: 100%;"
-            :disabled="actionBusy || (wolfActionSpec.needTarget && selectedWolfSeat == null)"
-            @click="doWolfPrimary"
-          >
-            {{ wolfActionSpec.label }}
-          </button>
-          <button v-if="wolfActionSpec.canSkip" type="button" class="vx-btn-soft lg" style="width: 100%;" :disabled="actionBusy" @click="doWolfSkip">
-            本轮跳过
+        <div v-if="wolfActions.includes('SPEECH_DONE')" class="vx-wp-speech">
+          <input v-model.trim="speechDraft" maxlength="200" type="text" placeholder="写点发言内容，留空直接过麦" class="vx-field" />
+          <button type="button" class="vx-btn-solid" :disabled="actionBusy" @click="doWolfSpeech">结束发言</button>
+        </div>
+        <div v-if="wolfButtons.length" class="vx-wp-acts">
+          <span v-if="room.phase === 'WITCH' && room.myOptions?.witchKnownVictim != null && room.myOptions.witchKnownVictim >= 0">
+            今晚 {{ room.myOptions.witchKnownVictim + 1 }} 号被袭击
+          </span>
+          <button v-for="item in wolfButtons" :key="item.label" type="button" :class="item.soft ? 'vx-btn-soft lg' : 'vx-btn-solid'"
+                  :disabled="actionBusy || (item.target && !wolfTargetAllowed(selectedWolfSeat))"
+                  @click="submitWolfAction(item)">
+            {{ item.label }}{{ item.target ? (selectedWolfSeat == null ? '目标' : (selectedWolfSeat + 1) + ' 号') : '' }}
           </button>
         </div>
 
@@ -462,9 +466,9 @@
           :key="s.seatNo"
           type="button"
           class="vx-nms-player vx-tap"
-          :class="{ 'is-picked': selectedNmsTarget === s.seatNo, 'is-dead': s.alive === false }"
-          :disabled="actionBusy || !selectedNmsCard"
-          @click="selectedNmsTarget = (selectedNmsTarget === s.seatNo ? null : s.seatNo)"
+          :class="{ 'is-picked': targetableSeats.has(s.seatNo), 'is-dead': s.alive === false }"
+          :disabled="interactionLocked || !(targetableSeats.has(s.seatNo) || prompt?.kind === 'VOTE' || prompt?.kind === 'BOSS_FINE')"
+          @click="clickTarget(s)"
         >
           <VxAvatar :src="s.avatar" :name="s.nickName || '同事'" :size="44" />
           <strong class="vx-callout vx-ellipsis">{{ s.nickName || `${s.seatNo + 1}号` }}</strong>
@@ -485,29 +489,106 @@
       </div>
 
       <!-- 主操作钮 -->
-      <div class="vx-nms-cta-row">
-        <button
-          v-if="room.myTurn && selectedNmsCard"
-          type="button"
-          class="vx-btn-solid"
-          style="flex: 1;"
-          @click="playNmsCard"
-        >
-          {{ nmsPlayLabel }}
-        </button>
-        <button
-          v-else-if="room.myTurn && room.prompt"
-          type="button"
-          class="vx-btn-solid"
-          style="flex: 1;"
-          @click="replyNmsPrompt('no')"
-        >
-          {{ room.prompt.kind === 'PLAY' ? '结束出牌' : '跳过回应' }}
-        </button>
-        <button v-else type="button" class="vx-btn-soft lg" style="flex: 1;" disabled>
-          等待其他同事行动（{{ countdownSec }}s）
-        </button>
+      <div v-if="room.myTurn && prompt" class="vx-nms-controls vx-card">
+        <div v-if="prompt && prompt.kind !== 'PLAY'" class="nms-room__prompt">
+          <span>{{ prompt.message }}</span>
+          <div class="nms-room__prompt-acts">
+            <template v-if="prompt.kind === 'DISCARD'">
+              <span class="nms-room__prompt-tip">已选 {{ promptSelected.length }}/{{ prompt.need }} 张（点下方手牌选择）</span>
+              <button type="button" class="is-danger" :disabled="promptSelected.length !== prompt.need" @click="replyDiscard">确认弃牌</button>
+            </template>
+            <template v-else-if="prompt.kind === 'VOTE'">
+              <span class="nms-room__prompt-tip">点击上方玩家头像投出你的一票</span>
+              <button type="button" @click="replyVote(null)">弃权</button>
+            </template>
+            <template v-else-if="prompt.kind === 'SKILL_PICK'">
+              <button v-for="offer in prompt.offers" :key="offer.code" type="button" class="is-primary"
+                      @click="pickSkill(offer.code)">{{ offer.name }}</button>
+            </template>
+            <template v-else-if="yesNoPrompt">
+              <button type="button" class="is-danger" :disabled="!canConfirmYes" @click="replyYes">是</button>
+              <button type="button" @click="replyNo">否</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BOSS_TIE'">
+              <button v-for="seatNo in prompt.tied" :key="seatNo" type="button" class="is-primary"
+                      @click="replyBossTie(seatNo)">{{ seatName(seatNo) }}</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BOSS_FINE'">
+              <span class="nms-room__prompt-tip">点击上方玩家罚款 ¥{{ prompt.fine }}</span>
+              <button type="button" @click="replyNo">不罚</button>
+            </template>
+            <template v-else-if="prompt.kind === 'ALIGN_PICK'">
+              <span class="nms-room__prompt-tip">点下方手牌选 1 张拼点</span>
+            </template>
+            <template v-else-if="prompt.kind === 'TRADE_ANSWER'">
+              <span class="nms-room__prompt-tip">{{ seatName(prompt.fromSeat) }} 想用 ¥{{ prompt.money }} + {{ prompt.tradeCards?.length || 0 }} 张牌交易</span>
+              <button type="button" class="is-primary" @click="replyYes">接受</button>
+              <button type="button" @click="replyNo">拒绝</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BORROW_ANSWER'">
+              <span class="nms-room__prompt-tip">{{ seatName(prompt.debtorSeat) }} 借 ¥{{ prompt.borrowAmount }}</span>
+              <button type="button" class="is-primary" @click="replyYes">借</button>
+              <button type="button" @click="replyNo">不借</button>
+            </template>
+          </div>
+        </div>
+
+        <!-- 出牌阶段操作条 -->
+        <div v-if="prompt?.kind === 'PLAY'" class="nms-room__acts">
+          <!-- 技能待选目标（点上方玩家发动） -->
+          <template v-if="armedSkill">
+            <span class="nms-room__acts-tip">
+              【{{ armedSkill.skill.name }}】{{
+                armedSkill.skill.code === 'KONG_JIANG'
+                  ? `已选 ${skillCards.length}/2 张，点击目标玩家发动`
+                  : '点击目标玩家发动'
+              }}
+            </span>
+            <button type="button" :disabled="interactionLocked" @click="cancelArmedSkill">取消</button>
+          </template>
+          <!-- 借刀杀人第二步：选被攻击者 -->
+          <template v-else-if="borrowVictim">
+            <span class="nms-room__acts-tip">
+              【借刀杀人】目标：{{ seatName(borrowVictim.toolSeat) }}，请点击被攻击的对象
+            </span>
+            <button type="button" :disabled="interactionLocked" @click="cancelSelect">取消</button>
+          </template>
+          <template v-else-if="selectedCard">
+            <span class="nms-room__acts-tip">
+              {{ selectedCard.name }}：
+              {{ playTargetsFor(selectedCard.uid).length ? '点击上方目标玩家使用' : '打出后立即生效' }}
+            </span>
+            <button type="button" v-if="!playTargetsFor(selectedCard.uid).length" class="is-play" :disabled="interactionLocked" @click="playSelected">
+              打出「{{ selectedCard.name }}」
+            </button>
+            <button type="button" :disabled="interactionLocked" @click="cancelSelect">取消</button>
+          </template>
+          <template v-else>
+            <button type="button" class="is-play" :disabled="interactionLocked" @click="buyDraw">花 ¥1000 摸 1 张</button>
+            <button v-if="room.myInDebt" type="button" :disabled="interactionLocked" @click="sellEquip">变卖装备 ¥1000</button>
+            <button v-for="skill in activeSkills" :key="skill.code" type="button" class="is-skill"
+                    :disabled="interactionLocked" @click="useSkill(skill)">{{ skill.name }}</button>
+            <button type="button" :disabled="interactionLocked" @click="openTrade">交易</button>
+            <button type="button" class="is-end" :disabled="interactionLocked" @click="endPlay">结束出牌</button>
+          </template>
+        </div>
       </div>
+      <p v-else class="vx-caption">等待其他同事行动（{{ countdownSec }}s）</p>
+      <VxSheet :open="tradeVisible" title="发起交易" @close="tradeVisible = false">
+        <div class="vx-nms-controls">
+          <label>交易对象
+            <select v-model="tradeSeat" class="vx-field">
+              <option v-for="seat in tradeCandidates" :key="seat" :value="seat">{{ seatName(seat) }}</option>
+            </select>
+          </label>
+          <label>金额<input v-model.number="tradeMoney" class="vx-field" type="number" min="0" step="1" /></label>
+          <div class="nms-room__acts">
+            <button v-for="card in room.myHand" :key="card.uid" type="button" :aria-pressed="tradeCards.includes(card.uid)"
+                    @click="toggleTradeCard(card)">{{ card.name }}</button>
+          </div>
+          <button type="button" class="vx-btn-solid" :disabled="interactionLocked || tradeSeat == null || !Number.isInteger(tradeMoney) || tradeMoney < 0" @click="sendTrade">发送交易</button>
+        </div>
+      </VxSheet>
 
       <!-- 底部扇形手牌 -->
       <div class="vx-nms-hand">
@@ -516,9 +597,9 @@
           :key="card.uid"
           type="button"
           class="vx-nms-card vx-tap"
-          :class="{ 'is-raised': selectedNmsCard?.uid === card.uid, 'is-busy': actionBusy }"
-          :disabled="actionBusy"
-          @click="selectedNmsCard = (selectedNmsCard?.uid === card.uid ? null : card)"
+          :class="{ 'is-raised': selectedCard?.uid === card.uid || promptSelectedCards.some(c => c.uid === card.uid), 'is-busy': actionBusy }"
+          :disabled="interactionLocked || !canSelectHand"
+          @click="toggleHand(card)"
         >
           <strong class="vx-row-title">{{ card.name }}</strong>
           <span class="vx-caption">{{ card.type || '卡牌' }}</span>
@@ -543,7 +624,7 @@
     </VxSheet>
 
     <!-- ==================== 复盘 / 步数记录抽屉 ==================== -->
-    <VxSheet :open="replayOpen" title="对局复盘记录" @close="replayOpen = false">
+    <VxSheet fullscreen :open="replayOpen" title="对局复盘记录" @close="replayOpen = false">
       <div v-if="replayLoading" class="vx-skel" style="height: 120px; border-radius: 18px;"></div>
       <div v-else-if="replayMoves.length" class="vx-replay-list">
         <div v-for="(mv, i) in replayMoves.slice(-40)" :key="i" class="vx-replay-row">
@@ -558,6 +639,8 @@
 </template>
 
 <script setup>
+import { useNmsActions } from '@/screen/features/game/useNmsActions'
+
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 const { confirmState, confirm: ask, settle } = useConfirm()
@@ -637,8 +720,27 @@ const selectedMjIdx = ref(null)
 const selectedDdz = ref([])
 const selectedWolfSeat = ref(null)
 const speechDraft = ref('')
-const selectedNmsCard = ref(null)
-const selectedNmsTarget = ref(null)
+const mySeatNo = computed(() => room.value?.mySeat ?? -1)
+const prompt = computed(() => room.value?.prompt)
+function seatName(id) {
+  return room.value?.seats?.find(seat => seat.seatNo === id)?.nickName || (id + 1) + ' 号'
+}
+const {
+  selectedCard, armedSkill, skillCards, borrowVictim, promptSelected,
+  tradeVisible, tradeSeat, tradeMoney, tradeCards, activeSkills,
+  canSelectHand, promptSelectedCards, yesNoPrompt, canConfirmYes, targetableSeats,
+  tradeCandidates, playTargetsFor, toggleHand, clickTarget, playSelected,
+  cancelSelect, cancelArmedSkill, endPlay, buyDraw, sellEquip,
+  useSkill, openTrade, toggleTradeCard, sendTrade, replyYes,
+  replyNo, replyDiscard, replyVote, pickSkill, replyBossTie
+} = useNmsActions(room, prompt, mySeatNo, seatName, dispatch)
+watch(() => [room.value?.round, room.value?.myTurn, prompt.value?.kind, prompt.value?.id], (next, prev) => {
+  if (next.every((key, idx) => key === prev[idx])) return
+  cancelSelect()
+  cancelArmedSkill()
+  tradeVisible.value = false
+  promptSelected.value = []
+})
 
 // 聊天 & 复盘
 const chatOpen = ref(false)
@@ -807,18 +909,41 @@ const wolfPromptDesc = computed(() => {
   if (p === 'SPEECH') return '轮流发言，找出隐藏的狼人'
   return '安静等待这一步结束'
 })
-const wolfActionSpec = computed(() => {
+const wolfChatText = ref('')
+const wolfDay = computed(() => ['SPEECH', 'VOTE', 'DAWN', 'EXILE'].includes(room.value?.phase))
+const wolfActions = computed(() => {
   const opt = room.value?.myOptions
-  if (!opt || !opt.canAct) return null
-  const seatLabel = selectedWolfSeat.value != null ? `${selectedWolfSeat.value + 1} 号` : '目标'
-  const p = room.value?.phase
-  if (p === 'SEER') return { action: 'SEER_CHECK', label: `查验 ${seatLabel}`, needTarget: true, canSkip: false }
-  if (p === 'WOLF') return { action: 'WOLF_KILL', label: `袭击 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'GUARD') return { action: 'GUARD', label: `守护 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'VOTE') return { action: 'VOTE', label: `投给 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'SHOT') return { action: 'HUNTER_SHOOT', label: `开枪带走 ${seatLabel}`, needTarget: true, canSkip: true }
-  return { action: opt.defaultAction || 'PASS', label: '确认行动', needTarget: false, canSkip: true }
+  if (!opt?.canAct) return []
+  if (Array.isArray(opt.actions)) return opt.actions
+  const legacy = { SEER:'SEER_CHECK', GUARD:'GUARD', WOLF:'WOLF_KILL', VOTE:'VOTE', SHOT:'HUNTER_SHOT', SPEECH:'SPEECH_DONE' }
+  return [legacy[room.value.phase]].filter(Boolean)
 })
+const wolfButtons = computed(() => {
+  const buttons = []
+  const allowed = action => wolfActions.value.includes(action)
+  function offer(action, label, skip, skipLabel) {
+    if (!allowed(action)) return
+    buttons.push({action, label, target:true})
+    buttons.push({action:skip, label:skipLabel, soft:true})
+  }
+  offer('GUARD','守护','GUARD','今晚空守')
+  offer('WOLF_KILL','袭击','WOLF_KILL','今晚空刀')
+  offer('SEER_CHECK','查验','SEER_SKIP','跳过查验')
+  offer('VOTE','投给','VOTE_ABSTAIN','弃票')
+  offer('HUNTER_SHOT','开枪带走','HUNTER_SKIP','放弃开枪')
+  if (allowed('WITCH_SAVE')) buttons.push({action:'WITCH_SAVE',label:'使用解药'})
+  if (allowed('WITCH_POISON')) buttons.push({action:'WITCH_POISON',label:'使用毒药 · ',target:true})
+  if (allowed('WITCH_SKIP')) buttons.push({action:'WITCH_SKIP',label:'今晚不用药',soft:true})
+  return buttons
+})
+function wolfTargetAllowed(seat) {
+  return seat != null && wolfButtons.value.some(b => b.target) && room.value?.myOptions?.targets?.includes(seat)
+}
+watch(() => [room.value?.phase, room.value?.myOptions], ([phase], [previous]) => {
+  if (phase !== previous || !wolfTargetAllowed(selectedWolfSeat.value)) selectedWolfSeat.value = null
+  if (phase !== previous) wolfChatText.value = ''
+})
+
 
 function wolfSeatStyle(idx, total) {
   const n = Math.max(1, total)
@@ -842,11 +967,7 @@ function nmsCardIcon(c) {
   if (t.includes('TRICK')) return 'undo-2'
   return 'trophy'
 }
-const nmsPlayLabel = computed(() => {
-  if (!selectedNmsCard.value) return '选择一张牌'
-  const target = (room.value?.seats || []).find((s) => s.seatNo === selectedNmsTarget.value)
-  return target ? `对${target.nickName || `${target.seatNo + 1}号`}用「${selectedNmsCard.value.name}」` : `打出「${selectedNmsCard.value.name}」`
-})
+
 
 // ---- 结算计算 ----
 const resultHeadline = computed(() => {
@@ -1022,7 +1143,7 @@ async function doDdzHint() {
 }
 
 function pickWolfTarget(seatNo) {
-  if (interactionLocked.value || !wolfActionSpec.value?.needTarget) return
+  if (interactionLocked.value || !wolfTargetAllowed(seatNo)) return
   selectedWolfSeat.value = selectedWolfSeat.value === seatNo ? null : seatNo
 }
 
@@ -1043,47 +1164,28 @@ async function dispatchWolf(payload) {
   }
 }
 
-function doWolfPrimary() {
-  if (!wolfActionSpec.value) return
-  const payload = { action: wolfActionSpec.value.action }
-  if (wolfActionSpec.value.needTarget) payload.target = selectedWolfSeat.value
-  dispatchWolf(payload)
+function submitWolfAction(item) {
+  if (!wolfButtons.value.includes(item) || (item.target && !wolfTargetAllowed(selectedWolfSeat.value))) return
+  dispatchWolf(item.target ? {action:item.action,target:selectedWolfSeat.value} : {action:item.action})
 }
-const doWolfSkip = () => dispatchWolf({ action: 'PASS' })
+function sendWolfChat() {
+  if (!wolfChatText.value || !wolfActions.value.includes('WOLF_CHAT')) return
+  dispatchWolf({action:'WOLF_CHAT', text:wolfChatText.value})
+  wolfChatText.value = ''
+}
 function doWolfSpeech() {
   const text = speechDraft.value
   speechDraft.value = ''
   dispatchWolf({ action: 'SPEECH_DONE', text })
 }
 
-async function playNmsCard() {
-  if (!selectedNmsCard.value || interactionLocked.value) return
-  const payload = { action: 'PLAY', cardUid: selectedNmsCard.value.uid }
-  if (selectedNmsTarget.value != null) payload.targetSeat = selectedNmsTarget.value
-  let sent = false
-  try {
-    actionBusy.value = true
-    sent = game.sendNmsAct(roomId.value, payload)
-    if (!sent) room.value = await sendNmsActionRest(roomId.value, payload)
-    selectedNmsCard.value = null
-    selectedNmsTarget.value = null
-    holdActionUntilServerReply(sent)
-  } catch (err) {
-    feedback.error(err?.message || '出牌失败')
-    unlockAction()
-  } finally {
-    if (!sent) unlockAction()
-  }
-}
-
-async function replyNmsPrompt(choice) {
+async function dispatch(payload, reply = false) {
   if (interactionLocked.value) return
   let sent = false
   try {
     actionBusy.value = true
-    const payload = { choice }
-    sent = game.sendNmsReply(roomId.value, payload)
-    if (!sent) room.value = await sendNmsReplyRest(roomId.value, payload)
+    sent = reply ? game.sendNmsReply(roomId.value, payload) : game.sendNmsAct(roomId.value, payload)
+    if (!sent) room.value = await (reply ? sendNmsReplyRest : sendNmsActionRest)(roomId.value, payload)
     holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '操作失败')
@@ -1247,8 +1349,10 @@ function resetTransientState() {
   selectedDdz.value = []
   selectedWolfSeat.value = null
   speechDraft.value = ''
-  selectedNmsCard.value = null
-  selectedNmsTarget.value = null
+  cancelSelect()
+  cancelArmedSkill()
+  promptSelected.value = []
+  tradeVisible.value = false
   chatOpen.value = false
   chatDraft.value = ''
   replayOpen.value = false
@@ -1683,7 +1787,14 @@ onBeforeUnmount(() => {
 .vx-hp-dot.is-on { background: var(--brand); }
 
 .vx-nms-me { display: flex; align-items: center; gap: 12px; }
-.vx-nms-cta-row { display: flex; gap: 10px; }
+.vx-nms-controls { display:grid;gap:12px;padding:14px;min-width:0 }
+.vx-nms-controls :is(.nms-room__acts,.nms-room__prompt-acts) {display:flex;flex-wrap:wrap;gap:8px}
+.vx-nms-controls .nms-room__prompt-acts {margin-top:10px}
+.vx-nms-controls button {flex:1 1 auto;min-height:44px;border-radius:22px;padding:10px;background:var(--lg-surface);color:var(--ink);box-shadow:var(--lg-depth)}
+.vx-nms-controls button:is(.is-primary,.is-danger,.is-play,[aria-pressed=true],.vx-btn-solid) {background:var(--lg-action);color:white}
+.vx-nms-controls button:disabled {opacity:.55}
+.vx-nms-controls :is(.nms-room__acts-tip,.nms-room__prompt-tip) {width:100%;overflow-wrap:anywhere}
+.vx-nms-controls label {display:grid;gap:6px}
 
 .vx-nms-hand { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
 .vx-nms-hand::-webkit-scrollbar { display: none; }
@@ -1857,4 +1968,16 @@ html[data-veqnix-solid-glass] :is(.vx-wolf-stage,.vx-felt-stage) { --lg-surface:
   .vx-river { max-height: 36px; }
   .vx-last-discard { top: calc(50% + 35px); }
 }
+
+.vx-wolf-stage .vx-wolf-private {max-height:110px;overflow:auto;overflow-wrap:anywhere}
+.vx-wolf-stage .vx-wp-acts {display:grid;gap:10px}
+.vx-wolf-stage .vx-wp-acts button {width:100%}
+.vx-wolf-stage.is-day {background:none;--ink:var(--screen-text-strong);--sub:var(--screen-text-secondary);--lg-sheet:var(--card)}
+.vx-wolf-stage.is-day::before {display:none}
+.vx-wolf-stage.is-day .vx-wolf-arena {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px;height:auto;min-height:0;aspect-ratio:auto;width:100%}
+.vx-wolf-stage.is-day .vx-wolf-arena::before {display:none}
+.vx-wolf-stage.is-day .vx-wolf-center {grid-column:1/-1;position:static;transform:none;display:flex;justify-content:center;align-items:center;width:auto}
+.vx-wolf-stage.is-day .vx-wolf-seat {position:relative;inset:auto!important;transform:none;width:100%;background:var(--lg-surface);box-shadow:var(--lg-depth);border-radius:20px;padding:10px 4px}
+.vx-wolf-stage.is-day :is(.vx-wolf-phase,.vx-ws-name) {color:var(--ink)}
+.vx-wolf-stage.is-day .vx-wolf-panel {--ink:var(--screen-text-strong);--sub:var(--screen-text-secondary);color:var(--ink);box-shadow:var(--lg-depth)}
 </style>

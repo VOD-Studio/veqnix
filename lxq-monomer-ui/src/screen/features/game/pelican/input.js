@@ -41,13 +41,28 @@ export function controls(audio, action) {
     $('music').setAttribute('aria-pressed', music + '')
     $('tune').textContent = music ? '音乐开' : '音乐关'
     $('sfx').textContent = sfx ? '音效开' : '音效关'
+    $('tune').setAttribute('aria-pressed', String(music))
+    $('sfx').setAttribute('aria-pressed', String(sfx))
     $('tune').classList.toggle('off', !music)
     $('sfx').classList.toggle('off', !sfx)
   }
   music = local('vice_music') !== 'off'
   sfx = local('vice_sound') !== 'off'
   refresh()
+  function soundPanel(open) {
+    $('soundPanel').hidden = !open
+    $('controls').setAttribute('aria-expanded', String(open))
+    $('sheet').scrollTop = 0
+    $(open ? 'tune' : 'controls').focus({preventScroll:true})
+  }
+  $('controls').onclick = () => soundPanel(true)
+  $('backToPause').onclick = () => soundPanel(false)
+
   function press(k) {
+    if (k === 'pause' && !$('soundPanel').hidden) {
+      soundPanel(false)
+      return
+    }
     if (k === 'music' || k === 'tune') {
       music = !music
       local('vice_music', music ? 'on' : 'off')

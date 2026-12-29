@@ -1,15 +1,21 @@
 <template>
-  <button type="button" class="qq-invite" :class="'qq-invite--' + variant" :disabled="busy"
+  <button v-bind="$attrs" type="button" class="qq-invite" :class="'qq-invite--' + variant" :disabled="busy"
           :aria-busy="busy" :aria-label="label" :title="label" data-no-scene-pulse @click="send">
     <span class="qq-invite__face">
       <i aria-hidden="true"></i>
       <span>{{ variant === 'compact' ? '邀请' : variant === 'contact' ? 'QQ 邀请' : 'QQ 邀请上线' }}</span>
     </span>
   </button>
+  <AppConfirm :state="confirmState" @settle="settle" />
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { inApp } from '@/screen/shared/native'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+defineOptions({ inheritAttrs:false })
+const { confirmState, confirm, settle } = useConfirm()
 import { inviteViaQq, isInviting } from './inviteViaQq'
 
 const props = defineProps({ peer: { type: Object, required: true }, variant: { type: String, default: 'contact' } })
@@ -21,8 +27,14 @@ const label = computed(() => {
   return busy.value ? '正在打开分享' : '通过 QQ 邀请' + name + '上线'
 })
 
-function send(event) {
-  inviteViaQq(props.peer, event)
+async function send(event) {
+  const peer = props.peer
+  const trigger = event.currentTarget
+  if (inApp) {
+    const accepted = await confirm({ title: label.value + '？', message: '打开 QQ 后选择分享对象，邀请对方回到云门户聊天。', confirmText: '前往 QQ 分享' })
+    if (!accepted || peer !== props.peer || busy.value) return
+  }
+  inviteViaQq(peer, { currentTarget: trigger })
   emit('start')
 }
 </script>

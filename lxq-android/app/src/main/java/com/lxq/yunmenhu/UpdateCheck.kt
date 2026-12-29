@@ -1,6 +1,10 @@
 package com.lxq.yunmenhu
 
-import android.app.AlertDialog
+import android.app.Dialog
+import android.widget.TextView
+import android.widget.Button
+import android.view.View
+import android.view.ViewGroup
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -31,7 +35,7 @@ class UpdateCheck(private val host: MainActivity) {
     private var offeredAt = 0L
     private var checking = false
     private var manualRequested = false
-    private var dialog: AlertDialog? = null
+    private var dialog: Dialog? = null
     private var download: Future<*>? = null
     private var verified: File? = null
     private var awaitingPermission = false
@@ -75,7 +79,7 @@ class UpdateCheck(private val host: MainActivity) {
                     return@runOnUiThread
                 }
                 if (!latest.shouldOffer(BuildConfig.VERSION_CODE, requested, offeredCode, offeredAt, now)) {
-                    if (requested) notice("当前已是最新版本")
+                    if (requested) dialog = host.currentVersionPrompt()
                     return@runOnUiThread
                 }
                 val engine = WebViewCompat.getCurrentWebViewPackage(host)?.versionName?.substringBefore('.')?.toIntOrNull()
@@ -85,12 +89,7 @@ class UpdateCheck(private val host: MainActivity) {
                 }
                 val message = "当前版本 ${BuildConfig.VERSION_NAME}  ·  " + Formatter.formatFileSize(host, latest.size) +
                     "\n\n" + latest.changes
-                dialog = host.portalDialog()
-                    .setTitle("发现新版本 " + latest.name)
-                    .setMessage(message)
-                    .setNegativeButton("稍后", null)
-                    .setPositiveButton("立即更新") { _, _ -> download(latest) }
-                    .show()
+                dialog = host.updatePrompt(latest.name, message) { download(latest) }
                 offeredCode = latest.code
                 offeredAt = now
             }
@@ -100,18 +99,10 @@ class UpdateCheck(private val host: MainActivity) {
     private fun notice(text: String) = Toast.makeText(host, text, Toast.LENGTH_SHORT).show()
 
     private fun download(update: Update) {
-        val bar = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal)
-        val inset = (24 * host.resources.displayMetrics.density).toInt()
-        bar.setPadding(inset, 0, inset, 0)
-        val progress = host.portalDialog()
-            .setTitle("正在下载 ${update.name}")
-            .setMessage("0%")
-            .setView(bar)
-            .setCancelable(false)
-            .setNegativeButton("取消") { _, _ ->
-                download?.cancel(true)
-                download = null
-            }.show()
+        val progress = host.downloadPanel(update.name) {
+            download?.cancel(true)
+            download = null
+        }
         dialog = progress
         download = io.submit {
             val dir = File(host.cacheDir, "updates")
@@ -126,8 +117,7 @@ class UpdateCheck(private val host: MainActivity) {
                             update.copyVerified(input, output) { percent ->
                                 host.runOnUiThread {
                                     if (progress.isShowing) {
-                                        bar.progress = percent
-                                        progress.setMessage(if (percent == 100) "正在校验安装包…" else "$percent%")
+                                        progress.showPercent(percent)
                                     }
                                 }
                             }
@@ -142,8 +132,9 @@ class UpdateCheck(private val host: MainActivity) {
                 download = null
                 progress.dismiss()
                 if (result.isFailure) {
-                    notice(if (result.exceptionOrNull() is IllegalArgumentException) "安装包校验失败，已停止更新"
-                        else "下载失败，请检查网络和存储空间后重试")
+                    dialog = host.updateFailure(result.exceptionOrNull() is IllegalArgumentException) {
+                        check(true)
+                    }
                     return@runOnUiThread
                 }
                 verified = apk
@@ -176,12 +167,10 @@ class UpdateCheck(private val host: MainActivity) {
             return
         }
         if (!canInstall()) {
-            dialog = host.portalDialog()
-                .setTitle("允许云门户安装更新")
-                .setMessage("请在系统设置中允许安装来自云门户的应用。返回后继续安装，更新完成后可关闭此权限。")
-                .setNegativeButton("取消") { _, _ -> verified = null }
-                .setOnCancelListener { verified = null }
-                .setPositiveButton("去设置") { _, _ ->
+            dialog = host.installPrompt { accepted ->
+                if (!accepted) {
+                    verified = null
+                } else {
                     awaitingPermission = true
                     runCatching {
                         settings.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${host.packageName}".toUri()))
@@ -190,7 +179,8 @@ class UpdateCheck(private val host: MainActivity) {
                         verified = null
                         notice("无法打开安装权限设置，请在系统设置中手动允许后重试")
                     }
-                }.show()
+                }
+            }
             return
         }
         verified = null
@@ -250,4 +240,39 @@ class UpdateCheck(private val host: MainActivity) {
         dialog?.dismiss()
         io.shutdownNow()
     }
+}
+
+internal fun MainActivity.updatePrompt(version: String, message: String, download: () -> Unit): Dialog =
+    portalSheet(dark, R.drawable.glass_mascot, "发现新版本 $version", message, "立即更新", "稍后") {
+        if (it) download()
+    }
+
+internal fun MainActivity.installPrompt(answer: (Boolean) -> Unit): Dialog =
+    portalSheet(dark, R.drawable.glass_mascot, "允许云门户安装更新",
+        "请在系统设置中允许安装来自云门户的应用。返回后继续安装，更新完成后可关闭此权限。", "去设置", "取消", answer)
+
+internal fun MainActivity.updateFailure(invalid: Boolean, retry: () -> Unit): Dialog =
+    portalSheet(dark, R.drawable.glass_mascot, if (invalid) "安装包校验失败" else "下载失败",
+        if (invalid) "已停止更新，未安装此文件。请重新检查版本。" else "请检查网络和存储空间后重试。",
+        "重新检查", "稍后") { if (it) retry() }
+
+internal fun MainActivity.downloadPanel(version: String, cancel: () -> Unit): Dialog =
+    portalSheet(dark, R.drawable.glass_mascot, "正在下载 $version", "0%", "取消下载", "取消") {
+        cancel()
+    }.apply {
+        findViewById<Button>(R.id.guide_later).visibility = View.GONE
+        val message = findViewById<TextView>(R.id.guide_message)
+        val bar = ProgressBar(this@downloadPanel, null, android.R.attr.progressBarStyleHorizontal).apply {
+            id = android.R.id.progress
+            progressTintList = android.content.res.ColorStateList.valueOf(GlassPalette.accent(context))
+        }
+        val parent = message.parent as ViewGroup
+        parent.addView(bar, parent.indexOfChild(message) + 1)
+        setCancelable(false)
+        findViewById<View>(R.id.guide_mask).setOnClickListener(null)
+    }
+
+internal fun Dialog.showPercent(percent: Int) {
+    findViewById<ProgressBar>(android.R.id.progress).progress = percent
+    findViewById<TextView>(R.id.guide_message).text = if (percent == 100) "正在校验安装包…" else "$percent%"
 }

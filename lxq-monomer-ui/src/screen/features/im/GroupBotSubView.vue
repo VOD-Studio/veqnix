@@ -38,7 +38,13 @@
       </button>
     </div>
 
-    <AppSegmented v-if="tabs.length" v-model="tab" label="机器人设置" :items="tabs" equal :panel-transition="false">
+    <section v-if="inApp && !botState.enabled" class="bot-disabled">
+      <h3>本群机器人已停用</h3>
+      <p>开启后可设置欢迎语、主动接话和每日提醒。自动判断和回复会将消息提交给平台模型，并消耗模型额度。</p>
+      <button v-if="canEditBot" class="action" type="button" :disabled="saving"
+              @click="save({ enabled: true }, '已启用群机器人')">启用群机器人</button>
+    </section>
+    <AppSegmented v-else-if="tabs.length" v-model="tab" label="机器人设置" :items="tabs" equal :panel-transition="false">
       <template #item="{ item }">
         <span class="bot-tab"><AppIcon :name="item.icon" :size="16" />{{ item.label }}</span>
       </template>
@@ -96,7 +102,11 @@
         <form v-else-if="value === 'query' && personal && botState.enabled" class="bot-pane" @submit.prevent="search">
           <section class="bot-section bot-fields">
             <h4><AppIcon name="lock" :size="16" />查询其他会话 · 仅自己可见</h4>
-            <label>选择会话
+            <button v-if="inApp" class="pick-source" type="button" aria-haspopup="dialog"
+                    :disabled="busy || !personal.sources.length" @click="draftSource = source; picking = true">
+              {{ source?.title || (personal.sources.length ? '选择会话' : '暂无可查询的会话') }}
+            </button>
+            <label v-else>选择会话
               <select v-model="source" required @change="lines = []">
                 <option disabled :value="null">{{ personal.sources.length ? '选择自己参与的群聊或私聊' : '暂无可查询的会话' }}</option>
                 <option v-for="item in personal.sources" :key="item.kind + item.id" :value="item">
@@ -110,11 +120,24 @@
           </section>
           <button class="action" type="submit" :disabled="!source || busy">{{ busy ? '处理中…' : question ? '查询并分析' : '仅查询' }}</button>
           <div v-if="lines.length" class="bot-section" role="status">
+            <strong v-if="inApp">仅自己可见 · {{ source?.title }}</strong>
             <p v-for="(line,index) in lines" :key="index" class="bot-line">{{ line }}</p>
+            <p v-if="inApp">根据最近 30 条匹配的文字记录整理。结果不会发送到群里。</p>
+            <button v-if="inApp" type="button" class="action" @click="lines = []; question = ''; keyword = ''">继续查询</button>
           </div>
         </form>
       </template>
     </AppSegmented>
+    <AppModal v-if="inApp && personal && picking" v-model="picking" fullscreen title="选择会话">
+      <p>只查询你有权查看的会话。</p>
+      <button v-for="item in personal.sources" :key="item.kind + item.id" type="button" class="pick-source"
+              :aria-pressed="draftSource === item" @click="draftSource = item">
+        {{ item.title }} · {{ item.kind === 'group' ? '群聊' : '私聊' }}
+      </button>
+      <template #footer>
+        <button type="button" class="action" :disabled="!draftSource" @click="selectSource">选定会话</button>
+      </template>
+    </AppModal>
     <BotTimePicker v-if="canEditBot && options" :schedule="editingSchedule" :time="scheduleDraft[editingSchedule?.key]"
                    @close="editingSchedule = null" @confirm="chooseTime" />
     <p v-if="loading" role="status">正在读取设置…</p>
@@ -125,6 +148,8 @@
 </template>
 
 <script setup>
+import AppModal from '@/screen/shared/ui/AppModal.vue'
+import { inApp } from '@/screen/shared/native'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AppSegmented from '@/screen/shared/ui/AppSegmented.vue'
 import DrawerLandscape from '@/screen/shared/ui/DrawerLandscape.vue'
@@ -158,6 +183,19 @@ onBeforeUnmount(() => { disposed = true })
 const personal = ref(null)
 const options = ref(null)
 const source = ref(null)
+const picking = ref(false)
+const draftSource = ref(null)
+function selectSource() {
+  if (!personal.value?.sources.includes(draftSource.value)) return
+  if (source.value !== draftSource.value) {
+    clearQuery()
+    source.value = draftSource.value
+  }
+  picking.value = false
+}
+watch(() => props.botState.enabled, enabled => {
+  if (!enabled) picking.value = false
+})
 const keyword = ref('')
 const question = ref('')
 const lines = ref([])
@@ -396,4 +434,10 @@ h4 small { margin-left:auto; font-variant-numeric:tabular-nums; }
   cursor: pointer;
 }
 .bot-dm-link:hover { filter: brightness(0.96); }
+
+.bot-disabled { padding:28px 16px; text-align:center; color:var(--ink) }
+.bot-disabled p { margin:16px 0; color:var(--sub) }
+.pick-source { display:block; width:100%; min-height:52px; text-align:left; padding:12px 16px;
+  background:var(--lg-surface); box-shadow:var(--lg-depth); color:var(--ink); border:0; border-radius:22px; margin:10px 0 }
+.pick-source[aria-pressed=true] { outline:2px solid var(--on) }
 </style>

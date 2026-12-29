@@ -1,12 +1,14 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="game-group-picker__mask" @mousedown.self="close">
+    <div v-if="visible" class="game-group-picker__mask" :class="{ 'is-app': inApp }" @keydown.esc.stop="close" @mousedown.self="close">
+      <VxWashBg v-if="inApp" />
       <section class="game-group-picker" role="dialog" aria-modal="true" aria-label="选择群聊">
         <header>
           <strong>发到群聊</strong>
           <button type="button" aria-label="关闭" @click="close">×</button>
         </header>
         <p class="game-group-picker__hint">选择一个或多个群聊，房间卡片会以消息形式发出。</p>
+        <p v-if="inApp" class="group-selected">我的群聊 <span>已选 {{ selected.length }} 个群</span></p>
         <div class="game-group-picker__list">
           <p v-if="loading" class="game-group-picker__empty">群聊同步中…</p>
           <button v-for="group in groups" :key="group.groupId" type="button"
@@ -21,7 +23,7 @@
         <footer>
           <button type="button" class="game-group-picker__cancel" @click="close">取消</button>
           <button type="button" class="game-group-picker__submit" :disabled="!selected.length || submitting" @click="submit">
-            {{ submitting ? '发送中…' : `发送到 ${selected.length || ''} 个群聊` }}
+            {{ submitting ? '发送中…' : `发送到 ${selected.length} 个群聊` }}
           </button>
         </footer>
       </section>
@@ -30,6 +32,9 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
+import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
+import { useBackLayer } from '@/screen/veqnix/composables/useBackLayer'
 import { ref, watch } from 'vue'
 import { useImStore } from '@/screen/app/store/im'
 import feedback from '@/utils/feedback'
@@ -37,6 +42,7 @@ import feedback from '@/utils/feedback'
 const props = defineProps({ visible: { type: Boolean, default: false } })
 const emit = defineEmits(['close', 'picked'])
 const im = useImStore()
+if (inApp) useBackLayer(() => props.visible, close)
 const groups = ref([])
 const selected = ref([])
 const loading = ref(false)
@@ -93,4 +99,23 @@ function initials(value) {
 .game-group-picker__cancel { color:var(--screen-text-secondary,#666);background:transparent;border:1px solid var(--screen-border-hairline,#ddd); }
 .game-group-picker__submit { color:#fff;background:var(--screen-color-cinnabar,#b3342a);border:0;font-weight:700; }
 .game-group-picker__submit:disabled { cursor:not-allowed;opacity:.5; }
+
+.is-app { background:var(--bg); padding:0; isolation:isolate }
+.is-app .game-group-picker {
+  position:relative; width:min(640px,100%); height:100dvh; max-height:100%;
+  padding:calc(12px + var(--vx-safe-top)) 16px calc(16px + var(--vx-safe-bottom));
+  background:transparent; border:0; box-shadow:none; color:var(--ink);
+}
+.is-app header,.is-app footer {padding:0; border:0}
+.is-app header {position:relative;justify-content:center; min-height:44px}
+.is-app header button {position:absolute;left:0;width:44px;height:44px;background:var(--lg-surface);border-radius:50%;box-shadow:var(--lg-depth)}
+.is-app footer {margin-top:auto;padding-top:16px}
+.is-app footer button {flex:1; min-height:46px; border-radius:24px; color:var(--on);background:var(--lg-surface)}
+.is-app .game-group-picker__submit,.is-app .is-selected .game-group-picker__check {background:var(--lg-action);color:white;border:0}
+.is-app .game-group-picker__hint {color:var(--sub);padding:18px 4px}
+.group-selected {display:flex;justify-content:space-between;margin:0 4px 12px;font-weight:600}
+.group-selected span {color:var(--on)}
+.is-app .game-group-picker__list {border-radius:24px;box-shadow:var(--lg-depth);background:var(--lg-surface);backdrop-filter:var(--lg-blur)}
+.is-app .game-group-picker__row {min-height:62px;background:none;color:var(--ink);border:0}
+.is-app .game-group-picker__avatar {background:var(--fill);color:var(--on)}
 </style>

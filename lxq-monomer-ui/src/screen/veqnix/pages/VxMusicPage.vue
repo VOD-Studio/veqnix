@@ -296,7 +296,10 @@
 
           <!-- 推荐歌单横滑 -->
           <section v-if="recommend.length" class="vx-music-sec">
-            <h2 class="vx-section-title">推荐歌单</h2>
+            <div class="recommend-heading">
+              <h2 class="vx-section-title">推荐歌单</h2>
+              <button class="vx-btn-text" type="button" aria-label="更多推荐歌单" @click="library = '推荐歌单'">更多 ›</button>
+            </div>
             <div class="vx-pl-strip">
               <button
                 v-for="pl in recommend"
@@ -428,9 +431,20 @@
       </template>
     </template>
 
-    <VxSheet :open="!!library" :title="library" @close="library = ''">
+    <VxSheet fullscreen :open="!!library" :title="library" @close="library = ''">
       <div class="library-list">
-        <template v-if="library === '收藏歌单'">
+        <div v-if="library === '推荐歌单'" class="vx-pl-grid">
+          <button v-for="pl in recommend" :key="pl.id" type="button" class="vx-pl-card vx-tap"
+                  @click="library = ''; openPlaylistSheet(pl)">
+            <div class="vx-pl-cov">
+              <img v-if="pl.cover" :src="imageVariant(pl.cover)" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <VxGlassIcon v-else name="music" :size="40" />
+            </div>
+            <div class="vx-row-title vx-ellipsis">{{ pl.name }}</div>
+            <div class="vx-caption">{{ pl.trackCount != null ? pl.trackCount + ' 首' : pl.creator || '精选歌单' }}</div>
+          </button>
+        </div>
+        <template v-else-if="library === '收藏歌单'">
           <p v-if="!saved.items.value.length">暂无收藏歌单</p>
           <button v-for="pl in saved.items.value" :key="pl.id" class="vx-btn-soft" @click="library = ''; openPlaylistSheet({id:pl.id, name:pl.title})">{{ pl.title }} ›</button>
         </template>
@@ -453,7 +467,7 @@
       </div>
     </VxSheet>
     <!-- 歌单 / 歌手曲目抽屉 -->
-    <VxSheet :open="Boolean(detailSheet)" :title="detailSheet?.title || '曲目列表'" @close="detailSheet = null">
+    <VxSheet fullscreen :open="Boolean(detailSheet)" :title="detailSheet?.title || '曲目列表'" @close="detailSheet = null">
       <button v-if="detailSheet?.kind === 'playlist'" class="vx-btn-soft" style="margin-bottom:12px" :aria-pressed="saved.has(detailSheet.id)" @click="togglePlaylist">
         {{ saved.has(detailSheet.id) ? '已收藏' : '收藏歌单' }}
       </button>
@@ -498,7 +512,7 @@
     </VxSheet>
 
     <!-- 音乐账号扫码绑定面板 -->
-    <VxSheet :open="accountSheet" :title="`${account?.providerName || '音乐平台'}账号`" @close="closeAccountSheet">
+    <VxSheet fullscreen :open="accountSheet" :title="`${account?.providerName || '音乐平台'}账号`" @close="closeAccountSheet">
       <div v-if="qrData" class="vx-qr-box">
         <img v-if="qrSrc" :src="qrSrc" alt="扫码登录二维码" class="vx-qr-img" />
         <p class="vx-callout" style="color: var(--ink);">{{ qrMsg }}</p>
@@ -1312,6 +1326,8 @@ onBeforeUnmount(stopQrPoll)
   flex-direction: column;
   gap: 10px;
 }
+.recommend-heading { display:flex; align-items:center; justify-content:space-between }
+.recommend-heading button { min-height:44px; color:var(--on) }
 </style>
 
 <style>

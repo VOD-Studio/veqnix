@@ -1,5 +1,5 @@
 <template>
-  <AppModal
+  <AppModal :fullscreen="inApp"
     :model-value="visible"
     :title="modalTitle"
     :placement="isMobile ? 'sheet' : 'dialog'"
@@ -194,6 +194,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import { imageVariant } from '@/utils/imageVariant'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'

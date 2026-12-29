@@ -224,9 +224,10 @@
     <AppModal v-if="inApp && phoneList" v-model="directOpen" title="跨站私聊" placement="sheet">
       <form class="direct-form" @submit.prevent="submitAddress">
         <label for="chat-direct-address">跨站地址</label>
-        <input id="chat-direct-address" v-model.trim="address" placeholder="账号@站点" maxlength="200" autocomplete="off" />
-        <p>也可在共同跨站群的成员列表中选择对方。</p>
-        <AppButton :disabled="!validAddress" native-type="submit" @click.prevent="submitAddress">发起私聊</AppButton>
+        <input id="chat-direct-address" :disabled="directPending" @input="directError = ''" v-model.trim="address" placeholder="账号@站点" maxlength="200" autocomplete="off" />
+        <p v-if="directError" role="alert">{{ directError }}</p>
+        <p v-else>也可在共同跨站群的成员列表中选择对方。</p>
+        <AppButton :disabled="!validAddress || directPending" native-type="submit" @click.prevent="submitAddress">{{ directPending ? '正在连接…' : directError ? '重试' : '发起私聊' }}</AppButton>
       </form>
     </AppModal>
     <BotProfile ref="botProfile" />
@@ -264,6 +265,7 @@ const phone = useMediaQuery('(max-width: 767px)')
 const more = useEventBus('portal:more')
 const phoneList = computed(() => phone.value && props.windowMode === 'full')
 const props = defineProps({
+  requestDirect: Function,
   canEditAppearance: Boolean,
   settingsOpen: Boolean,
   activeTab: { type: String, default: 'conversations' },
@@ -289,7 +291,7 @@ const props = defineProps({
   pinning: { type: Set, default: () => new Set() }
 })
 
-const emit = defineEmits(['start-direct', 'appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
+const emit = defineEmits(['appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
   'group-profile', 'retry-conversations', 'retry-group-contacts', 'pin-conversation', 'mute-conversation', 'delete-conversation', 'favorites'])
 const imAppearance = useImAppearanceStore()
 const im = useImStore()
@@ -297,6 +299,8 @@ const im = useImStore()
 const quickTrigger = ref(null)
 const quickOpen = ref(false)
 const directOpen = ref(false)
+const directPending = ref(false)
+const directError = ref('')
 const address = ref('')
 const validAddress = computed(() => /^[^@\s]+@[^@\s]+$/.test(address.value))
 const quickActions = computed(() => [
@@ -323,6 +327,7 @@ function finishQuick() {
     emit('contact-kind','friends')
     nextTick(() => sidebarRoot.value?.querySelector('input[type=search]')?.focus())
   } else if (key === 'direct') {
+    directError.value = ''
     address.value = ''
     directOpen.value = true
   } else if (key === 'nav') more.emit(trigger)
@@ -330,10 +335,16 @@ function finishQuick() {
   else if (key === 'create-group') emit('create-group')
   else emit(key, trigger)
 }
-function submitAddress() {
-  if (!validAddress.value || !directOpen.value) return
-  directOpen.value = false
-  emit('start-direct',address.value)
+async function submitAddress() {
+  if (!validAddress.value || !directOpen.value || directPending.value) return
+  directPending.value = true
+  directError.value = ''
+  try {
+    directError.value = await props.requestDirect(address.value) || ''
+    if (!directError.value) directOpen.value = false
+  } finally {
+    directPending.value = false
+  }
 }
 const sidebarRoot = ref(null)
 const listHeading = ref(null)

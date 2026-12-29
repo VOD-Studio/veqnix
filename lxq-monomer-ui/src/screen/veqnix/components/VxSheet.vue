@@ -1,11 +1,12 @@
 <template>
   <Transition name="vx-sheet-fade" @before-leave="onBeforeLeave">
-    <div v-if="open" class="vx-sheet-backdrop" @click.self="requestClose('backdrop')">
+    <div v-if="open" class="vx-sheet-backdrop" :class="{ 'is-page': fullscreen }" @click.self="requestClose('backdrop')">
+      <VxWashBg v-if="fullscreen" />
       <VxGlass
         ref="panelRef"
         class="vx-sheet-panel mv"
         kind="thick"
-        :radius="36"
+        :radius="fullscreen ? 0 : 36"
         :role="open ? 'dialog' : undefined"
         :aria-modal="open ? 'true' : undefined"
         :aria-label="title || '弹层'"
@@ -17,7 +18,7 @@
           <header v-if="title" class="vx-sheet-head">
             <h2>{{ title }}</h2>
             <button type="button" class="vx-sheet-close" aria-label="关闭" @click="requestClose('button')">
-              <VxIcon name="x" :size="20" />
+              <VxIcon :name="fullscreen ? 'chevron-left' : 'x'" :size="20" />
             </button>
           </header>
           <div class="vx-sheet-body">
@@ -31,11 +32,13 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import VxWashBg from './VxWashBg.vue'
 import VxGlass from './VxGlass.vue'
 import VxIcon from './VxIcon.vue'
 import { useBackLayer } from '../composables/useBackLayer'
 
 const props = defineProps({
+  fullscreen: Boolean,
   open: { type: Boolean, default: false },
   title: { type: String, default: '' },
   beforeClose: { type: Function, default: null }
@@ -170,5 +173,47 @@ onBeforeUnmount(() => {
 .vx-sheet-fade-leave-to .vx-sheet-panel {
   transform: translateY(40px);
   opacity: 0;
+}
+
+.is-page {
+  padding: 0;
+  background: var(--bg);
+  isolation: isolate;
+}
+.is-page .vx-sheet-panel {
+  width: min(100%, 640px);
+  height: 100%;
+  max-height: none;
+}
+.is-page .vx-sheet-panel > :deep([aria-hidden="true"]),
+.is-page .vx-sheet-grab { display: none }
+.is-page .vx-sheet-inner {
+  height: 100%;
+  max-height: none;
+  padding: calc(12px + var(--vx-safe-top)) 0 0;
+}
+.is-page .vx-sheet-head {
+  position: relative;
+  min-height: 44px;
+  padding-inline: 64px;
+  justify-content: center;
+  text-align: center;
+}
+.is-page .vx-sheet-head h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.is-page .vx-sheet-close {
+  position: absolute;
+  left: 16px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}
+.is-page .vx-sheet-body {
+  flex: 1;
+  padding: 4px 16px calc(24px + var(--vx-safe-bottom));
+  overscroll-behavior: contain;
 }
 </style>

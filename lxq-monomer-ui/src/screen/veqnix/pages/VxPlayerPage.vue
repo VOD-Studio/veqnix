@@ -142,7 +142,7 @@
 
     <!-- 播放队列抽屉 -->
     <VxTrackActions :track="actionTrack" @close="actionTrack = null" />
-    <VxSheet :open="queueOpen" :title="`播放列表（${player.queue.length}）`" @close="queueOpen = false">
+    <VxSheet fullscreen :open="queueOpen" :title="`播放列表（${player.queue.length}）`" @close="queueOpen = false">
       <div class="vx-queue-list">
         <button
           v-for="(item, idx) in player.queue"

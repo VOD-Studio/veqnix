@@ -312,8 +312,7 @@ const pageView = computed(() => {
   if (/^Portal.*Hall$/.test(String(name || ''))) return { id: 'lobby', comp: VxGameLobbyPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*History$/.test(String(name || ''))) return { id: 'record', comp: VxGameRecordPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*Room$/.test(String(name || ''))) {
-    const isWerewolf = name === 'PortalWerewolfRoom'
-    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, fixedDark: isWerewolf, backFallback: '/game' }
+    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, backFallback: '/game' }
   }
 
   if (name === 'UserCenter') {

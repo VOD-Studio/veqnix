@@ -72,7 +72,7 @@
       @pin-conversation="toggleConversationPin"
       @mute-conversation="toggleConversationMuted"
       @create-group="openGroupCreate"
-      @start-direct="startFederatedDirectConversation($event, true)"
+      :request-direct="requestDirectFromList"
       @favorites="openFavorites"
       @profile="openUserProfile"
       @group-profile="openGroupProfile"
@@ -583,7 +583,11 @@ async function startConversationFromGroupManage(userId) {
   await startConversation(userId)
 }
 
-async function startFederatedDirectConversation(address, fromConversation = false) {
+function requestDirectFromList(address) {
+  return startFederatedDirectConversation(address, true, true)
+}
+
+async function startFederatedDirectConversation(address, fromConversation = false, fromList = false) {
   if (!address || federatedDirectPending.value) return
   const request = ++linkRequest
   const panel = compactPanel.value
@@ -604,6 +608,7 @@ async function startFederatedDirectConversation(address, fromConversation = fals
   } catch (error) {
     if (request === linkRequest) {
       const message = federationRequestError(error, address, '打开跨站私聊失败，请重试。')
+      if (fromList) return message
       if (!fromConversation && active()) federatedDirectError.value = message
       else showChatFeedback({ message })
     }

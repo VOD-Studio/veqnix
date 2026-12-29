@@ -1,7 +1,7 @@
 <template>
   <!-- 发起群任务弹窗：标题 + 说明 + 可选到点提醒（确认对象为创建时全体在群成员）；
        外壳用系统 AppModal，主题贴合/焦点圈定/遮罩关闭由其统一保证 -->
-  <AppModal :model-value="visible" title="发起群任务" placement="center" width="420px"
+  <AppModal :fullscreen="inApp" :model-value="visible" title="发起群任务" placement="center" width="420px"
             :dialog-id="dialogId" :dismissible="!submitting" @update:model-value="emit('close')">
     <label class="collab-dialog__field">
       <span>任务标题</span>
@@ -34,7 +34,9 @@
       <div><strong>物品清单</strong><button type="button" :disabled="items.length >= 20 || submitting" @click="addItem">＋ 添加</button></div>
       <div v-for="(item,index) in items" :key="item.key">
         <input v-model="item.content" maxlength="60" :aria-label="'清单项 ' + (index+1)" placeholder="准备事项" />
-        <select v-model="item.assigneeId" :aria-label="'负责人 ' + (index+1)">
+        <button v-if="inApp" class="owner-picker" type="button" :aria-label="'负责人 ' + (index+1)"
+                @click="chooseOwner(item)">{{ ownerName(item.assigneeId) || '暂不指定' }} ▾</button>
+        <select v-else v-model="item.assigneeId" :aria-label="'负责人 ' + (index+1)">
           <option :value="null">暂不指定</option>
           <option v-for="member in members" :key="member.userId" :value="member.userId">{{ member.groupNickname || member.nickName || member.userName || member.userId }}</option>
         </select>
@@ -60,12 +62,24 @@
       </div>
     </template>
   </AppModal>
+  <AppModal :model-value="!!ownerItem && visible" placement="sheet" title="选择负责人" @update:model-value="ownerItem = null">
+    <div class="owner-list">
+      <button v-for="person in members" :key="person.userId" type="button" :aria-pressed="owner === person.userId"
+              @click="owner = person.userId">
+        <span>{{ ownerName(person.userId) }}</span>
+        <small>{{ Number(person.role) === 1 ? '群主' : Number(person.role) === 2 ? '管理员' : '群成员' }}</small>
+      </button>
+      <button type="button" :aria-pressed="owner == null" @click="owner = null">暂不指定</button>
+    </div>
+    <template #footer><AppButton block @click="assignOwner">完成</AppButton></template>
+  </AppModal>
 </template>
 
 <script setup>
 import feedback from '@/utils/feedback'
 import { computed, ref, useId, watch } from 'vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
+import { inApp } from '@/screen/shared/native'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
 // Element Plus 日期时间选择器：门户切片不走 adminUi 全量注册，局部按需引入
 // （组件走 EP ESM 可 tree-shake；样式只引 date-picker 相关，避免主包膨胀）
@@ -86,6 +100,21 @@ const dialogId = 'group-task-create-' + useId()
 const im = useImStore()
 const federated = ref(false)
 const items = ref([])
+const ownerItem = ref(null)
+const owner = ref(null)
+function ownerName(id) {
+  const person = members.value.find(m => m.userId === id)
+  return person && (person.groupNickname || person.nickName || person.userName || String(id))
+}
+function chooseOwner(item) {
+  ownerItem.value = item
+  owner.value = item.assigneeId
+}
+function assignOwner() {
+  if (ownerItem.value && (owner.value == null || ownerName(owner.value))) ownerItem.value.assigneeId = owner.value
+  ownerItem.value = null
+}
+watch(() => props.visible, () => { ownerItem.value = null })
 let serial = 0
 const members = computed(() => (im.groupMembers[props.groupId] || []).filter(m => String(m.status) === '0' && m.userId && !m.bot))
 function addItem() {
@@ -167,7 +196,12 @@ async function submit() {
 .items strong {flex:1}
 .items button {min-width:30px;min-height:38px;color:var(--portal-accent)}
 .items input,.items select {min-width:0;flex:1;height:41px;border-radius:14px;background:var(--portal-soft);color:inherit;padding-inline:7px}
-.items select {max-width:110px}
+.items select,.items .owner-picker {max-width:110px}
+.items .owner-picker { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--screen-color-primary) }
+.owner-list {display:grid;gap:6px}
+.owner-list button {display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--screen-bg-wash);min-height:48px;padding:10px 15px;border-radius:16px;color:inherit;text-align:left;overflow-wrap:anywhere}
+.owner-list small {flex:none}
+.owner-list button[aria-pressed=true] {background:var(--screen-color-primary-soft);color:var(--screen-color-primary);box-shadow:inset 0 0 0 1px currentColor}
 
 /* 弹窗外壳（遮罩/面板/标题栏/关闭钮）由共享 AppModal 提供，主题贴合随其全局适配；
    此处仅保留内容层：字段、日期时间选择、页脚按钮 */

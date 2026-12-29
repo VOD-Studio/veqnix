@@ -19,9 +19,18 @@
         <video v-else-if="kind === 'video'" controls playsinline :src="url" @error="unavailable"></video>
         <iframe v-else-if="kind === 'pdf'" title="本地 PDF 预览" :src="url" referrerpolicy="no-referrer"></iframe>
       </main>
-      <footer v-if="warning">
+      <footer v-if="saveError" class="file-view__retry">
+        <strong>未能保存文件</strong>
+        <p role="alert">{{ saveError }}</p>
+        <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">重新保存</button>
+        <button type="button" @click="$emit('dismissError')">{{ warning ? '取消' : '返回预览' }}</button>
+      </footer>
+      <footer v-else-if="warning">
         <button type="button" @click="close">取消</button>
         <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">继续下载</button>
+      </footer>
+      <footer v-else-if="savable">
+        <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">保存文件</button>
       </footer>
     </section>
   </dialog>
@@ -33,8 +42,8 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import { downloadImAttachment, fetchAttachmentText } from '@/screen/entities/im/api'
 import { formatAttachmentSize, mediaMime, previewKind, previewText } from '@/screen/entities/im/attachmentFiles'
 
-const props = defineProps({ file: { type: Object, required: true }, warning: Boolean })
-const emit = defineEmits(['close', 'confirm'])
+const props = defineProps({ file: { type: Object, required: true }, warning: Boolean, savable: Boolean, saveError: String })
+const emit = defineEmits(['close', 'confirm', 'dismissError'])
 const dialog = ref(null)
 const url = ref('')
 const content = ref('')
@@ -82,7 +91,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .file-view { width:min(780px,94vw); max-width:94vw; max-height:90dvh; padding:0; margin:auto; border:1px solid var(--screen-border-hairline); border-radius:16px; color:var(--screen-text-primary); background:var(--screen-bg-card); box-shadow:0 18px 70px #0003; }
 .file-view::backdrop { background:rgb(11 19 34 / 50%); }
-.file-view:has(footer) { width:min(400px,94vw); }
+.file-view:has(.file-view__warning) { width:min(400px,94vw); }
+.file-view__retry { display:grid;gap:8px;justify-content:stretch;text-align:center }
+.file-view:has(.file-view__retry) main { max-height:32dvh }
+.file-view__retry p {overflow-wrap:anywhere}
+:global(html[data-liquid]) .file-view {border-radius:26px;background:var(--vx-glass-bg,var(--screen-bg-card));backdrop-filter:blur(32px)}
+.file-view footer button {min-height:44px;border-radius:20px}
 header,footer { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; gap:12px; }
 header { border-bottom:1px solid var(--screen-border-hairline); }
 header div { display:grid; min-width:0; gap:4px; }

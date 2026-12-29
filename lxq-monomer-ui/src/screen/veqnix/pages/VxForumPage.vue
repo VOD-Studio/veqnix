@@ -16,7 +16,7 @@
     </VxTopBar>
 
     <h1 class="vx-title vx-tab-title">论坛</h1>
-    <VxSheet :open="savedOpen" title="收藏的帖子" @close="savedOpen = false">
+    <VxSheet fullscreen :open="savedOpen" title="收藏的帖子" @close="savedOpen = false">
       <p class="vx-caption">本机收藏 · {{ savedPosts.length }} 篇</p>
       <div v-for="entry in savedPosts" :key="entry.id" class="saved-row">
         <button type="button" @click="router.push('/forum/' + entry.id)">{{ entry.title }}</button>

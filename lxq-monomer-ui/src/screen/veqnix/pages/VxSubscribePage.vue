@@ -108,7 +108,7 @@
     </template>
 
     <!-- 添加城市抽屉（带脏检查防误关） -->
-    <VxSheet :open="addOpen" title="再加一座城市" :before-close="beforeCloseAdd" @close="addOpen = false">
+    <VxSheet fullscreen :open="addOpen" title="再加一座城市" :before-close="beforeCloseAdd" @close="addOpen = false">
       <form class="vx-add-form" novalidate @submit.prevent="requestAddSubmit">
         <div class="vx-region-pair">
           <label class="vx-f-col">
@@ -370,6 +370,7 @@ async function doToggle(item) {
   item.enabled = !prev
   try {
     await toggleRecipient(item.id)
+    feedback.success(prev ? '已暂停' + item.city + '的天气邮件' : '已恢复' + item.city + '的天气邮件')
   } catch (err) {
     item.enabled = prev
     feedback.error(err?.message || '切换失败')

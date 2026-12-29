@@ -52,9 +52,14 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl })
 
+  const wolfCommands = []
   let socket
   await context.routeWebSocket('**/ws/game', ws => {
     socket = ws
+    ws.onMessage(raw => {
+      const frame = JSON.parse(String(raw))
+      if (frame.type === 'werewolf_action') wolfCommands.push(frame.data)
+    })
     ws.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
   })
   await context.route('**/screen-api/api/game/**', route => {
@@ -106,6 +111,32 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
   socket.send(JSON.stringify({ type: 'ddz.state', data: { ...ddz, serverTime: Date.now() } }))
   await page.waitForFunction(() => !document.querySelector('[aria-label="出牌"]') || !document.querySelector('[aria-label="出牌"]').disabled, null, { timeout: 2_000 }).catch(() => {})
 
+  const baseRoom = rooms.werewolf
+  for (const [phase, actions, choice, label, expected] of [
+    ['WITCH',['WITCH_SAVE','WITCH_POISON','WITCH_SKIP'],2,'使用毒药 · 3 号','WITCH_POISON'],
+    ['WITCH',['WITCH_SAVE','WITCH_SKIP'],null,'使用解药','WITCH_SAVE'],
+    ['WITCH',['WITCH_SKIP'],null,'今晚不用药','WITCH_SKIP'],
+    ['VOTE',['VOTE'],null,'弃票','VOTE_ABSTAIN'],
+    ['SHOT',['HUNTER_SHOT'],1,'开枪带走2 号','HUNTER_SHOT'],
+    ['SEER',['SEER_CHECK'],null,'跳过查验','SEER_SKIP'],
+    ['GUARD',['GUARD'],null,'今晚空守','GUARD'],
+    ['WOLF',['WOLF_KILL','WOLF_CHAT'],null,'发送给同伴','WOLF_CHAT']
+  ]) {
+    rooms.werewolf = {...baseRoom, phase, myOptions:{canAct:true, actions, targets:[1,2,3]}}
+    await page.goto(baseUrl + '/game/werewolf/room/23',{waitUntil:'domcontentloaded'})
+    const seats = page.locator('.vx-wolf-seat')
+    await seats.first().waitFor()
+    assert.equal(await seats.first().isDisabled(), true)
+    if (choice != null) await seats.nth(choice).click()
+    if (expected === 'WOLF_CHAT') await page.getByPlaceholder('狼频道发言（仅同伴可见）').fill('等第二轮')
+    const count = wolfCommands.length
+    await page.getByRole('button',{name:label, exact:true}).click()
+    for (let i=0; i<50 && wolfCommands.length===count; i++) await new Promise(resolve=>setTimeout(resolve,20))
+    assert.equal(wolfCommands.length,count+1)
+    assert.deepEqual(wolfCommands.at(-1),{roomId:23, action:expected, ...(choice == null ? {} : {target:choice}),
+      ...(expected === 'WOLF_CHAT' ? {text:'等第二轮'} : {})})
+  }
+  rooms.werewolf = baseRoom
   rooms.mahjong.status = 'SETTLED'
   rooms.mahjong.over = { winnerSeat: 0, summary: '自摸结算', scoreDeltas: [8, -8, 0, 0], winnerHand: rooms.mahjong.myHand }
   await page.goto(`${baseUrl}/game/mahjong/room/17`, { waitUntil: 'domcontentloaded' })

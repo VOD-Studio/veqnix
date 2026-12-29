@@ -199,9 +199,20 @@
             </div>
           </div>
           <div class="options">
-            <button id="tune">音乐开</button><button id="sfx">音效开</button><button id="bell">按铃</button
-            ><button id="exit">返回游戏中心</button>
+            <button id="controls" aria-expanded="false" aria-controls="soundPanel">声音与控制</button>
+            <button id="exit">返回游戏中心</button>
           </div>
+          <section id="soundPanel" hidden aria-label="声音与控制">
+            <h2>声音与控制</h2>
+            <div class="options">
+              <button id="tune">音乐开</button>
+              <button id="sfx">音效开</button>
+              <button id="bell">按铃试听</button>
+            </div>
+            <h2>骑行操控</h2>
+            <p>左侧方向键转向，右侧控制骑行、刹车和加速。靠近对手时可飞踢或抢车。拖动场景环顾四周。</p>
+            <div class="options"><button id="backToPause">返回游戏菜单</button></div>
+          </section>
           <div class="buttons">
             <button id="resume">
               <svg><use href="#i-play" /></svg>继续骑行</button

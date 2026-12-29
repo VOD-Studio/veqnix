@@ -749,6 +749,7 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
       }]
     }
   }))
+  let responding = false
   let nmsActionPayload = null
   let resolveNmsAction
   const nmsActionReady = new Promise((resolve) => { resolveNmsAction = resolve })
@@ -809,8 +810,8 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
         roomId: 45, roomNo: 'NMS45', status: 'PLAYING', playerMode: 4, round: 1, phase: 'PLAY', mySeat: 0, myTurn: true,
         myRole: 'EMPLOYEE', myHp: 3, myMoney: 2000,
         seats: [0, 1, 2, 3].map((i) => ({ seatNo: i, userId: 501 + i, nickName: `同事${i}`, alive: true, hp: 3, maxHp: 3, handCount: 4 })),
-        myHand: [{ uid: 'c-101', code: 'MO_YU', name: '摸鱼', category: 'BASIC', suit: 'HEARTS', rank: 'A' }],
-        prompt: { kind: 'PLAY', seatNo: 0, playableCardUids: ['c-101'], targetsByCard: { 'c-101': [] } }
+        myHand: [{ uid: 101, code: 'MO_YU', name: '摸鱼', category: 'BASIC', suit: 'HEARTS', rank: 'A' }],
+        prompt: responding ? { kind: 'DODGE', seatNo: 0, playableCards: [101] } : { kind: 'PLAY', seatNo: 0, playableCardUids: [101], targetsByCard: { 101: [] } }
       }
     }
   }))
@@ -881,8 +882,21 @@ test('veqnix APP 游戏中心、大厅切游戏防串台、规则补齐与牌桌
   await page.locator('.vx-nms-hand .vx-nms-card').first().click()
   await page.getByRole('button', { name: /打出/ }).click()
   await Promise.race([nmsActionReady, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout waiting nms_action')), 5000))])
-  assert.equal(nmsActionPayload?.action, 'PLAY')
-  assert.equal(nmsActionPayload?.cardUid, 'c-101')
+  assert.equal(nmsActionPayload?.action, 'play_card')
+  assert.deepEqual(nmsActionPayload?.cardUids, [101])
+
+  responding = true
+  const reply = new Promise(resolve => { resolveNmsAction = resolve })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const accept = page.getByRole('button', {name:'是',exact:true})
+  await accept.waitFor({timeout:10000})
+  assert.ok(await accept.isDisabled())
+  await page.locator('.vx-nms-hand .vx-nms-card').first().click()
+  await accept.click()
+  const answer = await Promise.race([reply, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout waiting nms reply')), 5000))])
+  assert.equal(answer.kind, 'reply')
+  assert.equal(answer.choice, 'yes')
+  assert.deepEqual(answer.cardUids, [101])
 
   // 6. 其余 3 个牌桌与其余 4 个战绩页均在 App 内走新实现且无 pageerror
   for (const [path, sel] of [
@@ -991,6 +1005,9 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
   await gPage.getByLabel('确认新密码').fill('NewPass123')
   await gPage.getByRole('button', { name: '重置密码' }).click()
   await gPage.waitForURL(/\/login\?reset=1/, { timeout: 10000 })
+  await gPage.getByText('新密码已生效').waitFor()
+  await gPage.getByRole('button', { name:'返回登录', exact:true }).click()
+  await gPage.waitForURL(/\/login$/)
   assert.equal(resetBody?.confirmPassword, 'NewPass123')
   assert.equal(resetBody?.code, '654321')
   assert.deepEqual(gErrors, [])
@@ -1843,6 +1860,18 @@ test('液态主题范围、光纹、恢复，音乐收藏和本机记录，天�
   await tap('收藏的帖子')
   await page.getByText(/本机收藏/).waitFor()
   await visit('/me?tab=theme')
+  await visit('/non-existent-top-404-path')
+  await tap('回到首页')
+  await tap('编辑常用服务')
+  const slots = page.locator('.vx-ed-slot')
+  const before = await slots.allTextContents()
+  await page.locator('.vx-ed-choice').last().tap()
+  const changed = await slots.allTextContents()
+  assert.notDeepEqual(changed,before)
+  await tap('恢复默认')
+  await tap('撤销')
+  assert.deepEqual(await slots.allTextContents(),changed)
+  await visit('/me?tab=theme')
   await tap('恢复默认设置')
   await tap('恢复默认')
   const defaults = await stored()
@@ -1928,7 +1957,10 @@ test('回答反馈校验及群协作的任务、投票和清单负责人', {time
   await button('发起任务').tap()
   await button('＋ 添加').tap()
   await page.getByLabel('清单项 1',{exact:true}).fill('资料清单')
-  await page.getByLabel('负责人 1',{exact:true}).selectOption('701')
+  await button('负责人 1').tap()
+  await button(/林清.*群成员/).tap()
+  await page.locator('.app-modal__dialog[open]').filter({hasText:'选择负责人'}).getByRole('button',{name:'完成'}).tap()
+  await page.getByLabel('负责人 1',{exact:true}).filter({hasText:'林清'}).waitFor()
   await maybeShot(page, '103-list')
   assert.deepEqual(errors,[])
 })
@@ -1975,6 +2007,19 @@ test('音乐分享在确认后通过当前账号发送到所选好友，快捷�
   await tap('快捷操作')
   await tap('跨站私聊')
   await page.getByRole('dialog',{name:'跨站私聊'}).waitFor()
+  let attempts = 0
+  await page.route('**/api/im/federation/direct-messages', r => {
+    attempts++
+    return r.fulfill({ json: { code: 403, msg:'暂未开放跨站私聊' } })
+  })
+  const direct = page.getByRole('dialog',{name:'跨站私聊'})
+  await direct.getByLabel('跨站地址').fill('1024@example.org')
+  await direct.getByRole('button',{name:'发起私聊'}).tap()
+  await direct.getByRole('alert').waitFor({timeout:5000})
+  assert.equal(await direct.getByLabel('跨站地址').inputValue(), '1024@example.org')
+  await direct.getByRole('button',{name:'重试'}).tap()
+  await direct.getByRole('alert').waitFor({timeout:5000})
+  assert.equal(attempts, 2)
   await page.keyboard.press('Escape')
   await page.getByRole('dialog',{name:'跨站私聊'}).waitFor({state:'hidden'})
 })
@@ -2005,4 +2050,147 @@ test('邮箱换绑须经服务端确认，验证结果隐藏完整地址且原�
   await maybeShot(page, 'done-email')
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
   await page.locator('.vx-security-page').waitFor()
+})
+
+async function glassScenario(t, width = 390) {
+  const context = await run.browser.newContext({
+    viewport: { width, height: 844 }, isMobile: true, hasTouch: true,
+    userAgent: 'Android YunmenhuApp/1.7.0', reducedMotion: 'reduce'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  t.after(() => assert.deepEqual(errors, []))
+  page.setDefaultTimeout(12000)
+  const visit = url => page.goto(run.baseUrl + url, { waitUntil:'domcontentloaded' })
+  const button = name => page.getByRole('button', { name, exact:typeof name === 'string' })
+  const ok = (r, data) => r.fulfill({ json:{ code:200, data } })
+  return { context, page, visit, button, ok }
+}
+
+test('设备下线取消不提交，逐台退出与退出其他设备使用不同请求', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t, 320)
+  const calls = []
+  const devices = [{id:'current',current:true,deviceName:'当前手机'},{id:'laptop',deviceName:'电脑'},{id:'tablet',deviceName:'平板'}]
+  await context.route('**/screen-api/auth/sessions**', r => {
+    if (r.request().method() === 'DELETE') {
+      const id = new URL(r.request().url()).pathname.split('/').at(-1)
+      calls.push(id)
+      devices.splice(1, id === 'sessions' ? 2 : 1)
+      return ok(r)
+    }
+    return ok(r, devices)
+  })
+  await visit('/me?tab=security')
+  const single = page.locator('.vx-dev-row').filter({hasText:'电脑'}).getByRole('button')
+  await single.tap()
+  await button('取消').tap()
+  assert.deepEqual(calls, [])
+  await single.tap()
+  await button('确认退出').tap()
+  await single.waitFor({state:'hidden'})
+  assert.deepEqual(calls, ['laptop'])
+  await button('退出其他设备').tap()
+  await button('取消').tap()
+  assert.equal(calls.length, 1)
+  await button('退出其他设备').tap()
+  await button('确认退出').tap()
+  await page.locator('.vx-dev-row').filter({hasText:'平板'}).waitFor({state:'hidden'})
+  assert.deepEqual(calls, ['laptop','sessions'])
+  assert.equal(await page.locator('.vx-dev-row').count(), 1)
+})
+
+test('笔试保存失败可以重试，取消交卷保留答案，确认后仅提交一次', async t => {
+  const { context, page, visit, button } = await glassScenario(t)
+  const drafts = [], submissions = []
+  const path = '**/screen-api/resume/api/flow/flow-demo-1'
+  await context.route(path, r => r.fulfill({ json: {
+    flow:{flowId:'flow-demo-1',status:'WAITING_HUMAN',currentNode:'writtenExam'}, nodes:[],
+    candidate:{name:'林清'}, questions:[{id:1,type:'CASE',content:'怎么验证需求？'}]
+  }}))
+  await context.route(path+'/exam/draft', r => {
+    drafts.push(r.request().postDataJSON())
+    return drafts.length === 1 ? r.abort() : r.fulfill({ json:{} })
+  })
+  await context.route(path+'/exam/answers', r => {
+    submissions.push(r.request().postDataJSON())
+    return r.fulfill({ json:{} })
+  })
+  await visit('/flow/flow-demo-1')
+  await page.locator('#answer-1').fill('通过访谈验证')
+  await button('重试保存').tap()
+  await page.getByText('草稿已保存').waitFor()
+  assert.equal(drafts.length, 2)
+  assert.deepEqual(drafts[1], drafts[0])
+  await button('完成对话并提交').tap()
+  await button('继续检查').tap()
+  assert.equal(submissions.length, 0)
+  assert.equal(await page.locator('#answer-1').inputValue(), '通过访谈验证')
+  await button('完成对话并提交').tap()
+  await button('确认交卷').tap()
+  await page.getByText('笔试答案已提交').waitFor()
+  assert.deepEqual(submissions, [{ answers:[{questionId:1,answer:'通过访谈验证'}] }])
+})
+
+test('群管理取消头像预览与禁言不会写入，确认禁言传递时长和原因', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  const group = {groupId:18,groupName:'项目群',memberCount:2,myRole:1,unreadCount:0,lastMessageId:900}
+  const calls = []
+  const base = '**/screen-api/api/im/groups/'
+  await context.route(base+'conversations**', r => ok(r,[group]))
+  await context.route(base+'18', r => ok(r,group))
+  await context.route(base+'18/members**', r => ok(r,[
+    {userId:501,nickName:'群主',role:1,status:'0'},{userId:701,nickName:'林清',role:3,status:'0',muted:calls.length>0}
+  ]))
+  await context.route(base+'18/messages**', r => ok(r,{records:[],pageNum:1,hasMore:false}))
+  await context.route(base+'18/mute/701', r => {
+    calls.push(r.request().postDataJSON())
+    return ok(r)
+  })
+  const writes = []
+  page.on('request', r => { if (r.method() !== 'GET' && /upload|groups\/18$/.test(r.url())) writes.push(r.url()) })
+  await visit('/chat?groupId=18')
+  await button('查看群资料').first().tap()
+  await page.getByRole('dialog',{ name:'群资料' }).getByRole('button',{name:'群管理'}).tap()
+  await page.locator('.group-drawer__avatar ~ input[type=file]').first().setInputFiles('public/images/liquid/A1.jpg')
+  await page.getByAltText('新群头像预览').waitFor()
+  await button('取消').tap()
+  assert.deepEqual(writes, [])
+  await page.locator('.group-drawer__member-btn').filter({hasText:'林清'}).first().tap()
+  await button('禁言').tap()
+  await button('取消').tap()
+  assert.deepEqual(calls, [])
+  await button('禁言').tap()
+  await button('1 小时').tap()
+  await page.getByLabel('禁言原因').fill('重复发送')
+  await button('确认禁言').tap()
+  await button('解除禁言').waitFor()
+  assert.deepEqual(calls, [{minutes:60, reason:'重复发送'}])
+})
+
+test('APP 回应名单按表情筛选，仅本人可撤销自己的回应', async t => {
+  const {context,page,visit,button,ok} = await glassScenario(t)
+  const message = {
+    msgId:900, conversationId:101, senderId:701, receiverId:501,
+    content:'周末一起出发', msgType:1, sendTime:'2026-12-24 12:00:00.000',
+    reactions:[{emoji:'👍',userIds:['501','701']},{emoji:'🎉',userIds:['701']}]
+  }
+  const calls = []
+  await context.route('**/screen-api/api/im/messages?**', r => ok(r,{records:[message],pageNum:1,hasMore:false}))
+  await context.route('**/screen-api/api/im/messages/900/reactions',r => {
+    calls.push(r.request().postDataJSON())
+    return ok(r,{...message,reactions:[{emoji:'👍',userIds:['701']},{emoji:'🎉',userIds:['701']}]})
+  })
+  await visit('/chat?conversationId=101')
+  await button('查看回应成员').tap()
+  const dialog = page.getByRole('dialog',{name:'回应这条消息'})
+  await dialog.getByRole('button',{name:'🎉 1'}).tap()
+  assert.equal(await dialog.getByRole('button',{name:'取消回应'}).count(),0)
+  await dialog.getByRole('button',{name:'👍 2'}).tap()
+  await dialog.getByRole('button',{name:'取消回应'}).tap()
+  await dialog.waitFor({state:'hidden'})
+  assert.deepEqual(calls,[{emoji:'👍',active:false}])
 })

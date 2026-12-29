@@ -207,18 +207,23 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
                             @Param("groupNickname") String groupNickname);
 
     /** 禁言/解除禁言（幂等：状态相同时更新 0 行，service 层先查后改）。 */
+    default int updateMuted(Long groupId, Long userId, boolean muted)
+    {
+        return updateMuteDetails(groupId, userId, muted, null, null);
+    }
+
     @Update("""
             UPDATE im_group_member
                SET muted = #{muted},
-                   federation_muted_until = NULL,
-                   mute_reason = NULL,
+                   federation_muted_until = #{until},
+                   mute_reason = #{reason},
                    update_time = CURRENT_TIMESTAMP(3)
              WHERE group_id = #{groupId}
                AND user_id = #{userId}
                AND status = '0'
             """)
-    int updateMuted(@Param("groupId") Long groupId, @Param("userId") Long userId,
-                    @Param("muted") boolean muted);
+    int updateMuteDetails(@Param("groupId") Long groupId, @Param("userId") Long userId,
+                    @Param("muted") boolean muted, @Param("until") LocalDateTime until, @Param("reason") String reason);
 
     /** 发群消息后全员未读 +1（排除发送者，一条 UPDATE 完成）。 */
     @Update("""

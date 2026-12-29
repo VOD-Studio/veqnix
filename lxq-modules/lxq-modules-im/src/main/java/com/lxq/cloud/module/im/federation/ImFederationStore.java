@@ -1418,6 +1418,13 @@ public class ImFederationStore
     @Transactional(transactionManager = "imTransactionManager", propagation = Propagation.MANDATORY)
     public void appendGovernance(Long groupId, Long actorId, Long targetId, String action, Integer role)
     {
+        appendGovernance(groupId, actorId, targetId, action, role, null, null);
+    }
+
+    @Transactional(transactionManager = "imTransactionManager", propagation = Propagation.MANDATORY)
+    public void appendGovernance(Long groupId, Long actorId, Long targetId, String action, Integer role,
+                                 LocalDateTime until, String reason)
+    {
         Room room = findRoom(groupId);
         if (room == null || room.archived() || room.isDirect() || !room.isOwner()) return;
         Shadow shadow = isShadowId(targetId) ? shadowById(targetId) : null;
@@ -1436,6 +1443,8 @@ public class ImFederationStore
             case "mute", "unmute" -> {
                 type = "kizuna.member.mute";
                 payload.put("muted", "mute".equals(action));
+                if (until != null) payload.put("muted_until", until.atZone(ZoneId.systemDefault()).toInstant().toString());
+                if (reason != null) payload.put("reason", reason);
             }
             default -> throw new IllegalArgumentException("未知联邦群治理操作");
         }

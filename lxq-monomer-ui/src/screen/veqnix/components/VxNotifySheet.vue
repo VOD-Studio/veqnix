@@ -1,5 +1,5 @@
 <template>
-  <VxSheet :open="open" title="站内通知" @close="emit('close')">
+  <VxSheet fullscreen :open="open" title="站内通知" @close="emit('close')">
     <div class="vx-notify-head">
       <span class="vx-caption">{{ notify.unreadCount ? `${notify.unreadCount} 条未读` : '全部已读' }}</span>
       <button

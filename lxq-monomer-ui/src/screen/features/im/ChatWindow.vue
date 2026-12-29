@@ -482,10 +482,12 @@
                  @appearance="emit('appearance', $event)"
                  @error="error => emit('notice', error)" />
     <BotProfile ref="botProfile" @mention="insertMention" />
+    <GroupMemberConfirm ref="memberConfirm" />
   </section>
 </template>
 
 <script setup>
+import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { canInvite } from './qqInvite'
@@ -716,6 +718,27 @@ const memberMap = computed(() => {
   ;(props.members || []).forEach((member) => map.set(String(member.userId), member))
   return map
 })
+
+// 禁言到期不会产生新的聊天事件，重新读取服务端的有效状态。
+watch(() => {
+  if (!isMuted.value) return null
+  return memberMap.value.get(String(props.accountId ?? props.currentUser?.userId))?.mutedUntil
+}, (until, _, cleanup) => {
+  const group = props.conversation?.groupId
+  if (!group || !until) return
+  const deadline = Date.parse(String(until).replace(' ', 'T'))
+  if (!Number.isFinite(deadline)) return
+  let timer
+  let active = true
+  async function refreshMute() {
+    if (!active || !isMuted.value || props.conversation?.groupId !== group) return
+    await Promise.allSettled([im.loadGroupMembers(group, true), im.loadConversations()])
+    if (active && isMuted.value) timer = setTimeout(refreshMute, 60000)
+  }
+  timer = setTimeout(refreshMute, Math.min(2147483647, Math.max(0, deadline - Date.now()) + 500))
+  cleanup(() => { active = false; clearTimeout(timer) })
+}, { immediate: true })
+
 
 /** 群「正在输入」点名：称呼与气泡昵称同源（成员名录 + 备注），最多列两人，更多人折叠为「等 N 人」。 */
 const groupTypingText = computed(() => {
@@ -1230,7 +1253,9 @@ onBeforeUnmount(() => {
 })
 
 // ---- 对方资料卡片（点击头像弹出，QQ 风格） ----
+const memberConfirm = ref(null)
 const profileVisible = ref(false)
+watch([() => props.conversation?.groupId, profileVisible], () => memberConfirm.value?.cancel())
 const profileLoading = ref(false)
 const profileData = ref(null)
 const profileX = ref(0)
@@ -1360,7 +1385,11 @@ async function runGroupMemberAction(key) {
   if (!groupId || !member || !action || profileActionKey.value) return
   profileActionKey.value = key
   try {
-    await executeGroupMemberAction(groupId, member, key)
+    const originalGroup = groupId
+    const options = await memberConfirm.value.ask(action, member, props.conversation)
+    if (!options || !profileVisible.value || props.conversation?.groupId !== originalGroup
+        || profileGroupMember.value?.userId !== member.userId) return
+    await executeGroupMemberAction(originalGroup, member, key, options)
     // 成功后同步成员名录与左侧会话列表（禁言标记/角色/成员数随 store 刷新回流到 props）
     await im.loadGroupMembers(groupId, true)
     await im.loadConversations().catch(() => {})

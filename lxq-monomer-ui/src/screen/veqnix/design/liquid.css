@@ -242,3 +242,83 @@ html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
     box-shadow: var(--lg-depth);
   }
 }
+
+/* Standalone pages opened from conversations keep the native dialog focus and back stack. */
+@media (max-width: 900px) {
+  html[data-liquid] .app-modal__dialog.portal-overlay[data-fullscreen]:not([data-contained]) {
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: var(--modal-height,100dvh);
+    max-height: 100dvh;
+    --detail-wash: url('/images/liquid/A1.jpg');
+  }
+  html[data-liquid][data-veqnix-mode=dark] .app-modal__dialog.portal-overlay[data-fullscreen]:not([data-contained]) {
+    --detail-wash: url('/images/liquid/C2.jpg');
+  }
+  html[data-liquid] .app-modal__dialog.portal-overlay[data-fullscreen] .app-modal__sheet {
+    position: relative;
+    isolation: isolate;
+    max-height: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    border: 0;
+    border-radius: 0;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--detail-wash) center/cover;
+    opacity: calc(.74 * var(--lg-texture));
+    filter: var(--lg-filter);
+    pointer-events: none;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.app-modal__header,.app-modal__footer,.app-modal__body) {
+    border: none;
+    background: transparent;
+    padding-inline: clamp(14px,4.6vw,26px);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__header {
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    min-height: 64px;
+    text-align: center;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__title {
+    font-size: 18px; color: var(--ink); justify-content: center; grid-column: 2;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__header > :not(.app-modal__title,.app-modal__close) {display:none}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__close {
+    grid-column: 1; grid-row: 1; width:44px; height:44px; background: var(--lg-surface); box-shadow: var(--lg-depth); border-radius:50%;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__body { flex:1; min-height:0; overflow:auto; padding-block:8px 24px }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.vote-detail__head,.task-detail__head,
+  .task-detail__items,.task-detail__list,.vote-detail__options > li,.appearance-preview,
+  .appearance-drawer__section,.group-create__search,.chat-search__bar,.chat-search__item,
+  .message-favorites__item,.collab-dialog__field,.group-announcement-dialog__content) {
+    padding:16px; border:none; border-radius:22px; background:var(--lg-surface);
+    box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur);margin-block:0 14px;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.task-detail__head,.vote-detail__head) h3 {
+    font-size:20px;line-height:1.45;color:var(--ink);margin-bottom:10px;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__option {background:transparent;min-height:46px;border-radius:14px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__options > li:has([aria-pressed=true],.is-selected) {
+    box-shadow:inset 0 0 0 2px var(--brand),var(--lg-depth);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__voters {padding:6px;gap:10px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__footer {padding-block:12px 18px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .collab-dialog__actions {
+    display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center;justify-content:center;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__footer .app-button {
+    flex:1 1 auto;min-width:0;padding:10px;min-height:48px;font-size:15px;border:0;border-radius:26px;box-shadow:var(--lg-depth);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-button--primary {background:var(--lg-action);color:white}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-button--plain {background:var(--lg-surface);color:var(--on)}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer__section h3 small {color:var(--sub);font-size:13px;font-weight:500}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer {padding:0;overflow:visible}
+}

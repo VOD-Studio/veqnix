@@ -230,7 +230,8 @@
     </section>
 
     <!-- 首页 4 格常用服务编辑器 -->
-    <VxSheet :open="editorOpen" title="编辑常用服务" @close="editorOpen = false">
+    <VxSheet fullscreen :open="editorOpen" title="编辑常用服务" @close="editorOpen = false">
+      <p v-if="resetPending" class="vx-caption" role="status">已恢复默认排列，保存后首页才会更新。</p>
       <p class="vx-caption" style="margin: 0 0 12px;">点选位置替换服务，长按拖动交换位置。</p>
       <div class="vx-ed-slots" role="group" aria-label="首页位置">
         <button
@@ -268,7 +269,8 @@
       </div>
 
       <div class="vx-ed-footer">
-        <button type="button" class="vx-btn-soft lg" @click="resetDraftShortcuts">恢复默认</button>
+        <button v-if="resetPending" type="button" class="vx-btn-soft lg" @click="undoReset">撤销</button>
+        <button v-else type="button" class="vx-btn-soft lg" @click="resetDraftShortcuts">恢复默认</button>
         <button type="button" class="vx-btn-solid" @click="saveShortcuts">完成</button>
       </div>
     </VxSheet>
@@ -356,6 +358,13 @@ function readInitialShortcuts() {
 
 const shortcuts = shallowRef(readInitialShortcuts())
 const draftShortcuts = shallowRef([])
+const resetPending = ref(false)
+let beforeReset = []
+function undoReset() {
+  draftShortcuts.value = beforeReset.slice()
+  resetPending.value = false
+  slotIndex.value = 0
+}
 const slotIndex = ref(0)
 const editorOpen = ref(false)
 const moving = ref(-1)
@@ -399,6 +408,7 @@ onBeforeUnmount(cancelDrag)
 function openShortcutEditor() {
   draftShortcuts.value = shortcuts.value.slice()
   slotIndex.value = 0
+  resetPending.value = false
   editorOpen.value = true
 }
 
@@ -407,10 +417,13 @@ function replaceSlot(item) {
   const from = next.indexOf(item)
   if (from >= 0) next[from] = next[slotIndex.value]
   next[slotIndex.value] = item
+  resetPending.value = false
   draftShortcuts.value = next
 }
 
 function resetDraftShortcuts() {
+  beforeReset = draftShortcuts.value.slice()
+  resetPending.value = true
   draftShortcuts.value = DEFAULT_SHORTCUTS.slice()
   slotIndex.value = 0
 }
@@ -419,6 +432,7 @@ function saveShortcuts() {
   shortcuts.value = draftShortcuts.value.slice()
   writeStorage(SHORTCUT_KEY, shortcuts.value.map((item) => item.name).join(','))
   editorOpen.value = false
+  feedback.success('新的排列已保存')
 }
 
 // ---- 热帖 / 精选职位 / 待办 ----
@@ -972,6 +986,13 @@ onMounted(() => {
 }
 
 /* 常用服务编辑器 */
+.vx-ed-slots, .vx-ed-choices {
+  padding: 12px 8px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  border-radius: 24px;
+  backdrop-filter: var(--lg-blur);
+}
 .vx-ed-slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1002,7 +1023,7 @@ onMounted(() => {
 
 .vx-ed-choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -1014,6 +1035,12 @@ onMounted(() => {
 }
 
 .vx-ed-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+  border-radius: 28px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;

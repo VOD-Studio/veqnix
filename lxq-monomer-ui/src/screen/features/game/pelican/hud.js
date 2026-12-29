@@ -211,6 +211,8 @@ export function makeHUD() {
     let { paused, busted, bank, haul, best, kicks, steals } = state
     $('hud').hidden = paused || busted
     $('overlay').hidden = !paused && !busted
+    $('soundPanel').hidden = true
+    $('controls').setAttribute('aria-expanded', 'false')
     $('sheet').classList.toggle('caught', busted)
     $('sheet').querySelector('h1').textContent = busted ? '被捕了！' : '已暂停'
     $('sub').textContent = busted ? '落日海滩 · 大嘴巡逻队' : district(p.x, p.z)

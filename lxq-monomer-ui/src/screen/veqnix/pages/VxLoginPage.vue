@@ -8,6 +8,9 @@
       <span class="login-mark"><img src="/images/app-cloud-mark.svg" width="26" height="26" alt="">veqnix</span>
     </div>
 
+    <VxStateView v-if="route.query.reset === '1'" icon="lock" title="新密码已生效"
+      desc="密码已重置，请使用新密码登录。" primary-label="返回登录" @primary="returnToLogin" />
+    <template v-else>
     <div class="vx-login-collage" aria-hidden="true"></div>
     <div class="vx-login-head">
       <h1 class="vx-display">欢迎回来</h1>
@@ -124,6 +127,7 @@
       </button>
 
       <div v-if="oauthWaiting" role="status" class="vx-oauth-wait">
+        <h2 class="vx-headline">{{ currentProvider.startsWith('qq') ? '等待 QQ 授权' : '等待授权' }}</h2>
         <span class="vx-callout">
           {{ currentProvider === 'qqandroid'
             ? '请在手机 QQ 中确认授权'
@@ -131,10 +135,16 @@
               ? '在浏览器完成 QQ 授权后，点「返回云门户」'
               : '请在系统浏览器完成授权' }}
         </span>
-        <button type="button" class="vx-btn-soft sm" @click="cancelOauth">取消授权</button>
+        <span class="vx-caption">完成授权后将自动返回云门户。</span>
+        <button type="button" class="vx-btn-soft lg" @click="cancelOauth">取消授权</button>
       </div>
 
-      <p v-else-if="socialNotice" class="vx-field-err" role="alert">{{ socialNotice }}</p>
+      <section v-else-if="socialNotice" class="vx-card vx-social-retry">
+        <strong>授权没有完成</strong>
+        <p class="vx-field-err" role="alert">{{ socialNotice }}</p>
+        <button v-if="lastProvider" type="button" class="vx-btn-solid" @click="loginWithProvider(lastProvider)">重新授权</button>
+        <button type="button" class="vx-btn-soft" @click="socialNotice = ''">返回登录</button>
+      </section>
     </nav>
 
     <footer class="vx-legal-links" aria-label="法律条款">
@@ -142,6 +152,7 @@
       <span aria-hidden="true">·</span>
       <a href="/terms" @click.prevent="openPolicy('terms')">用户服务协议</a>
     </footer>
+    </template>
   </div>
 </template>
 
@@ -159,6 +170,7 @@ import feedback from '@/utils/feedback'
 import googleLogo from '@/assets/logo/google-connect.svg'
 import qqLogo from '@/assets/logo/qq-login-small.png'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
+import VxStateView from '../components/VxStateView.vue'
 import VxIcon from '../components/VxIcon.vue'
 
 const route = useRoute()
@@ -172,6 +184,12 @@ const showPwd = ref(false)
 const submitting = ref(false)
 const errorMsg = ref('')
 const socialNotice = ref('')
+const lastProvider = computed(() => providers.value.find(p => p.id === currentProvider.value))
+function returnToLogin() {
+  const query = { ...route.query }
+  delete query.reset
+  router.replace({ path: route.path, query })
+}
 const currentProvider = ref('')
 const providers = ref([])
 const showWebQq = ref(false)
@@ -270,7 +288,6 @@ async function loginWithProvider(provider) {
 
 const queryNotice = computed(() => {
   if (route.query.registered === '1') return '账号已创建，请登录。'
-  if (route.query.reset === '1') return '密码已重置，请使用新密码登录。'
   if (route.query.passwordChanged === '1') return '密码已更新，请重新登录。'
   if (route.query.passwordRemoved === '1') return '密码登录已移除，请使用已绑定的第三方账号登录。'
   return ''
@@ -554,4 +571,8 @@ onMounted(async () => {
  .vx-login .vx-login-submit{min-height:44px;margin:0}
  .vx-login .vx-login-links{margin:0}
 }
+
+.vx-login .vx-oauth-wait {position:fixed;z-index:80;inset:0;display:grid;place-content:center;gap:16px;padding:28px;text-align:center;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:var(--lg-blur)}
+.vx-social-retry {display:grid;gap:10px;padding:18px;text-align:center;margin-top:12px}
+.vx-login:has(.vx-oauth-wait) {overflow:hidden}
 </style>

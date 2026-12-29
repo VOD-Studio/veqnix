@@ -230,6 +230,7 @@ let cachedPositions = { ts: 0, list: null }
 </script>
 
 <script setup>
+import feedback from '@/utils/feedback'
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -309,8 +310,13 @@ function saveRecent(w) {
 }
 
 function clearRecents() {
-  recents.value = []
-  try { localStorage.removeItem(recentKey()) } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(recentKey())
+    recents.value = []
+    feedback.success('搜索历史已清空')
+  } catch {
+    feedback.error('清空失败，请检查存储权限后重试')
+  }
 }
 
 function pickRecent(w) {

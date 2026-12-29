@@ -1,7 +1,7 @@
 <template>
   <!-- 发起群投票弹窗：标题 + 单选/多选 + 2~10 个选项 + 可选截止时间；
        外壳用系统 AppModal，主题贴合/焦点圈定/遮罩关闭由其统一保证 -->
-  <AppModal :model-value="visible" title="发起群投票" placement="center" width="440px"
+  <AppModal :fullscreen="inApp" :model-value="visible" title="发起群投票" placement="center" width="440px"
             :dialog-id="dialogId" :dismissible="!submitting" @update:model-value="emit('close')">
     <label class="collab-dialog__field">
       <span>投票标题</span>
@@ -75,6 +75,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, ref, useId, watch } from 'vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'

@@ -1,5 +1,10 @@
 <template>
-  <CloudError v-if="portalTheme.isCloud" :code="404" />
+  <main v-if="inApp" class="vx-not-found wscn-http404-container vx-legacy-vars">
+    <VxWashBg />
+    <VxStateView icon="file" title="找不到这个页面" desc="链接可能已失效，或页面已被移除。"
+                 primary-label="回到首页" @primary="$router.replace('/')" />
+  </main>
+  <CloudError v-else-if="portalTheme.isCloud" :code="404" />
   <div v-else class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech, 'vx-legacy-vars vx-http404-app': inApp }">
     <div class="wscn-http404">
       <div class="pic-404">
@@ -27,6 +32,10 @@
 </template>
 
 <script setup>
+import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
+import VxStateView from '@/screen/veqnix/components/VxStateView.vue'
+import '@/screen/veqnix/design/veqnix.css'
+import '@/screen/veqnix/design/liquid.css'
 import CloudError from './CloudError.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useThemeStore } from '@/screen/app/store/theme'
@@ -52,6 +61,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+main.vx-not-found.wscn-http404-container {
+  position:relative;isolation:isolate;inset:auto;transform:none;display:grid;place-items:center;
+  width:100%;min-height:100dvh;box-sizing:border-box;margin:0;padding:24px;color:var(--ink);background:var(--bg);
+}
+.vx-not-found :deep(.vx-state) {position:relative;z-index:1;width:min(100%,380px)}
+
 .wscn-http404-container{
   width: min(1200px, 100%);
   margin: clamp(28px, 16vh, 180px) auto;

@@ -465,7 +465,8 @@
   </ImageLightbox>
   <!-- 头像和消息共用定位及键盘交互，动作按消息归属和入口决定。 -->
   <AttachmentPreview v-if="fileDialog && canDownloadAttachment" :file="attachment" :warning="fileDialog === 'warning'"
-                     @close="fileDialog = ''" @confirm="downloadAttachment" />
+                     :savable="inApp" :save-error="saveError" @dismiss-error="saveError = ''"
+                     @close="fileDialog = ''; saveError = ''" @confirm="downloadAttachment" />
   <Teleport v-if="menuKind" :to="overlayTarget || 'body'">
     <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" role="group"
          :aria-label="menuKind === 'avatar' ? '头像操作' : '消息操作'"
@@ -1210,15 +1211,17 @@ const canDownloadAttachment = computed(() => Boolean(attachment.value?.attachmen
 
 const previewable = computed(() => Boolean(previewKind(attachment.value?.name, true)))
 const fileDialog = ref('')
-watch(() => attachment.value?.attachmentId, () => { fileDialog.value = '' })
+const saveError = ref('')
+watch(() => attachment.value?.attachmentId, () => { fileDialog.value = ''; saveError.value = '' })
 function requestDownload(event) {
   if (warnBeforeDownload(attachment.value?.name)) fileDialog.value = 'warning'
   else downloadAttachment(event)
 }
 
 async function downloadAttachment(event) {
-  fileDialog.value = ''
   if (!canDownloadAttachment.value || downloadingAttachment.value) return
+  saveError.value = ''
+  fileDialog.value = ''
   const { attachmentId, name, size } = attachment.value
   const account = getToken()
   const clickedDocument = event.currentTarget.ownerDocument
@@ -1242,7 +1245,12 @@ async function downloadAttachment(event) {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
   } catch (error) {
-    emit('notice', new Error(error?.message || '下载失败，请稍后重试'))
+    if (inApp && attachment.value?.attachmentId === attachmentId && account === getToken()) {
+      saveError.value = error?.message || '请检查存储空间和文件访问权限后重试。'
+      fileDialog.value = warnBeforeDownload(name) || !previewable.value ? 'warning' : 'preview'
+    } else {
+      emit('notice', new Error(error?.message || '下载失败，请稍后重试'))
+    }
   } finally {
     downloadingAttachment.value = false
   }

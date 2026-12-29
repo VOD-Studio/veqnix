@@ -1,5 +1,5 @@
 <template>
-  <VxSheet :open="open" title="全部服务" @close="emit('close')">
+  <VxSheet fullscreen :open="open" title="全部服务" @close="emit('close')">
     <div class="vx-as-search">
       <VxIcon name="search" :size="18" class="vx-as-ic" />
       <input

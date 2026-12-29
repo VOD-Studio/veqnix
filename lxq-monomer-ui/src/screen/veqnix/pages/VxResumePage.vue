@@ -148,7 +148,7 @@
     <input ref="attachInputRef" type="file" accept=".pdf,.doc,.docx" hidden @change="onUploadAttachment" />
 
     <!-- 新建 / 编辑简历抽屉 -->
-    <VxSheet :open="editorOpen" :title="editingId ? '编辑简历' : '新建简历'" @close="editorOpen = false">
+    <VxSheet fullscreen :open="editorOpen" :title="editingId ? '编辑简历' : '新建简历'" @close="editorOpen = false">
       <div v-if="!editingId" class="vx-editor-mode">
         <button type="button" class="vx-btn-soft lg vx-tap" style="width: 100%;" @click="uploadNewInputRef?.click()">
           直接上传 PDF / Word 解析
@@ -194,7 +194,7 @@
     </VxSheet>
 
     <!-- 预览与管理抽屉 -->
-    <VxSheet :open="previewOpen" :title="active?.targetPosition || '简历详情'" @close="previewOpen = false">
+    <VxSheet fullscreen :open="previewOpen" :title="active?.targetPosition || '简历详情'" @close="previewOpen = false">
       <div v-if="active" class="vx-preview-body">
         <div class="vx-pv-row"><span class="vx-caption">姓名</span><strong>{{ active.name || '—' }}</strong></div>
         <div class="vx-pv-row"><span class="vx-caption">手机</span><strong>{{ active.phone || '—' }}</strong></div>
