@@ -85,6 +85,9 @@ public class ImGroupMessageVO
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private String senderAvatar;
 
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<ImSiteBadge> senderSiteBadges;
+
     /** @提及快照（空列表=无提及；userId=-1 为 @所有人），前端据此高亮与"有人@我"判定 */
     private List<ImMentionVO> mentionList = List.of();
 

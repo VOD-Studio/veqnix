@@ -529,9 +529,23 @@ public class ImGroupService
         List<ImGroupMemberVO> list = memberMapper.selectMemberList(groupId, userId);
         ImFederationStore.Room room = federation.findRoom(groupId);
         Set<Long> onlineIds = onlineService.onlineUserIds(list.stream().map(ImGroupMemberVO::getUserId).toList());
+        List<Long> localIds = list.stream()
+                .map(ImGroupMemberVO::getUserId)
+                .filter(id -> id != null && id > 0 && !ImFederationStore.isShadowId(id))
+                .distinct()
+                .toList();
+        Map<Long, List<com.lxq.cloud.module.im.group.vo.ImSiteBadge>> localBadges = federation.localSiteBadgesByUsers(localIds);
         list.forEach(item ->
         {
             federation.decorateMember(item);
+            if (!ImFederationStore.isShadowId(item.getUserId()))
+            {
+                List<com.lxq.cloud.module.im.group.vo.ImSiteBadge> badges = localBadges.get(item.getUserId());
+                if (badges != null && !badges.isEmpty())
+                {
+                    item.setSiteBadges(badges);
+                }
+            }
             boolean localOnline = onlineIds.contains(item.getUserId());
             boolean remoteOnline = item.getFederationId() != null
                     && federation.isRemoteUserOnline(groupId, item.getUserId());

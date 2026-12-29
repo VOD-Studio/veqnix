@@ -44,6 +44,7 @@ import com.lxq.cloud.module.im.group.vo.ImGroupEventVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupMemberVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.group.vo.ImMentionVO;
+import com.lxq.cloud.module.im.group.vo.ImSiteBadge;
 import com.lxq.cloud.module.im.mapper.ImStickerFavoriteMapper;
 import com.lxq.cloud.module.im.realtime.ImRealtimePublisher;
 import com.lxq.cloud.module.im.service.ImMessageContentValidator;
@@ -301,8 +302,12 @@ public class ImFederationStore
         }
     }
 
+    private static final ObjectMapper BADGE_JSON = new ObjectMapper();
+    private static final java.util.Set<String> ORDINARY_ROLE_KEYS = java.util.Set.of(
+            "qrdinary_character", "ordinary_character", "common", "user", "member");
+
     private record Shadow(long userId, String address, String name, String avatar, String avatarMediaId, String bio,
-                          boolean anonymized, String updatedAt, boolean bot) {}
+                          boolean anonymized, String updatedAt, boolean bot, List<ImSiteBadge> badges) {}
 
     private record Message(long messageId, long groupId, long senderId, String federationId, Long seq,
                            String txn, String type, JsonNode content, String fallback, String replyTo,
@@ -342,6 +347,7 @@ public class ImFederationStore
                 view.setSenderFederationId(sender.address());
                 view.setSenderDisplayName(sender.name());
                 view.setSenderAvatar(sender.avatar());
+                if (!sender.badges().isEmpty()) view.setSenderSiteBadges(sender.badges());
                 if (sender.bot()) view.setSenderBot(true);
                 else if (sender.address().startsWith(ImFederatedBot.PREFIX))
                 {
@@ -396,6 +402,7 @@ public class ImFederationStore
                 view.setRemark(shadow.name());
             }
             view.setAvatar(shadow.avatar());
+            if (!shadow.badges().isEmpty()) view.setSiteBadges(shadow.badges());
             view.setOnline(false);
         }
     }
@@ -1000,6 +1007,60 @@ public class ImFederationStore
         return roles != null && roles > 0;
     }
 
+    /** 按本站角色生成可跨站同步的自定义身份徽标（超管 + 各业务管理角色，跳过普通角色）。 */
+    public List<ImSiteBadge> localSiteBadges(long userId)
+    {
+        if (userId <= 0 || isShadowId(userId)) return List.of();
+        return localSiteBadgesByUsers(List.of(userId)).getOrDefault(userId, List.of());
+    }
+
+    public Map<Long, List<ImSiteBadge>> localSiteBadgesByUsers(Collection<Long> userIds)
+    {
+        if (userIds == null || userIds.isEmpty()) return Map.of();
+        List<Long> valid = userIds.stream()
+                .filter(id -> id != null && id > 0 && !isShadowId(id))
+                .distinct()
+                .toList();
+        if (valid.isEmpty()) return Map.of();
+        Map<Long, List<ImSiteBadge>> rawByUser = new LinkedHashMap<>();
+        for (Long id : valid)
+        {
+            if (com.lxq.common.core.constant.UserConstants.isAdmin(id))
+            {
+                rawByUser.computeIfAbsent(id, k -> new ArrayList<>()).add(new ImSiteBadge("超管", "accent"));
+            }
+        }
+        String placeholders = String.join(",", Collections.nCopies(valid.size(), "?"));
+        jdbc.query("""
+                SELECT ur.user_id, r.role_key, r.role_name
+                  FROM sys_user_role ur
+                  JOIN sys_role r ON r.role_id = ur.role_id
+                 WHERE ur.user_id IN (""" + placeholders + """
+                )
+                   AND r.status = '0' AND r.del_flag = '0'
+                 ORDER BY r.role_sort ASC, r.role_id ASC
+                """, (r) -> {
+            long uid = r.getLong("user_id");
+            String key = Objects.toString(r.getString("role_key"), "").strip().toLowerCase(Locale.ROOT);
+            String name = Objects.toString(r.getString("role_name"), "").strip();
+            if ("admin".equals(key))
+            {
+                rawByUser.computeIfAbsent(uid, k -> new ArrayList<>()).add(new ImSiteBadge("超管", "accent"));
+            }
+            else if (!key.isEmpty() && !ORDINARY_ROLE_KEYS.contains(key) && !name.isEmpty())
+            {
+                rawByUser.computeIfAbsent(uid, k -> new ArrayList<>()).add(new ImSiteBadge(name, "neutral"));
+            }
+        }, valid.toArray());
+        if (rawByUser.isEmpty()) return Map.of();
+        Map<Long, List<ImSiteBadge>> result = new LinkedHashMap<>(rawByUser.size());
+        rawByUser.forEach((uid, list) -> {
+            List<ImSiteBadge> clean = ImSiteBadge.normalize(list);
+            if (!clean.isEmpty()) result.put(uid, clean);
+        });
+        return result;
+    }
+
     private void editText(Room room, Message record, String text, JsonNode wireContent)
     {
         ImGroupMessage local = required(messages.selectById(record.messageId()), "编辑目标不存在");
@@ -1586,9 +1647,19 @@ public class ImFederationStore
         if (isShadowId(userId))
         {
             Shadow user = required(shadowById(userId), "用户不存在");
-            return Map.of("local_user_id", Long.toString(userId), "display_name", user.name(), "avatar_url", user.avatar(),
-                    "bio", user.bio(), "is_shadow", true, "can_login", false, "is_site_admin", false,
-                    "federation_id", user.address(), "privacy", privacy);
+            Map<String, Object> info = new LinkedHashMap<>();
+            info.put("local_user_id", Long.toString(userId));
+            info.put("display_name", user.name());
+            info.put("avatar_url", user.avatar());
+            info.put("bio", user.bio());
+            info.put("is_shadow", true);
+            info.put("can_login", false);
+            info.put("is_site_admin", false);
+            info.put("federation_id", user.address());
+            info.put("privacy", privacy);
+            List<Map<String, String>> badges = ImSiteBadge.toAdapterList(user.badges());
+            if (!badges.isEmpty()) info.put("badges", badges);
+            return info;
         }
         return required(first("""
                 SELECT user_id, COALESCE(NULLIF(nick_name,''), user_name) AS name, avatar
@@ -1601,6 +1672,8 @@ public class ImFederationStore
             info.put("can_login", true);
             info.put("is_site_admin", isSiteAdmin(userId));
             info.put("privacy", privacy);
+            List<Map<String, String>> badges = ImSiteBadge.toAdapterList(localSiteBadges(userId));
+            if (!badges.isEmpty()) info.put("badges", badges);
             String url = localAvatarPath(r.getString("avatar"));
             if (url != null && media.inspect(url) != null) info.put("avatar_media_id", avatarId(userId, url));
             return info;
@@ -1641,6 +1714,7 @@ public class ImFederationStore
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("display_name", profile.get("display_name"));
         if (profile.containsKey("avatar_media_id")) payload.put("avatar_media_id", profile.get("avatar_media_id"));
+        if (profile.containsKey("badges")) payload.put("badges", profile.get("badges"));
         append(room, userId, "kizuna.user.profile", null, payload, "[用户更新了资料]");
     }
 
@@ -1993,17 +2067,20 @@ public class ImFederationStore
         String mediaId = request.path("avatar_media_id").asText("");
         if (!USER_ADDRESS.matcher(mediaId).matches() || !addressDomain(mediaId).equals(addressDomain(address))) mediaId = "";
         ShadowAvatar avatar = resolveShadowAvatar(previous, mediaId, avatarUrl);
+        List<ImSiteBadge> badges = ImSiteBadge.fromJsonNode(request.path("badges"));
+        String badgesJson = ImSiteBadge.toJson(json, badges);
         jdbc.update("""
-                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio, is_bot) VALUES (?,?,?,?,?,?)
+                INSERT INTO im_federation_shadow_user(federation_id, display_name, avatar_url, avatar_media_id, bio, is_bot, site_badges) VALUES (?,?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE display_name=IF(anonymized, display_name, VALUES(display_name)),
                   avatar_url=IF(anonymized, avatar_url, VALUES(avatar_url)),
                   avatar_media_id=IF(anonymized, avatar_media_id, VALUES(avatar_media_id)), bio=IF(anonymized, bio, VALUES(bio)),
-                  is_bot=VALUES(is_bot)
+                  is_bot=VALUES(is_bot),
+                  site_badges=IF(anonymized, NULL, VALUES(site_badges))
                 """, address, name, avatar.url(), avatar.mediaId(),
-                shorten(request.path("bio").asText(""), 500), request.path("is_bot").asBoolean(false));
+                shorten(request.path("bio").asText(""), 500), request.path("is_bot").asBoolean(false), badgesJson);
         Shadow shadow = required(shadowByAddress(address), "影子身份不存在");
         if (previous != null && (!previous.name().equals(shadow.name()) || !previous.avatar().equals(shadow.avatar())
-                || previous.bot() != shadow.bot()))
+                || previous.bot() != shadow.bot() || !Objects.equals(previous.badges(), shadow.badges())))
             publishIdentity(shadow);
         return shadowResponse(shadow);
     }
@@ -2037,7 +2114,7 @@ public class ImFederationStore
         Shadow previous = required(shadowByAddress(address), "影子身份不存在");
         String placeholder = request.path("placeholder_name").asText("已注销用户");
         jdbc.update("""
-                UPDATE im_federation_shadow_user SET display_name=?, avatar_url='', avatar_media_id='', bio='', is_bot=FALSE, anonymized=TRUE
+                UPDATE im_federation_shadow_user SET display_name=?, avatar_url='', avatar_media_id='', bio='', is_bot=FALSE, site_badges=NULL, anonymized=TRUE
                  WHERE federation_id=? AND anonymized=FALSE
                 """, shorten(placeholder.isBlank() ? "已注销用户" : placeholder, 160), address);
         Shadow shadow = required(shadowByAddress(address), "影子身份不存在");
@@ -2170,15 +2247,16 @@ public class ImFederationStore
                 case "mute", "unmute" -> {
                     boolean mute = "mute".equals(action);
                     LocalDateTime until = mute ? muteUntil(request.path("muted_until").asText("")) : null;
-                    jdbc.update("UPDATE im_group_member SET muted=?,federation_muted_until=? WHERE group_id=? AND user_id=?",
-                            mute, until, groupId, userId);
+                    String reason = mute ? shorten(request.path("reason").asText(""), 200) : "";
+                    jdbc.update("UPDATE im_group_member SET muted=?,federation_muted_until=?,mute_reason=? WHERE group_id=? AND user_id=?",
+                            mute, until, reason.isEmpty() ? null : reason, groupId, userId);
                     publishMember(groupId, userId, request, "mute".equals(action)
                             ? ImGroupEventVO.ACTION_MEMBER_MUTED : ImGroupEventVO.ACTION_MEMBER_UNMUTED);
                     if (!room.isDirect())
                     {
                         recordFederatedNotice(groupId, senderId,
                                 mute ? ImGroupNoticeContent.ACTION_MEMBER_MUTED : ImGroupNoticeContent.ACTION_MEMBER_UNMUTED,
-                                actorId, actorName, userId, displayName(userId), null);
+                                actorId, actorName, userId, displayName(userId), reason.isEmpty() ? null : reason);
                     }
                 }
                 case "role" -> {
@@ -3058,9 +3136,19 @@ public class ImFederationStore
 
     private static Shadow shadow(ResultSet r, int index) throws SQLException
     {
+        String rawBadges = null;
+        try
+        {
+            rawBadges = r.getString("site_badges");
+        }
+        catch (SQLException ignored)
+        {
+            // 测试 stub 或未包含该列的查询安全回退为空列表。
+        }
         return new Shadow(r.getLong("user_id"), r.getString("federation_id"), r.getString("display_name"),
                 r.getString("avatar_url"), r.getString("avatar_media_id"), r.getString("bio"),
-                r.getBoolean("anonymized"), timestamp(r, "updated_at"), r.getBoolean("is_bot"));
+                r.getBoolean("anonymized"), timestamp(r, "updated_at"), r.getBoolean("is_bot"),
+                ImSiteBadge.fromJson(BADGE_JSON, rawBadges));
     }
 
     private static Room room(ResultSet r, int index) throws SQLException
@@ -3100,9 +3188,20 @@ public class ImFederationStore
 
     private static Map<String, Object> shadowResponse(Shadow s)
     {
-        return Map.of("local_user_id", Long.toString(s.userId()), "federation_id", s.address(),
-                "display_name", s.name(), "avatar_url", s.avatar(), "avatar_media_id", s.avatarMediaId(), "bio", s.bio(), "can_login", false,
-                "anonymized", s.anonymized(), "is_bot", s.bot(), "updated_at", s.updatedAt());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("local_user_id", Long.toString(s.userId()));
+        result.put("federation_id", s.address());
+        result.put("display_name", s.name());
+        result.put("avatar_url", s.avatar());
+        result.put("avatar_media_id", s.avatarMediaId());
+        result.put("bio", s.bio());
+        result.put("can_login", false);
+        result.put("anonymized", s.anonymized());
+        result.put("is_bot", s.bot());
+        result.put("updated_at", s.updatedAt());
+        List<Map<String, String>> badges = ImSiteBadge.toAdapterList(s.badges());
+        if (!badges.isEmpty()) result.put("badges", badges);
+        return result;
     }
 
     private Map<String, Object> memberResponse(long userId, String address, ImGroupMember member)

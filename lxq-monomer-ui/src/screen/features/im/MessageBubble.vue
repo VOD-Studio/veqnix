@@ -42,6 +42,10 @@
           <span v-if="showName" class="message-row__sender-name">{{ name }}</span>
           <span v-if="senderDomain" class="message-row__sender-origin" :title="senderDomain">{{ senderDomain }}</span>
           <span v-if="showName && senderRoleLabel" class="message-row__role" :class="{ 'is-bot': isBotMessage }">{{ senderRoleLabel }}</span>
+          <template v-if="showName && visibleSiteBadges.length">
+            <span v-for="badge in visibleSiteBadges" :key="badge.label" class="message-row__site-badge"
+                  :class="badge.tone === 'accent' ? 'is-accent' : 'is-neutral'">{{ badge.label }}</span>
+          </template>
           <ImTitleStrip :titles="appearance.titles" />
         </span>
         <!-- 游戏对局邀请卡片（msgType=7，持久化系统消息）：专属游戏 Logo 与主题化对战卡片 -->
@@ -576,6 +580,7 @@ const props = defineProps({
   senderAddress: { type: String, default: '' },
   archived: Boolean,
   senderRole: { type: Number, default: 0 },
+  senderSiteBadges: { type: Array, default: () => [] },
   appearance: { type: Object, default: () => ({}) },
   canPin: { type: Boolean, default: false },
   pinned: { type: Boolean, default: false },
@@ -600,10 +605,14 @@ const senderRoleLabel = computed(() => {
   if (props.senderRole === 1) return '群主'
   return props.senderRole === 2 ? '管理员' : ''
 })
+const visibleSiteBadges = computed(() => {
+  if (isBotMessage.value || !Array.isArray(props.senderSiteBadges)) return []
+  return props.senderSiteBadges.filter((item) => item && typeof item.label === 'string' && item.label.trim())
+})
 const showSender = computed(() => {
   const titles = props.appearance.titles
   const hasTitles = Array.isArray(titles) && titles.some(isKnownTitle)
-  return hasTitles || (props.showName && (!props.mine || Boolean(senderRoleLabel.value)))
+  return hasTitles || (props.showName && (!props.mine || Boolean(senderRoleLabel.value) || visibleSiteBadges.value.length > 0))
 })
 const bubbleTheme = computed(() => {
   const theme = props.appearance.bubbleThemeId
@@ -2384,6 +2393,23 @@ html[data-portal-theme='tech'] .message-row__link-card:hover {
   color: var(--screen-color-primary);
   background: color-mix(in srgb, var(--screen-color-primary) 13%, transparent);
   border: 1px solid color-mix(in srgb, var(--screen-color-primary) 34%, transparent);
+}
+.message-row__site-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.message-row__site-badge.is-accent {
+  color: var(--screen-color-primary);
+  background: color-mix(in srgb, var(--screen-color-primary) 13%, transparent);
+}
+.message-row__site-badge.is-neutral {
+  color: var(--screen-text-secondary);
+  background: var(--screen-bg-soft);
 }
 .message-row.is-bot .message-row__bubble {
   border-color: color-mix(in srgb, var(--screen-color-primary) 34%, var(--screen-border-hairline));

@@ -154,6 +154,7 @@
           :name="row.sender.name"
           :avatar="row.sender.avatar"
           :sender-role="!isGroup && !isMine(row.message) && conversation.peerBot ? 4 : row.sender.role"
+          :sender-site-badges="row.sender.siteBadges"
           :sender-domain="row.sender.domain"
           :sender-address="row.sender.address"
           :appearance="row.sender.appearance"
@@ -689,7 +690,12 @@ const composerStatus = computed(() => {
   if (isArchived.value) return isFederatedDirect.value
     ? '跨站私聊已归档，仅可查看历史消息。'
     : '跨站群聊已归档，仅可查看历史消息。'
-  if (isMuted.value) return '该群暂时禁止你发言'
+  if (isMuted.value) {
+    const self = memberMap.value.get(String(accountId.value))
+    const until = self?.mutedUntil ? `（截止 ${String(self.mutedUntil).slice(0, 16)}）` : ''
+    const reason = self?.muteReason ? ` · 原因：${self.muteReason}` : ''
+    return `该群暂时禁止你发言${until}${reason}`
+  }
   if (props.connectionState !== 'connected') return '可继续编辑。连接恢复后请手动发送。'
   return props.connectionError || ''
 })
@@ -744,6 +750,9 @@ function senderOf(message) {
     name: member ? groupMemberName(member, remarkStore) : remarkStore.displayNameOf(message.senderId, fallbackName),
     avatar: mine ? props.currentUser?.avatar : member?.avatar || message.senderAvatar || '',
     role: isBotMember(member) ? 4 : member?.status === '0' ? Number(member.role) : 0,
+    siteBadges: Array.isArray(member?.siteBadges) && member.siteBadges.length
+      ? member.siteBadges
+      : (Array.isArray(message.senderSiteBadges) ? message.senderSiteBadges : []),
     domain: address ? String(address).split('@')[1] : '',
     address: address ? String(address) : '',
     appearance: address ? undefined : appearance
