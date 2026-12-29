@@ -16,7 +16,7 @@ export const useReleaseStore = defineStore('release', () => {
 
   function load({ force = false } = {}) {
     if (pendingLoad) return pendingLoad.promise
-    if (loaded.value && !force) return
+    if (loaded.value && !force) return Promise.resolve()
 
     // 正在读取时，确认过的记录不能被较早的服务器快照改回未读。
     const reads = new Set([...pendingAcks.values()].flat())

@@ -7,6 +7,14 @@ class PortalTest {
     private val origin = "https://test.example:8443"
     private val portal = Portal(origin)
 
+    @Test fun emailLinkOnlyOpensTheFormOnOurSite() {
+        val link = "$origin/app/verify-email"
+        assertEquals("/me?tab=security&method=email", portal.emailEntry(link))
+        assertNull(portal.emailEntry("$link?code=123456"))
+        assertNull(portal.emailEntry("https://other.example/app/verify-email"))
+        assertNull(portal.emailEntry("$link#done"))
+    }
+
     @Test fun werewolfRoutesAreRestorableWithoutInviteParameters() {
         for (path in listOf("/game/werewolf", "/game/werewolf/room/23", "/game/werewolf/history")) {
             assertEquals(path, portal.restorable("$origin$path?invite=123"))

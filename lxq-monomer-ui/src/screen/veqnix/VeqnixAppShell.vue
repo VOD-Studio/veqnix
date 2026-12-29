@@ -312,8 +312,7 @@ const pageView = computed(() => {
   if (/^Portal.*Hall$/.test(String(name || ''))) return { id: 'lobby', comp: VxGameLobbyPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*History$/.test(String(name || ''))) return { id: 'record', comp: VxGameRecordPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*Room$/.test(String(name || ''))) {
-    const isWerewolf = name === 'PortalWerewolfRoom'
-    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, fixedDark: isWerewolf, backFallback: '/game' }
+    return { id: 'game-room', comp: VxGameTablePage, tab: -1, ownScroller: true, gameTable: true, backFallback: '/game' }
   }
 
   if (name === 'UserCenter') {
@@ -333,7 +332,7 @@ const pageView = computed(() => {
     return { id: isSelf ? 'feed' : 'friend', comp: VxMomentsPage, tab: -1, fadeStart: isSelf ? 170 : 150, backFallback: '/me' }
   }
   if (name === 'PortalMusic') {
-    if (q.player) return { id: 'player', comp: VxPlayerPage, tab: -1, ownScroller: true, backFallback: '/music' }
+    if (q.player) return { id: 'player', comp: VxPlayerPage, tab: -1, ownScroller: true, fixedDark: true, backFallback: '/music' }
     return { id: 'music', comp: VxMusicPage, tab: -1, backFallback: '/' }
   }
   if (name === 'AiAssistant') return { id: 'helper', comp: VxHelperPage, tab: -1, ownScroller: true, backFallback: '/' }

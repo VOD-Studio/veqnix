@@ -72,6 +72,7 @@
       @pin-conversation="toggleConversationPin"
       @mute-conversation="toggleConversationMuted"
       @create-group="openGroupCreate"
+      :request-direct="requestDirectFromList"
       @favorites="openFavorites"
       @profile="openUserProfile"
       @group-profile="openGroupProfile"
@@ -164,7 +165,7 @@
     <template v-if="windowMode === 'full'">
       <GroupCreateDialog :visible="groupCreateVisible" @close="groupCreateVisible = false"
                        @created="onGroupCreated" />
-      <GroupManageDrawer :visible="groupManageVisible && currentIsGroupChat"
+      <GroupManageDrawer ref="groupManageDrawer" :visible="groupManageVisible && currentIsGroupChat"
                        :conversation="im.currentConversation"
                        :current-user-id="auth.userInfo?.userId"
                        :federated-direct-pending="federatedDirectPending" :federated-direct-error="federatedDirectError"
@@ -182,7 +183,7 @@
       <GroupProfileCard :visible="groupProfileVisible" :conversation="groupProfileConversation"
                       :current-user-id="auth.userInfo?.userId" :x="groupProfileX" :y="groupProfileY"
                       @close="groupProfileVisible = false" @message="openGroupConversation"
-                      @manage="openGroupManagement" @announcement="openAnnouncementFromProfile" />
+                      @search-history="searchGroupHistory" @manage="openGroupManagement" @announcement="openAnnouncementFromProfile" />
       <!-- 群协作：发起任务/投票 + 任务确认名单 / 投票结果统计 -->
       <GroupTaskCreateDialog :visible="taskCreateVisible && !isCurrentGroupArchived"
                              :group-id="im.currentConversation?.groupId ?? null"
@@ -304,6 +305,7 @@ const workspaceInert = computed(() => Boolean(compactPanel.value) || (contained.
   (confirmState.value.open || announcementVisible.value || favoritesVisible.value || settingsVisible.value)))
 const viewing = computed(() => props.windowMode !== 'hidden' && !compactPanel.value && Boolean(im.currentConversation))
 const groupCreateVisible = ref(false)
+const groupManageDrawer = ref(null)
 const groupManageVisible = ref(false)
 const federatedDirectPending = ref('')
 const federatedDirectError = ref('')
@@ -582,7 +584,11 @@ async function startConversationFromGroupManage(userId) {
   await startConversation(userId)
 }
 
-async function startFederatedDirectConversation(address, fromConversation = false) {
+function requestDirectFromList(address) {
+  return startFederatedDirectConversation(address, true, true)
+}
+
+async function startFederatedDirectConversation(address, fromConversation = false, fromList = false) {
   if (!address || federatedDirectPending.value) return
   const request = ++linkRequest
   const panel = compactPanel.value
@@ -603,6 +609,7 @@ async function startFederatedDirectConversation(address, fromConversation = fals
   } catch (error) {
     if (request === linkRequest) {
       const message = federationRequestError(error, address, '打开跨站私聊失败，请重试。')
+      if (fromList) return message
       if (!fromConversation && active()) federatedDirectError.value = message
       else showChatFeedback({ message })
     }
@@ -638,11 +645,15 @@ async function openGroupConversation(groupId) {
   await selectConversation(`g${groupId}`)
 }
 
-async function openGroupManagement(groupId) {
+async function openGroupManagement(groupId, action) {
   groupProfileVisible.value = false
   await selectConversation(`g${groupId}`)
   if (currentIsGroupChat.value && String(im.currentConversation.groupId) === String(groupId)) {
     groupManageVisible.value = true
+    if (action) {
+      await nextTick()
+      groupManageDrawer.value?.openProfileAction(groupId, action)
+    }
   }
 }
 
@@ -740,7 +751,16 @@ function onAppearanceClosed() {
   appearanceOpener = null
 }
 
-function openHistorySearch() {
+async function searchGroupHistory(groupId) {
+  groupProfileVisible.value = false
+  await openHistorySearch(`g${groupId}`)
+}
+
+async function openHistorySearch(target) {
+  if (typeof target === 'number' || typeof target === 'string') {
+    await selectConversation(target)
+    if (String(im.currentConversation?.conversationId) !== String(target)) return
+  }
   if (!im.currentConversation) return
   historySearchVisible.value = true
 }

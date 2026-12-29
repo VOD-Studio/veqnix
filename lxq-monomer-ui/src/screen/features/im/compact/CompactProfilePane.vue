@@ -49,6 +49,7 @@
         </div>
       </form>
       <div v-else class="compact-chat-panel__flow">
+        <CommonGroups v-if="!federatedMember && userId" :key="userId" :user-id="userId" @select="emit('message-group', $event)" />
         <form v-if="!federatedMember" class="compact-chat-panel__flow" @submit.prevent="saveRemark(remark)">
           <label class="compact-chat-panel__field">
             <span>好友备注</span>
@@ -92,6 +93,7 @@
 </template>
 
 <script setup>
+import CommonGroups from '../CommonGroups.vue'
 import FederationProfile from '../FederationProfile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { updateImFriendRemark, updateImUserProfile } from '@/screen/entities/im/api'
@@ -118,7 +120,7 @@ const props = defineProps({
   federatedDirectPending: { type: String, default: '' },
   federatedDirectError: { type: String, default: '' }
 })
-const emit = defineEmits(['busy', 'message', 'message-federated', 'saved'])
+const emit = defineEmits(['busy', 'message', 'message-group', 'message-federated', 'saved'])
 const auth = useAuthStore()
 const im = useImStore()
 const imAppearance = useImAppearanceStore()

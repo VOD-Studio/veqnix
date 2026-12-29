@@ -17,6 +17,7 @@ export function useConfirm() {
         message: options.message || '确定执行该操作吗？',
         danger: Boolean(options.danger),
         confirmText: options.confirmText || '',
+        cancelText: options.cancelText || '',
         loading: false,
         resolve
       }

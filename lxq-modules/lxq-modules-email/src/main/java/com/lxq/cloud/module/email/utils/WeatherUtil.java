@@ -171,8 +171,8 @@ public class WeatherUtil {
             // 2. 安全构建URL（Hutool自动处理URL编码）
             String url = StrUtil.format("{}?location={}&adm={}",
                     effectiveHost + selectCityCodeUrl,
-                    cityName,
-                    province
+                    cityName.contains("·") ? StrUtil.subAfter(cityName, "·", false) : cityName,
+                    cityName.contains("·") ? StrUtil.subBefore(cityName, "·", false) : province
             );
 
             // 3. 创建带JWT认证头的GET请求

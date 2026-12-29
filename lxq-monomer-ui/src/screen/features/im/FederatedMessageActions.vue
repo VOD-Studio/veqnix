@@ -12,15 +12,29 @@
       <span v-else aria-hidden="true">{{ reaction.media?.alt || reaction.emoji }}</span>
       <span aria-hidden="true">{{ reaction.userIds.length }}</span>
     </component>
+    <button v-if="inApp" type="button" class="reaction-members" aria-label="查看回应成员" @click.stop="open('members')">•••</button>
   </div>
 
-  <AppModal v-if="mode" :model-value="dialogOpen" :container="container" :title="mode === 'edit' ? '编辑消息' : '添加回应'"
+  <AppModal v-if="mode" :model-value="dialogOpen" :container="container" :title="mode === 'edit' ? '编辑消息' : mode === 'members' ? '回应这条消息' : '添加回应'"
             :dismissible="!busy" :focus-title="mode === 'react'" width="440px" placement="center"
             @update:model-value="dialogOpen = $event" @closed="mode = ''">
     <form v-if="mode === 'edit'" :id="editFormId" class="federated-message__form" @submit.prevent="submitEdit">
       <label :for="editInputId">消息内容</label>
       <textarea :id="editInputId" v-model="editText" maxlength="2000" rows="4" autofocus :disabled="busy" />
     </form>
+    <div v-else-if="mode === 'members'" class="reaction-details">
+      <div class="reaction-filters">
+        <button type="button" :aria-pressed="!filter" @click="filter = ''">全部 {{ members.length }}</button>
+        <button v-for="item in reactions" :key="item.emoji" type="button" :aria-pressed="filter === item.emoji"
+                @click="filter = item.emoji">{{ item.media?.alt || item.emoji }} {{ item.userIds.length }}</button>
+      </div>
+      <div v-for="{ id, reaction, name, self } in visibleMembers" :key="reaction.emoji + ':' + id" class="reaction-person">
+        <span>{{ name }}</span>
+        <button v-if="self && canReact" type="button" :disabled="busy" @click="toggleReaction(reaction.emoji)">取消回应</button>
+        <span>{{ reaction.media?.alt || reaction.emoji }}</span>
+      </div>
+      <p v-if="!visibleMembers.length">暂无回应</p>
+    </div>
     <!-- 图片表情依赖联邦的媒体校验，本站消息只提供 Emoji -->
     <EmojiPicker v-else class="federated-message__picker" reaction-mode :emoji-only="!target?.federationId" :panel-transition="false" :disabled="busy"
                  @select="toggleReaction" @select-sticker="toggleStickerReaction" />
@@ -39,6 +53,8 @@ import { reactToImFederatedMessage, reactToImMessage, updateImFederatedMessage }
 import { emojiPreview, resolveMediaUrl } from '@/screen/entities/im/media'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
+import { inApp } from '@/screen/shared/native'
+import { useImStore } from '@/screen/app/store/im'
 import EmojiPicker from './EmojiPicker.vue'
 
 const props = defineProps({
@@ -64,6 +80,17 @@ onBeforeUnmount(() => { mounted = false })
 
 const reactions = computed(() => (props.message.reactions || []).filter((reaction) => reaction.userIds?.length))
 
+const im = useImStore()
+const filter = ref('')
+const members = computed(() => reactions.value.flatMap(reaction => reaction.userIds.map(id => {
+  const self = String(props.currentUserId) === String(id)
+  const user = im.users.find(item => String(item.userId) === String(id))
+  const fallback = user?.nickName || user?.userName || '聊天成员'
+  const name = props.message.groupId ? im.groupDisplayName(props.message.groupId, id, fallback) : fallback
+  return { id, self, reaction, name: self ? '我' : name }
+})))
+const visibleMembers = computed(() => members.value.filter(item => !filter.value || item.reaction.emoji === filter.value))
+
 function reacted(emoji, message = props.message) {
   return message.reactions?.find((item) => item.emoji === emoji)?.userIds?.some((id) => String(id) === String(props.currentUserId)) || false
 }
@@ -76,6 +103,7 @@ function reactionImage(reaction) {
 function open(nextMode) {
   if (busy.value || dialogOpen.value) return
   target.value = props.message
+  filter.value = ''
   mode.value = nextMode
   error.value = ''
   dialogOpen.value = true
@@ -186,4 +214,14 @@ button.federated-message__reaction:disabled { opacity: .65; cursor: wait; }
 .federated-message__form textarea:focus-visible { outline: 2px solid var(--screen-color-primary); outline-offset: 1px; }
 .federated-message__picker { width: 100%; border-radius: 8px; box-shadow: none; }
 .federated-message__error { margin: 8px 0 0; color: var(--screen-color-danger); font-size: var(--screen-font-xs, 11px); }
+
+.reaction-members, .reaction-filters button, .reaction-person button {
+  border: none; border-radius: 22px; background: var(--lg-surface); color: var(--on); padding: 6px 12px;
+}
+.reaction-members { min-width: 38px; padding: 4px 8px }
+.reaction-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px }
+.reaction-filters button[aria-pressed=true] { background: var(--lg-action); color: white }
+.reaction-person { display: flex; align-items: center; gap: 10px; min-height: 48px; color:var(--ink) }
+.reaction-person > :first-child { margin-right: auto; overflow-wrap: anywhere }
+.reaction-person button { flex-shrink: 0 }
 </style>

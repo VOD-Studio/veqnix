@@ -9,7 +9,11 @@
       aria-label="群资料"
       @click.stop
     >
-      <header class="group-profile-card__head">
+      <div v-if="inApp" class="app-page-bar">
+        <button type="button" aria-label="关闭群资料" @click="emit('close')"><AppIcon name="arrow-left" :size="22" /></button>
+        群资料
+      </div>
+      <header class="group-profile-card__head" :class="{ 'has-cover': inApp && canManage }">
         <GroupAvatar
           :name="groupName"
           :src="groupAvatar"
@@ -18,9 +22,10 @@
         />
         <div class="group-profile-card__title">
           <strong>{{ groupName }}</strong>
+          <small v-if="inApp">{{ memberCount }} 人 · 我是{{ roleText }}</small>
           <small>群号 {{ groupId || '—' }}</small>
         </div>
-        <button type="button" class="group-profile-card__close" aria-label="关闭群资料" @click="$emit('close')">
+        <button v-if="!inApp" type="button" class="group-profile-card__close" aria-label="关闭群资料" @click="$emit('close')">
           <AppIcon name="close" :size="15" />
         </button>
       </header>
@@ -28,7 +33,7 @@
       <div class="group-profile-card__body">
         <p v-if="loading" class="group-profile-card__sync tech-loading" role="status">群资料同步中…</p>
 
-        <div class="group-profile-card__summary">
+        <div v-if="!inApp" class="group-profile-card__summary">
           <span><b>{{ memberCount }}</b><small>群成员</small></span>
           <span><b>{{ roleText }}</b><small>我的角色</small></span>
         </div>
@@ -36,7 +41,10 @@
         <section class="group-profile-card__section">
           <div class="group-profile-card__label">
             <strong>群成员</strong>
-            <small>展示前 {{ Math.min(memberCount, 9) }} 位</small>
+            <button v-if="inApp" type="button" class="group-profile-card__all" @click="emit('manage', groupId, 'members')">
+              全部 {{ memberCount }} 人 <AppIcon name="chevron-right" :size="14" />
+            </button>
+            <small v-else>展示前 {{ Math.min(memberCount, 9) }} 位</small>
           </div>
           <div class="group-profile-card__members" :aria-label="`${memberCount} 位群成员`">
             <component :is="isBotMember(member) ? 'button' : 'span'" v-for="(member, index) in visibleMembers"
@@ -70,6 +78,28 @@
             </dd>
           </div>
         </dl>
+        <div v-if="inApp && groupId" class="group-profile-card__section group-profile-card__shortcuts">
+          <button v-if="!canManage && !isArchivedFederationMirror(conversation?.federation)" type="button"
+                  @click="emit('manage', groupId, 'nickname')">
+            我的群昵称 <small>{{ myNickname || '使用原昵称' }} 〉</small>
+          </button>
+          <button type="button" @click="emit('manage', groupId, 'pins')">
+            群置顶 <small>{{ im.groupPins[groupId]?.length ?? 0 }} 条 〉</small>
+          </button>
+        </div>
+        <GroupCollaboration v-if="inApp && groupId" :can-federate="conversation?.federation?.role === 'owner' && !conversation?.federation?.archived" :key="groupId" :group-id="groupId"
+          :account-id="currentUserId" :read-only="isArchivedFederationMirror(conversation?.federation)" />
+        <button v-if="inApp && groupId" type="button" class="group-profile-card__section group-profile-card__search"
+                @click="emit('search-history', groupId)">查找聊天记录 <AppIcon name="arrow-right" :size="16" /></button>
+        <template v-if="inApp && groupId && !canManage">
+          <GroupHeaderSettings :key="groupId" class="group-profile-card__section" :conversation="liveConversation || conversation" />
+          <button v-if="activeMembers.some(isBotMember) && conversation?.federation?.role !== 'mirror' && conversation?.federation?.kind !== 'direct'"
+                  type="button" class="group-profile-card__section group-profile-card__search" @click="emit('manage', groupId, 'bot')">
+            我的回复偏好 <AppIcon name="arrow-right" :size="16" />
+          </button>
+          <button type="button" class="group-profile-card__section group-profile-card__exit"
+                  @click="emit('manage', groupId, 'leave')">退出群聊</button>
+        </template>
       </div>
 
       <footer class="group-profile-card__actions">
@@ -77,9 +107,9 @@
           <AppIcon name="message" :size="14" />
           发消息
         </button>
-        <button v-if="canManage" type="button" @click="$emit('manage', groupId)">
+        <button v-if="canManage || inApp" type="button" @click="$emit('manage', groupId)">
           <AppIcon name="users" :size="14" />
-          群管理
+          {{ canManage ? '群管理' : '群设置' }}
         </button>
       </footer>
     </section>
@@ -88,6 +118,10 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
+import { isArchivedFederationMirror } from '@/screen/entities/im/federation'
+import GroupHeaderSettings from './GroupHeaderSettings.vue'
+import GroupCollaboration from './GroupCollaboration.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 const botProfile = ref(null)
@@ -108,7 +142,7 @@ const props = defineProps({
   y: { type: Number, default: 0 }
 })
 
-const emit = defineEmits(['close', 'message', 'manage', 'announcement'])
+const emit = defineEmits(['close', 'message', 'manage', 'announcement', 'search-history'])
 
 const im = useImStore()
 const imAppearance = useImAppearanceStore()
@@ -131,6 +165,8 @@ const role = computed(() => Number(
   members.value.find((item) => String(item.userId) === String(props.currentUserId))?.role
   ?? liveConversation.value?.myRole ?? detail.value?.myRole ?? props.conversation?.myRole ?? 3
 ))
+const myNickname = computed(() => members.value.find(item =>
+  String(item.userId) === String(props.currentUserId))?.groupNickname)
 const roleText = computed(() => ({ 1: '群主', 2: '管理员', 3: '成员' })[role.value] || '成员')
 const canManage = computed(() => [1, 2].includes(role.value))
 const activeMembers = computed(() => members.value.filter((item) => String(item.status ?? '0') === '0'))
@@ -182,7 +218,8 @@ async function load() {
   }
 }
 
-function onDocumentClick() {
+function onDocumentClick(event) {
+  if (event.target?.closest?.('.app-modal__dialog')) return
   emit('close')
 }
 
@@ -252,4 +289,17 @@ onBeforeUnmount(() => {
 @keyframes group-profile-card-in { from { opacity:0;transform:scale(.96) translate3d(0,6px,0); } to { opacity:1;transform:scale(1) translate3d(0,0,0); } }
 @media (max-width:560px) { .group-profile-card { inset:0!important;width:100%;max-height:100dvh;border:0;border-radius:0; } .group-profile-card__head { padding-top:calc(20px + env(safe-area-inset-top,0px)); } }
 @media (prefers-reduced-motion:reduce) { .group-profile-card { animation:none; } }
+.group-profile-card__all, .group-profile-card__shortcuts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  color: inherit;
+  background: none;
+  min-height: 44px;
+}
+.group-profile-card__all { color: var(--on); font-size: 13px }
+.group-profile-card__shortcuts button { width: 100%; gap: 12px; font-size: 15px }
+.group-profile-card__shortcuts small { max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub) }
+.group-profile-card__exit { width: 100%; min-height: 48px; color: var(--err); font-size: 15px }
 </style>

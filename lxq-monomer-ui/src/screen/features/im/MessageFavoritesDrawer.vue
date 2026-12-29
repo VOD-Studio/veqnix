@@ -1,5 +1,5 @@
 <template>
-  <AppModal :model-value="visible" :container="container" placement="drawer" drawer-icon="bookmark" width="440px"
+  <AppModal :fullscreen="inApp" :model-value="visible" :container="container" placement="drawer" drawer-icon="bookmark" width="440px"
             :title="total === null ? '消息收藏' : `消息收藏 · ${total} 条`"
             :dismissible="!deleting" @update:model-value="requestClose" @closed="onClosed">
     <div v-show="!preview" class="message-favorites">
@@ -115,6 +115,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import { imageVariant } from '@/utils/imageVariant'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'

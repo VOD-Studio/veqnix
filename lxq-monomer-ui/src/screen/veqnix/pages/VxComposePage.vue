@@ -70,8 +70,14 @@
           v-for="(item, idx) in media.staged.value"
           :key="item.id"
           class="vx-media-card"
-          :class="{ 'is-video': item.kind === 'video' }"
-          @click="item.kind === 'image' && openImagePreview(idx)"
+          :class="{ 'is-video': item.kind === 'video', dragging: dragIndex === idx, destination: dragOver === idx }"
+          :data-media-index="idx"
+          @pointerdown="startMove($event, idx)"
+          @pointermove="moveOver"
+          @pointerup="finishMove"
+          @pointercancel="cancelMove"
+          @contextmenu.prevent
+          @click="!moved && item.kind === 'image' && openImagePreview(idx)"
         >
           <div v-if="item.kind === 'video'" class="vx-video-tile">
             <VxIcon name="video" :size="28" />
@@ -84,7 +90,8 @@
             v-if="item.kind === 'image' && idx > 0"
             type="button"
             class="vx-cover-badge"
-            @click.stop="promoteCover(idx)"
+            :disabled="submitting"
+            @click.stop="coverChoice = item"
           >
             设为封面
           </button>
@@ -105,6 +112,7 @@
             <span class="vx-ring-pct">{{ item.progress }}%</span>
           </div>
 
+          <button v-if="idx" type="button" class="move-media" :disabled="submitting" @click.stop="moveMedia(idx)">← 前移</button>
           <button
             type="button"
             class="vx-media-rm vx-tap"
@@ -118,6 +126,29 @@
       </div>
     </div>
 
+    <VxSheet fullscreen :open="!!coverChoice" title="调整封面" @close="coverChoice = null">
+      <div v-if="coverChoice" class="vx-cover-picker">
+        <strong>封面预览</strong>
+        <article class="vx-card">
+          <img :src="coverChoice.preview || coverChoice.url" alt="封面预览" />
+          <h2>{{ title.trim() || '未命名帖子' }}</h2>
+        </article>
+        <strong>选择一张照片 <small>{{ coverImages.indexOf(coverChoice) + 1 }} / {{ coverImages.length }}</small></strong>
+        <div class="vx-cover-strip">
+          <button v-for="(image, i) in coverImages" :key="image.id" type="button"
+                  :aria-pressed="image === coverChoice" @click="coverChoice = image">
+            <img :src="image.preview || image.url" :alt="'第 ' + (i + 1) + ' 张照片'" />
+          </button>
+        </div>
+        <p>选中的照片会移到首位，作为帖子封面。</p>
+        <button type="button" class="vx-btn-solid" :disabled="submitting" @click="applyCover">设为封面</button>
+        <button type="button" class="vx-btn-soft" @click="coverChoice = null">取消</button>
+      </div>
+    </VxSheet>
+    <VxSheet fullscreen :open="mentionOpen" title="提到好友" @close="mentionOpen=false">
+      <button type="button" class="vx-btn-text" @click="mentionOpen=false;insertAtCursor('@')">只插入 @</button>
+      <VxPeople @select="mention" />
+    </VxSheet>
     <!-- 底部悬浮工具条 -->
     <div class="vx-compose-dock">
       <div v-if="emojiOpen" class="vx-compose-emojis">
@@ -137,7 +168,7 @@
             <VxIcon name="smile" :size="19" class="vx-tool-ic" />
             <span>表情</span>
           </button>
-          <button type="button" class="vx-tool-item vx-tap" @click="insertAtCursor('@')">
+          <button type="button" class="vx-tool-item vx-tap" @click="mentionOpen=true">
             <VxIcon name="at-sign" :size="19" class="vx-tool-ic" />
             <span>提到</span>
           </button>
@@ -189,7 +220,53 @@ const initialSnapshot = ref({ title: '', content: '', urls: '' })
 const submitting = ref(false)
 const uploading = ref(false)
 const savedSuccessfully = ref(false)
+import VxSheet from '../components/VxSheet.vue'
+import VxPeople from '../components/VxPeople.vue'
 const emojiOpen = ref(false)
+const mentionOpen=ref(false)
+function mention(user){
+  mentionOpen.value=false
+  insertAtCursor('@'+(user.nickName||user.userName)+' ')
+}
+const dragIndex = ref(-1)
+const dragOver = ref(-1)
+let moveTimer, activePointer, moved = false
+function startMove(event, index) {
+  moved = false
+  if (!event.isPrimary || event.target.closest('button') || submitting.value || media.staged.value.length < 2) return
+  const card = event.currentTarget
+  activePointer = event.pointerId
+  card.setPointerCapture(activePointer)
+  moveTimer = setTimeout(() => {
+    if (!card.isConnected || !card.hasPointerCapture(activePointer)) return
+    dragIndex.value = index
+    moved = true
+  }, 320)
+}
+function moveOver(event) {
+  if (event.pointerId !== activePointer || dragIndex.value < 0) return
+  const dest = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-media-index]')
+  dragOver.value = dest ? Number(dest.dataset.mediaIndex) : -1
+}
+function finishMove(event) {
+  if (event.pointerId !== activePointer) return
+  const source = dragIndex.value
+  const target = dragOver.value
+  if (!submitting.value && source >= 0 && target >= 0 && source !== target) {
+    const list = media.staged.value
+    list.splice(target, 0, ...list.splice(source, 1))
+  }
+  cancelMove()
+}
+function cancelMove() {
+  clearTimeout(moveTimer)
+  dragIndex.value = dragOver.value = -1
+}
+onBeforeUnmount(cancelMove)
+function moveMedia(i){
+  const list=media.staged.value
+  list.splice(i-1,0,...list.splice(i,1))
+}
 const bodyRef = ref(null)
 const imageInputRef = ref(null)
 const videoInputRef = ref(null)
@@ -204,7 +281,14 @@ const media = useStagedMedia({
 })
 
 const hasBodyOrMedia = computed(() => Boolean(content.value.trim() || media.staged.value.length))
-const imageCount = computed(() => media.staged.value.filter((m) => m.kind === 'image').length)
+const coverChoice = ref(null)
+const coverImages = computed(() => media.staged.value.filter(m => m.kind === 'image'))
+const imageCount = computed(() => coverImages.value.length)
+function applyCover() {
+  const idx = media.staged.value.indexOf(coverChoice.value)
+  coverChoice.value = null
+  promoteCover(idx)
+}
 const videoCount = computed(() => media.staged.value.filter((m) => m.kind === 'video').length)
 const canSubmit = computed(() => Boolean(!editLoadError.value && title.value.trim() && hasBodyOrMedia.value))
 
@@ -364,6 +448,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.move-media {position:absolute;right:3px;bottom:3px;z-index:2;min-height:28px;border-radius:14px;padding:4px 7px;background:#112345ba;color:white;font-size:12px}
+
 .vx-compose-page {
   padding-bottom: calc(var(--vx-safe-bottom) + 110px);
 }
@@ -394,6 +480,16 @@ onBeforeUnmount(() => {
   padding-top: 10px;
 }
 
+.vx-cover-picker { display: grid; gap: 14px; min-width: 0; color: var(--ink) }
+.vx-cover-picker article { padding: 10px; min-width: 0 }
+.vx-cover-picker article img { display: block; width: 100%; height: clamp(130px, 30dvh, 330px); border-radius: 18px; object-fit: cover }
+.vx-cover-picker h2 { margin: 12px 6px 6px; font-size: 18px; overflow-wrap: anywhere }
+.vx-cover-picker p, .vx-cover-picker small { margin: 0; color: var(--sub); font-size: 14px }
+.vx-cover-picker small { float: right }
+.vx-cover-strip { display: flex; gap: 8px; overflow-x: auto; min-width: 0 }
+.vx-cover-strip button { width: 80px; flex-shrink: 0; padding: 3px; border: 2px solid transparent; border-radius: 18px; background: transparent }
+.vx-cover-strip button[aria-pressed=true] { border-color: var(--on) }
+.vx-cover-strip img { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover }
 .vx-title-wrap {
   display: flex;
   align-items: baseline;
@@ -455,7 +551,11 @@ onBeforeUnmount(() => {
 }
 .vx-media-strip::-webkit-scrollbar { display: none; }
 
+.vx-media-card.dragging { opacity:.55 }
+.vx-media-card.destination { outline:3px solid var(--on);outline-offset:2px }
+.vx-media-card img { -webkit-user-drag:none }
 .vx-media-card {
+  touch-action:none;user-select:none;
   position: relative;
   flex: none;
   width: 156px;

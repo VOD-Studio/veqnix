@@ -1,3 +1,4 @@
+import { maybeShot } from './app-screenshots.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -519,12 +520,20 @@ test('Android 壳层返回键矩阵、握手就绪、邀请深链、卸载清理
   })
   await page.goto(run.baseUrl + '/resume/share/tok-dark', { waitUntil: 'domcontentloaded' })
   await page.getByText('深色测试简历').waitFor({ timeout: 15000 })
+  await maybeShot(page,'resume-share')
   const shareColors = await page.locator('.share-page').evaluate(el => ({
     bg: getComputedStyle(el).backgroundColor,
     fg: getComputedStyle(el).color,
     mode: document.documentElement.dataset.veqnixMode
   }))
   assert.equal(shareColors.mode, 'dark')
+  const sheet = await page.locator('.share-sheet').evaluate(el => ({
+    bg: getComputedStyle(el).backgroundColor,
+    title: getComputedStyle(el.querySelector('h1')).color,
+    body: getComputedStyle(el.querySelector('.share-sheet__prose')).color
+  }))
+  assert.notEqual(sheet.bg, 'rgb(255, 255, 255)', '深色简历正文不得回退到网页白纸底色')
+  assert.equal(sheet.body, sheet.title, '简历标题与正文应使用同一深色模式前景色')
   assert.notEqual(shareColors.bg, 'rgba(0, 0, 0, 0)', '简历分享页深色背景不应被 display:contents 吃掉')
   assert.notEqual(shareColors.bg, 'rgb(255, 255, 255)')
 

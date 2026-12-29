@@ -54,10 +54,13 @@
         跨站地址与隐私设置已移至「个人中心 → 个人资料」
       </router-link>
     </template>
+    <AppConfirm :state="confirmState" @settle="settle" />
   </section>
 </template>
 
 <script setup>
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -201,9 +204,14 @@ function invite() {
   }, (error) => federationRequestError(error, address, '邀请失败，请稍后重试。'))
 }
 
-function revokeInvitation() {
+const { confirmState, confirm, settle } = useConfirm()
+watch(() => props.groupId, () => settle(false))
+async function revokeInvitation() {
   const invitation = lastInvitation.value
-  if (!invitation) return
+  if (!invitation || working.value) return
+  const ok = await confirm({ title: '撤销跨站邀请？', message: '撤销后，' + invitation.address + ' 无法再使用这条邀请加入本群。',
+    danger: true, confirmText: '撤销邀请' })
+  if (!ok || lastInvitation.value !== invitation || !state.value?.canManage || !enabled.value || working.value) return
   return perform(async (active) => {
     await revokeImFederationInvitation(props.groupId, invitation.id)
     if (!active()) return

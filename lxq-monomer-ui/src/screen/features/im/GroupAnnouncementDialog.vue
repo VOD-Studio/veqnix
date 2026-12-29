@@ -1,6 +1,6 @@
 <template>
   <AppModal :model-value="visible" :container="container" title="群公告" placement="center"
-            :width="editing ? '460px' : '400px'" :fullscreen="enlarged && !editing"
+            :width="editing ? '460px' : '400px'" :fullscreen="inApp || (enlarged && !editing)"
             :dismissible="!saving" @update:model-value="requestClose" @closed="emit('closed')">
     <p v-if="loading" class="group-announcement-dialog__detail" role="status">正在加载群公告…</p>
     <p v-else-if="loadError" class="group-announcement-dialog__error" role="alert">{{ loadError }}</p>
@@ -45,7 +45,7 @@
             <button v-if="!loading && !loadError && announcement?.content" type="button"
                     class="group-announcement-dialog__scale" :aria-controls="readerId" @click="enlarged = !enlarged">
               <AppIcon name="window-maximize" :size="15" aria-hidden="true" />
-              {{ enlarged ? '退出全屏' : '全屏阅读' }}
+              {{ inApp ? (enlarged ? '标准字号' : '放大阅读') : (enlarged ? '退出全屏' : '全屏阅读') }}
             </button>
             <AppButton v-if="!loading && !loadError && announcement?.canEdit && announcement.content"
                        ref="deleteButton" type="danger" @click="ask('delete')">删除公告</AppButton>
@@ -60,6 +60,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useImStore } from '@/screen/app/store/im'
 import AppButton from '@/screen/shared/ui/AppButton.vue'

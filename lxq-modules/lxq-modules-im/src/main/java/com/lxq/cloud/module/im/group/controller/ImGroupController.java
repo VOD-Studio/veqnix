@@ -230,11 +230,15 @@ public class ImGroupController
     @RequiresLogin
     @Log(title = "IM 群聊", businessType = BusinessType.UPDATE)
     @Operation(summary = "禁言成员（群主+管理员；管理员只能禁言普通成员）")
-    public R<Void> mute(@PathVariable Long groupId, @PathVariable Long userId)
+    public R<Void> mute(@PathVariable Long groupId, @PathVariable Long userId,
+                        @RequestBody(required = false) MuteOptions options)
     {
-        groupService.mute(SecurityUtils.getUserId(), groupId, userId, true);
+        groupService.mute(SecurityUtils.getUserId(), groupId, userId, true,
+                options == null ? 0 : options.minutes(), options == null ? null : options.reason());
         return R.ok();
     }
+
+    public record MuteOptions(int minutes, String reason) {}
 
     @DeleteMapping("/{groupId}/mute/{userId}")
     @RequiresLogin

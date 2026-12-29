@@ -546,10 +546,11 @@ test('安卓消息预览需单独开启，恢复前台不重复授权，关闭�
     const header = page.locator('.chat-sidebar__header')
     assert.ok(await header.evaluate(el => {
       const buttons = [...el.querySelectorAll('button')].map(b => b.getBoundingClientRect())
-      return buttons.length === 5 && buttons.every(r => r.width >= 44 && r.height >= 44 &&
+      return buttons.length === 2 && buttons.every(r => r.width >= 44 && r.height >= 44 &&
         r.right <= el.getBoundingClientRect().right && r.top === buttons[0].top)
     }), String(width))
   }
+  await page.getByRole('button', {name:'快捷操作'}).tap()
   await entry.tap()
   await drawer.getByRole('switch', { name: '新消息通知' }).waitFor()
   assert.equal(await drawer.getByText('浏览器桌面通知').count(), 0)
@@ -949,8 +950,11 @@ test('手机发帖使用全屏编辑，原生返回需确认放弃未提交内�
 test('App 隐藏浏览器授权、后台和重复下载，手机发起群聊支持返回且恢复焦点', async t => {
   const page = await fixture(t, { userAgent: 'Android YunmenhuApp/1', viewport: { width: 320, height: 568 } })
   await visit(page, '/chat', '[data-conversation-id="101"]')
-  const trigger = page.getByRole('button', { name: '发起群聊', exact: true })
+  const trigger = page.getByRole('button', { name:'快捷操作', exact:true })
   await trigger.tap()
+  const actions = page.getByRole('dialog', {name:'快捷操作'})
+  assert.equal(await actions.locator('.quick-list button').count(), 6)
+  await actions.getByRole('button', { name: '发起群聊', exact: true }).tap()
   const modal = page.getByRole('dialog', { name: '发起群聊' })
   await modal.waitFor()
   assert.ok((await modal.boundingBox()).width <= 320)
@@ -966,6 +970,7 @@ test('App 隐藏浏览器授权、后台和重复下载，手机发起群聊支�
   assert.equal(await page.locator('.chat-page__permission-banner').count(), 0)
   assert.equal(await page.locator('.site-header a[href="/download"]').count(), 0)
   await back(page)
+  await trigger.tap()
   await page.getByRole('button', { name: '打开导航', exact: true }).first().tap()
   const menu = page.locator('#site-more-services')
   await menu.getByText(/关于云门户.*检查更新/).waitFor()

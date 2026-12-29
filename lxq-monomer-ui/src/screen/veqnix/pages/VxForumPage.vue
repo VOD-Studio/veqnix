@@ -2,7 +2,10 @@
   <div v-swipe-tabs="'.vx-forum-seg'" class="vx-page vx-forum-page">
     <VxTopBar mode="tab" :edge-fade="edgeFade">
       <template #actions>
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" @click="openSearch">
+        <VxGlass v-if="auth.isLoggedIn" tag="button" type="button" class="vx-top-icon-btn" :radius="22" aria-label="收藏的帖子" @click="removed=null; savedOpen=true">
+          <VxIcon name="bookmark" :size="20" />
+        </VxGlass>
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="搜索" :aria-expanded="searchVisible" @click="searchVisible = !searchVisible">
           <VxIcon name="search" :size="20" />
         </VxGlass>
         <VxNotifyBell />
@@ -13,10 +16,18 @@
     </VxTopBar>
 
     <h1 class="vx-title vx-tab-title">论坛</h1>
+    <VxSheet fullscreen :open="savedOpen" title="收藏的帖子" @close="savedOpen = false">
+      <p class="vx-caption">本机收藏 · {{ savedPosts.length }} 篇</p>
+      <div v-for="entry in savedPosts" :key="entry.id" class="saved-row">
+        <button type="button" @click="router.push('/forum/' + entry.id)">{{ entry.title }}</button>
+        <button type="button" aria-label="取消收藏" @click="removePost(entry)">移除</button>
+      </div>
+      <button v-if="removed" type="button" class="vx-btn-soft lg" @click="restorePost">已移除，撤销</button>
+    </VxSheet>
 
     <!-- 坛内搜索框（F9） -->
-    <form class="vx-forum-search" role="search" @submit.prevent="applyKeyword">
-      <VxIcon name="search" :size="18" class="vx-fs-ic" />
+    <form v-if="searchVisible || kwInput" class="vx-forum-search" role="search" @submit.prevent="applyKeyword">
+      <button class="vx-fs-ic" type="button" aria-label="全局搜索" style="min-width:44px;height:44px" @click="openSearch"><VxIcon name="search" :size="18" /></button>
       <input
         v-model="kwInput"
         type="search"
@@ -279,7 +290,17 @@ defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const route = useRoute()
 const router = useRouter()
+import { useCollection } from '../composables/useCollection'
 const auth = useAuthStore()
+const savedOpen = ref(false), removed = ref(null)
+const {items:savedPosts,remove,add} = useCollection('posts',500)
+function removePost(entry) {
+  if (remove(entry.id)) removed.value = entry
+}
+function restorePost() {
+  if (removed.value && add(removed.value)) removed.value=null
+}
+watch(()=>auth.userInfo?.userId,()=>{removed.value=null;savedOpen.value=false})
 const remarks = useRemarkStore()
 const openSearch = inject('vx-open-search', () => {})
 const scrollerRef = inject('vx-scroller-ref', null)
@@ -302,6 +323,7 @@ function resolveInitialScope() {
 }
 
 const scope = ref(resolveInitialScope())
+const searchVisible = ref(false)
 const kwInput = ref(String(route.query.kw || ''))
 const activeKw = ref(String(route.query.kw || '').trim())
 const loading = ref(true)
@@ -631,6 +653,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.saved-row {display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+.saved-row button {min-height:54px;color:var(--on);text-align:left}
+.saved-row button:first-child {flex:1;overflow-wrap:anywhere;color:var(--ink);font-weight:600}
+.vx-forum-page .vx-tab-title {max-width:calc(100% - 208px);white-space:nowrap}
+@media(max-width:365px){.vx-forum-page :deep(.vx-tab-top-actions){gap:3px;right:10px}}
+
 .vx-tab-title {
   margin: 0 0 12px;
 }

@@ -1,5 +1,5 @@
 <template>
-  <AppModal placement="center" :model-value="modelValue" :container="container" :dismissible="!sendingId"
+  <AppModal :fullscreen="inApp" placement="center" :model-value="modelValue" :container="container" :dismissible="!sendingId"
             title="分享音乐" width="520px" @update:model-value="emit('update:modelValue', $event)">
     <section class="music-share-dialog">
       <p class="music-share-dialog__destination">
@@ -48,6 +48,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import { imageVariant } from '@/utils/imageVariant'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'

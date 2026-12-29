@@ -29,6 +29,7 @@
                           :federated-direct-pending="federatedDirectPending" :federated-direct-error="federatedDirectError"
                           @busy="busy = $event" @saved="emit('profile-saved', $event)"
                           @message-federated="emit('message-federated', $event)"
+                          @message-group="finish('message-group', $event)"
                           @message="finish('message-user', $event)" />
     </div>
   </section>

@@ -188,6 +188,7 @@
                     </div>
                   </div>
                   <AiMessageContent v-if="message.content" :content="message.content" :streaming="!message.done" />
+                  <AnswerFeedback v-if="appPhone && message.done && message.content && message.id" :key="message.id" :message-id="message.id" />
                   <AgentConfirmationCard
                     v-if="message.action" :action="message.action" :busy="message.actionBusy" :error="message.actionError"
                     :uncertain="message.actionUncertain" :current-user-id="auth.userInfo?.userId"
@@ -280,6 +281,7 @@ import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useEventListener, useMediaQuery, useResizeObserver, useWindowSize } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
+import AnswerFeedback from '../features/ai/AnswerFeedback.vue'
 import { useAuthStore } from '@/screen/app/store/auth'
 import {
   cancelAgentAction, chatGenerationApi, confirmAgentAction, deleteChatSession,

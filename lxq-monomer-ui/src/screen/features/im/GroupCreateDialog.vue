@@ -1,6 +1,6 @@
 <template>
   <!-- 发起群聊弹窗：群名 + 成员搜索多选（复用 /api/im/users 数据源） -->
-  <AppModal :model-value="visible" title="发起群聊" placement="center" width="430px"
+  <AppModal :fullscreen="inApp" :model-value="visible" title="发起群聊" placement="center" width="430px"
             :dismissible="!submitting" @update:model-value="close">
     <div class="group-create">
       <label class="group-create__field">
@@ -75,6 +75,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, ref, watch } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'

@@ -153,7 +153,7 @@
     <input ref="fileRef" type="file" hidden @change="onPickFile" />
 
     <!-- 历史会话抽屉 -->
-    <VxSheet :open="sessionsOpen" title="历史会话" @close="sessionsOpen = false">
+    <VxSheet fullscreen :open="sessionsOpen" title="历史会话" @close="sessionsOpen = false">
       <button type="button" class="vx-btn-solid" style="width: 100%; margin-bottom: 14px;" @click="startNewChat">
         开一个新会话
       </button>

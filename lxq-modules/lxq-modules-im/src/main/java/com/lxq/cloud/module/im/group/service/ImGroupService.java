@@ -769,6 +769,21 @@ public class ImGroupService
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
     public void mute(Long userId, Long groupId, Long targetUserId, boolean mute)
     {
+        mute(userId, groupId, targetUserId, mute, 0, null);
+    }
+
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public void mute(Long userId, Long groupId, Long targetUserId, boolean mute, int minutes, String reason)
+    {
+        if (minutes != 0 && minutes != 10 && minutes != 60 && minutes != 1440)
+        {
+            throw new ServiceException("禁言时长无效");
+        }
+        reason = mute && reason != null && !reason.isBlank() ? reason.strip() : null;
+        if (reason != null && reason.length() > 200)
+        {
+            throw new ServiceException("禁言原因最多 200 字");
+        }
         groupMapper.lockGroup(groupId);
         ImGroupMember actor = requireActiveMember(groupId, userId);
         ImFederationStore.Room room = requireLocalGroupManagement(groupId);
@@ -803,10 +818,18 @@ public class ImGroupService
             throw new ServiceException(mute ? "该成员已被禁言" : "该成员未被禁言");
         }
 
-        memberMapper.updateMuted(groupId, targetUserId, mute);
+        LocalDateTime until = mute && minutes > 0 ? LocalDateTime.now().plusMinutes(minutes) : null;
+        if (until == null && reason == null)
+        {
+            memberMapper.updateMuted(groupId, targetUserId, mute);
+        }
+        else
+        {
+            memberMapper.updateMuteDetails(groupId, targetUserId, mute, until, reason);
+        }
         if (room != null && room.isOwner() && !room.archived())
         {
-            federation.appendGovernance(groupId, userId, targetUserId, mute ? "mute" : "unmute", null);
+            federation.appendGovernance(groupId, userId, targetUserId, mute ? "mute" : "unmute", null, until, reason);
         }
 
         List<Long> targets = activeMemberIds(groupId);

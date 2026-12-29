@@ -39,20 +39,57 @@ internal fun Activity.portalSheet(
         WindowInsetsCompat.CONSUMED
     }
     ViewCompat.setAccessibilityPaneTitle(sheet, title)
-    panel.findViewById<ImageView>(R.id.guide_icon).setImageResource(icon)
+    val density = resources.displayMetrics.density
+    val maxWidth = (520 * density).roundToInt()
+    (sheet.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
+        gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        width = minOf(resources.displayMetrics.widthPixels, maxWidth)
+    }
+    panel.findViewById<ImageView>(R.id.guide_icon).apply {
+        setImageResource(icon)
+        background = GlassPalette.lens(dark, density)
+        elevation = 4 * density
+        if (icon !in setOf(R.drawable.guide_mic, R.drawable.notification_bell, R.drawable.notification_lock, R.drawable.guide_qq)) {
+            setColorFilter(if (dark) android.graphics.Color.WHITE else 0xff243658.toInt())
+        }
+    }
     panel.findViewById<TextView>(R.id.guide_title).text = title
     panel.findViewById<TextView>(R.id.guide_message).apply {
         text = message
         TextViewCompat.setLineHeight(this, (textSize * 1.55f).roundToInt())
     }
+    val accent = GlassPalette.accent(this)
+    val surface = if (dark) 0xff142343.toInt() else 0xfff3f8ff.toInt()
+    sheet.background = GlassPalette.wash(this, surface).apply {
+        val radius = 30 * density
+        cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+        setStroke(1, if (dark) 0x66ffffff else 0xddffffff.toInt())
+    }
+    if (Build.VERSION.SDK_INT >= 31 && windowManager.isCrossWindowBlurEnabled) {
+        panel.window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            attributes = attributes.apply { blurBehindRadius = (10 * density).roundToInt() }
+        }
+        sheet.background.alpha = 224
+    }
     mask.setOnClickListener { panel.cancel() }
     panel.setOnCancelListener { answer(false) }
     panel.findViewById<Button>(R.id.guide_later).apply {
         text = later
+        backgroundTintList = null
+        background = GlassPalette.lens(dark, density).apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 28 * density
+        }
         setOnClickListener { panel.cancel() }
     }
     panel.findViewById<Button>(R.id.guide_confirm).apply {
         text = confirm
+        backgroundTintList = null
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, GlassPalette.actionColors(accent)
+        ).apply { cornerRadius = 28 * density }
+        setTextColor(android.graphics.Color.WHITE)
         setOnClickListener {
             isEnabled = false
             panel.dismiss()

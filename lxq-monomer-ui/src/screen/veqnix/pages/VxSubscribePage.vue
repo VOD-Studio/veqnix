@@ -1,6 +1,16 @@
 <template>
   <div class="vx-page vx-sub-page">
-    <VxTopBar mode="detail" :title="auth.isSuperAdmin ? '全部订阅 · 管理员' : '生活订阅'" :edge-fade="edgeFade" />
+    <VxTopBar mode="detail" :title="auth.isSuperAdmin ? '全部订阅 · 管理员' : '生活订阅'" :edge-fade="edgeFade">
+      <template #actions><VxGlass tag="button" type="button" kind="thin" :radius="22" aria-label="天气操作" class="vx-top-icon-btn vx-tap" style="width:44px;height:44px" @click="menuOpen = true">•••</VxGlass></template>
+    </VxTopBar>
+    <VxSheet :open="menuOpen" title="天气操作" @close="menuOpen = false">
+      <div style="display:grid;gap:12px">
+        <button class="vx-btn-soft" @click="menuOpen = false; openAddSheet()">添加订阅</button>
+        <button v-if="activeCity" class="vx-btn-soft" @click="menuOpen = false; loadWeather(activeCity)">刷新天气</button>
+        <button v-if="activeCity" class="vx-btn-soft" @click="menuOpen = false; requestToggle(activeCity)">{{ activeCity.enabled ? '暂停发送' : '恢复发送' }}</button>
+        <button v-if="activeCity" class="vx-btn-soft" @click="menuOpen = false; confirmTarget = activeCity">移除订阅</button>
+      </div>
+    </VxSheet>
 
     <div v-if="loading" class="vx-sub-skel">
       <div class="vx-skel" style="height: 296px; border-radius: 32px;"></div>
@@ -98,7 +108,7 @@
     </template>
 
     <!-- 添加城市抽屉（带脏检查防误关） -->
-    <VxSheet :open="addOpen" title="再加一座城市" :before-close="beforeCloseAdd" @close="addOpen = false">
+    <VxSheet fullscreen :open="addOpen" title="再加一座城市" :before-close="beforeCloseAdd" @close="addOpen = false">
       <form class="vx-add-form" novalidate @submit.prevent="requestAddSubmit">
         <div class="vx-region-pair">
           <label class="vx-f-col">
@@ -110,13 +120,20 @@
           </label>
           <label class="vx-f-col">
             <span class="vx-caption">城市</span>
-            <select v-model="form.city" class="vx-field" aria-label="城市" :disabled="!form.province">
+            <select v-model="form.city" @change="form.district = ''" class="vx-field" aria-label="城市" :disabled="!form.province">
               <option value="" disabled>{{ form.province ? '选城市' : '先选省份' }}</option>
               <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
             </select>
           </label>
         </div>
 
+        <label class="vx-f-col">
+          <span class="vx-caption">区县</span>
+          <select v-model="form.district" :disabled="!districts.length" class="vx-field" aria-label="区县">
+            <option value="">全市</option>
+            <option v-for="name in districts" :key="name" :value="name">{{ name }}</option>
+          </select>
+        </label>
         <label class="vx-f-col">
           <span class="vx-caption">怎么称呼</span>
           <input v-model.trim="form.name" type="text" placeholder="选填，默认用昵称" class="vx-field" />
@@ -146,7 +163,7 @@
     <!-- 新增订阅确认（J16） -->
     <VxSheet :open="confirmAddOpen" title="确认添加订阅？" @close="confirmAddOpen = false">
       <p class="vx-body" style="color: var(--sub); margin: 0 0 18px;">
-        将每天早上向 {{ form.email }} 发送「{{ form.city }}」早安天气。
+        将每天早上向 {{ form.email }} 发送「{{ locationName }}」早安天气。
       </p>
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <button type="button" class="vx-btn-solid" style="width: 100%;" :disabled="submitting" @click="submitAdd">确认添加</button>
@@ -192,10 +209,12 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { addRecipient, deleteRecipient, fetchRecipients, toggleRecipient } from '@/screen/entities/subscription/api'
 import { sendEmailCode } from '@/screen/entities/auth/api'
+import { areaList } from '@vant/area-data'
 import { CHINA_REGIONS, citiesOf } from '@/screen/shared/data/chinaRegions'
 import { fetchTomorrowWeather } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
+import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxSwitch from '../components/VxSwitch.vue'
@@ -226,7 +245,19 @@ const codeCountdown = ref(0)
 let codeTimer = null
 let initialAddSnap = ''
 
-const form = reactive({ name: '', email: '', province: '', city: '', code: '' })
+const form = reactive({ name: '', email: '', province: '', city: '', district: '', code: '' })
+const menuOpen = ref(false)
+const locationName = computed(() => [form.city, form.district].filter(Boolean).join('·'))
+const districts = computed(() => {
+  if (!form.city || !form.province) return []
+  const province = Object.keys(areaList.province_list).find(code => areaList.province_list[code].startsWith(form.province))
+  if (!province) return []
+  const prefix = province.slice(0, 2)
+  const city = Object.keys(areaList.city_list).find(code => code.startsWith(prefix) && areaList.city_list[code].startsWith(form.city))
+  const direct = ['11', '12', '31', '50'].includes(prefix)
+  if (!city && !direct) return []
+  return Object.entries(areaList.county_list).filter(([code]) => code.startsWith(direct ? prefix : city.slice(0, 4))).map(([, name]) => name)
+})
 const cityOptions = computed(() => citiesOf(form.province))
 
 const userVerifiedEmail = computed(() => (
@@ -261,6 +292,7 @@ const adviceLine = computed(() => {
 })
 
 function onProvinceChange() {
+  form.district = ''
   const list = citiesOf(form.province)
   form.city = list.length === 1 ? list[0] : ''
 }
@@ -274,6 +306,7 @@ function openAddSheet() {
   form.email = auth.hasVerifiedEmail ? (auth.userInfo?.email || '') : ''
   form.province = ''
   form.city = ''
+  form.district = ''
   form.code = ''
   initialAddSnap = addSnap()
   addOpen.value = true
@@ -337,6 +370,7 @@ async function doToggle(item) {
   item.enabled = !prev
   try {
     await toggleRecipient(item.id)
+    feedback.success(prev ? '已暂停' + item.city + '的天气邮件' : '已恢复' + item.city + '的天气邮件')
   } catch (err) {
     item.enabled = prev
     feedback.error(err?.message || '切换失败')
@@ -393,10 +427,10 @@ async function submitAdd() {
       name: form.name || auth.userInfo?.nickName || '朋友',
       email: form.email,
       province: form.province,
-      city: form.city,
+      city: locationName.value,
       verifyCode: needsEmailCode.value ? form.code : undefined
     })
-    feedback.success(`已订阅${form.city}天气`)
+    feedback.success(`已订阅${locationName.value}天气`)
     initialAddSnap = addSnap()
     addOpen.value = false
     await load()

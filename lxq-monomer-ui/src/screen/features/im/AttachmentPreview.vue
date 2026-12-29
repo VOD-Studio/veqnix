@@ -1,6 +1,7 @@
 <template>
-  <dialog ref="dialog" class="file-view" aria-labelledby="im-file-caption" @cancel.prevent="close" @click.self="close">
+  <dialog ref="dialog" class="file-view" :class="{ 'is-document': inApp && !warning && ['text', 'document', 'pdf'].includes(kind) }" aria-labelledby="im-file-caption" @cancel.prevent="close" @click.self="close">
     <section>
+      <div v-if="inApp && !warning" class="app-page-bar">文件预览</div>
       <header>
         <div>
           <strong id="im-file-caption" :title="file.name">{{ file.name }}</strong>
@@ -19,9 +20,18 @@
         <video v-else-if="kind === 'video'" controls playsinline :src="url" @error="unavailable"></video>
         <iframe v-else-if="kind === 'pdf'" title="本地 PDF 预览" :src="url" referrerpolicy="no-referrer"></iframe>
       </main>
-      <footer v-if="warning">
+      <footer v-if="saveError" class="file-view__retry">
+        <strong>未能保存文件</strong>
+        <p role="alert">{{ saveError }}</p>
+        <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">重新保存</button>
+        <button type="button" @click="$emit('dismissError')">{{ warning ? '取消' : '返回预览' }}</button>
+      </footer>
+      <footer v-else-if="warning">
         <button type="button" @click="close">取消</button>
         <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">继续下载</button>
+      </footer>
+      <footer v-else-if="savable">
+        <button type="button" class="file-view__confirm" @click="$emit('confirm', $event)">保存文件</button>
       </footer>
     </section>
   </dialog>
@@ -29,12 +39,13 @@
 
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { inApp } from '@/screen/shared/native'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import { downloadImAttachment, fetchAttachmentText } from '@/screen/entities/im/api'
 import { formatAttachmentSize, mediaMime, previewKind, previewText } from '@/screen/entities/im/attachmentFiles'
 
-const props = defineProps({ file: { type: Object, required: true }, warning: Boolean })
-const emit = defineEmits(['close', 'confirm'])
+const props = defineProps({ file: { type: Object, required: true }, warning: Boolean, savable: Boolean, saveError: String })
+const emit = defineEmits(['close', 'confirm', 'dismissError'])
 const dialog = ref(null)
 const url = ref('')
 const content = ref('')
@@ -82,7 +93,42 @@ onBeforeUnmount(() => {
 <style scoped>
 .file-view { width:min(780px,94vw); max-width:94vw; max-height:90dvh; padding:0; margin:auto; border:1px solid var(--screen-border-hairline); border-radius:16px; color:var(--screen-text-primary); background:var(--screen-bg-card); box-shadow:0 18px 70px #0003; }
 .file-view::backdrop { background:rgb(11 19 34 / 50%); }
-.file-view:has(footer) { width:min(400px,94vw); }
+.file-view:has(.file-view__warning) { width:min(400px,94vw); }
+.file-view__retry { display:grid;gap:8px;justify-content:stretch;text-align:center }
+.file-view:has(.file-view__retry) main { max-height:32dvh }
+.file-view__retry p {overflow-wrap:anywhere}
+html[data-liquid] .file-view { border-radius: 26px; background: var(--lg-surface); backdrop-filter: var(--lg-blur) }
+.file-view.is-document {
+  width: 100vw;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: none;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+.file-view.is-document section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: var(--vx-safe-bottom, 0px);
+  background: linear-gradient(145deg, var(--lg-surface), transparent);
+}
+.file-view.is-document header { border: 0 }
+.file-view.is-document main {
+  flex: 1;
+  margin: 0 16px;
+  max-height: none;
+  min-height: 0;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  border-radius: 24px;
+}
+.file-view.is-document pre { padding: 22px; font: 16px/1.8 var(--portal-sans, sans-serif) }
+.file-view.is-document iframe { height: 100% }
+.file-view.is-document .file-view__confirm { width: 100%; background: var(--lg-action) }
+.file-view footer button {min-height:44px;border-radius:20px}
 header,footer { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; gap:12px; }
 header { border-bottom:1px solid var(--screen-border-hairline); }
 header div { display:grid; min-width:0; gap:4px; }

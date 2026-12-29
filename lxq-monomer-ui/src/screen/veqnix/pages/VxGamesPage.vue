@@ -17,7 +17,7 @@
     <!-- 主角牌桌（按实际房间/游戏类型匹配对应桌景与座位文案） -->
     <p v-if="typesError" role="alert">游戏列表加载失败 <button class="vx-btn-soft sm" @click="loadGameOverview">重试</button></p>
     <p v-else-if="typesLoading" role="status">正在加载可用游戏…</p>
-    <section v-else-if="enabledSet.size" class="vx-game-hero" :data-hero-game="heroGameType">
+    <section v-else-if="enabledSet.size" class="vx-game-hero" :data-hero-game="heroGameType" :style="{ '--scene': 'url(/images/games/' + heroGameType + '-scene.webp)' }">
       <div class="vx-table-stage" :class="`is-${heroGameType}`">
         <div class="vx-table-board" :class="`is-${heroGameType}`">
           <!-- 红中麻将：中 / 發 / 白 牌面 -->
@@ -1121,4 +1121,23 @@ watch([lbGame, lbSort, lbPeriod], loadLeaderboard)
   border-radius: 16px;
   background: var(--fill);
 }
+
+.vx-games-page .vx-game-hero {position:relative;padding:15px 17px;text-align:left;color:white;background:linear-gradient(180deg,#06173620,#071737cc),var(--scene) center/cover;overflow:hidden;min-height:210px;display:flex;align-items:flex-start;flex-direction:column;justify-content:flex-end}
+.vx-game-hero .vx-table-board {display:none}
+.vx-game-hero .vx-table-board.is-werewolf {
+  display:flex;position:absolute;top:5px;left:50%;margin-left:-98px;
+  transform:scale(.58);transform-origin:top center;pointer-events:none;
+  background:#17134363;backdrop-filter:blur(8px);box-shadow:inset 0 1px 3px #fff8;
+}
+.vx-game-hero .vx-table-stage .vx-seat-plus {position:static;transform:none;width:44px;height:44px;margin-left:auto;flex-shrink:0;background:#17245080;backdrop-filter:blur(12px);border:1px solid #ffffff80}
+.vx-game-hero .vx-table-stage .vx-seat-cap {display:none}
+.vx-game-hero .vx-game-hero-title {max-width:calc(100% - 98px);overflow-wrap:anywhere}
+.vx-game-hero .vx-table-stage .vx-seat {margin-right:-9px}
+.vx-game-hero .vx-table-stage .vx-seat :deep(.vx-avatar) {box-shadow:0 0 0 2px #fffa}
+.vx-game-hero .vx-table-stage {position:static;height:auto;width:100%;display:flex;justify-content:flex-start;gap:6px;margin:0 auto auto;transform:none}
+.vx-game-hero .vx-table-stage .vx-seat {position:static;transform:none;inset:auto;color:white;font-size:11px;flex-direction:row;width:auto;min-width:0}
+.vx-game-hero .vx-table-stage .vx-seat :deep(.vx-avatar) {width:30px!important;height:30px!important}
+.vx-game-hero .vx-game-hero-sub,.vx-game-hero .vx-game-hero-title {color:white;margin:0 0 4px;text-shadow:0 1px 3px #11213f6b}
+.vx-game-hero .vx-game-hero-sub {font-size:13px;max-width:calc(100% - 98px)}
+.vx-game-hero .vx-game-cta {position:absolute;right:14px;bottom:14px;width:auto;max-width:96px;padding:0 12px;font-size:14px}
 </style>

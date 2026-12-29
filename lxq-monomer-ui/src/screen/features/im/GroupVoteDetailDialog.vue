@@ -1,7 +1,7 @@
 <template>
   <!-- 群投票详情弹窗：选项 + 实时统计（票数/占比/投票人名单）+ 投票/改票/截止操作；
        外壳用系统 AppModal，主题贴合/焦点圈定/遮罩关闭由其统一保证 -->
-  <AppModal :model-value="visible" title="群投票详情" placement="center" width="440px"
+  <AppModal :fullscreen="inApp" :model-value="visible" title="群投票详情" placement="center" width="440px"
             :dismissible="!acting" @update:model-value="emit('close')">
     <div v-if="loadError" class="collab-dialog__loading" role="alert">{{ loadError }}</div>
     <div v-else-if="loading || !vote" class="collab-dialog__loading tech-loading tech-loading--inline">投票详情加载中…</div>
@@ -76,9 +76,14 @@
           </div>
         </template>
   </AppModal>
+  <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+const { confirmState, confirm: ask, settle } = useConfirm()
 import feedback from '@/utils/feedback'
 import { computed, ref, watch } from 'vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -194,6 +199,9 @@ async function submitVote() {
 
 async function closeVote() {
   if (props.readOnly || !props.voteId || acting.value) return
+  const target = props.voteId
+  if (!await ask({title:'提前截止投票？', message:'截止后无法再投票或改票，已有结果会保留。', danger:true, confirmText:'确认截止'})) return
+  if (!props.visible || target !== props.voteId || closed.value || acting.value || props.readOnly) return
   acting.value = 'close'
   try {
     await im.closeGroupVote(props.voteId, props.groupId)

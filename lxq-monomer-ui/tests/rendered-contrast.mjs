@@ -59,3 +59,33 @@ export async function measure(page, definitions) {
   }
   return samples.map(({ label, front, back }) => `${label} ${contrast(front, back).toFixed(2)}`).join('，')
 }
+
+// A moving backdrop can be a sibling rather than an ancestor of the text.
+// Sample the rendered gradient across the whole label with only the glyphs hidden.
+export async function measureLabelBackdrop(page, selector, minimum) {
+  const label = page.locator(selector)
+  await label.waitFor({ state: 'visible' })
+  const color = await label.evaluate(node => getComputedStyle(node).color)
+  const png = await label.screenshot({
+    animations: 'disabled', scale: 'css',
+    style: selector + ' { color: transparent !important; text-shadow: none !important }'
+  })
+  const { front, pixels } = await page.evaluate(async ({ data, color }) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + data
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 1, 1)
+    const front = [...ctx.getImageData(0, 0, 1, 1).data]
+    ctx.drawImage(img, 0, 0)
+    return { front, pixels: [...ctx.getImageData(0, 0, img.width, img.height).data] }
+  }, { data: png.toString('base64'), color })
+  let ratio = Infinity
+  for (let i = 0; i < pixels.length; i += 4) ratio = Math.min(ratio, contrast(front, pixels.slice(i, i + 4)))
+  assert.ok(Number.isFinite(ratio) && ratio >= minimum, selector + ' contrast ' + ratio + ', minimum ' + minimum)
+  return ratio.toFixed(2)
+}

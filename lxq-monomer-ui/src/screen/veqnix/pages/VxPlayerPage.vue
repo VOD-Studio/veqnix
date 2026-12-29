@@ -1,14 +1,53 @@
 <template>
   <div class="vx-player-page">
     <VxTopBar mode="detail" title="正在播放">
-      <template #actions>
+      <template v-if="player.currentTrack && !player.failedTrack" #actions>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="分享歌曲" @click="shareTrack">
           <VxIcon name="share" :size="20" />
         </VxGlass>
       </template>
     </VxTopBar>
 
-    <div v-if="!player.currentTrack" class="vx-player-empty">
+    <section v-if="player.failedTrack" class="vx-player-stage vx-playback-error">
+      <div class="vx-cover-wrap">
+        <img v-if="player.failedTrack.cover" :src="imageVariant(player.failedTrack.cover)"
+             alt="" class="vx-player-cover" referrerpolicy="no-referrer" />
+        <div v-else class="vx-player-cover vx-cover-ph"><VxGlassIcon name="music" :size="96" /></div>
+      </div>
+      <div class="vx-track-head">
+        <div class="vx-track-meta">
+          <h1 class="vx-player-title">{{ player.failedTrack.title }}</h1>
+          <p class="vx-callout vx-player-sub">{{ [player.failedTrack.artist, player.failedTrack.albumName].filter(Boolean).join(' · ') }}</p>
+        </div>
+      </div>
+      <div class="vx-card vx-error-actions" role="alert">
+        <strong>这首歌暂时无法播放</strong>
+        <p>{{ player.error }}</p>
+        <div>
+          <button type="button" class="vx-btn-soft" @click="player.retryPlayback(1)">下一首</button>
+          <button type="button" class="vx-btn-solid" @click="player.retryPlayback()">重试</button>
+        </div>
+      </div>
+      <div class="vx-progress-wrap">
+        <div class="vx-progress-track"></div>
+        <div class="vx-progress-times">
+          <span class="vx-caption">{{ formatTime(0) }}</span>
+          <span class="vx-caption">{{ formatTime((player.failedTrack.durationMs || 0) / 1000) }}</span>
+        </div>
+      </div>
+      <div class="vx-failed-controls">
+        <button type="button" class="vx-ctrl-btn vx-tap" aria-label="上一首" @click="player.retryPlayback(-1)">
+          <VxIcon name="skip-back" :size="26" />
+        </button>
+        <button type="button" class="vx-play-hero vx-tap" aria-label="重新播放" @click="player.retryPlayback()">
+          <VxIcon name="play" :size="28" />
+        </button>
+        <button type="button" class="vx-ctrl-btn vx-tap" aria-label="跳到下一首" @click="player.retryPlayback(1)">
+          <VxIcon name="skip-forward" :size="26" />
+        </button>
+      </div>
+    </section>
+    <div v-else-if="!player.currentTrack" class="vx-player-empty">
       <VxStateView
         icon="music"
         :icon-size="150"
@@ -141,7 +180,8 @@
     </div>
 
     <!-- 播放队列抽屉 -->
-    <VxSheet :open="queueOpen" :title="`播放列表（${player.queue.length}）`" @close="queueOpen = false">
+    <VxTrackActions :track="actionTrack" @close="actionTrack = null" />
+    <VxSheet fullscreen :open="queueOpen" :title="`播放列表（${player.queue.length}）`" @close="queueOpen = false">
       <div class="vx-queue-list">
         <button
           v-for="(item, idx) in player.queue"
@@ -200,9 +240,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
-import { copyText } from '@/utils/clipboard'
+import VxTrackActions from '../components/VxTrackActions.vue'
 import { QUALITY_LABELS, QUALITY_LEVELS, useVeqnixPlayerStore } from '../store/veqnixPlayer'
-import feedback from '@/utils/feedback'
+const actionTrack = ref(null)
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -317,18 +357,14 @@ function isQualityDisabled(lvl) {
   return QUALITY_LEVELS.indexOf(lvl) > QUALITY_LEVELS.indexOf(player.qualityCap)
 }
 
-async function shareTrack() {
-  const t = player.currentTrack
-  if (!t) return
-  const text = `${t.title}${t.artist ? ` - ${t.artist}` : ''}`
-  if (await copyText(text)) feedback.success('已复制歌名，可去聊天里分享')
-  else feedback.info(text)
-}
+function shareTrack() { actionTrack.value = player.currentTrack }
 </script>
 
 <style scoped>
 .vx-player-page {
   height: 100%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
   display: flex;
   flex-direction: column;
   padding: calc(var(--vx-safe-top) + 64px) 24px calc(var(--vx-safe-bottom) + 20px);
@@ -340,6 +376,12 @@ async function shareTrack() {
   color: var(--ink);
 }
 
+.vx-player-page .vx-playback-error { flex: 1 0 auto; gap: 16px }
+.vx-error-actions { padding: 16px; overflow-wrap: anywhere }
+.vx-error-actions p { color: var(--sub); margin: 8px 0 14px }
+.vx-error-actions > div { display: flex; gap: 10px }
+.vx-error-actions button { flex: 1; min-height: 46px }
+.vx-failed-controls { display: flex; align-items: center; justify-content: space-evenly }
 .vx-player-empty {
   flex: 1;
   display: flex;
@@ -347,6 +389,7 @@ async function shareTrack() {
   justify-content: center;
 }
 
+@media(max-height:620px) { .vx-player-page .vx-player-stage{flex:none;min-height:440px;gap:10px} }
 .vx-player-stage {
   flex: 1;
   display: flex;
@@ -365,7 +408,7 @@ async function shareTrack() {
 }
 
 .vx-player-cover {
-  width: min(296px, 72vw);
+  width: min(296px, 72vw, max(120px, 36dvh));
   aspect-ratio: 1;
   border-radius: 28px;
   object-fit: cover;

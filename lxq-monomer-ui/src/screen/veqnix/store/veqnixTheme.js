@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { makeTheme, VEQNIX_PRESETS } from '../design/theme'
+import { glassTheme, ORIGINAL_SEED } from '../design/glassTheme'
+import { VEQNIX_PRESETS } from '../design/theme'
 import { inApp, nativeRequest } from '@/screen/shared/native'
 
 export const VEQNIX_THEME_KEY = 'veqnix-theme:v1'
@@ -49,9 +50,11 @@ function readSaved() {
     ? raw.solidGlass
     : isLowEndDevice()
 
-  const seed = /^#[0-9a-f]{6}$/i.test(raw?.seed || '') ? raw.seed.toUpperCase() : '#1E6FE8'
+  const seed = /^#[0-9a-f]{6}$/i.test(raw?.seed || '') ? raw.seed.toUpperCase() : ORIGINAL_SEED
 
-  return { seed, mode, solidGlass, ambientPaused }
+  const scope = raw?.scope === 'wall' ? 'wall' : 'all'
+  const texture = Number.isFinite(raw?.texture) ? Math.min(100, Math.max(0, raw.texture)) : 100
+  return { seed, mode, solidGlass, ambientPaused, scope, texture }
 }
 
 function saveState(state) {
@@ -63,6 +66,8 @@ function saveState(state) {
 export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   const initial = readSaved()
   const seed = ref(initial.seed)
+  const scope = ref(initial.scope)
+  const texture = ref(initial.texture)
   const mode = ref(initial.mode)
   const solidGlass = ref(initial.solidGlass)
   const ambientPaused = ref(initial.ambientPaused)
@@ -82,11 +87,12 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     return systemDark.value
   })
 
-  const tokens = computed(() => makeTheme(seed.value, isDark.value))
-  const lightTokens = computed(() => makeTheme(seed.value, false))
-  const darkTokens = computed(() => makeTheme(seed.value, true))
+  const tokens = computed(() => glassTheme(seed.value, isDark.value, scope.value, texture.value, solidGlass.value))
+  const lightTokens = computed(() => glassTheme(seed.value, false, scope.value, texture.value, solidGlass.value))
+  const darkTokens = computed(() => glassTheme(seed.value, true, scope.value, texture.value, solidGlass.value))
 
   const presetName = computed(() => {
+    if (seed.value === ORIGINAL_SEED) return '蓝紫水晶'
     const found = VEQNIX_PRESETS.find((p) => p.seed.toUpperCase() === seed.value.toUpperCase())
     return found ? found.name : seed.value
   })
@@ -94,6 +100,8 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   function persist() {
     saveState({
       seed: seed.value,
+      scope: scope.value,
+      texture: texture.value,
       mode: mode.value,
       solidGlass: solidGlass.value,
       ambientPaused: ambientPaused.value
@@ -101,6 +109,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   }
 
   function applyTokensToRoot(root, t, dark) {
+    root.dataset.liquid = scope.value
     root.dataset.veqnixMode = dark ? 'dark' : 'light'
     root.dataset.appearance = mode.value
     root.dataset.resolvedAppearance = dark ? 'dark' : 'light'
@@ -136,7 +145,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     }
     meta.content = bg
     if (notifyNative) {
-      nativeRequest('theme', { color: bg, dark: isDark.value }).catch(() => {})
+      nativeRequest('theme', { color: bg, dark: isDark.value, accent: t.solid, wall: seed.value, texture: texture.value, temporary: forceDark.value }).catch(() => {})
     }
   }
 
@@ -157,6 +166,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     if (typeof document === 'undefined') return
     if (keepMode) return
     const root = document.documentElement
+    delete root.dataset.liquid
     delete root.dataset.veqnixApp
     delete root.dataset.veqnixSolidGlass
     delete root.dataset.veqnixMode
@@ -186,6 +196,26 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     seed.value = nextSeed.toUpperCase()
     if (persistFlag) persist()
     applyToDocument({ notifyNative: persistFlag })
+  }
+
+  function setScope(value) {
+    if (!['wall', 'all'].includes(value)) return
+    scope.value = value
+    persist()
+    applyToDocument()
+  }
+
+  function setTexture(value, commit = true) {
+    if (!Number.isFinite(value)) return
+    texture.value = Math.min(100, Math.max(0, value))
+    if (commit) persist()
+    applyToDocument({ notifyNative: commit })
+  }
+
+  function resetGlass() {
+    scope.value = 'all'
+    texture.value = 100
+    setSeed(ORIGINAL_SEED)
   }
 
   function setMode(nextMode) {
@@ -228,6 +258,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   })
 
   return {
+    scope, texture, setScope, setTexture, resetGlass,
     seed, mode, solidGlass, ambientPaused, washPaused, forceDark, isDark,
     tokens, lightTokens, darkTokens, presetName,
     applyToDocument, previewSeed, clearFromDocument,

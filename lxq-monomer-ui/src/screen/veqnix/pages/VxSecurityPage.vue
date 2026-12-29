@@ -1,5 +1,18 @@
 <template>
-  <div class="vx-page vx-security-page">
+  <div v-if="verifiedAddress" class="vx-page vx-email-confirmed">
+    <VxTopBar mode="detail" title="邮箱验证" back-label="返回账户安全" @back="verifiedAddress = ''" />
+    <div class="vx-email-receipt" role="status">
+      <span class="vx-receipt-icon"><VxIcon name="mail" :size="38" /></span>
+      <h1 class="vx-headline">邮箱已验证</h1>
+      <p class="vx-callout">你的登录邮箱已更新为 {{ verifiedAddress }}，下次登录时请使用新邮箱。</p>
+      <button type="button" class="vx-card vx-tap" @click="verifiedAddress = ''">
+        <VxIcon name="shield" :size="21" />账户安全
+        <span class="vx-caption">已验证</span><VxIcon name="chevron-right" :size="18" />
+      </button>
+    </div>
+    <button type="button" class="vx-btn-solid vx-tap" @click="router.replace('/')">返回云门户</button>
+  </div>
+  <div v-else class="vx-page vx-security-page">
     <VxTopBar mode="detail" title="账户安全" back-label="返回我的" :edge-fade="edgeFade" />
 
     <div v-if="loading" class="vx-skel-col" role="status" aria-label="正在加载登录方式">
@@ -29,18 +42,16 @@
         </WelcomeGuideBubble>
       </VxLegacy>
 
-      <!-- 登录方式数量大卡 -->
       <div class="vx-sec-hero">
+        <VxAvatar :src="auth.userInfo?.avatar" :name="auth.displayName || auth.userInfo?.userName || '我'" :size="52" />
         <div class="vx-sh-copy">
-          <div class="vx-sh-num">{{ boundCount }}</div>
-          <strong class="vx-row-title">种方式能登录你的账号</strong>
-          <p class="vx-callout vx-sh-sub">
-            {{ boundCount >= 2 ? `丢了一种，还有 ${boundCount - 1} 种能找回来` : '再多绑一种方式，忘密码也能找回来' }}
-          </p>
+          <strong class="vx-row-title">{{ auth.displayName || auth.userInfo?.userName }}</strong>
+          <p class="vx-caption">{{ boundCount }} 种登录方式{{ boundCount < 2 ? ' · 建议再绑定一种' : '' }}</p>
         </div>
-        <VxGlassIcon name="shield" :size="108" />
+        <VxGlassIcon name="shield" :size="48" />
       </div>
 
+      <h2 class="vx-section-title">登录方式</h2>
       <!-- 4 项认证方式：邮箱 / 密码 / QQ / Google -->
       <div class="vx-card vx-methods-card" aria-label="管理登录方式和邮箱">
         <div class="vx-method-row">
@@ -149,8 +160,10 @@
       </section>
     </template>
 
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
+
     <!-- 邮箱绑定 / 更换抽屉 -->
-    <VxSheet :open="sheet === 'email'" :title="methods?.emailVerified ? '更换邮箱' : '绑定邮箱'" @close="closeSheet">
+    <VxSheet fullscreen :open="sheet === 'email'" :title="methods?.emailVerified ? '更换邮箱' : '绑定邮箱'" @close="closeSheet">
       <form class="vx-sec-form" @submit.prevent="submitEmail">
         <p class="vx-callout" style="color: var(--sub); margin: 0;">
           邮箱可用于验证码和找回密码。设置平台密码后，也可以用它登录。
@@ -170,7 +183,7 @@
     </VxSheet>
 
     <!-- 修改 / 设置 / 移除密码抽屉 -->
-    <VxSheet :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" :before-close="beforeClosePassword" @close="closeSheet">
+    <VxSheet fullscreen :open="sheet === 'password'" :title="removingPassword ? '移除密码登录' : (methods?.hasPassword ? '修改密码' : '设置密码')" :before-close="beforeClosePassword" @close="closeSheet">
       <div v-if="needsEmailForPassword" class="vx-sec-form">
         <p class="vx-body" style="margin: 0; color: var(--sub);">请先绑定并验证邮箱，再设置账号密码。</p>
         <button type="button" class="vx-btn-solid" style="width: 100%;" @click="bindEmailForPassword">去绑定邮箱</button>
@@ -280,7 +293,11 @@ import { inApp, supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import googleLogo from '@/assets/logo/google-connect.svg'
 import qqLogo from '@/assets/logo/qq-login-small.png'
+import { useBackLayer } from '../composables/useBackLayer'
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import VxTopBar from '../components/VxTopBar.vue'
+import VxAvatar from '../components/VxAvatar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxSheet from '../components/VxSheet.vue'
@@ -303,6 +320,9 @@ const devices = ref([])
 const devicesError = ref('')
 const devBusy = ref(false)
 
+const { confirmState, confirm, settle } = useConfirm()
+const verifiedAddress = ref('')
+useBackLayer(verifiedAddress, () => { verifiedAddress.value = '' })
 const sheet = ref('')
 const busy = ref('')
 const sheetNotice = ref('')
@@ -462,14 +482,18 @@ async function submitEmail() {
   sheetNotice.value = ''
   const resume = resumePasswordSetup.value
   try {
-    await updateProfileEmail({ email: form.email, emailCode: form.emailCode })
-    feedback.success(methods.value?.emailVerified ? '绑定邮箱已更新' : '邮箱已验证并绑定')
+    const email = form.email
+    await updateProfileEmail({ email, emailCode: form.emailCode })
     auth.fetchUser().catch(() => {})
     await loadMethodsOnly()
+    if (sheet.value !== 'email' || form.email !== email) return
     if (resume && methods.value?.emailVerified) {
+      feedback.success('邮箱已验证并绑定')
       openSheet('password')
     } else {
       closeSheet()
+      const [local, domain] = email.split('@')
+      verifiedAddress.value = local.slice(0, 2) + '••••@' + domain
     }
   } catch (err) {
     sheetNotice.value = err?.message || '邮箱验证失败'
@@ -574,6 +598,13 @@ async function submitSocial() {
 }
 
 async function signOutOne(d) {
+  if (devBusy.value || d.current) return
+  if (!await confirm({
+    title: '退出该设备？',
+    message: (d.deviceName || '这台设备') + ' 需要重新登录后才能继续使用。',
+    danger: true,
+    confirmText: '确认退出'
+  })) return
   devBusy.value = true
   try {
     await revokeLoginDevice(d.id)
@@ -587,6 +618,14 @@ async function signOutOne(d) {
 }
 
 async function signOutAllOthers() {
+  const count = otherDevices.value.length
+  if (devBusy.value || !count) return
+  if (!await confirm({
+    title: '退出其他设备？',
+    message: '当前设备将保持登录，其他 ' + count + ' 台设备需要重新登录。',
+    danger: true,
+    confirmText: '确认退出'
+  })) return
   devBusy.value = true
   try {
     await revokeOtherLoginDevices()
@@ -655,7 +694,7 @@ function applyRouteQuery() {
     handled = true
   }
   if (handled) router.replace({ query })
-  if (query.method === 'email') openSheet('email')
+  if (query.method === 'email' && sheet.value !== 'email') openSheet('email')
   else if (query.method === 'password') openSheet('password')
   else if (query.method === 'qq' && !providers[0].disabled) openSocial('qq', 'QQ', providers[0].configured)
   else if (query.method === 'google' && !providers[1].disabled) openSocial('google', 'Google', providers[1].configured)
@@ -699,11 +738,44 @@ onBeforeUnmount(stopCodeTimer)
 </script>
 
 <style scoped>
+.vx-email-confirmed {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--vx-safe-top) - var(--vx-safe-bottom) - 48px);
+}
+.vx-email-receipt {
+  margin: auto 0;
+  text-align: center;
+  padding: 32px 0;
+  overflow-wrap: anywhere;
+}
+.vx-receipt-icon {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}
+.vx-email-receipt h1 { margin: 16px 0 8px; }
+.vx-email-receipt p { margin: 0 12px 32px; color: var(--sub); }
+.vx-email-receipt button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  gap: 10px;
+  font-weight: 600;
+}
+.vx-email-receipt button .vx-caption { margin-left: auto; }
 .vx-skel-col { display: flex; flex-direction: column; }
 
 .vx-sec-hero {
   border-radius: 30px;
-  padding: 22px;
+  padding: 16px;
   background: linear-gradient(145deg, var(--own), var(--btn));
   display: flex;
   align-items: center;
@@ -712,20 +784,13 @@ onBeforeUnmount(stopCodeTimer)
   margin-bottom: 18px;
 }
 
-.vx-sh-num {
-  font-size: 68px;
-  line-height: 70px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+.vx-sh-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-
-.vx-sh-sub {
-  margin: 8px 0 0;
-  color: var(--sub);
-}
-
+.vx-sh-copy p { margin: 4px 0 0; }
+.vx-security-page > .vx-section-title { margin: 0 2px 10px; }
 .vx-methods-card {
   padding: 8px 16px;
   display: flex;
@@ -735,7 +800,7 @@ onBeforeUnmount(stopCodeTimer)
 }
 
 .vx-method-row, .vx-dev-row {
-  min-height: 64px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   gap: 12px;

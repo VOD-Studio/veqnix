@@ -1,0 +1,498 @@
+/* The data attribute is applied by the app theme store. Web and HR remain untouched. */
+html[data-liquid] {
+  --lg-reflect: #ffffffa8;
+  --lg-rim: #ffffffed;
+  --lg-glow: #f0fcffb0;
+  --lg-shadow: #253f891b;
+  --lg-surface: linear-gradient(144deg,var(--lg-reflect) -36%,transparent 54%,#a9c9ff08),var(--lg-sheet);
+  --lg-depth: 0 10px 26px -6px var(--lg-shadow),0 2px 5px -2px var(--lg-shadow),
+    inset 0 1px 1px var(--lg-rim),inset 1px 0 1px var(--lg-glow),
+    inset -1px -1.4px 1.1px var(--lg-glow),inset 0 -3px 7px -4px var(--lg-rim),
+    inset -3px -2px 3px -2px #699af765,inset 4px 3px 3px -3px #a6f4ff8f;
+  --vx-sh-card: var(--lg-depth);
+  --vx-sh-raised: var(--lg-depth);
+  --vx-font: "Segoe UI","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+}
+html[data-liquid][data-veqnix-mode=dark] {
+  --lg-reflect:#e9fbff2e;
+  --lg-rim:#f1fbffaf;
+  --lg-glow:#c3d9ff38;
+  --lg-shadow:#03092050;
+}
+html[data-liquid][data-veqnix-solid-glass] { --lg-surface:var(--card); --lg-reflect:var(--card) }
+html[data-liquid] .vx-shell.is-managed { background: transparent; }
+html[data-liquid] .vx-shell .vx-title { font-size:clamp(25px,7.7vw,30px); font-weight:700; letter-spacing:-.6px }
+html[data-liquid] .vx-sec-head h2 { font-size:19px; font-weight:700 }
+html[data-liquid] .vx-row-title { font-weight:600 }
+html[data-liquid] :is(.vx-card,.vx-group-card,.vx-card-hero,.vx-hex-card,.vx-theme-preview,.vx-hs-grid,.vx-feed-thumbs,
+  .vx-wf-card,.vx-post-sheet,.vx-tl-item,.vx-search-bar,.vx-forum-search,.vx-music-search,.vx-job-search,
+  .vx-field,.vx-seg,.vx-room-card,.vx-open-room,.vx-lb-card,.vx-game-switcher,.vx-rec-item,
+  .vx-queue-list,.vx-music-card,.vx-gb-card,.vx-gb-hero,.vx-gi-card,.vx-weather-hero,.vx-login-card,
+  .vx-ed-slots,.vx-mini-bar,.vx-mini-orb,.vx-attach-panel,.vx-menu-list,.vx-done-card,.vx-sec-hero,
+  .vx-flow-item,.vx-session-item,.vx-track-list,.vx-job-card,.vx-pl-card,.vx-notes-card,.vx-sub-card,
+  .vx-job-list,.vx-job-actions,.vx-resume-actions,.vx-fg-foot,.vx-apply-form,.vx-upload-box,
+  .vx-gb-kw-box,.vx-emoji-panel,.vx-quote-box,.vx-reply-box,.vx-rank-sort-btn,.vx-join-form,
+  .vx-done-link-box,.vx-invite-actions,.vx-resume-form,.vx-wolf-panel,.vx-talk-foot,.vx-quality-btn,
+  .vx-error-card,.vx-apply-card,.vx-doc-card,.vx-lock-banner,.vx-todo-list,.glass-panel) {
+  background:var(--lg-surface);
+  box-shadow:var(--lg-depth);
+  border-radius:26px;
+  -webkit-backdrop-filter:var(--lg-blur);
+  backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] :is(.vx-seg,.vx-field,.vx-job-search,.vx-music-search,.vx-forum-search,.vx-search-bar) { border-radius:23px }
+html[data-liquid] .vx-seg__thumb {
+  background:radial-gradient(ellipse at 9% 0,var(--lg-reflect),transparent 75%),linear-gradient(135deg,#fff2,#fff1 60%,#d4ecff4d);
+  box-shadow:inset 1px 1.6px 1px var(--lg-rim),inset -.8px -1.3px 1px var(--lg-rim),inset 0 -3px 4px #7294ec30,inset 0 0 8px var(--lg-glow),0 4px 9px #3045941b;
+}
+html[data-liquid] .vx-glass .vx-gS:not(.tint) { background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur) }
+html[data-liquid] .vx-btn-solid {
+  color:white; background:var(--lg-action); border-radius:26px;
+  box-shadow:inset 1px 1px 2px #ffffff8c,inset -1px -2px 3px #1c318e52,inset 0 -3px 8px #a8ceffa1,0 5px 13px #4050e840;
+}
+html[data-liquid] .vx-btn-soft { background:var(--lg-surface);box-shadow:var(--lg-depth);border-radius:26px;color:var(--on) }
+html[data-liquid] :is(.vx-btn-soft.lg,.vx-btn-solid:not(.sm)) {min-height:50px;font-weight:650}
+html[data-liquid] .vx-tabbar-wrap {width:min(480px,calc(100vw - 40px));bottom:calc(22px + var(--vx-safe-bottom))}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-btn {color:var(--sub)}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-btn.is-active {color:white}
+html[data-liquid] .vx-tabbar-wrap .vx-tabbar-lens {
+  background:var(--lg-action);
+  box-shadow:inset 0 1px 2px #fff9,inset 0 -3px 6px #b3e9ff99,0 4px 14px #3640b23d;
+}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-label {font-size:11px;line-height:14px;font-weight:650}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-glass {display:none}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-flat {opacity:1;transform:none}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-slot {height:25px}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-badge {top:0;right:9%}
+html[data-liquid] .vx-page .vx-top-pill .vx-top-pill__title {font-weight:700;font-size:19px}
+html[data-liquid] .vx-page .vx-inner-top .vx-top-pill {box-shadow:none}
+html[data-liquid] .vx-page .vx-inner-top .vx-top-pill :is(.vx-gE,.vx-gS,.vx-gC){opacity:0}
+html[data-liquid] .vx-page:has(.vx-inner-top) {padding-top:calc(86px + var(--vx-safe-top))}
+html[data-liquid] .vx-inner-top {top:calc(16px + var(--vx-safe-top))}
+html[data-liquid] .vx-search-overlay {background:color-mix(in srgb,var(--bg) 79%,transparent);backdrop-filter:var(--lg-blur)}
+html[data-liquid] :is(.vx-sheet-panel,.app-modal__dialog.screen-scope,.vx-sheet .vx-glass-body) {
+  --lg-sheet:color-mix(in srgb,var(--card) 89%,transparent);
+}
+html[data-liquid] .vx-page .vx-card .vx-track-list {background:transparent;box-shadow:none;backdrop-filter:none}
+html[data-liquid] .vx-feed-thumbs {padding:15px;gap:9px}
+html[data-liquid] .vx-feed-thumbs .vx-feed-thumb {border-radius:15px;aspect-ratio:1.2}
+html[data-liquid] .vx-me-page .vx-me-header {min-height:112px;margin:3px 0;background:none;box-shadow:none}
+html[data-liquid] .vx-me-page .vx-me-name {font-size:26px;font-weight:700}
+html[data-liquid] .vx-me-page .vx-services-card {padding:0;margin:15px 0;background:none;box-shadow:none;backdrop-filter:none}
+html[data-liquid] .vx-me-page .vx-services-grid {
+  background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur);
+  border-radius:26px;grid-template-columns:repeat(5,minmax(0,1fr));padding:14px 8px;gap:6px
+}
+html[data-liquid] .vx-me-page .vx-service-cell {min-width:0;gap:5px}
+html[data-liquid] .vx-me-page .vx-service-label {font-size:12px;line-height:16px}
+html[data-liquid] .vx-me-page .vx-pref-list .vx-pref-row {min-height:52px;padding-block:6px}
+html[data-liquid] .vx-me-page .vx-pref-row .vx-glass-icon {width:24px;height:24px}
+html[data-liquid] .vx-me-page .vx-sec-head {margin:0 0 6px}
+html[data-liquid] .vx-forum-page .vx-forum-hero:has(.vx-forum-hero-img) {
+  position:relative;isolation:isolate;overflow:hidden;min-height:222px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;border-radius:26px;
+}
+html[data-liquid] .vx-forum-hero .vx-forum-hero-img {position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:0;margin:0}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img)::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 15%,#0a18377a 63%,#071435dc)}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img) :is(.vx-forum-hero-title,.vx-hero-snippet,.vx-caption,.vx-meta-like:not(.is-liked)){color:white}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img) .vx-hero-snippet {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+html[data-liquid] .vx-wf-grid .vx-wf-card {padding:10px;border-radius:21px;overflow:hidden}
+html[data-liquid] .vx-game-grid .vx-game-card {overflow:hidden;min-width:0}
+html[data-liquid] .vx-game-grid .vx-game-card .vx-gc-title {font-weight:700}
+html[data-liquid] .vx-shell :is(.vx-forum-hero,.vx-game-hero,.vx-lobby-hero,.vx-play-hero,.vx-daily-hero) {border-radius:26px}
+html[data-liquid] .vx-legacy-host {--portal-bg:transparent;--screen-bg-page:transparent;--page:transparent}
+html[data-liquid][data-veqnix-legacy] #portal-main :is(.chat-page,.chat-sidebar,.chat-window,.chat-window__messages,.chat-sidebar__content,.chat-page__main,.chat-window__body,.chat-window__header,.chat-window__composer,.assistant-page,.assistant-page__main,.resumes-page,.screening-flow),
+html[data-liquid][data-veqnix-legacy] :is(.vx-legacy-host,.site-layout,.portal-main,#portal-main,.site-body,.portal-content) {background:transparent!important}
+html[data-liquid][data-veqnix-legacy] #portal-main :is(.chat-sidebar__search,.chat-sidebar__filters,.chat-sidebar__tabs,.chat-window__input-row,.chat-sidebar__content .conversation-entry,.assistant-page__input,.assistant-page__examples button,.assistant-page__topbar,.resumes-page__item,.resume-card,.flow-card,.exam-card,.screen-card) {
+  border-radius:22px!important;background:var(--lg-surface)!important;box-shadow:var(--lg-depth)!important;backdrop-filter:var(--lg-blur);
+}
+html[data-liquid][data-veqnix-legacy] #portal-main .conversation-entry {margin-bottom:8px}
+html[data-liquid][data-veqnix-legacy] #portal-main .chat-window {--bubble-mine-bg:var(--lg-action);--bubble-mine-ink:white;--bubble-other-bg:var(--lg-surface)}
+html[data-liquid] .share-page.vx-legacy-vars {background:color-mix(in srgb,var(--bg) 14%,transparent);position:relative}
+html[data-liquid] .share-page.vx-legacy-vars :is(.share-gate,.share-page__bar) {background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur)}
+@media(max-width:359px) {
+  html[data-liquid] .vx-page:not(.is-photo-hero) {padding-inline:13px}
+  html[data-liquid] .vx-tabbar-wrap {width:calc(100vw - 22px)}
+  html[data-liquid] .vx-page .vx-service-label {font-size:11px}
+  html[data-liquid] .vx-page .vx-hs-item {min-width:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-liquid] .vx-shell .mv {transition:none!important}
+}
+
+/* Let page-level accents follow the saved palette after lazy routes load. */
+html[data-liquid] .vx-shell :is(.vx-job-list,.vx-job-actions,.vx-game-card,.vx-wf-card,.vx-social-btn,.vx-sub-list,.vx-sub-row,.vx-pl-card,.vx-login-social .vx-social-btn) {
+  background:var(--lg-surface);
+  box-shadow:var(--lg-depth);
+  backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] .vx-shell .vx-job-actions {bottom:var(--vx-safe-bottom);border-radius:30px}
+html[data-liquid] .vx-shell .vx-job-actions .vx-btn-solid,
+html[data-liquid] .vx-shell .vx-btn-solid:not(:disabled,.danger,.is-danger,.is-muted) {
+  background:var(--lg-action);
+  color:white;
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) {
+  padding:4px;border-radius:26px;
+  background:var(--lg-surface);backdrop-filter:var(--lg-blur);box-shadow:var(--lg-depth);
+  gap:2px;scroll-padding-inline:8px;
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) .vx-chip {
+  flex:1 0 auto;min-height:38px;background:transparent;box-shadow:none;color:var(--sub);
+}
+html[data-liquid] .vx-shell :is(.vx-jobs-chips,.music-page__tabs) .vx-chip.is-active {
+  background:var(--lg-surface);box-shadow:var(--lg-depth);color:var(--on);
+}
+html[data-liquid] .vx-shell .vx-sub-row.is-selected {box-shadow:inset 0 0 0 2px var(--on),var(--lg-depth)}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-hero {min-height:clamp(205px,61vw,260px)}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-cta:not(:disabled) {
+  background:#f7fbffed;color:#172243;backdrop-filter:blur(12px);
+}
+html[data-liquid] .vx-shell .vx-games-page .vx-game-grid {gap:12px}
+html[data-liquid] .vx-games-page .vx-game-grid .vx-game-card {min-height:124px;border-radius:22px}
+html[data-liquid] .vx-shell .vx-job-list .vx-co-mark {background:var(--btn);color:var(--on)}
+html[data-liquid] .vx-shell .vx-job-list .vx-job-salary {color:var(--on)}
+html[data-liquid] .vx-shell .vx-forum-page .vx-wf-grid .vx-wf-card {border-radius:23px}
+html[data-liquid] .vx-legacy-host :is(.screening-flow__overview,.screening-flow__hitl,.resumes-page__tips,.resume-card,.resumes-page__empty-actions,.assistant-page__composer-box) {
+  border-radius:24px!important;background:var(--lg-surface)!important;box-shadow:var(--lg-depth)!important;backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] :is(.app-modal__dialog.screen-scope,.vx-legacy-host) :is(.app-button--primary,.resumes-page__action.is-primary,.compact-chat-panel__button.is-primary) {
+  border-radius:24px;background:var(--lg-action);color:white
+}
+html[data-liquid] .vx-legacy-host :is(.app-input,.app-textarea,.app-select,.app-form input:not([type=checkbox],[type=radio])) {
+  border-radius:18px;font-size:16px;color:var(--ink)
+}
+html[data-liquid] .vx-legacy-host .chat-sidebar__content:has(.conversation-entry) {
+  border-radius:23px;background:var(--lg-surface)!important;box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur)
+}
+html[data-liquid][data-veqnix-legacy] #portal-main .chat-sidebar__content .conversation-entry:not(.is-active,.is-pinned) {
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none;margin-bottom:0;
+  border-radius:0!important;border-bottom:1px solid var(--line);
+}
+@media(max-width:360px) {
+  html[data-liquid] .vx-shell .vx-track-row {gap:2px;padding-inline:0}
+  html[data-liquid] .vx-shell .vx-track-row .vx-track-sub-btn {flex:0 0 40px;padding:0}
+  html[data-liquid] .vx-shell .vx-game-hero .vx-game-hero-title {font-size:18px}
+}
+
+/* Teleported IM views and bottom sheets sit outside the shell. */
+html[data-liquid] .im-overlay:is(.group-profile-card,.profile-card) {
+  background: var(--bg);
+  isolation: isolate;
+}
+html[data-liquid] .im-overlay:is(.group-profile-card,.profile-card)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/images/liquid/A2.jpg") center/cover;
+  filter: var(--lg-filter);
+  opacity: calc(.74 * var(--lg-texture));
+}
+html[data-liquid][data-veqnix-mode=dark] .im-overlay:is(.group-profile-card,.profile-card)::before {
+  background-image: url("/images/liquid/C2.jpg");
+  opacity: calc(.46 * var(--lg-texture));
+}
+html[data-liquid] .im-overlay .group-profile-card__head,
+html[data-liquid] .im-overlay .group-profile-card__actions { background: transparent; border: 0 }
+html[data-liquid] .im-overlay :is(.group-profile-card__summary span,.group-profile-card__rows,
+  .group-profile-card__section,.group-profile-card__actions button,.group-profile-card__close) {
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+  border-radius: 22px;
+  border: none;
+  box-shadow: var(--lg-depth);
+}
+html[data-liquid] .im-overlay .group-profile-card__body :is(.group-profile-card__section,.group-profile-card__rows) {
+  padding: 16px;
+  margin-block: 14px;
+}
+html[data-liquid] .im-overlay .group-profile-card__actions button { min-height: 46px; font-size: 15px }
+html[data-liquid] .im-overlay .group-profile-card__actions button.is-primary {
+  background: var(--lg-action);
+  color: white;
+}
+html[data-liquid] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer__mask) {
+  --lg-panel: linear-gradient(135deg,var(--lg-reflect),transparent 48%),
+    color-mix(in srgb,var(--bg) 82%,transparent);
+}
+html[data-liquid][data-veqnix-solid-glass] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer__mask) {
+  --lg-panel: var(--card);
+}
+html.portal-shell[data-liquid] .portal-overlay.app-modal__dialog:not([data-fullscreen]) .app-modal__sheet,
+html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
+  background: var(--lg-panel);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}
+
+/* Printed résumés retain their paper palette. On screen the App owns both text and surface. */
+@media screen {
+  html[data-liquid] .share-page.vx-legacy-vars .share-sheet {
+    --portal-text: var(--ink);
+    --portal-muted: var(--sub);
+    --portal-accent: var(--on);
+    --portal-accent-soft: var(--btn);
+    --portal-soft: var(--fill);
+    --portal-border: var(--line);
+    color: var(--ink);
+    border-radius: 24px;
+    background: var(--lg-surface);
+    backdrop-filter: var(--lg-blur);
+    box-shadow: var(--lg-depth);
+  }
+}
+
+/* Standalone pages opened from conversations keep the native dialog focus and back stack. */
+@media (max-width: 900px) {
+  html[data-liquid] .app-modal__dialog.portal-overlay[data-fullscreen]:not([data-contained]) {
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: var(--modal-height,100dvh);
+    max-height: 100dvh;
+    --detail-wash: url('/images/liquid/A1.jpg');
+  }
+  html[data-liquid][data-veqnix-mode=dark] .app-modal__dialog.portal-overlay[data-fullscreen]:not([data-contained]) {
+    --detail-wash: url('/images/liquid/C2.jpg');
+  }
+  html[data-liquid] .app-modal__dialog.portal-overlay[data-fullscreen] .app-modal__sheet {
+    position: relative;
+    isolation: isolate;
+    max-height: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    border: 0;
+    border-radius: 0;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--detail-wash) center/cover;
+    opacity: calc(.74 * var(--lg-texture));
+    filter: var(--lg-filter);
+    pointer-events: none;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.app-modal__header,.app-modal__footer,.app-modal__body) {
+    border: none;
+    background: transparent;
+    padding-inline: clamp(14px,4.6vw,26px);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__header {
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    min-height: 64px;
+    text-align: center;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__title {
+    font-size: 18px; color: var(--ink); justify-content: center; grid-column: 2;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__header > :not(.app-modal__title,.app-modal__close) {display:none}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__close {
+    grid-column: 1; grid-row: 1; width:44px; height:44px; background: var(--lg-surface); box-shadow: var(--lg-depth); border-radius:50%;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__body { flex:1; min-height:0; overflow:auto; padding-block:8px 24px }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.vote-detail__head,.task-detail__head,
+  .task-detail__items,.task-detail__list,.vote-detail__options > li,.appearance-preview,
+  .appearance-drawer__section,.group-create__search,.chat-search__bar,.chat-search__item,
+  .message-favorites__item,.collab-dialog__field,.group-announcement-dialog__content) {
+    padding:16px; border:none; border-radius:22px; background:var(--lg-surface);
+    box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur);margin-block:0 14px;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] :is(.task-detail__head,.vote-detail__head) h3 {
+    font-size:20px;line-height:1.45;color:var(--ink);margin-bottom:10px;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__option {background:transparent;min-height:46px;border-radius:14px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__options > li:has([aria-pressed=true],.is-selected) {
+    box-shadow:inset 0 0 0 2px var(--brand),var(--lg-depth);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .vote-detail__voters {padding:6px;gap:10px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__footer {padding-block:12px 18px}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .collab-dialog__actions {
+    display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center;justify-content:center;
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-modal__footer .app-button {
+    flex:1 1 auto;min-width:0;padding:10px;min-height:48px;font-size:15px;border:0;border-radius:26px;box-shadow:var(--lg-depth);
+  }
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-button--primary {background:var(--lg-action);color:white}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .app-button--plain {background:var(--lg-surface);color:var(--on)}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer__section h3 small {color:var(--sub);font-size:13px;font-weight:500}
+  html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer {padding:0;overflow:visible}
+}
+
+/* Confirmations float above the current page without replacing its palette. */
+html[data-liquid] .app-modal__dialog[open][data-state=open]:not([data-fullscreen])::backdrop {
+  background: color-mix(in srgb, var(--bg) 32%, transparent);
+  backdrop-filter: blur(3px);
+}
+html[data-liquid] .app-modal__dialog:not([data-fullscreen]):not([data-contained]):has(.app-confirm__message) {
+  width: min(420px, calc(100% - 28px));
+  margin-inline: auto;
+}
+html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.app-confirm__message) {
+  bottom: calc(12px + var(--vx-safe-bottom));
+}
+html[data-liquid] .app-modal__dialog:not([data-fullscreen]) .app-modal__sheet:has(.app-confirm__message) {
+  background: var(--lg-panel);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+  color: var(--ink);
+  border: 0;
+  border-radius: 28px;
+  padding: 6px 4px;
+}
+html[data-liquid] .app-modal__dialog:has(.app-confirm__message) :is(.app-modal__header,.app-modal__footer,.app-modal__body) {
+  background: transparent;
+  border: 0;
+  padding: 10px 16px;
+}
+html[data-liquid] .app-modal__dialog:has(.app-confirm__message) :is(.app-modal__title,.app-modal__close) {
+  color: var(--ink);
+  font-weight: 650;
+}
+html[data-liquid] .app-modal__dialog .app-confirm__message {
+  color: var(--sub);
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+html[data-liquid] .app-modal__dialog .app-button.confirm-action.app-button--plain {
+  background: var(--lg-surface);
+  color: var(--on);
+  box-shadow: var(--lg-depth);
+}
+html[data-liquid] .app-modal__dialog .app-button.confirm-action.app-button--danger {
+  background: #c52f46;
+  color: white;
+}
+html[data-liquid][data-veqnix-solid-glass] .app-modal__dialog[open]::backdrop {
+  backdrop-filter: none;
+}
+
+/* The app's photo headers share the same foreground contrast in both modes. */
+html[data-liquid] .im-overlay.group-profile-card {
+  display: flex;
+  flex-direction: column;
+  max-height: min(100dvh - 24px, 480px);
+}
+@media (max-width: 560px) {
+  html[data-liquid] .im-overlay.group-profile-card { height: 100dvh; max-height: 100dvh }
+}
+html[data-liquid] .im-overlay.group-profile-card > * { flex-shrink: 0 }
+html[data-liquid] .im-overlay.group-profile-card > .app-page-bar { order: -3 }
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__head {
+  order: -2;
+  margin: 8px 16px;
+  border-radius: 26px;
+  box-shadow: var(--lg-depth);
+  background: var(--lg-surface);
+}
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__actions { order: -1; padding: 6px 16px 0 }
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__head.has-cover,
+html[data-liquid] .im-overlay.profile-card .profile-card__head {
+  min-height: 163px;
+  align-items: end;
+  color: white;
+  padding: 18px;
+  background: linear-gradient(0deg,#061531d9,transparent 88%),url('/images/liquid/mountain.jpg') center/cover;
+}
+html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card .profile-card__head {
+  min-height: clamp(154px,26dvh,222px);
+  margin: 8px 16px 14px;
+  border-radius: 26px;
+  background: linear-gradient(0deg,#061531de,transparent 88%),url('/images/liquid/sea.jpg') center/cover;
+  color: white;
+}
+html[data-liquid] .im-overlay :is(.has-cover .group-profile-card__title, .profile-card__title) :is(strong,small,.profile-card__presence) {
+  color: white;
+  text-shadow: 0 1px 4px #06153166;
+}
+html[data-liquid] .im-overlay .group-profile-card__title small { font-size: 13px }
+
+html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card {
+  display: flex;
+  flex-direction: column;
+
+  & > * { flex-shrink: 0 }
+  & > .app-page-bar { order: -4 }
+  & .profile-card__head { order: -3 }
+  & .profile-card__head .profile-card__presence { color: white }
+  & .profile-card__meta { order: -2; padding: 0 22px; background: transparent }
+  & .profile-card__primary-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px 0 }
+  & .profile-card__primary-actions button:not(.profile-card__invite) {
+    flex: 1 1 115px;
+    background: var(--lg-action);
+    min-height: 46px;
+    border-radius: 24px;
+    font-size: 15px;
+    color: white;
+  }
+  & .profile-card__primary-actions button.profile-card__remark-link {
+    background: var(--lg-surface);
+    color: var(--ink);
+    border: 1px solid var(--lg-stroke, #ffffff80);
+  }
+  & .profile-card__primary-actions { order: -1 }
+  & .profile-card__tools { margin: 10px 16px; background: var(--lg-surface); border-radius: 22px }
+  & .profile-card__tools button {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 50px;
+    padding: 0 18px;
+    color: var(--ink);
+    font-size: 15px;
+    border: 0;
+    background: transparent;
+  }
+  & [role=switch] i { background: #80899e66; padding: 3px; width: 44px; border-radius: 24px }
+  & [role=switch] i::after { content: ''; display: block; background: white; width: 20px; height: 20px; border-radius: 50% }
+  & [aria-checked=true] i { background: var(--lg-action) }
+  & [aria-checked=true] i::after { margin-left: auto }
+}
+html[data-liquid] .im-overlay.group-profile-card .group-profile-card__search {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: inherit;
+  font-size: 15px;
+  min-height: 48px;
+}
+
+/* 牌桌操作保留当前房间为默认选项，单独列出不可撤销操作。 */
+html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.vx-table-confirm-symbol) {
+  & .app-modal__sheet { position: relative; padding: 74px 6px 8px; }
+  & .app-modal__header { justify-content: center; padding-block: 4px; }
+  & .app-modal__title { width: 100%; text-align: center; font-size: 20px; }
+  & .app-modal__close { position: absolute; top: 12px; right: 12px; }
+  & .app-modal__body { position: static; text-align: center; padding-block: 6px; }
+  & .vx-table-confirm-symbol {
+    position: absolute;
+    top: 14px;
+    left: calc(50% - 28px);
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    box-shadow: var(--lg-depth);
+    background: var(--lg-surface);
+    color: var(--ink);
+  }
+  & .app-modal__footer { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  & .app-button.confirm-action { width: 100%; border-radius: 28px; min-height: 48px; }
+  & .app-button.confirm-action.app-button--plain { background: var(--solid); color: var(--solidT); }
+  & .app-button.confirm-action.app-button--danger { background: var(--lg-surface); color: var(--err); box-shadow: var(--lg-depth); }
+}
+@media (max-height: 440px) {
+  html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.vx-table-confirm-symbol) {
+    & .app-modal__sheet { padding-top: 10px; }
+    & .vx-table-confirm-symbol { display: none; }
+    & .app-modal__footer { grid-template-columns: 1fr 1fr; }
+  }
+}

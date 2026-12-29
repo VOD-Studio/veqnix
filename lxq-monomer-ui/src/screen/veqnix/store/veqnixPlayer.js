@@ -1,3 +1,4 @@
+import { useCollection } from '../composables/useCollection'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
@@ -101,6 +102,12 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   const currentIndex = ref(-1)
   const currentTrack = ref(null)
   const playing = ref(false)
+  const recent = useCollection('recentTracks')
+  watch(() => playing.value && currentTrack.value?.id, id => {
+    if (!id || String(recent.items.value[0]?.id) === String(id)) return
+    const { title, artist, artists, durationMs } = currentTrack.value
+    recent.add({ id, title, artist, durationMs, artists: artists?.map(({ id, name }) => ({ id, name })) })
+  })
   const loading = ref(false)
   const currentTime = ref(0)
   const duration = ref(0)
@@ -109,6 +116,17 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   const instrumental = ref(false)
   const likedSet = ref(new Set())
   const error = ref('')
+  // 获取播放地址失败时，底层队列仍可能停留在上一首。
+  const failedRequest = ref(null)
+  const failedTrack = computed(() => failedRequest.value?.song || (error.value && !playing.value && !loading.value ? currentTrack.value : null))
+  function retryPlayback(direction = 0) {
+    const request = failedRequest.value
+    if (!request) return direction ? (direction > 0 ? next() : prev()) : playTrack(currentTrack.value, queue.value)
+    const { song, list } = request
+    const index = list.findIndex(item => String(item.id) === String(song.id))
+    const target = direction && list.length ? list[(index + direction + list.length) % list.length] : song
+    return playTrack(target, list)
+  }
   const volume = ref(1)
   const quality = ref(effectiveQuality())
   const qualityCap = ref(getQualityCap())
@@ -128,7 +146,11 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     currentIndex.value = typeof state.index === 'number' ? state.index : -1
     currentTrack.value = state.current ? normalizeTrack(state.current) : null
     playing.value = Boolean(state.playing)
-    if (playing.value) userActivated.value = true
+    if (playing.value) {
+      userActivated.value = true
+      failedRequest.value = null
+      if (!state.error) error.value = ''
+    }
     loading.value = Boolean(state.loading)
     currentTime.value = Number(state.time || 0)
     const dur = Number(state.duration || 0) || (Number(state.current?.durationMs || 0) / 1000)
@@ -172,6 +194,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     instrumental.value = false
     lyricsTrackId = ''
     error.value = ''
+    failedRequest.value = null
     syncFromKite(getLxqMusicPlayer().state)
     if (publicEnabled.value && publicPlaylistIds.length) {
       preloadFirstPlaylist()
@@ -268,6 +291,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
 
     // J10：切歌前立即暂停旧音频，防止旧歌在新地址就绪前或失败后继续播放
     p.pause()
+    failedRequest.value = null
     error.value = ''
     loading.value = true
     lyrics.value = []
@@ -277,6 +301,13 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
     const normalizedList = Array.isArray(list) && list.length
       ? list.map(normalizeTrack).filter(Boolean)
       : null
+
+    function fail(message) {
+      if (seq !== reqSeq) return
+      failedRequest.value = { song, list: normalizedList || queue.value }
+      error.value = message
+      playing.value = false
+    }
 
     try {
       const q = effectiveQuality()
@@ -293,12 +324,12 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
 
       const merged = normalizeTrack({ ...song, ...(detail || {}) })
       if (merged.playable === false && merged.playbackIssue?.message) {
-        error.value = merged.playbackIssue.message
+        fail(merged.playbackIssue.message)
         loading.value = false
         return
       }
       if (!merged.stream) {
-        error.value = merged.playbackIssue?.message || '没有拿到播放地址'
+        fail(merged.playbackIssue?.message || '没有拿到播放地址')
         loading.value = false
         return
       }
@@ -340,8 +371,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
       await p.play()
     } catch (err) {
       if (seq === reqSeq) {
-        error.value = err?.message || '播放失败，换一首试试'
-        playing.value = false
+        fail(err?.message || '播放失败，换一首试试')
       }
     } finally {
       if (seq === reqSeq) loading.value = false
@@ -448,9 +478,10 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   }
 
   return {
+    recentTracks: recent.items, clearRecent: recent.clear,
     queue, currentIndex, currentTrack, playing, loading, currentTime, duration,
     repeatMode, lyrics, instrumental, activeLyricIndex, likedSet, isCurrentLiked,
-    error, volume, quality, qualityCap, publicEnabled, userActivated,
+    error, failedTrack, retryPlayback, volume, quality, qualityCap, publicEnabled, userActivated,
     ensurePlayer, initPublicConfig, loadLikes, fetchLyricsFor, playTrack, playPlaylist,
     togglePlay, seek, setVolume, setQuality, next, prev, cycleRepeat, toggleLike, pause
   }

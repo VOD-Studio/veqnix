@@ -6,7 +6,7 @@
          @click.stop>
       <div v-if="inApp" class="app-page-bar">
         <button type="button" aria-label="返回" @click="closeAndRestore"><AppIcon name="arrow-left" :size="22" /></button>
-        个人资料
+        {{ profile && !isSelf && !profile.bot && !profile.federationId ? '好友资料' : '个人资料' }}
       </div>
       <div v-if="loading" class="profile-card__loading tech-loading">用户资料同步中…</div>
       <template v-else-if="profile">
@@ -96,6 +96,8 @@
             </li>
           </template>
         </ul>
+        <CommonGroups v-if="inApp && !isSelf && !profile.federationId && !profile.bot && profile.userId" :key="profile.userId"
+                      :user-id="profile.userId" @select="goToGroup" />
         <div v-if="!isSelf || showAppearanceAction" class="profile-card__primary-actions">
           <QqInviteButton v-if="!isSelf && canInvite(profile)" class="profile-card__invite" :peer="profile" variant="profile" />
           <button v-if="isSelf" type="button" @click="emit('appearance', $event)">
@@ -106,6 +108,13 @@
             <AppIcon name="message" :size="14" />
             {{ profile.federationId ? '跨站私聊' : '发消息' }}
           </button>
+          <button v-if="inApp && !isSelf && !profile.bot && !profile.federationId" type="button"
+                  class="profile-card__remark-link" @click="remarkInputEl?.focus()">修改备注</button>
+        </div>
+        <div v-if="directChat" class="profile-card__tools">
+          <button v-if="canSearch" type="button" @click="emit('search-history', directChat.conversationId)">查找聊天记录 <AppIcon name="arrow-right" :size="16" /></button>
+          <button type="button" role="switch" :aria-checked="!!directChat.notifyMuted" :disabled="savingMute"
+                  @click="toggleMute">消息免打扰 <i /></button>
         </div>
         <div v-if="contextActions.length" v-sliding-highlight="{ items: 'button' }" class="profile-card__context-actions"
              :aria-label="contextLabel || '更多操作'">
@@ -142,6 +151,7 @@ import { canInvite } from './qqInvite'
 import BotPortrait from './BotPortrait.vue'
 import QqInviteButton from './QqInviteButton.vue'
 import FederationProfile from './FederationProfile.vue'
+import CommonGroups from './CommonGroups.vue'
 import { inApp } from '@/screen/shared/native'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -166,6 +176,7 @@ import { useLiveImProfiles } from '@/screen/features/im/useLiveImProfiles'
 // QQ 风格的用户资料卡：出现在点击头像的位置附近，自动防止超出视口；
 // 点自己头像同样弹出——多出签名/拍一拍用语两个可编辑项（23 号脚本）
 const props = defineProps({
+  canSearch: Boolean,
   visible: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   profile: { type: Object, default: null },
@@ -185,15 +196,35 @@ const props = defineProps({
   showAppearanceAction: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['close', 'saved', 'error', 'message', 'context-action', 'appearance'])
+const emit = defineEmits(['close', 'saved', 'error', 'message', 'context-action', 'appearance', 'search-history'])
 
 const auth = useAuthStore()
 const im = useImStore()
+const directChat = computed(() => inApp && props.profile?.userId && !isSelf.value &&
+  !props.profile.federationId && !props.profile.bot &&
+  im.conversations.find(item => !item.groupId && String(item.peerUserId) === String(props.profile.userId)))
+const savingMute = ref(false)
+async function toggleMute() {
+  const target = directChat.value
+  if (!target || savingMute.value) return
+  savingMute.value = true
+  try {
+    await im.setConversationMuted(target.conversationId, !target.notifyMuted)
+  } catch (error) {
+    emit('error', error?.message || '免打扰设置失败')
+  } finally {
+    savingMute.value = false
+  }
+}
 const imAppearance = useImAppearanceStore()
 const liveProfile = useLiveImProfiles(() => props.visible && props.profile?.userId && !props.profile.federationId ? [props.profile.userId] : [])
 const profile = computed(() => props.profile?.federationId ? props.profile
   : im.unavailableProfiles[props.profile?.userId] ? null : liveProfile(props.profile))
 const router = useRouter()
+function goToGroup(groupId) {
+  closeAndRestore()
+  router.push({ name: 'PortalChat', query: { groupId } })
+}
 const route = useRoute()
 const cardId = useId()
 const avatarInstance = computed(() => `profile:${props.profile?.userId}:${cardId}`)

@@ -1,10 +1,7 @@
 <template>
   <div class="vx-page vx-lobby-page">
-    <VxTopBar mode="detail" title="开房间" :edge-fade="edgeFade" @back="goBack('/game')">
+    <VxTopBar mode="detail" title="创建房间" :edge-fade="edgeFade" @back="goBack('/game')">
       <template #actions>
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="按房号加入" @click="joinNoOpen = true">
-          <VxIcon name="hash" :size="20" />
-        </VxGlass>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push(`/game/${selectedType}/history`)">
           <VxIcon name="history" :size="20" />
         </VxGlass>
@@ -12,10 +9,9 @@
     </VxTopBar>
 
     <!-- 当前选中的游戏主图标、标题与规则简介 -->
-    <div class="vx-lobby-hero">
-      <GameEmblem :game="activeGame.type" :size="104" />
+    <div class="vx-lobby-hero" :style="{ '--scene': 'url(/images/games/' + activeGame.type + '-scene.webp)' }">
+      <span>{{ activeGame.players }}</span>
       <h1 class="vx-lobby-name">{{ activeGame.name }}</h1>
-      <p class="vx-caption">{{ activeGame.players }} · {{ gameMeta?.tagline || '' }}</p>
     </div>
 
     <!-- ?invite= 深链定位组件 -->
@@ -40,7 +36,8 @@
         :class="{ 'is-active': selectedType === g.type }"
         @click="selectGame(g.type)"
       >
-        <GameEmblem :game="g.type" :size="40" />
+        <GameEmblem :game="g.type" :size="38" />
+        <span>{{ g.name }}</span>
       </button>
     </div>
 
@@ -48,7 +45,7 @@
     <div class="vx-card vx-rule-card">
       <!-- 麻将 & 斗地主：打几局（含只打 1 局） -->
       <div v-if="selectedType === 'mahjong' || selectedType === 'ddz'" class="vx-rule-row">
-        <span class="vx-row-title">打几局</span>
+        <span class="vx-row-title">局数</span>
         <div class="vx-seg-pills">
           <button
             v-for="r in [1, 4, 8, 16]"
@@ -81,41 +78,11 @@
             <button type="button" class="vx-seg-pill" :class="{ 'is-active': mjRule.includeHonors }" @click="mjRule.includeHonors = true">136 张</button>
           </div>
         </div>
-        <details class="vx-rule-details">
-          <summary>吃胡规则、计分与番数表</summary>
-          <div class="vx-sub-rules">
-            <div class="vx-rule-row">
-              <span>允许吃牌</span>
-              <VxSwitch v-model="mjRule.enableChi" label="允许吃牌" />
-            </div>
-            <div class="vx-rule-row">
-              <span>允许点炮胡</span>
-              <VxSwitch v-model="mjRule.allowDiscardHu" label="允许点炮胡" @change="!$event && (mjRule.allowDiscardHuWithZhong = false)" />
-            </div>
-            <div v-if="mjRule.allowDiscardHu" class="vx-rule-row">
-              <span>手里有红中也能点炮胡</span>
-              <VxSwitch v-model="mjRule.allowDiscardHuWithZhong" label="手里有红中也能点炮胡" />
-            </div>
-            <div class="vx-rule-row">
-              <span>底分</span>
-              <input v-model.number="mjRule.baseScore" type="number" min="1" max="100" class="vx-num-input" aria-label="底分" />
-            </div>
-            <div class="vx-rule-row">
-              <span>启用杠分</span>
-              <VxSwitch v-model="mjRule.enableKongScore" label="启用杠分" />
-            </div>
-            <div v-if="mjRule.enableKongScore" class="vx-rule-row">
-              <span>每副杠分</span>
-              <input v-model.number="mjRule.kongScore" type="number" min="0" max="100" class="vx-num-input" aria-label="每副杠分" />
-            </div>
-            <div class="vx-fan-list">
-              <div v-for="fan in FAN_ROWS" :key="fan.code" class="vx-fan-row vx-caption">
-                <span>{{ fan.label }} · {{ fan.desc }}</span>
-                <strong>{{ mjRule.fanTable[fan.code] }} 番</strong>
-              </div>
-            </div>
-          </div>
-        </details>
+        <button type="button" class="vx-rule-details" @click="editRules">
+          吃胡规则与计分
+          <span>底分 {{ mjRule.baseScore }} <VxIcon name="chevron-right" :size="16" /></span>
+        </button>
+
       </template>
 
       <!-- 狼人杀完整规则（6-12 人 / 角色 / 狼数 / 时限） -->
@@ -135,43 +102,11 @@
             </button>
           </div>
         </div>
-        <details class="vx-rule-details">
-          <summary>角色、狼数与行动时限</summary>
-          <div class="vx-sub-rules">
-            <div class="vx-rule-row">
-              <span>预言家</span>
-              <VxSwitch v-model="wfRule.seer" label="预言家" />
-            </div>
-            <div class="vx-rule-row">
-              <span>女巫</span>
-              <VxSwitch v-model="wfRule.witch" label="女巫" />
-            </div>
-            <div v-if="wfRule.witch" class="vx-rule-row">
-              <span>女巫可以自救</span>
-              <VxSwitch v-model="wfRule.witchSelfSave" label="女巫可以自救" />
-            </div>
-            <div class="vx-rule-row">
-              <span>猎人</span>
-              <VxSwitch v-model="wfRule.hunter" label="猎人" />
-            </div>
-            <div class="vx-rule-row">
-              <span>守卫</span>
-              <VxSwitch v-model="wfRule.guard" label="守卫" />
-            </div>
-            <div class="vx-rule-row">
-              <span>狼人数</span>
-              <input v-model.number="wfRule.wolfCount" type="number" min="1" :max="wfMaxWolves" class="vx-num-input" aria-label="狼人数" />
-            </div>
-            <div class="vx-rule-row">
-              <span>夜晚 / 发言 / 投票（秒）</span>
-              <div class="vx-timers">
-                <input v-model.number="wfRule.nightSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="夜晚秒数" />
-                <input v-model.number="wfRule.speechSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="发言秒数" />
-                <input v-model.number="wfRule.voteSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="投票秒数" />
-              </div>
-            </div>
-          </div>
-        </details>
+        <button type="button" class="vx-rule-details" @click="editRules">
+          角色与时限
+          <span>{{ wfRule.wolfCount }} 狼 · {{ wfGodCount }} 神 <VxIcon name="chevron-right" :size="16" /></span>
+        </button>
+
       </template>
 
       <!-- 牛马杀人数（4/5/6/7/8 人）与机器人难度 -->
@@ -203,12 +138,12 @@
       </div>
 
       <!-- 单人快玩（机器人补满） -->
-      <div v-if="['mahjong', 'werewolf', 'nms'].includes(selectedType)" class="vx-rule-row">
-        <span class="vx-row-title">机器人补位立即开</span>
+      <div v-if="['mahjong', 'werewolf', 'nms'].includes(selectedType)" class="vx-rule-row vx-auto-fill">
+        <span class="vx-row-title">空位由机器人补齐</span>
         <VxSwitch v-model="withBots" label="机器人补位立即开" />
       </div>
 
-      <p v-if="gameMeta?.description" class="vx-caption vx-rule-desc">{{ gameMeta.description }}</p>
+
     </div>
 
     <!-- 叫上谁（支持全站搜索选人 OpponentPicker + 快捷常用好友） -->
@@ -255,10 +190,15 @@
       </div>
     </section>
 
-    <!-- 主按钮：开房 -->
-    <button type="button" class="vx-btn-solid vx-create-btn vx-tap" :disabled="creating" @click="createRoom">
-      {{ createBtnLabel }}
-    </button>
+    <p class="vx-caption vx-rule-desc">{{ gameMeta?.description || gameMeta?.tagline }}</p>
+    <div class="vx-lobby-actions">
+      <button type="button" class="vx-btn-soft vx-tap" aria-label="按房号加入" @click="joinNoOpen = true">
+        <VxIcon name="hash" :size="18" />加入
+      </button>
+      <button type="button" class="vx-btn-solid vx-tap" :disabled="creating" @click="createRoom">
+        {{ createBtnLabel }}
+      </button>
+    </div>
 
     <!-- 收到的对战邀请 -->
     <section v-if="invites.length" class="vx-rooms-sec">
@@ -299,7 +239,114 @@
       </div>
     </section>
 
-    <!-- 按房号加入抽屉 -->
+    <!-- 详细规则仅在保存后生效 -->
+    <VxSheet fullscreen :open="ruleDraft?.game === 'mahjong' && !fansOpen" title="牌局规则" @close="discardRules">
+      <div class="vx-mj-config">
+        <div class="vx-config-head">
+          <GameEmblem game="mahjong" :size="56" />
+          <div><strong>{{ activeGame.name }}</strong><small>4 人 · {{ rounds }} 局</small></div>
+        </div>
+        <div class="vx-rule-row">
+          <span class="vx-row-title">牌库</span>
+          <div class="vx-seg-pills">
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': !mjRule.includeHonors }" @click="mjRule.includeHonors = false">112 张</button>
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': mjRule.includeHonors }" @click="mjRule.includeHonors = true">136 张</button>
+          </div>
+        </div>
+
+        <div class="vx-card vx-rule-card">
+          <div class="vx-rule-row">
+            <span>允许吃牌</span>
+            <VxSwitch v-model="mjRule.enableChi" label="允许吃牌" />
+          </div>
+          <div class="vx-rule-row">
+            <span>允许点炮胡</span>
+            <VxSwitch v-model="mjRule.allowDiscardHu" label="允许点炮胡" @change="!$event && (mjRule.allowDiscardHuWithZhong = false)" />
+          </div>
+          <div v-if="mjRule.allowDiscardHu" class="vx-rule-row">
+            <span>手里有红中也能点炮胡</span>
+            <VxSwitch v-model="mjRule.allowDiscardHuWithZhong" label="手里有红中也能点炮胡" />
+          </div>
+        </div>
+        <h3>计分与番数</h3>
+        <div class="vx-card vx-rule-card">
+          <div class="vx-rule-row">
+            <span>底分</span>
+            <input v-model.number="mjRule.baseScore" type="number" min="1" max="100" class="vx-num-input" aria-label="底分" />
+          </div>
+          <div class="vx-rule-row">
+            <span>启用杠分</span>
+            <VxSwitch v-model="mjRule.enableKongScore" label="启用杠分" />
+          </div>
+          <div v-if="mjRule.enableKongScore" class="vx-rule-row">
+            <span>每副杠分</span>
+            <input v-model.number="mjRule.kongScore" type="number" min="0" max="100" class="vx-num-input" aria-label="每副杠分" />
+          </div>
+          <button type="button" class="vx-rule-details" @click="fansOpen = true">
+            番数表 <span>查看详情 <VxIcon name="chevron-right" :size="16" /></span>
+          </button>
+        </div>
+      </div>
+      <button type="button" class="vx-btn-solid vx-create-btn" @click="ruleDraft = null">保存规则</button>
+    </VxSheet>
+    <VxSheet fullscreen :open="fansOpen" title="番数表" @close="fansOpen = false">
+      <div class="vx-card vx-fan-summary vx-config-head">
+        <GameEmblem game="mahjong" :size="46" />
+        <div><strong>本局底分 {{ mjRule.baseScore }} 分</strong>
+        <p>每份得分为底分乘以总番数。</p></div>
+      </div>
+      <section v-for="group in FAN_GROUPS" :key="group.name" class="vx-fan-group">
+        <h3>{{ group.name }} <small>{{ group.note }}</small></h3>
+        <div class="vx-card vx-fan-list">
+          <div v-for="fan in group.rows" :key="fan.code" class="vx-fan-row">
+            <div>{{ fan.label }}<small>{{ fan.desc }}</small></div>
+            <strong>{{ mjRule.fanTable[fan.code] }} 番</strong>
+          </div>
+        </div>
+      </section>
+      <button type="button" class="vx-btn-soft vx-create-btn" @click="fansOpen = false">返回牌局规则</button>
+    </VxSheet>
+    <VxSheet fullscreen :open="ruleDraft?.game === 'werewolf'" title="角色与时限" @close="discardRules">
+      <div class="vx-card vx-rule-card">
+        <strong>{{ activeGame.name }} · {{ wfRule.playerCount }} 人</strong>
+
+        <div class="vx-sub-rules">
+          <div class="vx-rule-row">
+            <span>预言家</span>
+            <VxSwitch v-model="wfRule.seer" label="预言家" />
+          </div>
+          <div class="vx-rule-row">
+            <span>女巫</span>
+            <VxSwitch v-model="wfRule.witch" label="女巫" />
+          </div>
+          <div v-if="wfRule.witch" class="vx-rule-row">
+            <span>女巫可以自救</span>
+            <VxSwitch v-model="wfRule.witchSelfSave" label="女巫可以自救" />
+          </div>
+          <div class="vx-rule-row">
+            <span>猎人</span>
+            <VxSwitch v-model="wfRule.hunter" label="猎人" />
+          </div>
+          <div class="vx-rule-row">
+            <span>守卫</span>
+            <VxSwitch v-model="wfRule.guard" label="守卫" />
+          </div>
+          <div class="vx-rule-row">
+            <span>狼人数</span>
+            <input v-model.number="wfRule.wolfCount" type="number" min="1" :max="wfMaxWolves" class="vx-num-input" aria-label="狼人数" />
+          </div>
+          <div class="vx-rule-row">
+            <span>夜晚 / 发言 / 投票（秒）</span>
+            <div class="vx-timers">
+              <input v-model.number="wfRule.nightSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="夜晚秒数" />
+              <input v-model.number="wfRule.speechSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="发言秒数" />
+              <input v-model.number="wfRule.voteSeconds" type="number" min="10" max="180" class="vx-num-input sm" aria-label="投票秒数" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="vx-btn-solid vx-create-btn" @click="ruleDraft = null">保存规则</button>
+    </VxSheet>
     <VxSheet :open="joinNoOpen" title="输入房间号加入" @close="joinNoOpen = false">
       <form class="vx-join-form" @submit.prevent="submitJoinByNo">
         <input
@@ -397,21 +444,27 @@ const im = useImStore()
 const remarks = useRemarkStore()
 
 const GAMES = [
-  { type: 'mahjong', name: '红中麻将', players: '4 人', routeName: 'PortalMahjongHall', path: '/game/mahjong' },
-  { type: 'ddz', name: '斗地主', players: '3–4 人', routeName: 'PortalDdzHall', path: '/game/ddz' },
   { type: 'gomoku', name: '五子棋', players: '2 人', routeName: 'PortalGameHall', path: '/game/gomoku' },
+  { type: 'ddz', name: '斗地主', players: '3–4 人', routeName: 'PortalDdzHall', path: '/game/ddz' },
+  { type: 'mahjong', name: '红中麻将', players: '4 人', routeName: 'PortalMahjongHall', path: '/game/mahjong' },
   { type: 'werewolf', name: '狼人杀', players: '6–12 人', routeName: 'PortalWerewolfHall', path: '/game/werewolf' },
   { type: 'nms', name: '牛马杀', players: '4–8 人', routeName: 'PortalNmsHall', path: '/game/nms' }
 ]
 
 const FAN_ROWS = [
-  { code: 'PING_HU', label: '平胡', desc: '4 面子 + 1 将' },
-  { code: 'PENG_PENG', label: '碰碰胡', desc: '全刻子 + 将' },
-  { code: 'QI_DUI', label: '七对', desc: '7 对子' },
-  { code: 'QING_YI_SE', label: '清一色', desc: '同花色叠加' },
+  { code: 'PING_HU', label: '平胡', desc: '四组面子和一对将牌' },
+  { code: 'PENG_PENG', label: '碰碰胡', desc: '四组刻子和一对将牌' },
+  { code: 'QI_DUI', label: '七对', desc: '七组对子，无副露' },
+  { code: 'QING_YI_SE', label: '清一色', desc: '同一花色，红中不破色' },
   { code: 'GANG_SHANG_KAI', label: '杠上开花', desc: '杠后补牌胡' },
   { code: 'HAI_DI_LAO_YUE', label: '海底捞月', desc: '最后一张胡' }
 ]
+
+const FAN_GROUPS = [
+  { name: '基础牌型', note: '取其中最高一项', rows: FAN_ROWS.slice(0, 3) },
+  { name: '附加番型', note: '符合条件时叠加', rows: FAN_ROWS.slice(3) }
+]
+const fansOpen = ref(false)
 
 const BOT_LEVELS = [
   { value: 'SIMPLE', label: '简单' },
@@ -439,6 +492,19 @@ function detectTypeFromRoute() {
 }
 
 const selectedType = ref(detectTypeFromRoute())
+const ruleDraft = ref(null)
+function editRules() {
+  const rules = selectedType.value === 'mahjong' ? mjRule : wfRule
+  ruleDraft.value = { game: selectedType.value, values: JSON.parse(JSON.stringify(rules)) }
+}
+function discardRules() {
+  fansOpen.value = false
+  const draft = ruleDraft.value
+  if (!draft) return
+  Object.assign(draft.game === 'mahjong' ? mjRule : wfRule, draft.values)
+  ruleDraft.value = null
+}
+watch(selectedType, discardRules)
 const activeGame = computed(() => GAMES.find((g) => g.type === selectedType.value) || GAMES[0])
 const gameMeta = computed(() => gameRegistry[selectedType.value] || null)
 
@@ -946,39 +1012,25 @@ onBeforeUnmount(() => {
 .vx-lobby-hero {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-top: 6px;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: clamp(122px, 40vw, 200px);
+  padding: 18px;
+  margin-top: 8px;
+  color: white;
+  background: linear-gradient(40deg,#061734bd,transparent 68%),var(--scene) center/cover;
+  border: 1px solid #ffffff94;
+  box-shadow: var(--lg-depth);
+  text-shadow: 0 1px 5px #04102788;
 }
-
-.vx-lobby-name {
-  margin: 12px 0 4px;
-  font-size: 28px;
-  line-height: 34px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.vx-game-switcher {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  margin: 18px 0 20px;
-}
-
-.vx-gs-btn {
-  height: 60px;
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.18s ease, transform 0.18s ease;
-}
-
-.vx-gs-btn.is-active {
-  background: var(--own);
-}
-
+.vx-lobby-hero span { font-size: 14px }
+.vx-lobby-name { margin: 6px 0 0; font-size: 28px; line-height: 34px; color: inherit }
+.vx-game-switcher { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); margin: 12px 0 14px; padding: 4px }
+.vx-gs-btn { display: flex; min-width: 0; flex-direction: column; gap: 2px; align-items: center; justify-content: center; border-radius: 22px; min-height: 64px; font-size: 13px; color: var(--sub) }
+.vx-gs-btn.is-active { background: var(--lg-surface); color: var(--on); box-shadow: var(--lg-depth); font-weight: 700 }
+.vx-lobby-actions { position: sticky; bottom: calc(var(--vx-safe-bottom) + 12px); z-index: 2; display: grid; grid-template-columns: 31% 1fr; gap: 12px; margin: 10px 0 18px }
+.vx-lobby-actions button { min-width: 0; padding-inline: 8px; backdrop-filter: var(--lg-blur); box-shadow: var(--lg-depth) }
+.vx-lobby-page .vx-rule-desc { margin: 18px auto 10px; text-align: center }
 .vx-rule-card {
   padding: 16px 18px;
   display: flex;
@@ -1025,20 +1077,30 @@ onBeforeUnmount(() => {
 }
 
 .vx-rule-details {
-  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-  padding-top: 10px;
-}
-
-.vx-rule-details summary {
-  min-height: 44px;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  font-size: 14px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--on);
-  cursor: pointer;
+  color: var(--ink);
+  border-block: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  order: 2;
 }
-
+.vx-rule-details span { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); font-size: 14px; font-weight: 400 }
+.vx-rule-card > .vx-auto-fill { order: 3 }
+.vx-rule-card > .vx-rule-row > .vx-seg-pills { flex: 0 1 72%; border-radius: 26px; background: var(--lg-surface); box-shadow: inset 0 1px 4px #535ca727 }
+.vx-rule-card > .vx-rule-row > .vx-seg-pills button { flex: 1 0 auto; min-width: 40px; padding-inline: 6px; min-height: 39px; font-size: 14px; border-radius: 24px }
+.vx-rule-card > .vx-rule-row > .vx-seg-pills button.is-active { color: var(--on); background: var(--lg-surface); box-shadow: var(--lg-depth) }
+.vx-rule-card > .vx-rule-row > .vx-row-title { flex-shrink: 0 }
+.vx-rule-card > .vx-rule-row.is-col > .vx-row-title { white-space: normal }
+@media(max-width: 370px) {
+  .vx-rule-card { padding: 12px }
+  .vx-rule-row { gap: 5px }
+  .vx-gs-btn { font-size: 12px }
+  .vx-rule-card > .vx-rule-row > .vx-seg-pills button { padding-inline: 3px; min-width: 35px; font-size: 13px }
+}
 .vx-sub-rules {
   display: flex;
   flex-direction: column;
@@ -1067,20 +1129,26 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
-.vx-fan-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--fill);
-}
-
-.vx-fan-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
+.vx-config-head { display: flex; gap: 12px; align-items: center; }
+.vx-config-head small { display: block; margin-top: 4px; color: var(--sub); }
+.vx-mj-config { display: grid; gap: 18px; min-height: calc(100dvh - var(--vx-safe-top) - var(--vx-safe-bottom) - 190px); align-content: start; }
+.vx-mj-config h3 { font-size: 17px; margin: 6px 4px -6px; }
+.vx-mj-config > .vx-rule-row { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.vx-mj-config .vx-seg-pills { background: var(--lg-surface); border-radius: 24px; box-shadow: var(--lg-depth); }
+.vx-mj-config .vx-seg-pill { flex: 1; min-height: 44px; border-radius: 24px; }
+.vx-mj-config .vx-seg-pill.is-active { color: var(--on); background: var(--lg-surface); box-shadow: var(--lg-depth); }
+.vx-mj-config .vx-rule-card { gap: 0; padding-block: 4px; }
+.vx-mj-config .vx-rule-card > * { min-height: 54px; }
+.vx-mj-config .vx-rule-card > * + * { border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.vx-fan-summary { padding: 16px; }
+.vx-fan-summary p, .vx-fan-group small { font-weight: 400; color: var(--sub); font-size: 14px; margin: 4px 0 0; display: block; }
+.vx-fan-group { margin: 22px 0; }
+.vx-fan-group h3, .vx-fan-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vx-fan-group h3 { font-size: 17px; margin: 0 6px 10px; }
+.vx-fan-list { padding: 0 18px; }
+.vx-fan-row { padding: 14px 0; font-size: 16px; font-weight: 600; }
+.vx-fan-row + .vx-fan-row { border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.vx-fan-row strong { white-space: nowrap; color: var(--on); padding: 6px 10px; background: var(--lg-surface); border-radius: 16px; }
 
 .vx-rule-desc {
   margin: 0;

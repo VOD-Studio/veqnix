@@ -24,15 +24,34 @@ class BrandPanel(context: Context) : ScrollView(context) {
         addView(column)
     }
 
-    fun show(message: String, background: Int, dark: Boolean, retry: (() -> Unit)?, browser: (() -> Unit)?) {
-        setBackgroundColor(background)
+    fun show(message: String, background: Int, dark: Boolean, retry: (() -> Unit)?, browser: (() -> Unit)?, failure: Failure? = null) {
+        this.background = GlassPalette.backdrop(context, background, dark)
         val ink = if (dark) 0xe6ffffff.toInt() else 0xe6000000.toInt()
         val muted = if (dark) 0x99ffffff.toInt() else 0x99000000.toInt()
-        val accent = if (dark) 0xff73adff.toInt() else 0xff015ec8.toInt()
+        val accent = GlassPalette.accent(context)
         column.removeAllViews()
-        column.addView(ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) }, dp(76), dp(76))
+        val state = when (failure) {
+            Failure.DOCUMENT -> R.drawable.glass_network to "暂时连不上网络"
+            Failure.TLS -> R.drawable.glass_verified to "连接未通过安全验证"
+            Failure.ENGINE, Failure.SCRIPT -> R.drawable.glass_window to "需要更新 WebView"
+            Failure.RENDERER -> R.drawable.glass_alert to "页面进程已停止"
+            Failure.SERVICE, Failure.NOT_READY -> R.drawable.glass_network to "服务暂时不可用"
+            Failure.CONFIG -> R.drawable.glass_window to "需要配置站点"
+            null -> null
+        }
+        if (state == null) {
+            column.addView(ImageView(context).apply { setImageResource(R.drawable.glass_mascot) }, dp(134), dp(134))
+        } else {
+            column.addView(ImageView(context).apply {
+                setImageResource(state.first)
+                setColorFilter(ink)
+                this.background = GlassPalette.lens(dark, resources.displayMetrics.density)
+                elevation = dp(5).toFloat()
+                setPadding(dp(22), dp(22), dp(22), dp(22))
+            }, dp(92), dp(92))
+        }
         column.addView(TextView(context).apply {
-            text = context.getString(R.string.app_name)
+            text = state?.second ?: context.getString(R.string.app_name)
             gravity = Gravity.CENTER
             textSize = 23f
             typeface = Typeface.DEFAULT_BOLD
@@ -50,18 +69,21 @@ class BrandPanel(context: Context) : ScrollView(context) {
             accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
         })
         fun action(title: String, primary: Boolean, click: () -> Unit) {
+            if (!primary) column.addView(Space(context), dp(1), dp(10))
             column.addView(Button(context).apply {
                 text = title
                 textSize = 16f
                 minHeight = dp(50)
-                minWidth = dp(212)
+                minWidth = dp(284)
                 maxWidth = dp(300)
                 elevation = 0f
                 stateListAnimator = null
-                setTextColor(if (!primary) muted else if (dark) Color.BLACK else Color.WHITE)
+                setTextColor(if (!primary) muted else Color.WHITE)
                 val shape = GradientDrawable().apply {
                     cornerRadius = dp(999).toFloat()
-                    setColor(if (primary) accent else Color.TRANSPARENT)
+                    if (primary) colors = GlassPalette.actionColors(accent)
+                    else setColor(if (dark) 0x22ffffff else 0x66ffffff)
+                    setStroke(dp(1), 0x66ffffff)
                 }
                 this.background = RippleDrawable(ColorStateList.valueOf(if (primary) 0x33ffffff else 0x22015ec8), shape, null)
                 setOnClickListener { click() }
@@ -70,7 +92,7 @@ class BrandPanel(context: Context) : ScrollView(context) {
         if (retry == null) column.addView(ProgressBar(context).apply {
             indeterminateTintList = ColorStateList.valueOf(accent)
         }, dp(30), dp(30))
-        else action("重新尝试", true, retry)
+        else action(if (failure == Failure.DOCUMENT) "重新尝试" else "重新加载", true, retry)
         if (browser != null) action("使用系统浏览器打开", false, browser)
         visibility = VISIBLE
     }

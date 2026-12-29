@@ -58,9 +58,9 @@ class ChatAlbumActivity : ComponentActivity() {
         intent.getBooleanExtra("dark", resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
     }
     private val ink get() = if (dark) 0xe6ffffff.toInt() else 0xe6000000.toInt()
-    private val surface get() = if (dark) 0xff1b1d21.toInt() else 0xfff1f3f7.toInt()
-    private val accent get() = if (dark) 0xff73adff.toInt() else 0xff015ec8.toInt()
-    private val onAccent get() = if (dark) Color.BLACK else Color.WHITE
+    private val surface by lazy { GlassPalette.surface(this, if (dark) 0xff1b1d21.toInt() else 0xfff1f3f7.toInt()) }
+    private val accent by lazy { GlassPalette.accent(this) }
+    private val onAccent get() = Color.WHITE
     private val scrim get() = if (dark) 0x85000000.toInt() else 0x47000000
     private fun dp(n: Int) = (n * resources.displayMetrics.density).roundToInt()
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
@@ -176,7 +176,7 @@ class ChatAlbumActivity : ComponentActivity() {
         root.setOnClickListener { back() }
         sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; isClickable = true; clipToOutline = true
-            background = shape(surface, 16).apply { cornerRadii = FloatArray(8) { if (it < 4) dp(28).toFloat() else 0f } }
+            background = GlassPalette.wash(this@ChatAlbumActivity, surface).apply { cornerRadii = FloatArray(8) { if (it < 4) dp(28).toFloat() else 0f } }
         }
         root.addView(sheet, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM))
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -233,7 +233,7 @@ class ChatAlbumActivity : ComponentActivity() {
             height = if (expanded || landscape || focus != null) -1 else (resources.displayMetrics.heightPixels * .76).roundToInt()
         }
         val full = expanded || landscape || focus != null
-        sheet.background = shape(surface, 0).apply {
+        sheet.background = GlassPalette.wash(this@ChatAlbumActivity, surface).apply {
             if (!full) cornerRadii = FloatArray(8) { if (it < 4) dp(28).toFloat() else 0f }
         }
         (sheet.parent as View).setBackgroundColor(if (full) surface else scrim)

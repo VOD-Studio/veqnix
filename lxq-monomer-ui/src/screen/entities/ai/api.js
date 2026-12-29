@@ -1,6 +1,7 @@
 import { authApi } from '@/screen/shared/api/request'
 
 const ROOT = '/ai/assistant/v1'
+export const rateAnswer = (id, data) => authApi.put(ROOT + '/messages/' + id + '/feedback', data)
 
 // 普通用户只会收到自己的资料；“全部”表示合并个人资料、邮件、简历与公共帮助。
 // 管理员是否能访问全域数据仍由后端权限网关决定，标签本身不授予权限。

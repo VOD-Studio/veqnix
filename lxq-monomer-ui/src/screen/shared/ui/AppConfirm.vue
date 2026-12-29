@@ -10,9 +10,10 @@
     :dismissible="!state.loading"
     @update:model-value="(value) => !value && $emit('settle', false)"
   >
+    <slot name="symbol" />
     <p :id="messageId" class="app-confirm__message">{{ state.message }}</p>
     <template #footer>
-      <AppButton class="confirm-action" type="plain" autofocus :disabled="state.loading" @click="$emit('settle', false)">取消</AppButton>
+      <AppButton class="confirm-action" type="plain" autofocus :disabled="state.loading" @click="$emit('settle', false)">{{ state.cancelText || '取消' }}</AppButton>
       <AppButton class="confirm-action" :type="state.danger ? 'danger' : 'primary'" :loading="state.loading" @click="$emit('settle', true)">
         {{ state.confirmText || '确定' }}
       </AppButton>

@@ -2,6 +2,10 @@
   <div class="vx-post-page">
     <VxTopBar mode="detail" :back-label="backLabel" :edge-fade="edgeFade" @back="handleBack">
       <template #actions>
+        <VxGlass v-if="post && auth.isLoggedIn" tag="button" type="button" class="vx-top-icon-btn" :radius="22"
+          :aria-pressed="saved.has(postId)" :aria-label="saved.has(postId) ? '取消收藏' : '收藏帖子'" @click="toggleSaved">
+          <VxIcon :name="saved.has(postId) ? 'check' : 'bookmark'" :size="20" />
+        </VxGlass>
         <VxGlass
           v-if="post"
           tag="button"
@@ -63,7 +67,7 @@
     <template v-else-if="post">
       <!-- 全宽头图 -->
       <div v-if="heroImage" class="vx-post-hero" @click="openLightbox(0)">
-        <img :src="thumbOf(heroImage, 'l')" alt="" decoding="async" />
+        <img :key="heroImage" :src="thumbOf(heroImage, 'l')" alt="" decoding="async" @error="recoverPhoto($event, heroImage)" />
       </div>
 
       <article class="vx-post-sheet" :class="{ 'has-hero': Boolean(heroImage) }">
@@ -121,7 +125,8 @@
               class="vx-gallery-item vx-tap" :aria-label="'查看帖子图片 ' + (idx + 2)"
               @click="openLightbox(idx + 1)"
             >
-              <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async" />
+              <img :src="thumbOf(resolveMediaUrl(att.url), 'm')" alt="" loading="lazy" decoding="async"
+                   @error="recoverPhoto($event, resolveMediaUrl(att.url))" />
             </button>
           </div>
           <button
@@ -403,6 +408,15 @@ const postCommentTotal = ref(0)
 const expandedFloors = ref(new Set())
 
 const replyTarget = ref(null)
+import { useCollection } from '../composables/useCollection'
+const saved = useCollection('posts',500)
+function toggleSaved() {
+  if (!post.value || !auth.isLoggedIn) return
+  const id=String(postId.value)
+  if(saved.has(id)) {
+    if(saved.remove(id)) feedback.info('已取消收藏')
+  } else if(saved.add({id,title:post.value.title || '帖子'})) feedback.success('已收藏，可在论坛顶部查看')
+}
 const menuOpen = ref(false)
 const deletePostConfirmOpen = ref(false)
 const deleteCommentTarget = ref(null) // { target, parentFloor }
@@ -484,6 +498,18 @@ function commentImages(item) {
   return (item?.attachments || [])
     .filter((a) => a.kind === 'image' && a.url)
     .map((a) => resolveMediaUrl(a.url))
+}
+
+function recoverPhoto(event, original) {
+  const image = event.currentTarget
+  if (image.dataset.fallback) return
+  if (image.getAttribute('src') !== original && original) {
+    image.src = original
+    return
+  }
+  image.dataset.fallback = 'true'
+  image.alt = '图片加载失败，点按查看原图'
+  image.src = '/images/liquid/A1.jpg'
 }
 
 function thumbOf(url, size = 'm') {

@@ -2,25 +2,6 @@
   <div class="vx-page vx-settings-page">
     <VxTopBar mode="detail" title="系统设置" back-label="返回我的" :edge-fade="edgeFade" />
 
-    <!-- 本地存储占用卡（仅展示真实估算总量，不做虚假分类比例） -->
-    <div class="vx-card-hero vx-storage-card">
-      <div class="vx-st-top">
-        <div>
-          <div class="vx-st-val">
-            <template v-if="totalMb !== null">
-              <strong>{{ totalMb }}</strong>
-              <span>MB</span>
-            </template>
-            <strong v-else class="vx-st-na">暂不支持估算</strong>
-          </div>
-          <span class="vx-caption">浏览器与本地缓存占用</span>
-        </div>
-        <button type="button" class="vx-btn-soft sm vx-tap" :disabled="cleaning" @click="clearLocalCache">
-          {{ cleaning ? '清理中…' : '清理缓存' }}
-        </button>
-      </div>
-    </div>
-
     <!-- AI 设置入口（仅 AI 管理员与超级管理员可见，普通成员自动隐藏） -->
     <section v-if="auth.isLoggedIn && auth.canManageGlobalBot" class="vx-ai-admin-wrap" aria-label="AI 设置">
       <div class="vx-ai-sec-head">
@@ -55,6 +36,7 @@
       </div>
     </section>
 
+    <h2 class="vx-settings-title">偏好与安全</h2>
     <!-- 分组 1：外观 / 通知（仅支持时显示）/ 安全 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'theme' } })">
@@ -114,6 +96,7 @@
       </VxLegacy>
     </div>
 
+    <h2 class="vx-settings-title">关于 veqnix</h2>
     <!-- 分组 4：版本札记 / 检查更新 / 隐私与协议 -->
     <div class="vx-card vx-set-group">
       <button type="button" class="vx-set-row vx-tap" @click="router.push({ path: '/me', query: { tab: 'updates' } })">
@@ -149,6 +132,26 @@
           <VxIcon name="chevron-right" :size="18" />
         </span>
       </button>
+    </div>
+
+    <!-- 本地存储占用卡（仅展示真实估算总量，不做虚假分类比例） -->
+    <div class="vx-card-hero vx-storage-card">
+      <div class="vx-st-top">
+        <div>
+          <div class="vx-st-val">
+            <template v-if="totalMb !== null">
+              <strong>{{ totalMb }}</strong>
+              <span>MB</span>
+            </template>
+            <strong v-else class="vx-st-na">暂不支持估算</strong>
+          </div>
+          <span class="vx-caption">浏览器与本地缓存占用</span>
+        </div>
+        <button type="button" class="vx-btn-soft sm vx-tap" :disabled="cleaning" @click="clearLocalCache">
+          {{ cleaning ? '清理中…' : '清理缓存' }}
+        </button>
+      </div>
+      <progress v-if="cleaning" :value="cleanProgress" max="100" aria-label="缓存清理进度" style="width:100%;accent-color:var(--on)" />
     </div>
 
     <!-- 退出登录（带二次确认） -->
@@ -200,6 +203,7 @@ const { confirmState, confirm, settle } = useConfirm()
 
 const totalMb = ref(null)
 const cleaning = ref(false)
+const cleanProgress = ref(0)
 const loggingOut = ref(false)
 const botSummary = ref(null)
 
@@ -248,11 +252,20 @@ async function estimateStorage() {
 
 async function clearLocalCache() {
   if (cleaning.value) return
+  if (!await confirm({
+    title:'清理临时缓存？',
+    message:'将清理本站的 Cache Storage 和当前账号的最近搜索。登录状态、收藏、最近播放和外观设置会保留。',
+    confirmText:'清理'
+  })) return
+  cleanProgress.value = 0
   cleaning.value = true
   try {
     if ('caches' in window) {
       const keys = await caches.keys()
-      await Promise.all(keys.map((k) => caches.delete(k)))
+      for (const [index, key] of keys.entries()) {
+        await caches.delete(key)
+        cleanProgress.value = Math.round(90 * (index + 1) / keys.length)
+      }
     }
     try {
       const uid = String(auth.userInfo?.userId || 'guest')
@@ -260,6 +273,7 @@ async function clearLocalCache() {
       localStorage.removeItem('veqnix:recent-searches')
     } catch { /* ignore */ }
     await estimateStorage()
+    cleanProgress.value = 100
     feedback.success('临时缓存已清理')
   } catch {
     feedback.error('清理缓存失败，请稍后重试')
@@ -321,6 +335,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.vx-settings-title {
+  margin: 18px 2px 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
 .vx-storage-card {
   padding: 20px;
   margin-bottom: 18px;
@@ -370,7 +389,7 @@ onMounted(() => {
 
 .vx-set-row {
   width: 100%;
-  min-height: 58px;
+  min-height: 52px;
   padding: 6px 0;
   display: flex;
   align-items: center;

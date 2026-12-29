@@ -1,5 +1,5 @@
 <template>
-  <div class="vx-table-root" :class="[`is-${gameType}`, { 'is-werewolf-night': gameType === 'werewolf' }]">
+  <div class="vx-table-root" :class="[`is-${gameType}`, { 'is-werewolf-night': gameType === 'werewolf' && !wolfDay }]">
     <!-- ==================== 加载中 / 无房间 ==================== -->
     <div v-if="loading" class="vx-table-center">
       <VxTopBar mode="detail" :title="gameTitle" />
@@ -20,7 +20,7 @@
 
     <!-- ==================== 结算视图（AppResult 1:1 复刻，适配全部 5 款游戏） ==================== -->
     <div v-else-if="isSettled && !showReplay" class="vx-result-scroll">
-      <VxTopBar mode="detail" :on-back="backHall">
+      <VxTopBar mode="detail" :title="waitingRematch ? '再来一局' : ''" :on-back="backHall">
         <template #actions>
           <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="看复盘" @click="openReplay">
             <VxIcon name="history" :size="20" />
@@ -29,32 +29,47 @@
       </VxTopBar>
 
       <div class="vx-result-stage">
-        <VxAvatar :src="winnerAvatar" :name="winnerName" :size="86" />
-        <h1 class="vx-result-title">{{ resultHeadline }}</h1>
-        <p class="vx-callout vx-result-sub">{{ resultSubline }}</p>
+        <template v-if="waitingRematch">
+          <img :src="`/images/games/${gameType}.webp`" width="112" height="112" alt="" class="vx-rematch-art" />
+          <h1 class="vx-result-title">等待牌友确认</h1>
+          <p class="vx-callout vx-result-sub">{{ gameTitle }} · 房号 {{ roomNumber }}</p>
+        </template>
+        <template v-else>
+          <VxAvatar :src="winnerAvatar" :name="winnerName" :size="86" />
+          <h1 class="vx-result-title">{{ resultHeadline }}</h1>
+          <p class="vx-callout vx-result-sub">{{ resultSubline }}</p>
 
-        <!-- 麻将胡牌条展示 -->
-        <div v-if="gameType === 'mahjong' && resultMahjongTiles.length" class="vx-result-tiles">
-          <div v-for="(t, idx) in resultMahjongTiles" :key="`${t}-${idx}`" class="vx-mj-tile is-mini">
-            <TileFace :tile="t" />
-          </div>
-        </div>
-
-        <!-- 座位得分明细卡 -->
-        <div v-if="scoreRows.length" class="vx-card vx-score-card">
-          <div v-for="row in scoreRows" :key="row.key" class="vx-score-row">
-            <VxAvatar :src="row.avatar" :name="row.name" :size="44" />
-            <div class="vx-sr-copy">
-              <strong class="vx-row-title">{{ row.name }}</strong>
-              <span class="vx-caption">{{ row.note }}</span>
+          <!-- 麻将胡牌条展示 -->
+          <div v-if="gameType === 'mahjong' && resultMahjongTiles.length" class="vx-result-tiles">
+            <div v-for="(t, idx) in resultMahjongTiles" :key="`${t}-${idx}`" class="vx-mj-tile is-mini">
+              <TileFace :tile="t" />
             </div>
-            <span class="vx-sr-delta" :class="{ 'is-pos': row.delta > 0, 'is-neg': row.delta < 0 }">
-              {{ row.deltaText }}
-            </span>
           </div>
-        </div>
 
-        <button type="button" class="vx-btn-solid vx-rematch-btn vx-tap" :disabled="rematching" @click="doRematch">
+          <!-- 座位得分明细卡 -->
+          <div v-if="scoreRows.length" class="vx-card vx-score-card">
+            <div v-for="row in scoreRows" :key="row.key" class="vx-score-row">
+              <VxAvatar :src="row.avatar" :name="row.name" :size="44" />
+              <div class="vx-sr-copy">
+                <strong class="vx-row-title">{{ row.name }}</strong>
+                <span class="vx-caption">{{ row.note }}</span>
+              </div>
+              <span class="vx-sr-delta" :class="{ 'is-pos': row.delta > 0, 'is-neg': row.delta < 0 }">
+                {{ row.deltaText }}
+              </span>
+            </div>
+          </div>
+
+        </template>
+        <section v-if="waitingRematch" class="vx-card vx-score-card" aria-live="polite">
+          <p v-if="!room.seats?.length" class="vx-caption">请求已发出，等待对方确认</p>
+          <div v-for="seat in room.seats || []" :key="seat.seatNo" class="vx-score-row">
+            <VxAvatar :src="seat.avatar" :name="seat.nickName" :size="38" />
+            <strong class="vx-sr-copy">{{ seat.seatNo === room.mySeat ? '你' : seat.nickName || '牌友' }}</strong>
+            <span class="vx-caption">{{ seat.seatNo === room.mySeat || Number(seat.rematch) === 1 ? '已确认' : '等待回应' }}</span>
+          </div>
+        </section>
+        <button v-else-if="!isSpectator" type="button" class="vx-btn-solid vx-rematch-btn vx-tap" :disabled="rematching" @click="doRematch">
           {{ rematching ? '正在准备…' : rematchLabel }}
         </button>
         <button type="button" class="vx-back-hall-link" @click="backHall">回大厅</button>
@@ -72,16 +87,18 @@
       </VxTopBar>
 
       <div class="vx-wait-stage">
-        <button type="button" class="vx-card vx-wait-code" @click="copyRoomNo">
+        <button type="button" class="vx-wait-code" :style="{ backgroundImage: `linear-gradient(90deg,#071225b8,transparent),url(/images/games/${gameType}-scene.webp)` }" @click="copyRoomNo">
           <span class="vx-caption">房间号 · 点击复制</span>
           <strong class="vx-room-no" :style="{ '--digits': roomNumber.length }">{{ roomNumber }}</strong>
         </button>
 
+        <div class="vx-wait-count"><strong>等待入座</strong><span>{{ occupiedCount }} / {{ roomCapacity }} 人</span></div>
         <div class="vx-seat-grid">
           <div v-for="(s, idx) in waitingSeats" :key="idx" class="vx-card vx-seat-tile">
             <VxAvatar v-if="s.occupied" :src="s.avatar" :name="s.name" :size="48" />
+            <button v-else-if="isRoomOwner" type="button" class="vx-seat-empty" aria-label="邀请好友入座" :disabled="busy" @click="pickerOpen = true">+</button>
             <div v-else class="vx-seat-empty">+</div>
-            <strong class="vx-callout vx-ellipsis">{{ s.occupied ? s.name : '空位' }}</strong>
+            <strong class="vx-callout vx-ellipsis">{{ s.occupied ? s.name : isRoomOwner ? '邀请好友' : '空位' }}</strong>
             <span class="vx-caption">{{ s.statusText }}</span>
           </div>
         </div>
@@ -97,9 +114,10 @@
           >
             开始对局
           </button>
+          <button v-if="isRoomOwner && inviteQuota" class="vx-btn-solid" type="button" :disabled="busy" @click="pickerOpen = true">邀请好友</button>
           <div class="vx-wait-pair">
             <button
-              v-if="isRoomOwner && ['mahjong', 'werewolf', 'nms'].includes(gameType)"
+              v-if="isRoomOwner && inviteQuota && ['mahjong', 'werewolf', 'nms'].includes(gameType)"
               type="button"
               class="vx-btn-soft lg"
               :disabled="busy"
@@ -222,7 +240,7 @@
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="backHall">
           <VxIcon name="chevron-left" :size="20" />
         </VxGlass>
-        <div class="vx-felt-pill">第 {{ room.turnNo || 1 }} 巡，剩 {{ room.wallCount ?? 0 }} 张<template v-if="room.match"> · {{ matchText(room.match) }}</template></div>
+        <div class="vx-felt-pill">红中麻将 · 第 {{ room.turnNo || 1 }} 巡，剩 {{ room.wallCount ?? 0 }} 张<template v-if="room.match"> · {{ matchText(room.match) }}</template></div>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
           <VxIcon name="message-circle" :size="20" />
         </VxGlass>
@@ -241,6 +259,10 @@
 
       <!-- 中央倒计时环 + 最近弃牌 -->
       <div class="vx-table-mid">
+        <div v-for="pile in discardPiles" :key="pile.side" class="vx-river"
+             :class="'side-' + pile.side" :aria-label="pile.name + '的弃牌'">
+          <span v-for="(tile, i) in pile.tiles" :key="i" class="vx-river-tile"><TileFace :tile="tile" /></span>
+        </div>
         <div class="vx-turn-ring">
           <strong>{{ countdownSec }}</strong>
           <span>{{ room.myTurn ? '轮到你' : '等待中' }}</span>
@@ -258,7 +280,7 @@
           :key="act.key"
           type="button"
           class="vx-act-circle vx-tap"
-          :class="{ 'is-primary': act.primary, 'is-busy': actionBusy }"
+          :class="{ 'is-primary': act.primary, 'is-busy': actionBusy, 'is-wide': act.label.length > 1 }"
           :disabled="actionBusy"
           @click="act.run()"
         >
@@ -266,7 +288,17 @@
         </button>
       </div>
 
+      <div v-if="ownSeat" class="vx-felt-me">
+        <VxAvatar :src="ownSeat.avatar" :name="ownSeat.nickName || '你'" :size="36" />
+        <div><strong>{{ ownSeat.nickName || '你' }}</strong><small>{{ ownSeat.isDealer ? '庄家 · ' : '' }}{{ ownSeat.score ?? 0 }} 分</small></div>
+        <span>手牌 {{ room.myHand?.length ?? 0 }} 张</span>
+      </div>
       <!-- 自己手牌（轻点上提，再点打出） -->
+      <div v-if="room.myMelds?.length" class="vx-melds">
+        <span v-for="(meld, index) in room.myMelds" :key="index" :aria-label="meld.kindLabel">
+          <TileFace v-for="(tile, i) in meldTiles(meld)" :key="i" :tile="tile" />
+        </span>
+      </div>
       <div class="vx-mj-hand">
         <button
           v-for="(tile, idx) in room.myHand || []"
@@ -274,7 +306,7 @@
           type="button"
           class="vx-mj-tile vx-tap"
           :class="{ 'is-raised': selectedMjIdx === idx, 'is-busy': actionBusy }"
-          :disabled="actionBusy"
+          :disabled="actionBusy || !canDiscard(tile)"
           @click="tapMjTile(idx, tile)"
         >
           <TileFace :tile="tile" />
@@ -289,7 +321,7 @@
           <VxIcon name="chevron-left" :size="20" />
         </VxGlass>
         <div class="vx-felt-pill">
-          底分 {{ room.bidScore || 1 }}，{{ room.multiplier || 1 }} 倍<template v-if="room.match"> · {{ matchText(room.match) }}</template>
+          斗地主 · 底分 {{ room.bidScore || 1 }}，{{ room.multiplier || 1 }} 倍<template v-if="room.match"> · {{ matchText(room.match) }}</template>
         </div>
         <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
           <VxIcon name="message-circle" :size="20" />
@@ -306,17 +338,17 @@
       <div class="vx-ddz-opponents">
         <div v-for="s in otherSeats" :key="s.seatNo" class="vx-ddz-opp" :class="{ 'is-turn': s.seatNo === room.currentSeat }">
           <VxAvatar :src="s.avatar" :name="s.nickName || '牌友'" :size="40" />
-          <span class="vx-card-cnt">{{ s.cardCount ?? 17 }}</span>
+
           <div class="vx-ddz-ocopy">
             <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">{{ s.nickName || '牌友' }}</strong>
-            <span class="vx-caption">{{ s.seatNo === room.landlordSeat ? '地主' : '农民' }}</span>
+            <span class="vx-caption">{{ room.status === 'BIDDING' ? '叫分中' : s.seatNo === room.landlordSeat ? '地主' : '农民' }} · {{ s.cardCount ?? 17 }} 张</span>
           </div>
         </div>
       </div>
 
       <!-- 中央最近出牌 -->
       <div class="vx-table-mid">
-        <div v-if="lastDdzPlayedCards.length" class="vx-ddz-played">
+        <div v-if="lastDdzPlayedCards.length" class="vx-ddz-played" :style="{ '--count': lastDdzPlayedCards.length }">
           <div v-for="c in lastDdzPlayedCards" :key="c" class="vx-pcard is-mid" :class="{ 'is-red': isDdzRed(c) }">
             <span class="vx-pc-r">{{ ddzRank(c) }}</span>
             <span class="vx-pc-s">{{ ddzSuit(c) }}</span>
@@ -325,6 +357,13 @@
         <span v-else class="vx-caption">{{ room.myTurn ? `轮到你 · ${countdownSec}s` : `等待对手 · ${countdownSec}s` }}</span>
       </div>
 
+      <div v-if="ownSeat" class="vx-felt-me">
+        <VxAvatar :src="ownSeat.avatar" :name="ownSeat.nickName || '你'" :size="36" />
+        <div><strong>{{ ownSeat.nickName || '你' }}</strong>
+          <small>{{ room.status === 'BIDDING' ? '叫分中' : room.mySeat === room.landlordSeat ? '地主' : '农民' }} · 还剩 {{ room.myHand?.length ?? 0 }} 张</small>
+        </div>
+        <span>{{ countdownSec }} 秒</span>
+      </div>
       <!-- 叫分 / 出牌动作栏 -->
       <div v-if="room.myTurn" class="vx-ddz-btns">
         <template v-if="room.status === 'BIDDING'">
@@ -343,10 +382,11 @@
       </div>
 
       <!-- 自己手牌 -->
-      <div class="vx-ddz-hand">
+      <div class="vx-ddz-hand" :class="{ 'is-fanned': room.myHand?.length <= 12 }" :style="{ '--hand-count': room.myHand?.length || 1 }">
         <button
-          v-for="c in room.myHand || []"
+          v-for="(c, i) in room.myHand || []"
           :key="c"
+          :style="{ '--offset': i - (room.myHand.length - 1) / 2 }"
           type="button"
           class="vx-pcard vx-tap"
           :class="{ 'is-red': isDdzRed(c), 'is-raised': selectedDdz.includes(c), 'is-busy': actionBusy }"
@@ -360,7 +400,7 @@
     </div>
 
     <!-- ==================== 4. 狼人杀牌桌（AppRoom2 1:1 复刻：固定深夜） ==================== -->
-    <div v-else-if="gameType === 'werewolf'" class="vx-wolf-stage">
+    <div v-else-if="gameType === 'werewolf'" class="vx-wolf-stage" :class="{ 'is-day':wolfDay }">
       <VxTopBar mode="detail" title="狼人杀" :on-back="backHall">
         <template #actions>
           <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" @click="chatOpen = true">
@@ -372,8 +412,9 @@
       <!-- 圆形座位阵 + 中央夜/昼提示 -->
       <div class="vx-wolf-arena">
         <div class="vx-wolf-center">
+          <GameEmblem game="werewolf" :size="84" />
           <span class="vx-caption">第 {{ room.dayNo || 1 }} 天</span>
-          <strong class="vx-wolf-phase">{{ room.phaseName || '天黑请闭眼' }}</strong>
+          <strong class="vx-wolf-phase">{{ room.phaseName || (room.phase === 'SEER' ? '预言家请睁眼' : '天黑请闭眼') }}</strong>
           <span class="vx-wolf-cd">还有 {{ countdownSec }} 秒</span>
         </div>
 
@@ -383,13 +424,15 @@
           type="button"
           class="vx-wolf-seat"
           :class="{ 'is-dead': s.alive === false, 'is-picked': selectedWolfSeat === s.seatNo }"
-          :disabled="actionBusy || !wolfActionSpec?.needTarget"
+          :disabled="actionBusy || !wolfTargetAllowed(s.seatNo)"
           :style="wolfSeatStyle(idx, (room.seats || []).length)"
           @click="pickWolfTarget(s.seatNo)"
         >
           <span class="vx-ws-num" :class="{ 'is-picked': selectedWolfSeat === s.seatNo }">{{ s.seatNo + 1 }}</span>
           <VxAvatar :src="s.avatar" :name="s.nickName || `${s.seatNo + 1}号`" :size="48" />
           <span class="vx-ws-name">{{ s.seatNo === room.mySeat ? '你' : (s.nickName || `${s.seatNo + 1}号`) }}</span>
+          <small v-if="room.myOptions?.wolfMates?.includes(s.seatNo)">同伴</small>
+          <small v-else-if="room.myOptions?.seerChecks?.[s.seatNo] != null">{{ room.myOptions.seerChecks[s.seatNo] ? '狼人' : '好人' }}</small>
         </button>
       </div>
 
@@ -403,23 +446,25 @@
           </div>
         </div>
 
-        <div v-if="room.phase === 'SPEECH' && room.currentSeat === room.mySeat" class="vx-wp-speech">
-          <input v-model.trim="speechDraft" type="text" placeholder="写点发言内容，留空直接过麦" class="vx-field" />
-          <button type="button" class="vx-btn-solid" style="width: 100%;" @click="doWolfSpeech">结束发言</button>
+        <div v-if="wolfActions.includes('WOLF_CHAT')" class="vx-wp-speech">
+          <div class="vx-wolf-private" aria-label="狼频道">
+            <p v-for="chat in room.myOptions.wolfChats" :key="chat.no">{{ chat.seat + 1 }} 号 · {{ chat.text }}</p>
+          </div>
+          <input v-model.trim="wolfChatText" maxlength="200" class="vx-field" placeholder="狼频道发言（仅同伴可见）" />
+          <button type="button" class="vx-btn-soft lg" :disabled="actionBusy || !wolfChatText" @click="sendWolfChat">发送给同伴</button>
         </div>
-
-        <div v-else-if="wolfActionSpec" class="vx-wp-acts">
-          <button
-            type="button"
-            class="vx-btn-solid"
-            style="width: 100%;"
-            :disabled="actionBusy || (wolfActionSpec.needTarget && selectedWolfSeat == null)"
-            @click="doWolfPrimary"
-          >
-            {{ wolfActionSpec.label }}
-          </button>
-          <button v-if="wolfActionSpec.canSkip" type="button" class="vx-btn-soft lg" style="width: 100%;" :disabled="actionBusy" @click="doWolfSkip">
-            本轮跳过
+        <div v-if="wolfActions.includes('SPEECH_DONE')" class="vx-wp-speech">
+          <input v-model.trim="speechDraft" maxlength="200" type="text" placeholder="写点发言内容，留空直接过麦" class="vx-field" />
+          <button type="button" class="vx-btn-solid" :disabled="actionBusy" @click="doWolfSpeech">结束发言</button>
+        </div>
+        <div v-if="wolfButtons.length" class="vx-wp-acts">
+          <span v-if="room.phase === 'WITCH' && room.myOptions?.witchKnownVictim != null && room.myOptions.witchKnownVictim >= 0">
+            今晚 {{ room.myOptions.witchKnownVictim + 1 }} 号被袭击
+          </span>
+          <button v-for="item in wolfButtons" :key="item.label" type="button" :class="item.soft ? 'vx-btn-soft lg' : 'vx-btn-solid'"
+                  :disabled="actionBusy || (item.target && !wolfTargetAllowed(selectedWolfSeat))"
+                  @click="submitWolfAction(item)">
+            {{ item.label }}{{ item.target ? (selectedWolfSeat == null ? '目标' : (selectedWolfSeat + 1) + ' 号') : '' }}
           </button>
         </div>
 
@@ -457,9 +502,9 @@
           :key="s.seatNo"
           type="button"
           class="vx-nms-player vx-tap"
-          :class="{ 'is-picked': selectedNmsTarget === s.seatNo, 'is-dead': s.alive === false }"
-          :disabled="actionBusy || !selectedNmsCard"
-          @click="selectedNmsTarget = (selectedNmsTarget === s.seatNo ? null : s.seatNo)"
+          :class="{ 'is-picked': targetableSeats.has(s.seatNo), 'is-dead': s.alive === false }"
+          :disabled="interactionLocked || !(targetableSeats.has(s.seatNo) || prompt?.kind === 'VOTE' || prompt?.kind === 'BOSS_FINE')"
+          @click="clickTarget(s)"
         >
           <VxAvatar :src="s.avatar" :name="s.nickName || '同事'" :size="44" />
           <strong class="vx-callout vx-ellipsis">{{ s.nickName || `${s.seatNo + 1}号` }}</strong>
@@ -480,29 +525,106 @@
       </div>
 
       <!-- 主操作钮 -->
-      <div class="vx-nms-cta-row">
-        <button
-          v-if="room.myTurn && selectedNmsCard"
-          type="button"
-          class="vx-btn-solid"
-          style="flex: 1;"
-          @click="playNmsCard"
-        >
-          {{ nmsPlayLabel }}
-        </button>
-        <button
-          v-else-if="room.myTurn && room.prompt"
-          type="button"
-          class="vx-btn-solid"
-          style="flex: 1;"
-          @click="replyNmsPrompt('no')"
-        >
-          {{ room.prompt.kind === 'PLAY' ? '结束出牌' : '跳过回应' }}
-        </button>
-        <button v-else type="button" class="vx-btn-soft lg" style="flex: 1;" disabled>
-          等待其他同事行动（{{ countdownSec }}s）
-        </button>
+      <div v-if="room.myTurn && prompt" class="vx-nms-controls vx-card">
+        <div v-if="prompt && prompt.kind !== 'PLAY'" class="nms-room__prompt">
+          <span>{{ prompt.message }}</span>
+          <div class="nms-room__prompt-acts">
+            <template v-if="prompt.kind === 'DISCARD'">
+              <span class="nms-room__prompt-tip">已选 {{ promptSelected.length }}/{{ prompt.need }} 张（点下方手牌选择）</span>
+              <button type="button" class="is-danger" :disabled="promptSelected.length !== prompt.need" @click="replyDiscard">确认弃牌</button>
+            </template>
+            <template v-else-if="prompt.kind === 'VOTE'">
+              <span class="nms-room__prompt-tip">点击上方玩家头像投出你的一票</span>
+              <button type="button" @click="replyVote(null)">弃权</button>
+            </template>
+            <template v-else-if="prompt.kind === 'SKILL_PICK'">
+              <button v-for="offer in prompt.offers" :key="offer.code" type="button" class="is-primary"
+                      @click="pickSkill(offer.code)">{{ offer.name }}</button>
+            </template>
+            <template v-else-if="yesNoPrompt">
+              <button type="button" class="is-danger" :disabled="!canConfirmYes" @click="replyYes">是</button>
+              <button type="button" @click="replyNo">否</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BOSS_TIE'">
+              <button v-for="seatNo in prompt.tied" :key="seatNo" type="button" class="is-primary"
+                      @click="replyBossTie(seatNo)">{{ seatName(seatNo) }}</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BOSS_FINE'">
+              <span class="nms-room__prompt-tip">点击上方玩家罚款 ¥{{ prompt.fine }}</span>
+              <button type="button" @click="replyNo">不罚</button>
+            </template>
+            <template v-else-if="prompt.kind === 'ALIGN_PICK'">
+              <span class="nms-room__prompt-tip">点下方手牌选 1 张拼点</span>
+            </template>
+            <template v-else-if="prompt.kind === 'TRADE_ANSWER'">
+              <span class="nms-room__prompt-tip">{{ seatName(prompt.fromSeat) }} 想用 ¥{{ prompt.money }} + {{ prompt.tradeCards?.length || 0 }} 张牌交易</span>
+              <button type="button" class="is-primary" @click="replyYes">接受</button>
+              <button type="button" @click="replyNo">拒绝</button>
+            </template>
+            <template v-else-if="prompt.kind === 'BORROW_ANSWER'">
+              <span class="nms-room__prompt-tip">{{ seatName(prompt.debtorSeat) }} 借 ¥{{ prompt.borrowAmount }}</span>
+              <button type="button" class="is-primary" @click="replyYes">借</button>
+              <button type="button" @click="replyNo">不借</button>
+            </template>
+          </div>
+        </div>
+
+        <!-- 出牌阶段操作条 -->
+        <div v-if="prompt?.kind === 'PLAY'" class="nms-room__acts">
+          <!-- 技能待选目标（点上方玩家发动） -->
+          <template v-if="armedSkill">
+            <span class="nms-room__acts-tip">
+              【{{ armedSkill.skill.name }}】{{
+                armedSkill.skill.code === 'KONG_JIANG'
+                  ? `已选 ${skillCards.length}/2 张，点击目标玩家发动`
+                  : '点击目标玩家发动'
+              }}
+            </span>
+            <button type="button" :disabled="interactionLocked" @click="cancelArmedSkill">取消</button>
+          </template>
+          <!-- 借刀杀人第二步：选被攻击者 -->
+          <template v-else-if="borrowVictim">
+            <span class="nms-room__acts-tip">
+              【借刀杀人】目标：{{ seatName(borrowVictim.toolSeat) }}，请点击被攻击的对象
+            </span>
+            <button type="button" :disabled="interactionLocked" @click="cancelSelect">取消</button>
+          </template>
+          <template v-else-if="selectedCard">
+            <span class="nms-room__acts-tip">
+              {{ selectedCard.name }}：
+              {{ playTargetsFor(selectedCard.uid).length ? '点击上方目标玩家使用' : '打出后立即生效' }}
+            </span>
+            <button type="button" v-if="!playTargetsFor(selectedCard.uid).length" class="is-play" :disabled="interactionLocked" @click="playSelected">
+              打出「{{ selectedCard.name }}」
+            </button>
+            <button type="button" :disabled="interactionLocked" @click="cancelSelect">取消</button>
+          </template>
+          <template v-else>
+            <button type="button" class="is-play" :disabled="interactionLocked" @click="buyDraw">花 ¥1000 摸 1 张</button>
+            <button v-if="room.myInDebt" type="button" :disabled="interactionLocked" @click="sellEquip">变卖装备 ¥1000</button>
+            <button v-for="skill in activeSkills" :key="skill.code" type="button" class="is-skill"
+                    :disabled="interactionLocked" @click="useSkill(skill)">{{ skill.name }}</button>
+            <button type="button" :disabled="interactionLocked" @click="openTrade">交易</button>
+            <button type="button" class="is-end" :disabled="interactionLocked" @click="endPlay">结束出牌</button>
+          </template>
+        </div>
       </div>
+      <p v-else class="vx-caption">等待其他同事行动（{{ countdownSec }}s）</p>
+      <VxSheet :open="tradeVisible" title="发起交易" @close="tradeVisible = false">
+        <div class="vx-nms-controls">
+          <label>交易对象
+            <select v-model="tradeSeat" class="vx-field">
+              <option v-for="seat in tradeCandidates" :key="seat" :value="seat">{{ seatName(seat) }}</option>
+            </select>
+          </label>
+          <label>金额<input v-model.number="tradeMoney" class="vx-field" type="number" min="0" step="1" /></label>
+          <div class="nms-room__acts">
+            <button v-for="card in room.myHand" :key="card.uid" type="button" :aria-pressed="tradeCards.includes(card.uid)"
+                    @click="toggleTradeCard(card)">{{ card.name }}</button>
+          </div>
+          <button type="button" class="vx-btn-solid" :disabled="interactionLocked || tradeSeat == null || !Number.isInteger(tradeMoney) || tradeMoney < 0" @click="sendTrade">发送交易</button>
+        </div>
+      </VxSheet>
 
       <!-- 底部扇形手牌 -->
       <div class="vx-nms-hand">
@@ -511,9 +633,9 @@
           :key="card.uid"
           type="button"
           class="vx-nms-card vx-tap"
-          :class="{ 'is-raised': selectedNmsCard?.uid === card.uid, 'is-busy': actionBusy }"
-          :disabled="actionBusy"
-          @click="selectedNmsCard = (selectedNmsCard?.uid === card.uid ? null : card)"
+          :class="{ 'is-raised': selectedCard?.uid === card.uid || promptSelectedCards.some(c => c.uid === card.uid), 'is-busy': actionBusy }"
+          :disabled="interactionLocked || !canSelectHand"
+          @click="toggleHand(card)"
         >
           <strong class="vx-row-title">{{ card.name }}</strong>
           <span class="vx-caption">{{ card.type || '卡牌' }}</span>
@@ -538,7 +660,7 @@
     </VxSheet>
 
     <!-- ==================== 复盘 / 步数记录抽屉 ==================== -->
-    <VxSheet :open="replayOpen" title="对局复盘记录" @close="replayOpen = false">
+    <VxSheet fullscreen :open="replayOpen" title="对局复盘记录" @close="replayOpen = false">
       <div v-if="replayLoading" class="vx-skel" style="height: 120px; border-radius: 18px;"></div>
       <div v-else-if="replayMoves.length" class="vx-replay-list">
         <div v-for="(mv, i) in replayMoves.slice(-40)" :key="i" class="vx-replay-row">
@@ -548,10 +670,25 @@
       </div>
       <p v-else class="vx-caption" style="text-align: center; padding: 20px 0;">暂无步数记录</p>
     </VxSheet>
+    <VxLegacy>
+      <OpponentPicker :visible="pickerOpen" :game-name="gameTitle" submit-text="发送邀请"
+                      :multiple="gameType !== 'gomoku'" :max-count="inviteQuota"
+                      @close="pickerOpen = false" @picked="sendRoomInvites" />
+    </VxLegacy>
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle">
+      <template #symbol>
+        <span class="vx-table-confirm-symbol" aria-hidden="true"><AppIcon :name="room?.status === 'WAITING' ? 'logout' : 'info'" :size="26" /></span>
+      </template>
+    </AppConfirm>
   </div>
 </template>
 
 <script setup>
+import { useNmsActions } from '@/screen/features/game/useNmsActions'
+
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+const { confirmState, confirm: ask, settle } = useConfirm()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -559,22 +696,22 @@ import { useGameStore } from '@/screen/app/store/game'
 import TileFace from '@/components/MahjongTiles/TileFace.vue'
 import { matchText, rematchText } from '@/screen/pages/game/matchRounds'
 import {
-  cancelGameRoom, fetchGameMoves, fetchGameRoom, fetchGameRoomMessages, placeGameMove, rematchGame, resignGame, sendGameRoomMessage
+  inviteGame, cancelGameRoom, fetchGameMoves, fetchGameRoom, fetchGameRoomMessages, placeGameMove, rematchGame, resignGame, sendGameRoomMessage
 } from '@/screen/entities/game/api'
 import {
-  addMahjongBot, cancelMahjongRoom, fetchMahjongMoves, fetchMahjongRoom, fetchMahjongRoomMessages,
+  addMahjongBot, inviteMahjong, cancelMahjongRoom, fetchMahjongMoves, fetchMahjongRoom, fetchMahjongRoomMessages,
   leaveMahjongRoom, readyMahjongRoom, rematchMahjong, sendMahjongActionRest, sendMahjongRoomMessage, startMahjongGame
 } from '@/screen/entities/game/mahjong'
 import {
-  cancelDdzRoom, fetchDdzHint, fetchDdzMoves, fetchDdzRoom, fetchDdzRoomMessages,
+  inviteDdz, cancelDdzRoom, fetchDdzHint, fetchDdzMoves, fetchDdzRoom, fetchDdzRoomMessages,
   leaveDdzRoom, rematchDdz, resignDdz, sendDdzActionRest, sendDdzRoomMessage
 } from '@/screen/entities/game/ddz'
 import {
-  addWerewolfBot, cancelWerewolfRoom, fetchWerewolfMoves, fetchWerewolfRoom, fetchWerewolfRoomMessages,
+  addWerewolfBot, inviteWerewolf, cancelWerewolfRoom, fetchWerewolfMoves, fetchWerewolfRoom, fetchWerewolfRoomMessages,
   leaveWerewolfRoom, readyWerewolfRoom, rematchWerewolf, sendWerewolfActionRest, sendWerewolfRoomMessage, startWerewolfGame
 } from '@/screen/entities/game/werewolf'
 import {
-  addNmsBot, cancelNmsRoom, fetchNmsMoves, fetchNmsRoom, fetchNmsRoomMessages,
+  addNmsBot, inviteNms, cancelNmsRoom, fetchNmsMoves, fetchNmsRoom, fetchNmsRoomMessages,
   leaveNmsRoom, rematchNms, sendNmsActionRest, sendNmsReplyRest, sendNmsRoomMessage, startNmsGame
 } from '@/screen/entities/game/nms'
 import feedback from '@/utils/feedback'
@@ -586,7 +723,9 @@ import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxSheet from '../components/VxSheet.vue'
-import { useLeaveGuard } from '../composables/useBackLayer'
+import OpponentPicker from '@/screen/features/game/OpponentPicker.vue'
+import VxLegacy from '../components/VxLegacy.vue'
+import { useBackLayer, useLeaveGuard } from '../composables/useBackLayer'
 
 const route = useRoute()
 const router = useRouter()
@@ -620,6 +759,10 @@ const busy = ref(false)
 const actionBusy = ref(false)
 const chatSending = ref(false)
 const rematching = ref(false)
+const rematchRequested = ref(false)
+const waitingRematch = computed(() => isSettled.value && !room.value?.match?.nextRoomId && (
+  rematchRequested.value || room.value?.seats?.some(s => s.seatNo === room.value.mySeat && Number(s.rematch) === 1)
+))
 const nowTick = ref(Date.now())
 
 // 交互状态
@@ -628,8 +771,27 @@ const selectedMjIdx = ref(null)
 const selectedDdz = ref([])
 const selectedWolfSeat = ref(null)
 const speechDraft = ref('')
-const selectedNmsCard = ref(null)
-const selectedNmsTarget = ref(null)
+const mySeatNo = computed(() => room.value?.mySeat ?? -1)
+const prompt = computed(() => room.value?.prompt)
+function seatName(id) {
+  return room.value?.seats?.find(seat => seat.seatNo === id)?.nickName || (id + 1) + ' 号'
+}
+const {
+  selectedCard, armedSkill, skillCards, borrowVictim, promptSelected,
+  tradeVisible, tradeSeat, tradeMoney, tradeCards, activeSkills,
+  canSelectHand, promptSelectedCards, yesNoPrompt, canConfirmYes, targetableSeats,
+  tradeCandidates, playTargetsFor, toggleHand, clickTarget, playSelected,
+  cancelSelect, cancelArmedSkill, endPlay, buyDraw, sellEquip,
+  useSkill, openTrade, toggleTradeCard, sendTrade, replyYes,
+  replyNo, replyDiscard, replyVote, pickSkill, replyBossTie
+} = useNmsActions(room, prompt, mySeatNo, seatName, dispatch)
+watch(() => [room.value?.round, room.value?.myTurn, prompt.value?.kind, prompt.value?.id], (next, prev) => {
+  if (next.every((key, idx) => key === prev[idx])) return
+  cancelSelect()
+  cancelArmedSkill()
+  tradeVisible.value = false
+  promptSelected.value = []
+})
 
 // 聊天 & 复盘
 const chatOpen = ref(false)
@@ -664,10 +826,25 @@ const countdownSec = computed(() => {
   return Math.max(0, Math.ceil((dl - nowTick.value) / 1000))
 })
 
+const ownSeat = computed(() => room.value?.seats?.find(seat => seat.seatNo === room.value.mySeat))
 const otherSeats = computed(() => {
   const seats = room.value?.seats || []
   const my = room.value?.mySeat
   return seats.filter((s) => s.seatNo !== my)
+})
+
+const discardPiles = computed(() => {
+  const state = room.value
+  const base = Math.max(state?.mySeat ?? 0, 0)
+  return (state?.seats || []).map(seat => {
+    const mine = seat.seatNo === state.mySeat
+    const discards = mine ? state.myDiscards ?? seat.discards : seat.discards
+    return {
+      side: (seat.seatNo - base + 4) % 4,
+      name: mine ? '我' : seat.nickName || (seat.seatNo + 1) + '号',
+      tiles: (discards || []).filter(d => !d.claimed).map(d => d.tile)
+    }
+  })
 })
 
 const myReady = computed(() => {
@@ -675,29 +852,65 @@ const myReady = computed(() => {
   return Boolean(me?.ready)
 })
 
-const waitingSeats = computed(() => {
-  const seats = room.value?.seats || []
-  if (seats.length) {
-    return seats.map((s) => ({
-      occupied: Boolean(s.userId || s.bot),
-      name: s.nickName || (s.bot ? '机器人' : '玩家'),
-      avatar: s.avatar || '',
-      statusText: s.bot ? '机器人' : (s.ready ? '已准备' : '等待中')
-    }))
-  }
-  return [
-    { occupied: Boolean(room.value?.blackUserId), name: room.value?.blackNickName || '黑方', avatar: room.value?.blackAvatar || '', statusText: '执黑' },
-    { occupied: Boolean(room.value?.whiteUserId), name: room.value?.whiteNickName || '白方', avatar: room.value?.whiteAvatar || '', statusText: '执白' }
-  ]
+const roomCapacity = computed(() => {
+  const state = room.value
+  if (gameType.value === 'gomoku') return 2
+  if (gameType.value === 'mahjong') return 4
+  const count = gameType.value === 'werewolf'
+    ? state?.rule?.playerCount ?? state?.playerCount ?? 9
+    : state?.playerMode ?? (gameType.value === 'ddz' ? 3 : 4)
+  return Math.max(state?.seats?.length || 0, Number(count) || 0)
 })
 
+const waitingSeats = computed(() => {
+  const state = room.value
+  if (gameType.value === 'gomoku') {
+    return ['black', 'white'].map(color => ({
+      occupied: Boolean(state?.[color + 'PlayerId'] || state?.[color + 'UserId']),
+      name: state?.[color + 'NickName'] || (color === 'black' ? '黑方' : '白方'),
+      avatar: state?.[color + 'Avatar'] || '',
+      statusText: color === 'black' ? '执黑' : '执白'
+    }))
+  }
+  const seats = state?.seats || []
+  return Array.from({ length: roomCapacity.value }, (_, index) => {
+    const seat = seats.find(s => s.seatNo === index) ?? (seats[index]?.seatNo == null ? seats[index] : null)
+    const bot = seat?.isBot || seat?.bot
+    if (!seat?.userId && !bot) return { occupied: false, statusText: '等待入座' }
+    return {
+      occupied: true, name: seat.nickName || (bot ? '机器人' : '玩家'), avatar: seat.avatar || '',
+      statusText: bot ? '机器人' : String(seat.userId) === String(state.ownerId) ? '房主' : seat.ready ? '已准备' : '已入座'
+    }
+  })
+})
+const occupiedCount = computed(() => waitingSeats.value.filter(seat => seat.occupied).length)
+const inviteQuota = computed(() => roomCapacity.value - occupiedCount.value)
 const canStartRoom = computed(() => {
   if (!isRoomOwner.value) return false
-  if (gameType.value === 'mahjong') return (room.value?.seats || []).filter((s) => s.userId || s.bot).length >= 4
-  if (gameType.value === 'werewolf') return (room.value?.seats || []).filter((s) => s.userId || s.bot).length >= 6
-  if (gameType.value === 'nms') return (room.value?.seats || []).filter((s) => s.userId || s.bot).length >= 4
-  return false
+  if (gameType.value === 'nms') return occupiedCount.value >= 4
+  return ['mahjong', 'werewolf'].includes(gameType.value) && roomCapacity.value > 0 && !inviteQuota.value
 })
+
+const pickerOpen = ref(false)
+useBackLayer(pickerOpen, () => { pickerOpen.value = false })
+watch([roomId, gameType, isRoomOwner, inviteQuota, () => room.value?.status], () => { pickerOpen.value = false })
+
+async function sendRoomInvites(picked) {
+  pickerOpen.value = false
+  if (busy.value || !isRoomOwner.value || !inviteQuota.value || room.value?.status !== 'WAITING') return
+  const target = roomId.value
+  const send = { mahjong: inviteMahjong, gomoku: inviteGame, ddz: inviteDdz, nms: inviteNms, werewolf: inviteWerewolf }[gameType.value]
+  const users = Array.isArray(picked) ? picked : [picked]
+  busy.value = true
+  try {
+    const results = await Promise.allSettled(users.map(user => send(target, user.userId)))
+    const failed = results.filter(item => item.status === 'rejected').length
+    if (failed) feedback.error(`已发送 ${users.length - failed} 份邀请，${failed} 份发送失败`)
+    else feedback.success('已发送邀请')
+  } finally {
+    busy.value = false
+  }
+}
 
 // ---- 五子棋计算 ----
 const gomokuMyTurn = computed(() => Boolean(room.value?.myColor && room.value?.currentTurn === room.value?.myColor))
@@ -731,15 +944,33 @@ const gomokuStones = computed(() => {
 })
 
 // ---- 麻将动作 ----
+function mjTileName(tile) {
+  const names = { east: '东风', south: '南风', west: '西风', north: '北风', zhong: '红中', fa: '发财', bai: '白板' }
+  return names[tile] || tile[0] + ({ m: '万', p: '筒', s: '条' }[tile[1]] || '')
+}
+function meldTiles(meld) {
+  if (meld.kind === 'CHI') return [0, 1, 2].map(i => (Number(meld.tile[0]) + i) + meld.tile[1])
+  return Array(meld.count || (meld.kind === 'PENG' ? 3 : 4)).fill(meld.tile)
+}
 const mjActions = computed(() => {
   if (gameType.value !== 'mahjong' || !room.value?.myTurn) return []
   const opt = room.value?.myOptions || {}
   const list = []
   if (opt.canHu) list.push({ key: 'hu', label: '胡', primary: true, run: () => dispatchMj({ action: 'HU' }) })
-  if (opt.canGang || opt.gangTiles?.length) list.push({ key: 'gang', label: '杠', primary: false, run: () => dispatchMj({ action: 'GANG', tile: opt.gangTiles?.[0]?.tile || opt.gangTiles?.[0] }) })
-  if (opt.canPeng) list.push({ key: 'peng', label: '碰', primary: false, run: () => dispatchMj({ action: 'PENG' }) })
-  if (opt.canChi) list.push({ key: 'chi', label: '吃', primary: false, run: () => dispatchMj({ action: 'CHI' }) })
-  if (opt.canPass) list.push({ key: 'pass', label: '过', primary: false, run: () => dispatchMj({ action: 'PASS' }) })
+  const discarded = room.value.lastDiscard?.tile
+  function choice(key, label, payload) {
+    list.push({ key, label, run: () => dispatchMj(payload) })
+  }
+  if (opt.canMingGang) choice('gang', '杠', { action: 'GANG', tile: discarded, gangKind: 'MING_GANG' })
+  for (const [tiles, gangKind, label] of [[opt.anGang, 'AN_GANG', '暗杠'], [opt.buGang, 'BU_GANG', '补杠']]) {
+    for (const tile of tiles || []) choice(gangKind + tile, label + mjTileName(tile), { action: 'GANG', tile, gangKind })
+  }
+  if (opt.canPeng) choice('peng', '碰', { action: 'PENG', tile: discarded })
+  for (const tile of opt.chiStarts || []) {
+    const start = Number(tile[0])
+    choice('chi' + tile, '吃 ' + start + (start + 1) + (start + 2) + mjTileName(tile).slice(-1), { action: 'CHI', tile })
+  }
+  if (opt.canPass || room.value.phase === 'CLAIM') choice('pass', '过', { action: 'PASS' })
   return list
 })
 
@@ -784,18 +1015,41 @@ const wolfPromptDesc = computed(() => {
   if (p === 'SPEECH') return '轮流发言，找出隐藏的狼人'
   return '安静等待这一步结束'
 })
-const wolfActionSpec = computed(() => {
+const wolfChatText = ref('')
+const wolfDay = computed(() => ['SPEECH', 'VOTE', 'DAWN', 'EXILE'].includes(room.value?.phase))
+const wolfActions = computed(() => {
   const opt = room.value?.myOptions
-  if (!opt || !opt.canAct) return null
-  const seatLabel = selectedWolfSeat.value != null ? `${selectedWolfSeat.value + 1} 号` : '目标'
-  const p = room.value?.phase
-  if (p === 'SEER') return { action: 'SEER_CHECK', label: `查验 ${seatLabel}`, needTarget: true, canSkip: false }
-  if (p === 'WOLF') return { action: 'WOLF_KILL', label: `袭击 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'GUARD') return { action: 'GUARD', label: `守护 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'VOTE') return { action: 'VOTE', label: `投给 ${seatLabel}`, needTarget: true, canSkip: true }
-  if (p === 'SHOT') return { action: 'HUNTER_SHOOT', label: `开枪带走 ${seatLabel}`, needTarget: true, canSkip: true }
-  return { action: opt.defaultAction || 'PASS', label: '确认行动', needTarget: false, canSkip: true }
+  if (!opt?.canAct) return []
+  if (Array.isArray(opt.actions)) return opt.actions
+  const legacy = { SEER:'SEER_CHECK', GUARD:'GUARD', WOLF:'WOLF_KILL', VOTE:'VOTE', SHOT:'HUNTER_SHOT', SPEECH:'SPEECH_DONE' }
+  return [legacy[room.value.phase]].filter(Boolean)
 })
+const wolfButtons = computed(() => {
+  const buttons = []
+  const allowed = action => wolfActions.value.includes(action)
+  function offer(action, label, skip, skipLabel) {
+    if (!allowed(action)) return
+    buttons.push({action, label, target:true})
+    buttons.push({action:skip, label:skipLabel, soft:true})
+  }
+  offer('GUARD','守护','GUARD','今晚空守')
+  offer('WOLF_KILL','袭击','WOLF_KILL','今晚空刀')
+  offer('SEER_CHECK','查验','SEER_SKIP','跳过查验')
+  offer('VOTE','投给','VOTE_ABSTAIN','弃票')
+  offer('HUNTER_SHOT','开枪带走','HUNTER_SKIP','放弃开枪')
+  if (allowed('WITCH_SAVE')) buttons.push({action:'WITCH_SAVE',label:'使用解药'})
+  if (allowed('WITCH_POISON')) buttons.push({action:'WITCH_POISON',label:'使用毒药 · ',target:true})
+  if (allowed('WITCH_SKIP')) buttons.push({action:'WITCH_SKIP',label:'今晚不用药',soft:true})
+  return buttons
+})
+function wolfTargetAllowed(seat) {
+  return seat != null && wolfButtons.value.some(b => b.target) && room.value?.myOptions?.targets?.includes(seat)
+}
+watch(() => [room.value?.phase, room.value?.myOptions], ([phase], [previous]) => {
+  if (phase !== previous || !wolfTargetAllowed(selectedWolfSeat.value)) selectedWolfSeat.value = null
+  if (phase !== previous) wolfChatText.value = ''
+})
+
 
 function wolfSeatStyle(idx, total) {
   const n = Math.max(1, total)
@@ -819,11 +1073,7 @@ function nmsCardIcon(c) {
   if (t.includes('TRICK')) return 'undo-2'
   return 'trophy'
 }
-const nmsPlayLabel = computed(() => {
-  if (!selectedNmsCard.value) return '选择一张牌'
-  const target = (room.value?.seats || []).find((s) => s.seatNo === selectedNmsTarget.value)
-  return target ? `对${target.nickName || `${target.seatNo + 1}号`}用「${selectedNmsCard.value.name}」` : `打出「${selectedNmsCard.value.name}」`
-})
+
 
 // ---- 结算计算 ----
 const resultHeadline = computed(() => {
@@ -900,6 +1150,9 @@ async function placeGomoku(x, y) {
 
 async function doResign() {
   if (interactionLocked.value) return
+  const target = roomId.value
+  if (!await ask({title:'确认认输？', message:'当前对局将按认输结算，此操作无法撤销。', danger:true, confirmText:'确认认输'})) return
+  if (target !== roomId.value || interactionLocked.value || isSettled.value) return
   actionBusy.value = true
   try {
     if (gameType.value === 'gomoku') await resignGame(roomId.value)
@@ -945,8 +1198,15 @@ async function dispatchMj(payload) {
   }
 }
 
+function canDiscard(tile) {
+  const state = room.value
+  if (!state?.myTurn || state.phase === 'CLAIM' || state.myOptions?.mustDiscard === false) return false
+  const legal = state.myOptions?.legalDiscards
+  return legal?.length ? legal.includes(tile) : tile !== 'zhong'
+}
+
 function tapMjTile(idx, tile) {
-  if (!room.value?.myTurn || interactionLocked.value) return
+  if (!canDiscard(tile) || interactionLocked.value) return
   if (selectedMjIdx.value === idx) {
     dispatchMj({ action: 'DISCARD', tile })
   } else {
@@ -996,7 +1256,7 @@ async function doDdzHint() {
 }
 
 function pickWolfTarget(seatNo) {
-  if (interactionLocked.value || !wolfActionSpec.value?.needTarget) return
+  if (interactionLocked.value || !wolfTargetAllowed(seatNo)) return
   selectedWolfSeat.value = selectedWolfSeat.value === seatNo ? null : seatNo
 }
 
@@ -1017,47 +1277,28 @@ async function dispatchWolf(payload) {
   }
 }
 
-function doWolfPrimary() {
-  if (!wolfActionSpec.value) return
-  const payload = { action: wolfActionSpec.value.action }
-  if (wolfActionSpec.value.needTarget) payload.target = selectedWolfSeat.value
-  dispatchWolf(payload)
+function submitWolfAction(item) {
+  if (!wolfButtons.value.includes(item) || (item.target && !wolfTargetAllowed(selectedWolfSeat.value))) return
+  dispatchWolf(item.target ? {action:item.action,target:selectedWolfSeat.value} : {action:item.action})
 }
-const doWolfSkip = () => dispatchWolf({ action: 'PASS' })
+function sendWolfChat() {
+  if (!wolfChatText.value || !wolfActions.value.includes('WOLF_CHAT')) return
+  dispatchWolf({action:'WOLF_CHAT', text:wolfChatText.value})
+  wolfChatText.value = ''
+}
 function doWolfSpeech() {
   const text = speechDraft.value
   speechDraft.value = ''
   dispatchWolf({ action: 'SPEECH_DONE', text })
 }
 
-async function playNmsCard() {
-  if (!selectedNmsCard.value || interactionLocked.value) return
-  const payload = { action: 'PLAY', cardUid: selectedNmsCard.value.uid }
-  if (selectedNmsTarget.value != null) payload.targetSeat = selectedNmsTarget.value
-  let sent = false
-  try {
-    actionBusy.value = true
-    sent = game.sendNmsAct(roomId.value, payload)
-    if (!sent) room.value = await sendNmsActionRest(roomId.value, payload)
-    selectedNmsCard.value = null
-    selectedNmsTarget.value = null
-    holdActionUntilServerReply(sent)
-  } catch (err) {
-    feedback.error(err?.message || '出牌失败')
-    unlockAction()
-  } finally {
-    if (!sent) unlockAction()
-  }
-}
-
-async function replyNmsPrompt(choice) {
+async function dispatch(payload, reply = false) {
   if (interactionLocked.value) return
   let sent = false
   try {
     actionBusy.value = true
-    const payload = { choice }
-    sent = game.sendNmsReply(roomId.value, payload)
-    if (!sent) room.value = await sendNmsReplyRest(roomId.value, payload)
+    sent = reply ? game.sendNmsReply(roomId.value, payload) : game.sendNmsAct(roomId.value, payload)
+    if (!sent) room.value = await (reply ? sendNmsReplyRest : sendNmsActionRest)(roomId.value, payload)
     holdActionUntilServerReply(sent)
   } catch (err) {
     feedback.error(err?.message || '操作失败')
@@ -1105,6 +1346,15 @@ async function doStartGame() {
 
 async function doLeaveOrCancel() {
   if (busy.value) return
+  const target = roomId.value
+  const owner = isRoomOwner.value
+  const label = owner ? '解散房间' : '退出房间'
+  if (!await ask({
+    title: '确定' + label + '？',
+    message: owner ? `房号 ${roomNumber.value} · 解散后所有玩家都会离开，原邀请将失效。` : '将释放你的座位并返回大厅。',
+    danger: true, confirmText: label, cancelText: owner ? '保留房间' : '留在房间'
+  })) return
+  if (target !== roomId.value || owner !== isRoomOwner.value || busy.value || isSettled.value) return
   busy.value = true
   try {
     const t = gameType.value
@@ -1124,16 +1374,21 @@ async function doLeaveOrCancel() {
 }
 
 async function doRematch() {
-  if (rematching.value) return
+  if (rematching.value || waitingRematch.value || isSpectator.value) return
+  const target = roomId.value
   rematching.value = true
   try {
     const fn = { mahjong: rematchMahjong, ddz: rematchDdz, gomoku: rematchGame, werewolf: rematchWerewolf, nms: rematchNms }[gameType.value]
-    const res = await fn(roomId.value)
+    const res = await fn(target)
+    if (target !== roomId.value) return
     if (res?.newRoomId) router.replace(`/game/${gameType.value}/room/${res.newRoomId}`)
-    else feedback.success('已发出再来一局请求，等待其他人确认')
+    else {
+      rematchRequested.value = true
+      await loadRoom(true)
+    }
   } catch (err) {
     feedback.error(err?.message || '操作失败')
-  } finally { rematching.value = false }
+  } finally { if (target === roomId.value) rematching.value = false }
 }
 
 async function sendTableChat() {
@@ -1207,13 +1462,17 @@ let pollTimer = null
 let roomRequestId = 0
 
 function resetTransientState() {
+  rematching.value = false
+  rematchRequested.value = false
   boardZoomed.value = false
   selectedMjIdx.value = null
   selectedDdz.value = []
   selectedWolfSeat.value = null
   speechDraft.value = ''
-  selectedNmsCard.value = null
-  selectedNmsTarget.value = null
+  cancelSelect()
+  cancelArmedSkill()
+  promptSelected.value = []
+  tradeVisible.value = false
   chatOpen.value = false
   chatDraft.value = ''
   replayOpen.value = false
@@ -1236,6 +1495,8 @@ onMounted(async () => {
       room.value = data
     } else if (['move.made', 'game.started', 'game.over', 'room.updated', 'mahjong.over', 'ddz.over', 'werewolf.over', 'nms.over'].includes(type)) {
       loadRoom(true)
+    } else if (type.endsWith('rematch.offered')) {
+      loadRoom(true)
     } else if (type.endsWith('rematch.started') && data.newRoomId) {
       router.replace(`/game/${gameType.value}/room/${data.newRoomId}`)
     } else if (type === 'room.message') {
@@ -1244,7 +1505,7 @@ onMounted(async () => {
   })
   tickTimer = setInterval(() => { nowTick.value = Date.now() }, 500)
   pollTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && !isSettled.value) loadRoom(true)
+    if (document.visibilityState === 'visible' && (!isSettled.value || waitingRematch.value)) loadRoom(true)
   }, 4000)
 })
 
@@ -1274,7 +1535,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: color-mix(in srgb,var(--bg) 58%,transparent);
 }
 
 .vx-table-root button:disabled {
@@ -1308,6 +1569,7 @@ onBeforeUnmount(() => {
   padding: calc(var(--vx-safe-top) + 64px) 20px calc(var(--vx-safe-bottom) + 32px);
 }
 
+.vx-rematch-art { object-fit: contain; filter: drop-shadow(0 8px 14px #22335c26) }
 .vx-result-stage {
   display: flex;
   flex-direction: column;
@@ -1366,14 +1628,21 @@ onBeforeUnmount(() => {
 
 /* 等待室 */
 .vx-wait-stage { display: flex; flex-direction: column; gap: 18px; }
-.vx-wait-code { container-type: inline-size; box-sizing: border-box; width: 100%; min-width: 0; padding: 18px 12px; text-align: center; cursor: pointer; }
+.vx-wait-code { container-type: inline-size; box-sizing: border-box; width: 100%; min-width: 0; padding: 22px 18px; text-align: left; cursor: pointer;
+  background-size: cover; background-position: center; border: 0; border-radius: 28px; box-shadow: var(--lg-depth); }
+.vx-wait-code :is(.vx-caption, .vx-room-no) { color: white; text-shadow: 0 1px 4px #0009; }
+.vx-wait-count { display: flex; justify-content: space-between; align-items: center; }
+.vx-wait-count span { color: var(--sub); font-size: 14px; }
+.vx-wait-actions > button:not(.vx-back-hall-link) { width: 100%; }
+.vx-seat-tile .vx-ellipsis { max-width: 100%; }
+button.vx-seat-empty { border: 0; color: var(--on); cursor: pointer; }
 .vx-room-no { display: block; margin-top: 4px; font-family: var(--vx-mono); font-weight: 700;
   font-size: 18px;
   font-size: clamp(16px, calc(150cqi / var(--digits)), 34px);
   line-height: 1.25; letter-spacing: .02em; overflow-wrap: anywhere; white-space: normal;
   color: var(--on); font-variant-numeric: tabular-nums; }
-.vx-seat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.vx-seat-tile { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vx-seat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.vx-seat-tile { min-width: 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .vx-seat-empty { width: 48px; height: 48px; border-radius: 50%; background: var(--fill); color: var(--sub); font-size: 24px; display: flex; align-items: center; justify-content: center; }
 .vx-wait-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 6px; }
 .vx-wait-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; width: 100%; }
@@ -1463,7 +1732,11 @@ onBeforeUnmount(() => {
 
 .vx-last-discard { display: flex; align-items: center; gap: 8px; }
 
-.vx-action-bar { display: flex; justify-content: flex-end; gap: 10px; }
+.vx-melds { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.vx-melds span { display: flex; gap: 1px; }
+.vx-melds :deep(svg) { width: 18px; height: 26px; background: #fff; border-radius: 3px; }
+.vx-action-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.vx-act-circle.is-wide { width: auto; border-radius: 26px; padding-inline: 12px; font-size: 15px; }
 .vx-act-circle {
   width: 52px;
   height: 52px;
@@ -1508,10 +1781,19 @@ onBeforeUnmount(() => {
 .vx-ddz-opponents { display: flex; justify-content: space-between; gap: 10px; }
 .vx-ddz-opp { padding: 8px 12px; border-radius: 20px; background: var(--card); display: flex; align-items: center; gap: 8px; }
 .vx-ddz-opp.is-turn { box-shadow: 0 0 0 2px var(--brand); }
-.vx-card-cnt { padding: 4px 10px; border-radius: 10px; background: var(--brand); color: var(--onbrand); font-size: 14px; font-weight: 800; }
 .vx-ddz-ocopy { display: flex; flex-direction: column; }
 
-.vx-ddz-played { display: flex; justify-content: center; }
+.vx-ddz-played { display: flex; justify-content: center; max-width: 100%; }
+.vx-ddz-played .vx-pcard.is-mid:first-child { margin-left: 0; }
+.vx-felt-me { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 14px; padding: 4px 8px; }
+.vx-felt-me > div { min-width: 0; }
+.vx-felt-me strong { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.vx-felt-me small { display: block; margin-top: 3px; color: #deefff; }
+.vx-felt-me > span { margin-left: auto; white-space: nowrap; }
+@media (max-height: 680px) {
+  .vx-felt-me { padding: 0; font-size: 12px; }
+  .vx-felt-me small { display: inline; }
+}
 .vx-ddz-btns { display: flex; justify-content: center; gap: 10px; }
 .sm-cta { height: 40px; padding: 0 18px; border-radius: 20px; font-size: 14px; }
 
@@ -1648,7 +1930,14 @@ onBeforeUnmount(() => {
 .vx-hp-dot.is-on { background: var(--brand); }
 
 .vx-nms-me { display: flex; align-items: center; gap: 12px; }
-.vx-nms-cta-row { display: flex; gap: 10px; }
+.vx-nms-controls { display:grid;gap:12px;padding:14px;min-width:0 }
+.vx-nms-controls :is(.nms-room__acts,.nms-room__prompt-acts) {display:flex;flex-wrap:wrap;gap:8px}
+.vx-nms-controls .nms-room__prompt-acts {margin-top:10px}
+.vx-nms-controls button {flex:1 1 auto;min-height:44px;border-radius:22px;padding:10px;background:var(--lg-surface);color:var(--ink);box-shadow:var(--lg-depth)}
+.vx-nms-controls button:is(.is-primary,.is-danger,.is-play,[aria-pressed=true],.vx-btn-solid) {background:var(--lg-action);color:white}
+.vx-nms-controls button:disabled {opacity:.55}
+.vx-nms-controls :is(.nms-room__acts-tip,.nms-room__prompt-tip) {width:100%;overflow-wrap:anywhere}
+.vx-nms-controls label {display:grid;gap:6px}
 
 .vx-nms-hand { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
 .vx-nms-hand::-webkit-scrollbar { display: none; }
@@ -1699,4 +1988,158 @@ onBeforeUnmount(() => {
   .vx-nms-player { padding-inline: 5px; }
   .vx-nms-card { width: 84px; }
 }
+
+/* 夜场牌桌把主题色留给桌面反光和操作按钮，白色牌面保持原色。 */
+.vx-felt-stage, .vx-wolf-stage {
+  --ink: #f8fbff;
+  --sub: #e0edff;
+  --on: #edf6ff;
+  --card: #172a53b0;
+  --btn: #345993;
+  --btnT: #eef9ff;
+  --lg-surface: linear-gradient(145deg,#ccedff35,#3051ae21), #0a20415c;
+  min-height: 0;
+  overflow-y: auto;
+  isolation: isolate;
+  position: relative;
+  color: var(--ink);
+  background: #0c1b3d;
+}
+.vx-felt-stage::before,.vx-wolf-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg,#071a4573,#133f6e27 50%,#10102c8f), url("/images/liquid/C2.jpg") center/cover;
+  opacity: var(--lg-texture);
+  filter: var(--lg-filter);
+}
+.vx-felt-stage { gap: 10px; }
+.vx-felt-stage > *, .vx-wolf-stage > .vx-wolf-panel { flex-shrink: 0; }
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp,.vx-felt-pill,.vx-turn-ring),
+.vx-wolf-stage .vx-wolf-panel {
+  background: var(--lg-surface);
+  box-shadow: inset 0 0 0 1px #def6ff70, inset 0 2px 4px #fff3, 0 8px 24px #00132e35;
+  backdrop-filter: var(--lg-blur);
+}
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp) { min-width: 0; padding: 8px; gap: 5px; }
+.vx-felt-stage :is(.vx-mj-seat,.vx-ddz-opp).is-turn { outline: 2px solid #93e9ff; }
+.vx-ddz-ocopy { min-width: 0; }
+.vx-felt-stage .vx-caption { overflow-wrap: anywhere; }
+.vx-felt-stage .vx-table-mid {
+  margin-inline: auto;
+  width: min(100%, 410px);
+  border-radius: 48px;
+  position: relative;
+  background: radial-gradient(ellipse, #286b9861, #16315835);
+  box-shadow: inset 0 0 0 1px #cff5ff38;
+  min-height: clamp(120px,23dvh,210px);
+}
+.is-mahjong .vx-table-mid {
+  background: radial-gradient(ellipse at 40% 30%, #7ac2bc91,#0c5f68bf);
+  box-shadow: inset 0 0 0 2px #d3f7ff85,inset 0 6px 30px #80eed044,0 10px 22px #06193755;
+  min-height: clamp(232px,36dvh,340px);
+}
+.vx-turn-ring { color: white; }
+.vx-river {
+  position: absolute;
+  width: 116px;
+  max-height: 62px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(6, 18px);
+  gap: 1px;
+}
+.vx-river.side-0 { bottom: 8px; }
+.vx-river.side-1 { right: -18px; transform: rotate(-90deg); }
+.vx-river.side-2 { top: 10px; transform: rotate(180deg); }
+.vx-river.side-3 { left: -18px; transform: rotate(90deg); }
+.vx-river-tile { display: grid; place-items: center; height: 23px; border-radius: 3px; background: white; overflow: hidden; }
+.vx-river-tile :deep(svg) { width: 100%; height: 22px; }
+.vx-last-discard { position: absolute; top: calc(50% + 44px); }
+.vx-mj-hand {
+  gap: 1px;
+  justify-content: safe center;
+  padding: 17px 3px 7px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px #d3f7ff70;
+  background: #14326177;
+}
+.vx-mj-hand .vx-mj-tile {
+  width: clamp(22px, calc((100% - 13px) / 14),38px);
+  height: clamp(44px,11vw,56px);
+  border-radius: 5px;
+}
+.vx-mj-hand .vx-mj-tile :deep(svg) { width: 100%; }
+.is-gomoku .vx-gm-player {
+  border-radius: 22px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  padding: 8px 12px;
+}
+.vx-nms-stage :is(.vx-nms-player, .vx-nms-event) {
+  box-shadow: var(--lg-depth);
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+}
+.vx-nms-stage .vx-nms-player.is-picked { outline: 2px solid var(--on); }
+.vx-ddz-btns > button { min-height: 46px; flex: 1; padding-inline: 6px; }
+.vx-ddz-hand { justify-content: safe center; padding-inline: 0; }
+.vx-felt-stage .vx-felt-me {
+  background: var(--lg-surface);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px #cff5ff90, inset 0 1px 4px #fff4;
+  padding: 8px 12px;
+}
+.is-ddz .vx-table-mid { background: #10245423; border-radius: 90px; min-height: clamp(132px, 25dvh, 250px); }
+.is-ddz .vx-pcard.is-mid { width: 50px; height: 70px; }
+.is-ddz .vx-ddz-played .vx-pcard.is-mid + .vx-pcard {
+  margin-left: min(-6px, calc((min(100vw - 56px, 380px) - 50px) / max(1, var(--count) - 1) - 50px));
+}
+@media (min-width: 360px) and (min-height: 680px) {
+  .vx-ddz-hand.is-fanned { padding: 26px 5px 16px; }
+  .vx-ddz-hand.is-fanned .vx-pcard {
+    rotate: calc(var(--offset) * 2deg);
+    translate: 0 calc(var(--offset) * var(--offset) * .32px);
+  }
+  .vx-ddz-hand.is-fanned .vx-pcard.is-raised { rotate: 0deg; translate: 0; }
+}
+.vx-ddz-hand .vx-pcard + .vx-pcard {
+  margin-left: clamp(-25px, calc((100vw - 80px) / max(1, var(--hand-count) - 1) - 48px), -10px);
+}
+.vx-wolf-stage { gap: 24px; }
+.vx-wolf-stage .vx-wolf-panel { --ink: #fff; --sub: #deefff; }
+.vx-wolf-stage .vx-wolf-arena { margin: auto 0; }
+.vx-wolf-stage .vx-wolf-arena::before {
+  content: ""; position: absolute; inset: 9% 10%; border-radius: 50%;
+  border: 1px solid #d8f5ff63; background: radial-gradient(circle, #3466ac27, #daefff0e);
+}
+.vx-wolf-phase { font-size: clamp(16px,5vw,21px); }
+.vx-wolf-cd { color: #bce7ff; }
+.vx-wolf-panel .vx-caption { color: var(--sub); }
+html[data-veqnix-solid-glass] :is(.vx-wolf-stage,.vx-felt-stage) { --lg-surface: #162d54; }
+@media(max-width: 380px) {
+  .vx-mj-seat,.vx-ddz-opp { flex-direction: column; text-align: center; }
+  .vx-felt-stage .vx-felt-pill { font-size: 12px; padding: 7px 10px; }
+}
+@media(max-height: 660px) {
+  .vx-felt-stage { gap: 6px; }
+  .vx-felt-stage .vx-table-mid { min-height: 90px; }
+  .is-mahjong .vx-table-mid { min-height: 232px; }
+  .vx-river { max-height: 36px; }
+  .vx-last-discard { top: calc(50% + 35px); }
+}
+
+.vx-wolf-stage .vx-wolf-private {max-height:110px;overflow:auto;overflow-wrap:anywhere}
+.vx-wolf-stage .vx-wp-acts {display:grid;gap:10px}
+.vx-wolf-stage .vx-wp-acts button {width:100%}
+.vx-wolf-stage.is-day {background:none;--ink:var(--screen-text-strong);--sub:var(--screen-text-secondary);--lg-sheet:var(--card)}
+.vx-wolf-stage.is-day::before {display:none}
+.vx-wolf-stage.is-day .vx-wolf-arena {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px;height:auto;min-height:0;aspect-ratio:auto;width:100%}
+.vx-wolf-stage.is-day .vx-wolf-arena::before {display:none}
+.vx-wolf-stage.is-day .vx-wolf-center {grid-column:1/-1;position:static;transform:none;display:flex;justify-content:center;align-items:center;width:auto}
+.vx-wolf-stage.is-day .vx-wolf-seat {position:relative;inset:auto!important;transform:none;width:100%;background:var(--lg-surface);box-shadow:var(--lg-depth);border-radius:20px;padding:10px 4px}
+.vx-wolf-stage.is-day :is(.vx-wolf-phase,.vx-ws-name) {color:var(--ink)}
+.vx-wolf-stage.is-day .vx-wolf-panel {--ink:var(--screen-text-strong);--sub:var(--screen-text-secondary);color:var(--ink);box-shadow:var(--lg-depth)}
 </style>

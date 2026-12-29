@@ -1,4 +1,5 @@
 <template>
+  <VxWashBg v-if="inApp" class="share-wash" />
   <div class="share-page" :class="{ 'screen-scope vx-legacy-vars': inApp }">
     <header class="share-page__bar">
       <router-link to="/" class="share-page__brand">
@@ -163,6 +164,8 @@ import { inApp, nativeRequest } from '@/screen/shared/native'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import '@/screen/veqnix/design/legacyBridge.css'
+import '@/screen/veqnix/design/liquid.css'
+import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
 import { fetchSharedResume, fetchSharedResumeAttachment, unlockSharedResume } from '@/screen/entities/candidate/api'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -382,6 +385,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@media print { .share-wash {display:none} }
 .share-page {
   min-height: 100vh;
   background: var(--portal-bg);

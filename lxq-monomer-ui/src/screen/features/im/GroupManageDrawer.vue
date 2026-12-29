@@ -124,7 +124,8 @@
                 {{ identitySaving ? '保存中…' : '保存昵称' }}
               </button>
             </form>
-            <GroupHeaderSettings v-if="groupId" :key="groupId" :conversation="conversation" inline />
+            <GroupCollaboration v-if="inApp && groupId" :can-federate="federation?.role === 'owner' && !federation?.archived" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
+    <GroupHeaderSettings v-if="groupId" :key="groupId" :conversation="conversation" inline />
           </section>
         </div>
 
@@ -228,9 +229,21 @@
                @appearance="emit('appearance', $event)"
                @error="feedback.error" />
   <BotProfile ref="botProfile" />
+  <AppModal :model-value="!!avatarPreview" placement="center" title="设置群头像" width="350px"
+            @update:model-value="clearAvatarPreview">
+    <img v-if="avatarPreview" class="avatar-preview" :src="avatarPreview" alt="新群头像预览" />
+    <template #footer>
+      <AppButton type="plain" @click="clearAvatarPreview">取消</AppButton>
+      <AppButton @click="saveAvatar">保存头像</AppButton>
+    </template>
+  </AppModal>
+  <GroupMemberConfirm ref="memberConfirm" />
 </template>
 
 <script setup>
+import AppModal from '@/screen/shared/ui/AppModal.vue'
+import AppButton from '@/screen/shared/ui/AppButton.vue'
+import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
@@ -252,6 +265,8 @@ import GroupBotSubView from './GroupBotSubView.vue'
 import { useLiveImProfiles } from '@/screen/features/im/useLiveImProfiles'
 import GroupPinList from './GroupPinList.vue'
 import GroupFederationPanel from './GroupFederationPanel.vue'
+import { inApp } from '@/screen/shared/native'
+import GroupCollaboration from './GroupCollaboration.vue'
 import GroupHeaderSettings from './GroupHeaderSettings.vue'
 import { isArchivedFederationMirror, usesFederatedGroupRules } from '@/screen/entities/im/federation'
 import {
@@ -328,7 +343,9 @@ const avatarInputEl = ref(null)
 const avatarValue = ref('')
 
 // ---- 成员资料卡：与聊天资料卡共用数据接口与展示，只追加群管理动作。 ----
+const memberConfirm = ref(null)
 const memberProfileVisible = ref(false)
+watch([() => props.conversation?.groupId, memberProfileVisible], () => memberConfirm.value?.cancel())
 const memberProfileLoading = ref(false)
 const memberProfileData = ref(null)
 const memberProfileUserId = ref(null)
@@ -383,8 +400,22 @@ const detail = ref(null)
 const titles = { members: '群成员', pins: '群置顶', activities: '群历史动态', bot: '群机器人配置', federation: '跨站群聊管理' }
 let viewTrigger
 
+// Only open a subview after the selected conversation and permissions agree.
+function openProfileAction(id, action) {
+  if (!inApp || !props.visible || String(id) !== String(groupId.value)) return
+  if (action === 'pins') openView('pins')
+  else if (action === 'members') openView('members')
+  else if (action === 'bot' && localBotGroupId.value) {
+    if (botState.value) openView('bot')
+    else if (botPending.value) openBotAfterLoad = true
+  }
+  else if (action === 'nickname' && !isArchived.value && !editingIdentity.value) toggleIdentity()
+  else if (action === 'leave' && canLeave.value) requestExit('leave')
+}
+defineExpose({ openProfileAction })
+
 function openView(name, event) {
-  viewTrigger = event.currentTarget
+  viewTrigger = event?.currentTarget
   if (name === 'federation') federationVisited.value = true
   view.value = name
   nextTick(() => {
@@ -451,6 +482,7 @@ const federationSummary = computed(() => {
 
 const botState = ref(null)
 const botPending = ref(false)
+let openBotAfterLoad = false
 
 // 镜像群只展示归属站同步的机器人成员，不读取或创建本站配置。
 const localBotGroupId = computed(() => props.visible && federation.value?.role !== 'mirror'
@@ -459,6 +491,7 @@ const canEditBot = computed(() => Boolean(localBotGroupId.value && canEditGroupI
 
 watch(localBotGroupId, async (id, _, onCleanup) => {
   botState.value = null
+  openBotAfterLoad = false
   botPending.value = Boolean(id)
   if (!id) return
   let stale = false
@@ -467,6 +500,8 @@ watch(localBotGroupId, async (id, _, onCleanup) => {
   if (stale) return
   botPending.value = false
   if (config?.botName) botState.value = config
+  if (openBotAfterLoad && botState.value && !view.value && !inviteVisible.value) openView('bot')
+  openBotAfterLoad = false
 }, { immediate: true })
 
 watch(localBotGroupId, allowed => {
@@ -830,7 +865,17 @@ function pickAvatar() {
   avatarInputEl.value?.click()
 }
 
-async function onAvatarPicked(event) {
+const avatarPreview = ref('')
+let avatarCandidate
+function clearAvatarPreview() {
+  if (avatarPreview.value) URL.revokeObjectURL(avatarPreview.value)
+  avatarPreview.value = ''
+  avatarCandidate = null
+}
+watch([groupId, canEditGroupInfo, () => props.visible], clearAvatarPreview)
+onBeforeUnmount(clearAvatarPreview)
+
+function onAvatarPicked(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!canEditGroupInfo.value || acting.value || !file) return
@@ -842,6 +887,15 @@ async function onAvatarPicked(event) {
     feedback.warning('图片不能超过 10MB')
     return
   }
+  clearAvatarPreview()
+  avatarCandidate = file
+  avatarPreview.value = URL.createObjectURL(file)
+}
+
+async function saveAvatar() {
+  const file = avatarCandidate
+  clearAvatarPreview()
+  if (!props.visible || !canEditGroupInfo.value || acting.value || !file) return
   const targetGroupId = groupId.value
   acting.value = true
   try {
@@ -897,7 +951,11 @@ async function runMemberAction(key) {
   acting.value = true
   memberActionKey.value = key
   try {
-    await executeGroupMemberAction(groupId.value, member, key)
+    const originalGroup = groupId.value
+    const options = await memberConfirm.value.ask(action, member, props.conversation)
+    if (!options || !memberProfileVisible.value || props.conversation?.groupId !== originalGroup
+        || selectedMember.value?.userId !== member.userId) return
+    await executeGroupMemberAction(originalGroup, member, key, options)
     await afterAction()
     if (key === 'remove') closeMemberProfile()
     feedback.success(action.successLabel || `${action.label}成功`)
@@ -1000,6 +1058,7 @@ async function requestExit(kind) {
 </script>
 
 <style scoped>
+.avatar-preview { width:min(56vw,208px);aspect-ratio:1;object-fit:cover;border-radius:50%;margin:16px auto;display:block }
 :global(html:has(.group-drawer__mask)) { overflow: hidden; }
 
 .group-drawer__mask {

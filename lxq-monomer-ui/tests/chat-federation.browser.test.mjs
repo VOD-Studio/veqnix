@@ -38,6 +38,7 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   let directOpened = false
   let directRead = false
   const invitations = []
+  let revoked = 0
   const directRequests = []
   const preferencePatches = []
   const groupTypingFrames = []
@@ -107,6 +108,7 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
       return reply({ invitation_id: 'invitation-1234' })
     }
     if (path === '/api/im/groups/18/federation/invitations/invitation-1234/revoke') {
+      revoked++
       assert.equal(request.method(), 'POST')
       return reply(null)
     }
@@ -268,7 +270,14 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   await federationEntry.click()
   await panel.getByRole('button', { name: '撤销最近一次邀请' }).click()
   assert.equal(federationReads, 1)
+  const revokeDialog = page.getByRole('dialog', {name:'撤销跨站邀请？'})
+  await revokeDialog.getByRole('button', {name:'取消',exact:true}).click()
+  await revokeDialog.waitFor({state:'hidden'})
+  assert.equal(revoked, 0)
+  await panel.getByRole('button', { name: '撤销最近一次邀请' }).click()
+  await revokeDialog.getByRole('button', {name:'撤销邀请',exact:true}).click()
   await feedback.getByText(/已提交撤销对 alice@peer.example 的邀请/).waitFor()
+  assert.equal(revoked, 1)
 
   await back.click()
   await drawer.getByRole('button', { name: '管理 远端用户', exact: true }).click()

@@ -37,6 +37,11 @@
         <AvatarPendant :name="name" :src="avatar" :size="36" :frame="appearance.avatarFrameId" />
       </component>
       <div class="message-row__body">
+        <div v-if="inApp && selectable" class="message-row__selection" role="group" aria-label="文字选择"
+             @pointerdown.stop.prevent @mousedown.prevent @click.stop>
+          <button type="button" @click="copySelection">复制所选文字</button>
+          <button type="button" @click="enableSelect">全选</button>
+        </div>
         <time v-if="hoverTime" class="message-row__hover-time">{{ hoverTime }}</time>
         <span v-if="showSender" class="message-row__sender">
           <span v-if="showName" class="message-row__sender-name">{{ name }}</span>
@@ -465,14 +470,18 @@
   </ImageLightbox>
   <!-- 头像和消息共用定位及键盘交互，动作按消息归属和入口决定。 -->
   <AttachmentPreview v-if="fileDialog && canDownloadAttachment" :file="attachment" :warning="fileDialog === 'warning'"
-                     @close="fileDialog = ''" @confirm="downloadAttachment" />
+                     :savable="inApp" :save-error="saveError" @dismiss-error="saveError = ''"
+                     @close="fileDialog = ''; saveError = ''" @confirm="downloadAttachment" />
   <Teleport v-if="menuKind" :to="overlayTarget || 'body'">
-    <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" role="group"
+    <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" :class="{ 'is-app-grid': inApp && menuKind !== 'avatar' }" role="group"
          :aria-label="menuKind === 'avatar' ? '头像操作' : '消息操作'"
          :data-contained="overlayTarget ? '' : undefined" :style="menuPosition" @keydown="onMenuNavigation">
       <button v-for="action in menuActions" :key="action.key" type="button"
               :class="{ 'message-menu__danger': action.key === 'delete' }"
-              @click="onMenuAction(action.key)">{{ action.label }}</button>
+              @click="onMenuAction(action.key)">
+        <AppIcon v-if="inApp && menuKind !== 'avatar'" :name="actionIcons[action.key] || 'more'" :size="21" />
+        <span>{{ action.label }}</span>
+      </button>
     </div>
   </Teleport>
 </template>
@@ -1210,15 +1219,17 @@ const canDownloadAttachment = computed(() => Boolean(attachment.value?.attachmen
 
 const previewable = computed(() => Boolean(previewKind(attachment.value?.name, true)))
 const fileDialog = ref('')
-watch(() => attachment.value?.attachmentId, () => { fileDialog.value = '' })
+const saveError = ref('')
+watch(() => attachment.value?.attachmentId, () => { fileDialog.value = ''; saveError.value = '' })
 function requestDownload(event) {
   if (warnBeforeDownload(attachment.value?.name)) fileDialog.value = 'warning'
   else downloadAttachment(event)
 }
 
 async function downloadAttachment(event) {
-  fileDialog.value = ''
   if (!canDownloadAttachment.value || downloadingAttachment.value) return
+  saveError.value = ''
+  fileDialog.value = ''
   const { attachmentId, name, size } = attachment.value
   const account = getToken()
   const clickedDocument = event.currentTarget.ownerDocument
@@ -1242,7 +1253,12 @@ async function downloadAttachment(event) {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
   } catch (error) {
-    emit('notice', new Error(error?.message || '下载失败，请稍后重试'))
+    if (inApp && attachment.value?.attachmentId === attachmentId && account === getToken()) {
+      saveError.value = error?.message || '请检查存储空间和文件访问权限后重试。'
+      fileDialog.value = warnBeforeDownload(name) || !previewable.value ? 'warning' : 'preview'
+    } else {
+      emit('notice', new Error(error?.message || '下载失败，请稍后重试'))
+    }
   } finally {
     downloadingAttachment.value = false
   }
@@ -1468,6 +1484,12 @@ const messageMenuActions = computed(() => {
   if (canDelete.value) actions.push(deleteAction.value)
   return actions
 })
+const actionIcons = {
+  quote: 'message', react: 'smile', edit: 'edit', copy: 'copy', select: 'check-circle',
+  'open-music-source': 'link', 'copy-image': 'image', favorite: 'bookmark', pin: 'pin',
+  unpin: 'pin', collect: 'heart', earpiece: 'voice-circle', revoke: 'arrow-left',
+  'revoke-all': 'arrow-left', delete: 'trash'
+}
 const menuActions = computed(() => menuKind.value === 'avatar' ? avatarMenuActions.value : messageMenuActions.value)
 
 function openMenu(kind, x, y, trigger, target = trigger) {
@@ -1659,6 +1681,14 @@ function onQuotedClick() {
   // 鼠标拖选引用片段后会继续触发 click；有选区时保留选区，不抢去跳原消息。
   if (selectedTextWithinRow()) return
   emit('jump', quoteData.value?.quoteId, { mediaIndex: galleryQuoteIndex(quoteData.value?.quoteText) })
+}
+
+async function copySelection() {
+  const text = selectedTextWithinRow()
+  if (!text) return
+  const copied = await copyText(text)
+  if (copied && text === selectedTextWithinRow()) rootEl.value?.ownerDocument.getSelection()?.removeAllRanges()
+  emit('notice', copied ? { message: '已复制', tone: 'success' } : { message: '复制失败，请使用系统复制功能' })
 }
 
 async function enableSelect() {
@@ -1984,6 +2014,25 @@ async function switchVoiceRoute() {
 }
 .message-menu button { display:block;width:100%;min-height:36px;padding:0 12px;color:var(--screen-text-primary);background:transparent;border:0;border-radius:8px;font-size:13px;line-height:1;text-align:left;cursor:pointer; }
 .message-menu .message-menu__danger { color:var(--screen-color-danger); }
+.message-row__selection {
+  display: flex;
+  align-self: center;
+  max-width: 100%;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  user-select: none;
+}
+.message-row__selection button {
+  padding: 0 12px;
+  min-height: 44px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .message-row__time { justify-self:center;margin-block:6px 11px;color:var(--screen-text-secondary);font-family:var(--portal-mono,var(--screen-font-numeric));font-size:11px; }
 .message-row__line { display:flex;align-items:flex-start;gap:10px; }
 .message-row__avatar { display:grid;flex:0 0 auto;place-items:center;border-radius:50%; }

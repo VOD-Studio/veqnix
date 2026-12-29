@@ -113,7 +113,7 @@
     </template>
 
     <!-- 投递抽屉（复用 ApplyForm 校验规则 + 脏检查防误关 + 提交前二次确认） -->
-    <VxSheet :open="applyOpen" :title="`投递 · ${job?.name || ''}`" :before-close="beforeCloseApply" @close="applyOpen = false">
+    <VxSheet fullscreen :open="applyOpen" :title="`投递 · ${job?.name || ''}`" :before-close="beforeCloseApply" @close="applyOpen = false">
       <form class="vx-apply-form" novalidate @submit.prevent="requestSubmitApply">
         <div v-if="myResumes.length" class="vx-quick-resumes">
           <span class="vx-caption">用我的简历自动填写</span>

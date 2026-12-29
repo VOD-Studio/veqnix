@@ -1,5 +1,5 @@
 <template>
-  <AppModal
+  <AppModal :fullscreen="inApp"
     :model-value="modelValue"
     title="聊天外观"
     placement="drawer"
@@ -62,7 +62,7 @@
         </div>
 
         <section :aria-labelledby="themeHeading" class="appearance-drawer__section">
-          <h3 :id="themeHeading">我的气泡</h3>
+          <h3 :id="themeHeading">我的气泡 <small v-if="inApp">{{ IM_BUBBLE_THEMES.length }} 款 · {{ IM_BUBBLE_THEMES.find(t => t.id === draft.bubbleThemeId)?.name || '默认' }}</small></h3>
           <div class="appearance-options">
             <button v-for="theme in IM_BUBBLE_THEMES" :key="theme.id" type="button"
                     class="appearance-option appearance-option--bubble" :title="theme.desc"
@@ -76,7 +76,7 @@
         </section>
 
         <section :aria-labelledby="frameHeading" class="appearance-drawer__section">
-          <h3 :id="frameHeading">头像框</h3>
+          <h3 :id="frameHeading">头像框 <small v-if="inApp">{{ IM_AVATAR_FRAMES.length }} 款 · {{ IM_AVATAR_FRAMES.find(t => t.code === draft.avatarFrameId)?.name || '无挂件' }}</small></h3>
           <div class="appearance-options">
             <button v-for="frame in IM_AVATAR_FRAMES" :key="frame.code" type="button"
                     class="appearance-option appearance-option--frame" :title="frame.desc"
@@ -134,6 +134,7 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'

@@ -1,6 +1,6 @@
 # 云门户 Android 1.4.1
 
-独立 Kotlin 工程，入口为 `app/src/main/java/com/lxq/yunmenhu/MainActivity.kt`。网站与 APK 独立发布，WebView 加载远程 HTTPS 门户。APK 包含启动、错误、权限、文件、授权交接和更新界面，未打包 Vue 站点。图标以门户首页的猫耳吉祥物为原型，包含五档密度、圆形、自适应与单色版本。`launch_cover.webp` 为本地竖屏启动插画。横屏和其他不适合完整展示插画的窗口使用图标和文字，页面就绪后立即退出启动界面。
+独立 Kotlin 工程，入口为 `app/src/main/java/com/lxq/yunmenhu/MainActivity.kt`。网站与 APK 独立发布，WebView 加载远程 HTTPS 门户。APK 包含启动、错误、权限、文件、授权交接和更新界面，未打包 Vue 站点。图标以门户首页的猫耳吉祥物为原型，包含五档密度、圆形、自适应与单色版本。竖屏启动画面由本地的 `glass_light.jpg`、`glass_dark.jpg` 和 `glass_mascot.png` 组合，跟随上次保存的外观。横屏和其他不适合完整展示插画的窗口使用图标和文字，页面就绪后立即退出启动界面。
 
 | 构建 | 包名 | 站点与版本 |
 | --- | --- | --- |

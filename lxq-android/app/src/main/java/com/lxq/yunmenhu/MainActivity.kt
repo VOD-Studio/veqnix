@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.PorterDuff
 import androidx.core.net.toUri
 import androidx.core.graphics.toColorInt
 import android.net.http.SslError
@@ -16,6 +14,7 @@ import android.view.View
 import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.view.Gravity
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -115,9 +114,7 @@ class MainActivity : ComponentActivity() {
             else current.deny()
         }
         if (permanentlyDenied && micGuide == null && startup.ready) {
-            micGuide = portalSheet(dark, R.drawable.guide_mic, "需要麦克风权限",
-                "发送语音消息需要使用麦克风。请在系统设置中选择「权限 → 麦克风」，允许云门户在使用时录音。",
-                "前往设置", "暂不开启") { accepted ->
+            micGuide = microphonePrompt { accepted ->
                 if (accepted && !openMicSettings()) toast("请在系统设置中找到云门户并允许录音")
             }.apply { setOnDismissListener { if (micGuide === it) micGuide = null } }
         }
@@ -138,7 +135,7 @@ class MainActivity : ComponentActivity() {
     private val startup = Startup()
     private lateinit var frame: FrameLayout
     private lateinit var panel: BrandPanel
-    private lateinit var cover: ImageView
+    private lateinit var cover: FrameLayout
     private var connecting = false
     private val showProgress = Runnable {
         if (connecting) {
@@ -148,6 +145,19 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var page: WebView? = null
+
+    internal fun microphonePrompt(answer: (Boolean) -> Unit) = portalSheet(dark, R.drawable.guide_mic, "需要麦克风权限",
+                "发送语音消息需要使用麦克风。请在系统设置中选择「权限 → 麦克风」，允许云门户在使用时录音。",
+                "前往设置", "暂不开启", answer)
+
+    internal fun vendorPushPrompt(answer: (Boolean) -> Unit) = portalSheet(dark, R.drawable.notification_bell, "开启备用推送？",
+            "极光和已接入的手机厂商会处理设备标识、应用和网络信息，用于传递新消息提示和会话跳转编号。不会发送聊天正文。可在消息通知中随时关闭。",
+            "同意并开启", "取消", answer)
+
+    internal fun currentVersionPrompt() = portalSheet(dark, R.drawable.glass_checked, "已是最新版本",
+        "云门户 ${BuildConfig.VERSION_NAME}", "查看版本札记", "完成") { openNotes ->
+        if (openNotes && !isFinishing && !isDestroyed) page?.loadUrl(portal.origin + "/me?tab=updates")
+    }
     private var channel: JavaScriptReplyProxy? = null
     private var safeRoute: String? = null
     private var keyboard = false
@@ -170,8 +180,7 @@ class MainActivity : ComponentActivity() {
         frame = FrameLayout(this)
         panel = BrandPanel(this)
         frame.addView(panel)
-        cover = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.MATRIX
+        cover = FrameLayout(this).apply {
             contentDescription = "正在连接云门户…"
             visibility = View.GONE
             isClickable = true
@@ -184,7 +193,7 @@ class MainActivity : ComponentActivity() {
                 if (connecting) updateCover()
             }
         })
-        themeColor(getColor(R.color.window_surface))
+        themeColor(GlassPalette.surface(this, getColor(R.color.window_surface)))
         ViewCompat.setOnApplyWindowInsetsListener(frame) { root, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
@@ -201,9 +210,10 @@ class MainActivity : ComponentActivity() {
         })
         val route = savedInstanceState?.getString("route")?.let { portal.restorable(portal.origin + it) }
         val inviter = if (intent.action == Intent.ACTION_VIEW) portal.incomingInvite(intent.dataString, packageName) else null
-        start(inviter?.let { "/chat?user=$it" } ?: route ?: "/")
+        val emailEntry = if (intent.action == Intent.ACTION_VIEW) portal.emailEntry(intent.dataString) else null
+        start(emailEntry ?: inviter?.let { "/chat?user=$it" } ?: route ?: "/")
         VendorPush.onRegistered = { runOnUiThread { if (startup.ready) event("pushRegistered") } }
-        if (inviter != null) intent.data = null else handleLink(intent)
+        if (inviter != null || emailEntry != null) intent.data = null else handleLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -224,6 +234,14 @@ class MainActivity : ComponentActivity() {
         if (intent.action != Intent.ACTION_VIEW) return
         val link = intent.dataString.orEmpty()
         intent.data = null
+        portal.emailEntry(link)?.let { route ->
+            if (startup.ready && channel != null && portal.classify(page?.url) == Destination.PAGE) {
+                event("verifyEmailOpen")
+            } else {
+                start(route)
+            }
+            return
+        }
         portal.incomingInvite(link, packageName)?.let { user ->
             if (startup.ready && channel != null && portal.classify(page?.url) == Destination.PAGE) {
                 event("qqInviteOpen", JSONObject().put("user", user))
@@ -264,18 +282,33 @@ class MainActivity : ComponentActivity() {
         val show = connecting && frame.width > 0 && frame.height.toFloat() / frame.width in 1.62f..2.56f
         if (connecting) panel.isVisible = !show
         if (show) {
-            if (cover.drawable == null) cover.setImageResource(R.drawable.launch_cover)
-            val image = cover.drawable
-            val scale = maxOf(frame.width.toFloat() / image.intrinsicWidth, frame.height.toFloat() / image.intrinsicHeight)
-            // 顶部保留月牙和星星，短屏优先裁掉下方的云层。
-            cover.imageMatrix = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate((frame.width - image.intrinsicWidth * scale) / 2,
-                    (frame.height - image.intrinsicHeight * scale) * 0.12f)
+            if (cover.childCount == 0) {
+                fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+                cover.background = GlassPalette.backdrop(this, background, dark)
+                val center = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.glass_mascot)
+                    }, dp(210), dp(210))
+                    addView(android.widget.TextView(context).apply {
+                        text = "veqnix"
+                        textSize = 32f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(if (dark) Color.WHITE else 0xff122044.toInt())
+                    })
+                }
+                cover.addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                cover.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    isIndeterminate = true
+                    indeterminateTintList = android.content.res.ColorStateList.valueOf(GlassPalette.accent(context))
+                }, FrameLayout.LayoutParams(dp(86), dp(10), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = dp(60)
+                })
             }
-            cover.setColorFilter(if (dark) 0x730F062A else Color.TRANSPARENT, PorterDuff.Mode.SRC_OVER)
         } else if (cover.isVisible) {
-            cover.setImageDrawable(null)
+            cover.removeAllViews()
+            cover.background = null
         }
         cover.isVisible = show
     }
@@ -363,6 +396,7 @@ class MainActivity : ComponentActivity() {
         connecting = false
         updateCover()
         panel.visibility = View.GONE
+        panel.background = null
         page?.requestFocus()
     }
 
@@ -373,7 +407,7 @@ class MainActivity : ComponentActivity() {
         panel.show(reason.tip, background, dark, {
             startup.apply { ready = false; document = false }
             start("/")
-        }, if (portal.origin.isEmpty()) null else ({ external(portal.origin + "/") }))
+        }, if (portal.origin.isEmpty()) null else ({ external(portal.origin + "/") }), reason)
     }
 
     private fun failLater(view: WebView, reason: Failure) {
@@ -511,9 +545,7 @@ class MainActivity : ComponentActivity() {
                                     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
                                         reply.postMessage(response.toString())
                                 }
-                                portalSheet(dark, R.drawable.notification_bell, "开启备用推送？",
-                                    "极光和已接入的手机厂商会处理设备标识、应用和网络信息，用于传递新消息提示和会话跳转编号。不会发送聊天正文。可在消息通知中随时关闭。",
-                                    "同意并开启", "取消", ::finish)
+                                vendorPushPrompt(::finish)
                                 return
                             }
                         }
@@ -622,7 +654,10 @@ class MainActivity : ComponentActivity() {
                 "oauthCancel" -> authorization.clear()
                 "theme" -> {
                     val color = data.optString("color")
-                    if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) themeColor(color.toColorInt())
+                    if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) {
+                        if (data.has("accent") && !data.optBoolean("temporary")) GlassPalette.save(this, data, color.toColorInt())
+                        themeColor(color.toColorInt())
+                    }
                     else response.put("ok", false)
                 }
                 else -> response.put("ok", false)

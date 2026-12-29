@@ -43,10 +43,11 @@ export function buildGroupMemberActions({ myRole, member, currentUserId, federat
 }
 
 /** 按矩阵 key 派发对应成员管理接口（调用方负责 busy 状态、名录刷新与提示）。 */
-export async function executeGroupMemberAction(groupId, member, key) {
+export async function executeGroupMemberAction(groupId, member, key, options) {
   if (key === 'remove') await removeImGroupMember(groupId, member.userId)
   else if (key === 'grant-admin') await grantImGroupAdmin(groupId, member.userId)
   else if (key === 'revoke-admin') await revokeImGroupAdmin(groupId, member.userId)
-  else if (key === 'mute') await muteImGroupMember(groupId, member.userId)
-  else await unmuteImGroupMember(groupId, member.userId)
+  else if (key === 'mute') await muteImGroupMember(groupId, member.userId, options)
+  else if (key === 'unmute') await unmuteImGroupMember(groupId, member.userId)
+  else throw new Error('未知群成员操作')
 }

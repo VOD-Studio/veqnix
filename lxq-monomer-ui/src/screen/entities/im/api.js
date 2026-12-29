@@ -246,8 +246,8 @@ export const revokeImGroupAdmin = (groupId, userId) =>
 export const dissolveImGroup = (groupId) => authApi.post(`/api/im/groups/${groupId}/dissolve`)
 
 /** 禁言成员（群主+管理员；管理员只能禁言普通成员）。 */
-export const muteImGroupMember = (groupId, userId) =>
-  authApi.post(`/api/im/groups/${groupId}/mute/${userId}`)
+export const muteImGroupMember = (groupId, userId, options) =>
+  authApi.post(`/api/im/groups/${groupId}/mute/${userId}`, options)
 
 /** 解除禁言（群主+管理员，与禁言同权限）。 */
 export const unmuteImGroupMember = (groupId, userId) =>
