@@ -1,5 +1,13 @@
 import request from '@/utils/request'
 
+export function modelUsage(refresh = false) {
+  return request({ url: '/ai/model/usage', method: 'get', params: { refresh }, timeout: 30000 })
+}
+
+export function saveUsageLimits(data) {
+  return request({ url: '/ai/model/usage/limits', method: 'put', data })
+}
+
 // 模型配置列表（分页）
 export function listModel(query) {
   return request({ url: '/ai/model/list', method: 'get', params: query })

@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
@@ -423,7 +423,7 @@ public class AiModelConfigService
             return testEmbedding(input);
         }
         boolean reasoning = Boolean.TRUE.equals(input.getIsReasoning());
-        OpenAiChatModel model = modelManager.build(input.getBaseUrl().trim(), input.getApiKey().trim(),
+        ChatModel model = modelManager.build(input.getBaseUrl().trim(), input.getApiKey().trim(),
                 input.getModelCode().trim(), input.getTemperature(), input.getMaxTokens(), input.getTopP(),
                 Boolean.TRUE.equals(input.getUseProxy()), reasoning);
         long start = System.currentTimeMillis();

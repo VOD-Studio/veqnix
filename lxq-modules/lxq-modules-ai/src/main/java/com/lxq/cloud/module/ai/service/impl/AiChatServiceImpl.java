@@ -14,6 +14,7 @@ import com.lxq.cloud.module.ai.service.AiContextCompressor;
 import com.lxq.cloud.module.ai.service.AiIntentFallbackService;
 import com.lxq.cloud.module.ai.service.AiMessageService;
 import com.lxq.cloud.module.ai.service.AiModelManager;
+import com.lxq.cloud.module.ai.service.AiUsageService;
 import com.lxq.cloud.module.ai.service.AiPromptBuilder;
 import com.lxq.cloud.module.ai.service.AiSensitiveWordService;
 import com.lxq.cloud.module.ai.service.AiSessionService;
@@ -92,6 +93,7 @@ public class AiChatServiceImpl implements IAiChatService
     /** spring-ai 把流式 delta 的 reasoning_content 解析进 AssistantMessage.metadata 的键名 */
     private static final String REASONING_META_KEY = "reasoningContent";
 
+    private final AiUsageService usageService;
     private final ChatClient chatClient;
     private final ChatClient visionChatClient;
     private final ThreadPoolTaskExecutor executor;
@@ -139,8 +141,10 @@ public class AiChatServiceImpl implements IAiChatService
                              KnowledgeSearchService knowledgeSearchService,
                              KnowledgeSearchTool knowledgeSearchTool,
                              AiIntentFallbackService intentFallbackService,
+                             AiUsageService usageService,
                              ObjectMapper objectMapper)
     {
+        this.usageService = usageService;
         this.chatClient = chatClient;
         this.visionChatClient = visionChatClient;
         this.executor = executor;
@@ -411,6 +415,10 @@ public class AiChatServiceImpl implements IAiChatService
         if (actionToken != null)
         {
             return describeAction(output, agentActionService.view(userId, actionToken));
+        }
+        if (attachments.isEmpty() && AiUsageService.matches(question))
+        {
+            return finish(output, usageService.answer(question, admin), 0);
         }
         if (agentActionService.isModificationCommand(question))
         {
@@ -939,7 +947,7 @@ public class AiChatServiceImpl implements IAiChatService
                 : messageService.recentContext(session.getId(), window, userMessageId);
         for (AiMessage m : recent)
         {
-            if (m.getContent() == null || (userMessageId == null && m.getContent().equals(question)))
+            if (m.getContent() == null || AiUsageService.isReport(m.getContent()) || (userMessageId == null && m.getContent().equals(question)))
             {
                 continue;
             }
@@ -967,6 +975,8 @@ public class AiChatServiceImpl implements IAiChatService
         try
         {
             userStatService.recordCall(userId, tokens);
+            // 账单查询留在站内，不触发技能学习或付费摘要。
+            if (AiUsageService.matches(question)) return;
             skillService.evolveAsync(userId, question);
 
             // 超阈值触发上下文压缩
@@ -980,7 +990,8 @@ public class AiChatServiceImpl implements IAiChatService
                 int keep = Math.min(all.size(), window);
                 for (int i = 0; i < all.size() - keep; i++)
                 {
-                    old.add(all.get(i).getContent());
+                    String content = all.get(i).getContent();
+                    if (!AiUsageService.isReport(content)) old.add(content);
                 }
                 if (!old.isEmpty())
                 {

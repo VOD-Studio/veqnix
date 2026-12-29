@@ -7,7 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -43,7 +43,7 @@ class AiModelManagerTest
     @BeforeEach
     void setUp()
     {
-        manager = spy(new AiModelManager(mock(AiModelConfigMapper.class)));
+        manager = spy(new AiModelManager(mock(AiModelConfigMapper.class), new AiUsageRecorder(mock(com.lxq.cloud.module.ai.mapper.AiUsageMapper.class))));
         doReturn(null).when(manager).activeRow(anyString());
         ReflectionTestUtils.setField(manager, "fallbackBaseUrl", "https://example.invalid");
         ReflectionTestUtils.setField(manager, "fallbackApiKey", "test-key");
@@ -67,8 +67,8 @@ class AiModelManagerTest
         doAnswer(ignored -> model(1L, "chat")).when(manager).activeRow("chat");
         doAnswer(ignored -> model(2L, "vision")).when(manager).activeRow("vision");
         manager.refresh();
-        OpenAiChatModel firstChat = manager.getCurrent();
-        OpenAiChatModel firstVision = manager.getVision();
+        ChatModel firstChat = manager.getCurrent();
+        ChatModel firstVision = manager.getVision();
 
         // 120 unchanged database snapshots represent one hour of scheduled refreshes.
         for (int refresh = 0; refresh < 120; refresh++)
@@ -87,11 +87,11 @@ class AiModelManagerTest
         AiModelConfig chat = model(1L, "chat");
         doReturn(chat).when(manager).activeRow("chat");
         manager.refresh();
-        OpenAiChatModel first = manager.getCurrent();
+        ChatModel first = manager.getCurrent();
 
         chat.setApiKey("rotated-key");
         manager.refresh();
-        OpenAiChatModel rotated = manager.getCurrent();
+        ChatModel rotated = manager.getCurrent();
         assertNotSame(first, rotated);
 
         chat.setApiKey("invalid-key");
@@ -106,7 +106,7 @@ class AiModelManagerTest
     void refreshKeepsFallbackClientAndClearsDisabledVision()
     {
         doReturn(model(2L, "vision")).when(manager).activeRow("vision");
-        OpenAiChatModel fallback = manager.getCurrent();
+        ChatModel fallback = manager.getCurrent();
         manager.refresh();
         assertSame(fallback, manager.getCurrent());
 
@@ -123,7 +123,7 @@ class AiModelManagerTest
     {
         useStubAsProxy();
 
-        OpenAiChatModel model = manager.build("http://model.invalid", "sk-test", "gpt-x", 1.0, 64, 0.5, true, false);
+        ChatModel model = manager.build("http://model.invalid", "sk-test", "gpt-x", 1.0, 64, 0.5, true, false);
 
         // 端点主机不可解析：只有请求真的交给了代理，才可能到达假上游
         assertEquals("连接成功", textOf(model.call(new Prompt("你好"))));
@@ -202,7 +202,7 @@ class AiModelManagerTest
     void reasoningModelSendsMaxCompletionTokensAndNoSamplingParams() throws IOException
     {
         upstream = new StubUpstream();
-        OpenAiChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, true);
+        ChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, true);
 
         assertEquals("连接成功", textOf(model.call(new Prompt("你好"))));
 
@@ -218,7 +218,7 @@ class AiModelManagerTest
     void standardModelKeepsSendingMaxTokensWithSamplingParams() throws IOException
     {
         upstream = new StubUpstream();
-        OpenAiChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, false);
+        ChatModel model = manager.build(upstream.url(), "sk-test", "gpt-x", 0.7, 4096, 0.9, false, false);
 
         model.call(new Prompt("你好"));
 
@@ -249,16 +249,16 @@ class AiModelManagerTest
         AiModelConfig chat = model(1L, "chat");
         doReturn(chat).when(manager).activeRow("chat");
         manager.refresh();
-        OpenAiChatModel first = manager.getCurrent();
+        ChatModel first = manager.getCurrent();
 
         chat.setIsReasoning(true);
         manager.refresh();
-        OpenAiChatModel reasoning = manager.getCurrent();
+        ChatModel reasoning = manager.getCurrent();
         assertNotSame(first, reasoning);
 
         chat.setUseProxy(true);
         manager.refresh();
-        OpenAiChatModel proxied = manager.getCurrent();
+        ChatModel proxied = manager.getCurrent();
         assertNotSame(reasoning, proxied);
 
         manager.scheduledRefresh();
@@ -350,7 +350,7 @@ class AiModelManagerTest
     {
         upstream = new StubUpstream();
         var model = manager.build(upstream.url(), "dummy", "gpt-test", null, 4096, null, false, true);
-        var adapter = new ResponsesToolClient(java.net.http.HttpClient.newHttpClient(), upstream.url(), "dummy", "gpt-test", 4096);
+        var adapter = new ResponsesToolClient(java.net.http.HttpClient.newHttpClient(), upstream.url(), "dummy", "gpt-test", 4096, mock(AiUsageRecorder.class));
         var bot = new BotChatModel(model, "gpt-test", adapter);
         upstream.errors.add("function tools conflict with the default 'reasoning_effort'");
         upstream.replies.add("""

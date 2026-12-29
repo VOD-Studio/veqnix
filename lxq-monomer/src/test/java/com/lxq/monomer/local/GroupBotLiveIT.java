@@ -79,7 +79,7 @@ class GroupBotLiveIT
             registry.registerSingleton(type.getSimpleName(), mock(type));
         var reader = new ImGroupBotAttachmentReader(registry.getBean(ImAttachmentService.class),json,root.toString(),null);
         registry.registerSingleton("reader", reader);
-        var model = new AiModelManager(null).build(System.getenv("LXQ_BOT_MODEL_BASE"),
+        var model = new AiModelManager(null, new com.lxq.cloud.module.ai.service.AiUsageRecorder(mock(com.lxq.cloud.module.ai.mapper.AiUsageMapper.class))).build(System.getenv("LXQ_BOT_MODEL_BASE"),
                 System.getenv("LXQ_BOT_TEST_KEY"),System.getenv("LXQ_BOT_MODEL"),1.0,8192,0.95,false,false);
         var manager = mock(AiModelManager.class);
         when(manager.getCurrent()).thenReturn(model);

@@ -1,5 +1,6 @@
 <template>
   <div class="app-container">
+    <UsagePanel v-if="Number(userStore.id) === 1" />
     <!-- 当前生效模型与外部 API 横幅 -->
     <el-alert :type="current.model ? 'success' : 'info'" :closable="false" style="margin-bottom: 12px">
       <template #title>
@@ -330,12 +331,15 @@
 </template>
 
 <script setup name="AiModel">
+import UsagePanel from './UsagePanel.vue'
+import useUserStore from '@/store/modules/user'
 import feedback from '@/utils/feedback'
 import { listModel, currentModel, addModel, updateModel, enableModel, disableModel, delModel, testModel } from '@/api/ai/model'
 import { ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
 import { useDevice } from '@/composables/useDevice'
 
+const userStore = useUserStore()
 const { isMobile } = useDevice()
 const CLEAR_KEY_SENTINEL = '__CLEAR__'
 

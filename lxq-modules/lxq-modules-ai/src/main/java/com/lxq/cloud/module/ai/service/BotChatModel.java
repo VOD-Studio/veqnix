@@ -4,7 +4,7 @@ import com.lxq.common.core.exception.ServiceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.support.ToolCallbacks;
@@ -27,7 +27,7 @@ public final class BotChatModel
     private final ResponsesToolClient responses;
     private volatile Mode mode = Mode.DEFAULT;
 
-    BotChatModel(OpenAiChatModel chat, String model, ResponsesToolClient responses)
+    BotChatModel(ChatModel chat, String model, ResponsesToolClient responses)
     {
         this.client = ChatClient.builder(chat).build();
         this.model = model;

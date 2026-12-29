@@ -11,6 +11,7 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Value;
@@ -108,7 +109,7 @@ public class AiModelManager implements ExternalApiConfigProvider
         }
     }
 
-    private record ConfiguredModel(OpenAiChatModel model, ModelSettings settings, String source, BotChatModel bot) { }
+    private record ConfiguredModel(ChatModel model, ModelSettings settings, String source, BotChatModel bot) { }
 
     private boolean chatRefreshFailed;
     private String chatProvider = "";
@@ -163,9 +164,12 @@ public class AiModelManager implements ExternalApiConfigProvider
     /** 数据库中存在配置行的扩展类型集合 */
     private volatile Set<String> presentExtensionTypes = Collections.emptySet();
 
-    public AiModelManager(AiModelConfigMapper mapper)
+    private final AiUsageRecorder recorder;
+
+    public AiModelManager(AiModelConfigMapper mapper, AiUsageRecorder recorder)
     {
         this.mapper = mapper;
+        this.recorder = recorder;
     }
 
     /**
@@ -434,7 +438,7 @@ public class AiModelManager implements ExternalApiConfigProvider
     /**
      * 获取当前生效模型（理论上不为 null；极端时序下惰性兜底）
      */
-    public OpenAiChatModel getCurrent()
+    public ChatModel getCurrent()
     {
         ConfiguredModel model = current;
         if (model == null)
@@ -487,7 +491,7 @@ public class AiModelManager implements ExternalApiConfigProvider
     /**
      * 当前生效视觉模型（未启用为 null；调用方需先 hasVision() 判断）
      */
-    public OpenAiChatModel getVision()
+    public ChatModel getVision()
     {
         ConfiguredModel model = visionCurrent;
         return model == null ? null : model.model();
@@ -572,7 +576,7 @@ public class AiModelManager implements ExternalApiConfigProvider
         {
             return previous.source().equals(source) ? previous : new ConfiguredModel(previous.model(), settings, source, previous.bot());
         }
-        OpenAiChatModel model = build(settings.baseUrl(), settings.apiKey(), settings.modelCode(),
+        ChatModel model = build(settings.baseUrl(), settings.apiKey(), settings.modelCode(),
                 settings.temperature(), settings.maxTokens(), settings.topP(), settings.useProxy(), settings.reasoning());
         String base = normalizeBaseUrl(settings.baseUrl());
         ResponsesToolClient responses = null;
@@ -580,7 +584,7 @@ public class AiModelManager implements ExternalApiConfigProvider
         {
             HttpClient http = settings.useProxy() ? proxyHttpClient
                     : HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build();
-            responses = new ResponsesToolClient(http, base, settings.apiKey(), settings.modelCode(), settings.maxTokens());
+            responses = new ResponsesToolClient(http, base, settings.apiKey(), settings.modelCode(), settings.maxTokens(), recorder);
         }
         return new ConfiguredModel(model, settings, source, new BotChatModel(model, settings.modelCode(), responses));
     }
@@ -591,7 +595,7 @@ public class AiModelManager implements ExternalApiConfigProvider
      * @param useProxy  是否经站点出站代理发出（流式与非流式都走）；站点未配置代理时抛 IllegalStateException
      * @param reasoning 是否按 OpenAI 推理模型发送参数：max_tokens 改为 max_completion_tokens，不带温度与 top_p
      */
-    public OpenAiChatModel build(String baseUrl, String apiKey, String modelCode,
+    public ChatModel build(String baseUrl, String apiKey, String modelCode,
                                  Double temperature, Integer maxTokens, Double topP, boolean useProxy, boolean reasoning)
     {
         OpenAiApi.Builder builder = OpenAiApi.builder()
@@ -624,10 +628,11 @@ public class AiModelManager implements ExternalApiConfigProvider
                     .maxTokens(tokenLimit)
                     .topP(topP);
         }
-        return OpenAiChatModel.builder()
+        var delegate = OpenAiChatModel.builder()
                 .openAiApi(builder.build())
                 .defaultOptions(options.build())
                 .build();
+        return recorder.wrap(delegate, baseUrl, modelCode);
     }
 
     /**
