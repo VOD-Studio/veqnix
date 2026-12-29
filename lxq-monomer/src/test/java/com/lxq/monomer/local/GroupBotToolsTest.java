@@ -173,10 +173,17 @@ class GroupBotToolsTest
         actions.turn(request(1,102,command),scope).confirm();
         verify(groups,times(1)).mute(6L,8L,7L,true);
         assertTrue(actions.turn(request(2,103,"踢出 @小北"),scope).moderationPreview().contains("权限"));
-        assertTrue(actions.turn(request(1,104,"踢出 @小北"),scope).moderationPreview().contains("确认移出"));
+        assertTrue(actions.turn(request(1,104,"把@小北 踢出群聊"),scope).moderationPreview().contains("确认移出"));
         when(scope.mentioned()).thenReturn(Set.of(7L,8L));
         assertTrue(actions.turn(request(1,105,"禁言 @甲 @乙"),scope).moderationPreview().contains("一位"));
         verify(groups,never()).removeMember(any(),any(),any());
+        when(scope.originalRequestVisible(104)).thenReturn(true);
+        String removeKey = saved.keySet().iterator().next();
+        String confirmRemove = "确认 " + removeKey.substring(removeKey.lastIndexOf(':') + 1);
+        when(scope.mentioned()).thenReturn(Set.of());
+        assertTrue(actions.turn(request(1,106,confirmRemove),scope).confirm().contains("已完成"));
+        assertTrue(actions.turn(request(1,107,confirmRemove),scope).confirm().contains("已执行"));
+        verify(groups,times(1)).removeMember(6L,8L,7L);
     }
 
     @Test void approvalIsScopedConsumedOnceAndRechecksRole()

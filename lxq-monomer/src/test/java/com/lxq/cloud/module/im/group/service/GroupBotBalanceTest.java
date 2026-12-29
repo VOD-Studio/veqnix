@@ -84,16 +84,18 @@ class GroupBotBalanceTest
     {
         var first = question(101, 1, "deepseek还剩多少余额");
         prepare(first);
+        when(messages.sendBotMessage(eq(3L), anyString(), anyList(), eq("bot-reply-101"), eq(10L)))
+                .thenAnswer(call -> question(102, ImGroupBotService.BOT_USER_ID, call.getArgument(1)));
         when(billing.liveDeepSeek()).thenReturn(amount("1.09")).thenReturn(amount("0.98"));
         responder.handleGroupProactiveOrFollowup(first);
         verify(messages).sendBotMessage(eq(3L), argThat(s -> s.contains("1.09 元") && s.contains("北京时间")
                 && !s.contains("充值") && !s.contains("#6")), anyList(), eq("bot-reply-101"), eq(10L));
-        verify(triggers).openOrRefreshFollowupWindow(eq(3L), isNull(), eq(GroupBotBalanceQuery.REDACTED), eq(1L), anyString(), eq(false));
-        var next = question(102, 1, "@小爱同学 DeepSeek 余额呢");
+        verify(triggers).openOrRefreshFollowupWindow(eq(3L), eq(102L), eq(GroupBotBalanceQuery.REDACTED), eq(1L), anyString(), eq(false));
+        var next = question(103, 1, "@小爱同学 DeepSeek 余额呢");
         next.setMentionList(List.of(new ImMentionVO(ImGroupBotService.BOT_USER_ID, "小爱同学", 0, 5)));
         prepare(next);
         responder.handleBotInvocation(next);
-        verify(messages).sendBotMessage(eq(3L), contains("0.98 元"), anyList(), eq("bot-reply-102"), eq(10L));
+        verify(messages).sendBotMessage(eq(3L), contains("0.98 元"), anyList(), eq("bot-reply-103"), eq(10L));
         verify(billing, times(2)).liveDeepSeek();
         verifyNoInteractions(model);
     }

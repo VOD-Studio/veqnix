@@ -94,6 +94,48 @@ class ImGroupMessageServiceTest
     }
 
     @Test
+    void ignoredBotCardWithoutDuplicateIsNotASuccessfulReply()
+    {
+        when(messageMapper.insertIdempotently(any())).thenReturn(0);
+        assertThatThrownBy(() -> groupMessageService.sendBotCard(10L,
+                ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE, "{}", "bot-reply-100", null))
+                .isInstanceOf(ServiceException.class).hasMessageContaining("保存失败");
+        verify(groupMapper, never()).updateAfterMessage(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void duplicateBotCardReturnsPersistedMessageWithoutPushingAgain()
+    {
+        var card = message(101L, 10L, ImGroupBotService.BOT_USER_ID, "bot-reply-100", "{}");
+        card.setMsgType(ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE);
+        when(messageMapper.selectByClientMessage(ImGroupBotService.BOT_USER_ID, "bot-reply-100"))
+                .thenReturn(null, card);
+        when(messageMapper.insertIdempotently(any())).thenReturn(0);
+        var result = groupMessageService.sendBotCard(10L, card.getMsgType(), "{}", "bot-reply-100", null);
+        assertThat(result.getMsgId()).isEqualTo(101L);
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void confirmationCardInSharedGroupReachesLocalTimeline()
+    {
+        when(federation.findRoom(10L)).thenReturn(federatedRoom(false));
+        when(messageMapper.insertIdempotently(any())).thenAnswer(invocation -> {
+            invocation.<ImGroupMessage>getArgument(0).setId(101L);
+            return 1;
+        });
+        when(groupMapper.updateAfterMessage(any(), any(), any())).thenReturn(1);
+        when(groupService.activeMemberIds(10L)).thenReturn(List.of(1L, 2L));
+        var result = groupMessageService.sendBotCard(10L, ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE,
+                "{\"action\":\"remove\"}", "bot-reply-100", 0L);
+        assertThat(result.getMsgId()).isEqualTo(101L);
+        assertThat(result.getMsgType()).isEqualTo(13);
+        verify(memberMapper).incrementUnreadExceptSender(10L, ImGroupBotService.BOT_USER_ID);
+        verify(eventPublisher).publishEvent(new ImGroupMessageCreatedEvent(result, List.of(1L, 2L)));
+    }
+
+    @Test
     void shouldQueueFederatedMessageWithoutPublishingBeforeConfirmation()
     {
         SendGroupMessageRequest request = request(10L, "跨站消息", "web-group-federation-0001");

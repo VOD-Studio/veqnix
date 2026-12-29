@@ -2,6 +2,7 @@ package com.lxq.cloud.module.im.group.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotTriggerService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupBotRequest;
@@ -195,6 +196,61 @@ class ImGroupBotServiceTest
         responder.onGroupMessageCreated(new ImGroupMessageCreatedEvent(mentionBot, List.of(1L)));
 
         verify(messageService, times(1)).sendBotMessage(eq(1L), contains("PPT"), anyList(), eq("bot-reply-103"), isNull());
+    }
+
+    @Test
+    void failedConfirmationCardRepliesWithTextAndOnlyRecordsDeliveredMessage()
+    {
+        var groups = mock(ImGroupService.class);
+        var messages = mock(ImGroupMessageService.class);
+        var gateway = mock(ImGroupBotAiGateway.class);
+        var triggers = mock(ImGlobalBotTriggerService.class);
+        var mapper = mock(ImGroupMessageMapper.class);
+        var bot = mock(ImGroupBotService.class);
+        var responder = new ImGroupBotResponder(bot, groups, messages, mock(ImGroupPinService.class),
+                groupMapper, mapper, new ObjectMapper(), mock(ImGroupBotAttachmentReader.class));
+        ReflectionTestUtils.setField(responder, "aiGateway", gateway);
+        ReflectionTestUtils.setField(responder, "globalBotTriggerService", triggers);
+        when(bot.isEnabledForGroup(1L)).thenReturn(true);
+        when(bot.sharedConversation(1L)).thenReturn(true);
+        when(bot.resolveBotName(1L)).thenReturn("助手");
+        when(triggers.tryAcquireExplicitQuota(1L)).thenReturn(true);
+        var group = new ImGroup();
+        group.setStatus("0");
+        group.setDelFlag("0");
+        when(groupMapper.selectById(1L)).thenReturn(group);
+        var sender = new ImGroupMember();
+        sender.setRole(ImGroupMember.ROLE_OWNER);
+        when(groups.requireActiveMember(1L, 1L)).thenReturn(sender);
+        var request = new ImGroupMessageVO();
+        request.setMsgId(100L);
+        request.setGroupId(1L);
+        request.setSenderId(1L);
+        request.setMsgType(1);
+        request.setFederationStatus("confirmed");
+        request.setContent("@助手 把@小北 踢出群聊");
+        request.setMentionList(List.of(new ImMentionVO(-2L,"助手",0,3), new ImMentionVO(2L,"小北",5,8)));
+        when(messages.visibleToBot(1L, 1L, 100L)).thenReturn(request);
+        when(messages.historyWindow(1L, 1L, 30, "before", 100L))
+                .thenReturn(new ImHistoryWindow<>(List.of(), false, false));
+        String card = "{\"token\":\"deadbeef\"}";
+        when(gateway.generateReply(any(), any())).thenReturn("@@IM_BOT_CONFIRM_CARD@@" + card);
+        when(messages.sendBotCard(1L, 13, card, "bot-reply-100", 0L))
+                .thenThrow(new ServiceException("机器人消息保存失败"));
+        when(messages.sendBotMessage(eq(1L), anyString(), anyList(), eq("bot-reply-100"), eq(0L)))
+                .thenAnswer(invocation -> {
+                    var text = new ImGroupMessageVO();
+                    text.setMsgType(1);
+                    text.setMsgId(102L);
+                    text.setContent(invocation.getArgument(1));
+                    return text;
+                });
+        responder.handleBotInvocation(request, "mention");
+        verify(messages).sendBotMessage(eq(1L), argThat(text -> text.contains("尚未执行")
+                && !text.contains("deadbeef")), anyList(), eq("bot-reply-100"), eq(0L));
+        verify(triggers).recordActualReply(eq(1L), any(), eq("mention"), anyList(), anyString(),
+                contains("尚未执行"), eq(1L), anyString());
+        verify(triggers).openOrRefreshFollowupWindow(eq(1L), eq(102L), contains("尚未执行"), eq(1L), anyString(), eq(true));
     }
 
     @Test
