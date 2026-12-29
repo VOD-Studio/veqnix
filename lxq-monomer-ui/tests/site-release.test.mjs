@@ -15,9 +15,12 @@ test('正式发布要求新版本、最新公告和完整历史，同一提交�
   assert.doesNotThrow(() => checkPlan(old, old, { ...full, retry: true }))
 })
 
-test('单端发布需要显式热修复且不能夹带未发布版本', () => {
-  for (const mode of ['frontend-only', 'backend-only']) {
-    assert.throws(() => checkPlan(old, old, { mode }), /hotfix/)
+test('各端正式发布必须升级并生成公告，只有显式热修复能沿用旧版本', () => {
+  for (const mode of ['frontend-only', 'backend-only', 'full']) {
+    assert.equal(checkPlan(next, old, { mode }), noticePayload(next.releases[0]))
+    assert.throws(() => checkPlan(old, old, { mode }), /递增版本/)
+    assert.throws(() => checkPlan(old, null, { mode, hotfix: true }), /热修复/)
+    assert.equal(checkPlan(old, old, { mode, retry: true }), noticePayload(old.releases[0]))
     assert.throws(() => checkPlan(next, old, { mode, hotfix: true }), /热修复/)
     assert.doesNotThrow(() => checkPlan(old, old, { mode, hotfix: true }))
   }

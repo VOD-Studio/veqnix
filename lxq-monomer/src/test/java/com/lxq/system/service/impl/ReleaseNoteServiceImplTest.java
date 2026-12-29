@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -95,7 +96,7 @@ class ReleaseNoteServiceImplTest
     @Test
     void answersUnknownAndEmptyNotesWhenTheResourceIsMissing(@TempDir Path temp)
     {
-        var service = new ReleaseNoteServiceImpl(new ObjectMapper(), reads, new PathResource(temp.resolve("missing.json")));
+        var service = new ReleaseNoteServiceImpl(new ObjectMapper(), reads, new PathResource(temp.resolve("missing.json")), "");
 
         assertEquals("unknown", service.getVersion().version());
         assertTrue(service.listNotes(42L).notes().isEmpty());
@@ -118,9 +119,34 @@ class ReleaseNoteServiceImplTest
         assertEquals("3.10.0", service.listNotes(42L).currentVersion());
     }
 
+    @Test
+    void frontendReleaseUpdatesVersionHistoryAndAcknowledgementWithoutRestart(@TempDir Path temp) throws Exception
+    {
+        var dir = temp.resolve("current");
+        var service = new ReleaseNoteServiceImpl(new ObjectMapper(), reads,
+                new ByteArrayResource("""
+                        {"currentVersion":"1.0.0","releases":[{"version":"1.0.0"}]}
+                        """.getBytes(StandardCharsets.UTF_8)), dir.toString());
+        assertEquals("1.0.0", service.getVersion().version());
+        Files.createDirectory(dir);
+        Files.writeString(dir.resolve("version"), "1.0.1\n");
+        Files.writeString(dir.resolve("changelog.json"), """
+                {"currentVersion":"1.0.1","releases":[{"version":"1.0.1"},{"version":"1.0.0"}]}
+                """);
+        assertEquals("1.0.1", service.getVersion().version());
+        assertEquals("1.0.1", service.listNotes(42L).latestVersion());
+        assertEquals(2, service.listNotes(42L).unreadCount());
+        service.acknowledge(42L, "1.0.1");
+        org.mockito.Mockito.verify(reads).insertIgnoreBatch(42L, List.of("1.0.1", "1.0.0"));
+        Files.writeString(dir.resolve("version"), "1.0.2");
+        assertEquals("1.0.1", service.getVersion().version());
+        Files.move(dir, temp.resolve("previous"));
+        assertEquals("1.0.0", service.getVersion().version());
+    }
+
     private ReleaseNoteServiceImpl createService(String json)
     {
         return new ReleaseNoteServiceImpl(new ObjectMapper(), reads,
-                new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8)));
+                new ByteArrayResource(json.getBytes(StandardCharsets.UTF_8)), "");
     }
 }

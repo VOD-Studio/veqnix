@@ -4,9 +4,9 @@ name: CI / CD
 #
 # 一、Push 到 main 的提交指令（无指令时自动按改动路径仅运行受影响模块的检查，不部署）：
 #   - [deploy] / [deploy:web] / [deploy:fullstack] : 前后端全栈发布（后端 + 数据库迁移 + 前端 + GitHub Release）
-#   - [deploy:frontend] [hotfix]                   : 仅前端紧急修复（沿用线上版本，不发公告）
-#   - [deploy:backend] [hotfix]                    : 仅后端紧急修复（后端 JAR + 数据库迁移 + Kizuna，不重打前端）
-#   - [deploy:app-hotfix] / [deploy:app-ota]       : 仅 APP 热更新（不重发 APK 版本号，原子热更 App WebView 资源）
+#   - [deploy:frontend] / [deploy:backend]         : 单端正式发布（版本、系统公告、GitHub Release）
+#   - 站点部署指令追加 [hotfix]                    : 沿用线上版本，不发公告
+#   - [deploy:app-hotfix]       : 仅 APP 热更新（不重发 APK 版本号，原子热更 App WebView 资源）
 #   - [deploy:app] / [deploy:app-release]          : 仅 APP 发新版（递增 versionCode，正式签名并发布 APK）
 #   - [deploy:all]                                 : 全量发布（后端 + 前端 + 数据库迁移 + APP 发新版 APK + GitHub Release）
 #   - [deploy:backend+app]                         : 后端 + APP 发新版
@@ -45,7 +45,7 @@ on:
           - rollback
           - status
       hotfix:
-        description: "明确按单端紧急修复发布，沿用已发布版本，不新增公告（含单端 + APK）"
+        description: "明确按站点紧急修复发布，沿用已发布版本，不新增公告（含单端 + APK）"
         required: false
         type: boolean
         default: false
@@ -110,6 +110,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          INPUT_HOTFIX: ${{ inputs.hotfix }}
           INPUT_SCENARIO: ${{ inputs.scenario }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_SKIP_TESTS: ${{ inputs.skip_tests }}
@@ -119,29 +120,32 @@ jobs:
 
           scenario="auto"
           dry_run="false"
+          hotfix=false
           skip_tests="false"
           force_all="false"
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             scenario="${INPUT_SCENARIO:-auto}"
+            if [[ "$INPUT_HOTFIX" == true ]]; then hotfix=true; fi
             [[ "${INPUT_DRY_RUN:-false}" == "true" ]] && dry_run="true"
             [[ "${INPUT_SKIP_TESTS:-false}" == "true" ]] && skip_tests="true"
             [[ "${INPUT_FORCE_ALL:-false}" == "true" ]] && force_all="true"
           elif [[ "$EVENT_NAME" == "push" && "$REF" == "refs/heads/main" ]]; then
             msg="${COMMIT_MSG:-}"
+            if [[ "$msg" == *"[hotfix]"* ]]; then hotfix=true; fi
             if [[ "$msg" == *"[deploy:all]"* ]]; then
               scenario="full-all"
             elif [[ "$msg" == *"[deploy:backend+app]"* ]]; then
               scenario="backend-and-app"
             elif [[ "$msg" == *"[deploy:frontend+app]"* ]]; then
               scenario="frontend-and-app"
-            elif [[ "$msg" == *"[deploy:app-hotfix]"* || "$msg" == *"[deploy:app-ota]"* ]]; then
+            elif [[ "$msg" == *"[deploy:app-hotfix]"* ]]; then
               scenario="app-hotfix"
             elif [[ "$msg" == *"[deploy:app-release]"* || "$msg" == *"[deploy:app]"* ]]; then
               scenario="app-release"
             elif [[ "$msg" == *"[build:app-signed]"* ]]; then
               scenario="app-signed-only"
-            elif [[ "$msg" == *"[deploy:frontend]"* ]]; then
+            elif [[ "$msg" == *"[deploy:frontend]"* || "$msg" == *"[deploy:app-ota]"* ]]; then
               scenario="frontend-only"
             elif [[ "$msg" == *"[deploy:backend]"* ]]; then
               scenario="backend-only"
@@ -235,7 +239,6 @@ jobs:
               if [[ "$is_main" == "true" ]]; then
                 deploy_web="true"
                 web_mode="full"
-                create_release="true"
               fi
               ;;
             app-signed-only)
@@ -261,7 +264,6 @@ jobs:
                 web_mode="full"
                 run_android_signed="true"
                 deploy_app_release="true"
-                create_release="true"
               fi
               ;;
             backend-and-app)
@@ -298,6 +300,9 @@ jobs:
               exit 1
               ;;
           esac
+
+          if [[ "$scenario" == app-hotfix ]]; then hotfix=true; fi
+          if [[ "$deploy_web" == true && "$hotfix" != true ]]; then create_release=true; fi
 
           if [[ "$force_all" == "true" && "$ops_mode" == "none" ]]; then
             run_backend="true"
@@ -346,16 +351,16 @@ jobs:
         if: steps.decide.outputs.deploy_web == 'true' || steps.decide.outputs.run_scripts == 'true'
         env:
           SITE_MODE: ${{ steps.decide.outputs.web_mode }}
-          HOTFIX: ${{ inputs.hotfix || steps.decide.outputs.scenario == 'app-hotfix' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[hotfix]')) }}
+          CREATE_RELEASE: ${{ steps.decide.outputs.create_release }}
         run: |
           set -euo pipefail
           policy=normal
-          if [[ "$HOTFIX" == true ]]; then policy=hotfix; fi
+          if [[ "$SITE_MODE" != none && "$CREATE_RELEASE" != true ]]; then policy=hotfix; fi
           node scripts/site-release.mjs "$SITE_MODE" "$policy"
-          if [[ "$SITE_MODE" == full ]]; then
+          if [[ "$CREATE_RELEASE" == true ]]; then
             echo "正式发布将在站点验收后同步系统公告和 GitHub Release。" >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$SITE_MODE" != none ]]; then
-            echo "单端热修复沿用原版本，不新增系统公告或版本日志。" >> "$GITHUB_STEP_SUMMARY"
+            echo "站点热修复沿用原版本，不新增系统公告或版本日志。" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   backend:
@@ -510,6 +515,8 @@ jobs:
           done
           bash deploy/lxq-dt/migrate-db.sh --check
           bash deploy/lxq-dt/kizuna.sh verify
+          node --test lxq-monomer-ui/tests/site-release.test.mjs
+          bash deploy/lxq-dt/tests/site-modes.sh
           bash deploy/lxq-dt/tests/frontend-publish.sh
           bash deploy/lxq-dt/tests/kizuna-config.sh
           bash deploy/lxq-dt/tests/publish-android.sh
@@ -540,9 +547,12 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::无法解析发布版本号"; exit 1; }
           printf '%s\n' "$version" > ci_out/scripts/version
           git ls-files -z -- deploy/lxq-dt sql/monomer/baseline sql/monomer/migrations release/changelog.json > deployment-files
-          if [[ "${{ needs.plan.outputs.web_mode }}" == full ]]; then
+          if [[ "${{ needs.plan.outputs.create_release }}" == true ]]; then
             node scripts/site-release.mjs pack release/site-notice.txt
             printf 'release/site-notice.txt\0' >> deployment-files
+          else
+            touch release/site-hotfix
+            printf 'release/site-hotfix\0' >> deployment-files
           fi
           tar --exclude='deploy/lxq-dt/tests/*' --exclude=deploy/lxq-dt/README.md \
             --null -czf ci_out/scripts/deployment.tar.gz --files-from=deployment-files
@@ -876,31 +886,8 @@ jobs:
             sudo_cmd=(sudo -n)
           fi
 
-          case "$web_mode" in
-            frontend-only)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --frontend-only \
-                --frontend-pkg "$work_dir/frontend.tar.gz" \
-                --commit "$commit_sha"
-              ;;
-            backend-only)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --backend-only \
-                --backend-dir "$work_dir" \
-                --sql-dir "$work_dir/scripts/sql/monomer" \
-                --version "$expected_version" \
-                --commit "$commit_sha"
-              ;;
-            full)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --release-notice "$work_dir/scripts/release/site-notice.txt" \
-                --backend-dir "$work_dir" \
-                --frontend-pkg "$work_dir/frontend.tar.gz" \
-                --sql-dir "$work_dir/scripts/sql/monomer" \
-                --version "$expected_version" \
-                --commit "$commit_sha"
-              ;;
-          esac
+          "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy-artifacts.sh" \
+            "$work_dir" "$web_mode" "$commit_sha" "$expected_version"
           REMOTE_SCP_EOF
           else
             backend_id=""
@@ -1054,31 +1041,8 @@ jobs:
             sudo_cmd=(sudo -n)
           fi
 
-          case "$web_mode" in
-            frontend-only)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --frontend-only \
-                --frontend-pkg "$work_dir/frontend.tar.gz" \
-                --commit "$commit_sha"
-              ;;
-            backend-only)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --backend-only \
-                --backend-dir "$work_dir" \
-                --sql-dir "$work_dir/scripts/sql/monomer" \
-                --version "$expected_version" \
-                --commit "$commit_sha"
-              ;;
-            full)
-              "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy.sh" \
-                --release-notice "$work_dir/scripts/release/site-notice.txt" \
-                --backend-dir "$work_dir" \
-                --frontend-pkg "$work_dir/frontend.tar.gz" \
-                --sql-dir "$work_dir/scripts/sql/monomer" \
-                --version "$expected_version" \
-                --commit "$commit_sha"
-              ;;
-          esac
+          "${sudo_cmd[@]}" bash "$work_dir/scripts/deploy/lxq-dt/deploy-artifacts.sh" \
+            "$work_dir" "$web_mode" "$commit_sha" "$expected_version"
           REMOTE_PULL_EOF
           fi
 
