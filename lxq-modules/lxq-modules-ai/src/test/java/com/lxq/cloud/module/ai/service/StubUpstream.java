@@ -43,7 +43,9 @@ final class StubUpstream implements AutoCloseable
     /** 向量接口返回的维度 */
     volatile int embeddingDimensions = 4;
 
+    final java.util.Queue<String> replies = new java.util.concurrent.ConcurrentLinkedQueue<>();
     volatile int status = 200;
+    final java.util.Queue<String> errors = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     StubUpstream() throws IOException
     {
@@ -56,7 +58,19 @@ final class StubUpstream implements AutoCloseable
             bodies.add(body);
             byte[] bytes;
             String contentType;
-            if (status != 200)
+            String error = errors.poll();
+            int responseStatus = error == null ? status : 400;
+            if (error != null)
+            {
+                bytes = ("{\"error\":{\"message\":\"" + error + "\"}}").getBytes(StandardCharsets.UTF_8);
+                contentType = "application/json";
+            }
+            else if (!replies.isEmpty())
+            {
+                bytes = replies.remove().getBytes(StandardCharsets.UTF_8);
+                contentType = "application/json";
+            }
+            else if (status != 200)
             {
                 bytes = "{\"error\":{\"message\":\"boom\",\"type\":\"invalid_request_error\"}}".getBytes(StandardCharsets.UTF_8);
                 contentType = "application/json";
@@ -90,7 +104,7 @@ final class StubUpstream implements AutoCloseable
                 contentType = "application/json";
             }
             exchange.getResponseHeaders().add("Content-Type", contentType);
-            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.sendResponseHeaders(responseStatus, bytes.length);
             try (OutputStream out = exchange.getResponseBody())
             {
                 out.write(bytes);

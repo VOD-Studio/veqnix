@@ -32,6 +32,25 @@
       </div>
     </section>
 
+    <section v-if="canSeeModel" class="porcelain-card">
+      <div class="group-head">
+        <h2>机器人实际使用的对话模型</h2>
+        <div>
+          <el-button size="small" :disabled="testing" @click="refreshModel">刷新</el-button>
+          <el-button v-hasPermi="['ai:model:test']" size="small" :loading="testing"
+                     :disabled="!model?.model" @click="probeModel">测试机器人</el-button>
+        </div>
+      </div>
+      <p v-if="model?.model">
+        <strong>{{ model.model }}</strong> · {{ model.provider }} · {{ model.source }}
+        · {{ model.proxy ? '经过代理' : '直连' }} · {{ model.reasoning ? '推理参数' : '常规参数' }}
+        · {{ modeLabel(model.mode) }}
+      </p>
+      <p v-else>{{ model?.error || '正在读取模型配置…' }}</p>
+      <p v-if="testMessage" role="status">{{ testMessage }}</p>
+      <small>测试使用固定消息和无副作用的检测工具，会消耗模型额度，不会读取或发送聊天记录。</small>
+    </section>
+
     <!-- 三组 19 项真实功能开关 -->
     <section v-for="group in groups" :key="group.title" class="porcelain-card">
       <div class="group-head">
@@ -73,7 +92,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { currentModel, testBotModel } from '@/api/ai/model'
+import { checkPermi } from '@/utils/permission'
+import { computed, onMounted, onActivated, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({
@@ -85,6 +106,44 @@ const props = defineProps({
 
 const emit = defineEmits(['save', 'toggle-master', 'go-model-config'])
 const hasPendingChanges = ref(false)
+
+const canSeeModel = checkPermi(['ai:model:list'])
+const model = ref(null)
+const testing = ref(false)
+const testMessage = ref('')
+const modeLabel = mode => ({
+  DEFAULT: '自动检测工具兼容性',
+  RESPONSES: 'Responses 工具调用',
+  NO_REASONING: '工具调用时关闭推理',
+  TEXT_ONLY: '仅文字回复'
+})[mode]
+
+async function refreshModel() {
+  if (!canSeeModel) return
+  testMessage.value = ''
+  try {
+    model.value = (await currentModel()).data?.bot || { error: '服务端尚未提供模型状态' }
+  } catch {
+    model.value = { error: '读取失败，请点击刷新重试' }
+  }
+}
+onMounted(refreshModel)
+onActivated(() => { if (model.value) refreshModel() })
+
+async function probeModel() {
+  testing.value = true
+  testMessage.value = ''
+  try {
+    const { data } = await testBotModel()
+    await refreshModel()
+    const tool = data.toolCalled ? '工具调用成功' : data.mode === 'TEXT_ONLY' ? '不支持工具，已切换文字回复' : '模型未调用检测工具'
+    testMessage.value = `${data.model} 回复成功，${tool}，用时 ${data.latencyMs} 毫秒`
+  } catch {
+    testMessage.value = '测试未通过，请检查当前模型配置及错误提示。'
+  } finally {
+    testing.value = false
+  }
+}
 
 const groups = computed(() => {
   const cap = props.capabilities || {}

@@ -121,6 +121,13 @@ public class AiModelConfigController extends BaseController
         return R.ok();
     }
 
+    @RequiresPermissions("ai:model:test")
+    @PostMapping("/test-bot")
+    public R testBot()
+    {
+        return R.ok(modelManager.botChat().test());
+    }
+
     /** 测试连接：按表单（或已有配置）真实调用一次，返回耗时与回复 */
     @RequiresPermissions("ai:model:test")
     @Log(title = "AI-模型配置-测试连接", businessType = BusinessType.OTHER, isSaveRequestData = false, isSaveResponseData = false)

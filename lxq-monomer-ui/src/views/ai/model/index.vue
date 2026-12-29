@@ -4,12 +4,13 @@
     <el-alert :type="current.model ? 'success' : 'info'" :closable="false" style="margin-bottom: 12px">
       <template #title>
         <span v-if="current.model">
-          当前生效模型：<b>{{ current.model.modelName }}</b>（{{ current.model.modelCode }}）·
+          当前启用配置：<b>{{ current.model.modelName }}</b>（{{ current.model.modelCode }}）·
           {{ providerLabel(current.model.provider) }} · 来源：{{ current.source }}
         </span>
         <span v-else>
           当前未配置启用的模型，AI 问答与简历筛选使用各自内置 Nacos 兜底配置（Kimi）；启用下方任一模型即可统一切换
         </span>
+        <span v-if="current.bot?.error" style="display: block; color: var(--el-color-danger)">全局机器人：{{ current.bot.error }}</span>
         <span v-if="current.visionModel" style="display: block; margin-top: 4px">
           视觉模型：<b>{{ current.visionModel.modelName }}</b>（{{ current.visionModel.modelCode }}）·
           {{ providerLabel(current.visionModel.provider) }} · AI 问答图片附件走此模型识别

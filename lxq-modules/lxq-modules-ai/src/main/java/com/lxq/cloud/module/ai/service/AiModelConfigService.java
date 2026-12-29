@@ -21,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.InetAddress;
 import java.net.URI;
@@ -162,6 +164,7 @@ public class AiModelConfigService
             info.put("model", row);
         }
         info.put("source", modelManager.getCurrentSource());
+        info.put("bot", modelManager.botStatus());
         AiModelConfig visionRow = modelManager.activeRow("vision");
         if (visionRow != null)
         {
@@ -336,7 +339,14 @@ public class AiModelConfigService
         mapper.update(null, new LambdaUpdateWrapper<AiModelConfig>()
                 .eq(AiModelConfig::getId, id)
                 .set(AiModelConfig::getStatus, "0"));
-        modelManager.refresh();
+        if (TransactionSynchronizationManager.isSynchronizationActive())
+        {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization()
+            {
+                @Override public void afterCommit() { modelManager.refresh(); }
+            });
+        }
+        else modelManager.refresh();
         log.info("[AiModel] 启用配置 id={}（{}，类型 {}）", id, row.getModelName(), modelType);
     }
 

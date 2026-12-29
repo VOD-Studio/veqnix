@@ -903,6 +903,7 @@ watch([lbGame, lbSort, lbPeriod], loadLeaderboard)
 }
 
 .vx-game-hero-title { margin: 0 0 6px; }
+.vx-open-room .vx-caption, .vx-game-hero-sub { overflow-wrap: anywhere; white-space: normal; }
 .vx-game-hero-sub { margin: 0 0 18px; color: var(--sub); }
 .vx-game-cta { width: 100%; }
 

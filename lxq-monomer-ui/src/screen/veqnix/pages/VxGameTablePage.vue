@@ -63,19 +63,19 @@
 
     <!-- ==================== 等待入座房间（全部 5 款共用） ==================== -->
     <div v-else-if="room.status === 'WAITING'" class="vx-wait-scroll">
-      <VxTopBar mode="detail" :title="`${gameTitle} · 房号 ${room.roomNo || roomId}`" :on-back="backHall">
+      <VxTopBar mode="detail" :title="`${gameTitle} · 等待开局`" :on-back="backHall">
         <template #actions>
           <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="复制房号" @click="copyRoomNo">
-            <VxIcon name="share" :size="20" />
+            <AppIcon name="copy" :size="20" />
           </VxGlass>
         </template>
       </VxTopBar>
 
       <div class="vx-wait-stage">
-        <div class="vx-card vx-wait-code" @click="copyRoomNo">
-          <span class="vx-caption">房间号（点一下复制）</span>
-          <strong class="vx-room-no">{{ room.roomNo || roomId }}</strong>
-        </div>
+        <button type="button" class="vx-card vx-wait-code" @click="copyRoomNo">
+          <span class="vx-caption">房间号 · 点击复制</span>
+          <strong class="vx-room-no" :style="{ '--digits': roomNumber.length }">{{ roomNumber }}</strong>
+        </button>
 
         <div class="vx-seat-grid">
           <div v-for="(s, idx) in waitingSeats" :key="idx" class="vx-card vx-seat-tile">
@@ -581,6 +581,7 @@ import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import GameEmblem from '@/screen/features/game/GameEmblem.vue'
+import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'
@@ -614,6 +615,7 @@ const gameIcon = computed(() => META[gameType.value].icon)
 
 const loading = ref(true)
 const room = ref(null)
+const roomNumber = computed(() => String(room.value?.roomNo || roomId.value))
 const busy = ref(false)
 const actionBusy = ref(false)
 const chatSending = ref(false)
@@ -871,7 +873,7 @@ function backHall() {
 }
 
 async function copyRoomNo() {
-  const no = String(room.value?.roomNo || roomId.value)
+  const no = roomNumber.value
   try {
     await navigator.clipboard.writeText(no)
     feedback.success(`房号 ${no} 已复制`)
@@ -1364,8 +1366,12 @@ onBeforeUnmount(() => {
 
 /* 等待室 */
 .vx-wait-stage { display: flex; flex-direction: column; gap: 18px; }
-.vx-wait-code { padding: 18px; text-align: center; cursor: pointer; }
-.vx-room-no { display: block; margin-top: 4px; font-size: 34px; font-weight: 800; letter-spacing: 0.08em; color: var(--on); font-variant-numeric: tabular-nums; }
+.vx-wait-code { container-type: inline-size; box-sizing: border-box; width: 100%; min-width: 0; padding: 18px 12px; text-align: center; cursor: pointer; }
+.vx-room-no { display: block; margin-top: 4px; font-family: var(--vx-mono); font-weight: 700;
+  font-size: 18px;
+  font-size: clamp(16px, calc(150cqi / var(--digits)), 34px);
+  line-height: 1.25; letter-spacing: .02em; overflow-wrap: anywhere; white-space: normal;
+  color: var(--on); font-variant-numeric: tabular-nums; }
 .vx-seat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .vx-seat-tile { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .vx-seat-empty { width: 48px; height: 48px; border-radius: 50%; background: var(--fill); color: var(--sub); font-size: 24px; display: flex; align-items: center; justify-content: center; }

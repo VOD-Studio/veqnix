@@ -291,6 +291,91 @@ class AiModelManagerTest
         assertEquals(upstream.url(), manager.getProxyUrl());
     }
 
+    @Test
+    void botSwitchesModelsAndNegotiatesOnlyOnExplicitToolErrors() throws IOException
+    {
+        upstream = new StubUpstream();
+        AiModelConfig row = model(1, "deepseek-chat");
+        row.setBaseUrl(upstream.url());
+        doReturn(row).when(manager).activeRow("chat");
+        manager.refresh();
+        manager.botChat().test();
+        assertTrue(upstream.bodies.get(0).contains("deepseek-chat"));
+        row.setModelCode("gpt-test");
+        row.setIsReasoning(true);
+        manager.refresh();
+        upstream.errors.add("On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions.");
+        var result = manager.botChat().test();
+        assertEquals("NO_REASONING", result.get("mode"));
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(upstream.bodies.get(2));
+        assertEquals("gpt-test", json.path("model").asText());
+        assertEquals("none", json.path("reasoning_effort").asText());
+        assertTrue(json.has("max_completion_tokens"));
+        assertFalse(json.has("max_tokens"));
+        assertTrue(json.path("tools").size() > 0);
+        manager.refresh();
+        assertEquals("NO_REASONING", manager.botChat().mode());
+        row.setModelCode("other");
+        manager.refresh();
+        assertEquals("DEFAULT", manager.botChat().mode());
+        upstream.errors.add("This model does not support tools");
+        assertEquals("TEXT_ONLY", manager.botChat().test().get("mode"));
+        assertFalse(upstream.bodies.get(4).contains("\"tools\""));
+        upstream.status = 401;
+        assertThrows(com.lxq.common.core.exception.ServiceException.class, () -> manager.botChat().test());
+        assertEquals(6, upstream.bodies.size());
+        doReturn(null).when(manager).activeRow("chat");
+        manager.refresh();
+        assertThrows(com.lxq.common.core.exception.ServiceException.class, manager::botChat);
+    }
+
+    @Test
+    void noReplayAfterAnActionOrOnUnrelatedBadParameters() throws IOException
+    {
+        upstream = new StubUpstream();
+        AiModelConfig row = model(1, "test");
+        row.setBaseUrl(upstream.url());
+        doReturn(row).when(manager).activeRow("chat");
+        manager.refresh();
+        upstream.errors.add("tools not supported");
+        assertThrows(RuntimeException.class, () -> manager.botChat().reply("test", "hi", List.of(), () -> true));
+        assertEquals(1, upstream.bodies.size());
+        upstream.errors.add("invalid tool schema");
+        assertThrows(RuntimeException.class, () -> manager.botChat().test());
+        assertEquals(2, upstream.bodies.size());
+    }
+
+    @Test
+    void reasoningConflictUsesStatelessResponsesAndCompletesToolTurn() throws IOException
+    {
+        upstream = new StubUpstream();
+        var model = manager.build(upstream.url(), "dummy", "gpt-test", null, 4096, null, false, true);
+        var adapter = new ResponsesToolClient(java.net.http.HttpClient.newHttpClient(), upstream.url(), "dummy", "gpt-test", 4096);
+        var bot = new BotChatModel(model, "gpt-test", adapter);
+        upstream.errors.add("function tools conflict with the default 'reasoning_effort'");
+        upstream.replies.add("""
+                {"status":"completed","output":[{"type":"reasoning","encrypted_content":"opaque"},
+                 {"type":"function_call","name":"health_check","call_id":"call1","arguments":"{}"}]}
+                """);
+        upstream.replies.add("""
+                {"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"OK"}]}]}
+                """);
+        assertEquals(true, bot.test().get("toolCalled"));
+        assertEquals("RESPONSES", bot.mode());
+        assertEquals(List.of("POST /v1/chat/completions", "POST /v1/responses", "POST /v1/responses"), upstream.requestLines);
+        var request = new com.fasterxml.jackson.databind.ObjectMapper().readTree(upstream.bodies.get(2));
+        assertFalse(request.get("store").asBoolean());
+        assertEquals("opaque", request.at("/input/1/encrypted_content").asText());
+        assertEquals("function_call_output", request.at("/input/3/type").asText());
+        assertEquals("\"ok\"", request.at("/input/3/output").asText()); // Spring AI serializes tool return values as JSON.
+        assertEquals("call1", request.at("/input/3/call_id").asText());
+        upstream.replies.add("""
+                {"status":"completed","output":[{"type":"function_call","name":"unauthorized","call_id":"a","arguments":"{}"}]}
+                """);
+        assertThrows(IllegalStateException.class, () -> bot.reply("system", "hi", List.of(), () -> false));
+        assertEquals(4, upstream.bodies.size());
+    }
+
     private static String textOf(ChatResponse response)
     {
         return response.getResult() == null || response.getResult().getOutput().getText() == null

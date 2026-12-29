@@ -1178,6 +1178,8 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
+.vx-rc-copy .vx-row-title { overflow-wrap: anywhere; white-space: normal; }
+
 .vx-rc-copy {
   flex: 1;
   min-width: 0;

@@ -1,3 +1,47 @@
+/* The picker is teleported outside VxLegacy. Bind its palette to the app root. */
+html[data-veqnix-app] .screen-scope.opponent-picker__mask {
+  --lobby-card: var(--card, #fff);
+  --lobby-gold: var(--solid);
+  --game-accent: var(--on);
+  --game-on-accent: var(--solidT);
+  --screen-bg-hover: var(--fill);
+  --screen-color-cinnabar: var(--solid);
+  --screen-text-muted: var(--sub);
+  --screen-color-cinnabar-soft: var(--btn);
+  --screen-text-primary: var(--ink);
+  --screen-text-secondary: var(--sub);
+  --screen-text-placeholder: var(--sub);
+  --screen-border-hairline: color-mix(in srgb, var(--ink) 14%, transparent);
+  font-family: var(--vx-font);
+  color: var(--ink);
+  background: rgba(9, 14, 27, .48);
+}
+html[data-veqnix-app] .screen-scope.opponent-picker__mask .opponent-picker {
+  box-sizing: border-box;
+  background: var(--lobby-card);
+  border: 0;
+  max-height: 88dvh;
+  padding-bottom: var(--vx-safe-bottom);
+}
+html[data-veqnix-app] .screen-scope.opponent-picker__mask .opponent-picker__header strong {
+  font: 650 17px/1.5 var(--vx-font);
+  color: var(--ink);
+}
+html[data-veqnix-app] .screen-scope.opponent-picker__mask .opponent-picker__header button { color: var(--ink); }
+html[data-veqnix-app] .screen-scope.opponent-picker__mask .opponent-picker__search {
+  background: var(--fill);
+  color: var(--sub);
+}
+html[data-veqnix-app] .opponent-picker__mask .opponent-picker :is(header, footer, label) { flex-shrink: 0; }
+html[data-veqnix-app] .opponent-picker__mask .opponent-picker__footer button { flex: 1; border-radius: 24px; }
+html[data-veqnix-app] .screen-scope.opponent-picker__mask .opponent-picker .opponent-picker__submit {
+  color: var(--solidT);
+  background: var(--solid);
+  box-shadow: none;
+  border: 0;
+}
+html[data-veqnix-app] .opponent-picker__mask .opponent-picker__user[aria-pressed="true"] { background: var(--btn); }
+
 /* Shared by the portal, the Android WebView and teleported game dialogs. */
 html.portal-shell .screen-scope:is(.lobby, .lobby__focus-mask, .game-center, .opponent-picker__mask) {
   --lobby-base: var(--game-shell-bg);
