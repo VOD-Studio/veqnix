@@ -1568,7 +1568,7 @@ public class ImFederationStore
     private ImFederatedBot requireBot(String localId)
     {
         String roomAddress = localId.substring(ImFederatedBot.PREFIX.length()) + "@" + domain;
-        return required(activeBot(findRoomByAddress(roomAddress)), "群机器人不存在");
+        return required(historicalBot(findRoomByAddress(roomAddress)), "群机器人不存在");
     }
 
     Map<String, Object> botProfile(String localId)
@@ -2177,6 +2177,11 @@ public class ImFederationStore
     {
         ImGroup group = lockGroup(groupId);
         Room room = activeRoom(groupId);
+        if (room.isOwner() && !room.isDirect()
+                && address.equals(ImFederatedBot.localId(room.federationRoomId()) + "@" + domain))
+        {
+            return applyLocalBotMemberChange(groupId, room, address, request);
+        }
         long userId = resolveUser(address);
         long seq = sequence(request);
         Long last = first("SELECT seq FROM im_federation_member_seq WHERE group_id=? AND user_id=?",
@@ -2294,6 +2299,71 @@ public class ImFederationStore
                 ON DUPLICATE KEY UPDATE seq=VALUES(seq)
                 """, groupId, userId, seq);
         return memberResponse(userId, address, members.selectMember(groupId, userId));
+    }
+
+    /** 处理本群虚拟机器人在联邦中被踢出、重新加入或禁言时的状态同步，保持两站一致。 */
+    private Map<String, Object> applyLocalBotMemberChange(long groupId, Room room, String address, JsonNode request)
+    {
+        long seq = sequence(request);
+        Long last = first("SELECT seq FROM im_federation_member_seq WHERE group_id=? AND user_id=?",
+                (r, i) -> r.getLong(1), groupId, ImGroupBotService.BOT_USER_ID);
+        if (last != null && last >= seq)
+        {
+            return localBotMemberResponse(room, activeBot(room) != null);
+        }
+        String action = requiredText(request, "action");
+        String actor = request.path("actor_federation_id").asText();
+        Long actorId = resolveOptionalActorId(actor);
+        String actorName = actorId != null ? displayName(actorId) : null;
+        ImFederatedBot bot = historicalBot(room);
+        String botName = bot != null ? bot.name() : ImGroupBotService.DEFAULT_BOT_NAME;
+        boolean active;
+        switch (action)
+        {
+            case "kick", "leave" -> {
+                jdbc.update("""
+                        INSERT INTO im_group_bot(group_id,enabled,bot_name,bot_avatar) VALUES(?,0,?,'')
+                        ON DUPLICATE KEY UPDATE enabled=0
+                        """, groupId, botName);
+                active = false;
+                if ("kick".equals(action) && actorId != null)
+                {
+                    recordFederatedNotice(groupId, actorId, ImGroupNoticeContent.ACTION_MEMBER_REMOVED,
+                            actorId, actorName, ImGroupBotService.BOT_USER_ID, botName, null);
+                }
+            }
+            case "join" -> {
+                jdbc.update("""
+                        INSERT INTO im_group_bot(group_id,enabled,bot_name,bot_avatar) VALUES(?,1,?,'')
+                        ON DUPLICATE KEY UPDATE enabled=1
+                        """, groupId, botName);
+                active = true;
+                if (actorId != null)
+                {
+                    recordFederatedNotice(groupId, actorId, ImGroupNoticeContent.ACTION_MEMBER_JOINED,
+                            actorId, actorName, ImGroupBotService.BOT_USER_ID, botName, null);
+                }
+            }
+            case "mute", "unmute", "role" -> active = activeBot(room) != null;
+            default -> throw ImFederationFailure.invalid("未知成员操作");
+        }
+        jdbc.update("""
+                INSERT INTO im_federation_member_seq(group_id,user_id,seq) VALUES(?,?,?)
+                ON DUPLICATE KEY UPDATE seq=VALUES(seq)
+                """, groupId, ImGroupBotService.BOT_USER_ID, seq);
+        return localBotMemberResponse(room, active);
+    }
+
+    private Map<String, Object> localBotMemberResponse(Room room, boolean active)
+    {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("local_user_id", ImFederatedBot.localId(room.federationRoomId()));
+        item.put("is_shadow", false);
+        item.put("is_bot", true);
+        item.put("role", "member");
+        item.put("active", active);
+        item.put("muted", false);
+        return item;
     }
 
     private Long resolveOptionalActorId(String actor)
