@@ -21,7 +21,7 @@ async function openArticle(t, { theme = 'ink', appearance = 'light', reducedMoti
   const page = await run.browser.newPage({ viewport: mobile, isMobile: true, hasTouch: true, reducedMotion })
   t.after(() => page.close())
   await page.addInitScript((storedAppearance) => {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify(storedAppearance))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify(storedAppearance))
     window.tocJump = null
     const scroll = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = function (options) {

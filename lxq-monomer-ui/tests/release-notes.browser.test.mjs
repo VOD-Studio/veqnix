@@ -103,7 +103,7 @@ async function openFixture(t, {
       if (title?.textContent.trim() === '版本更新') probe.releaseModalOpen += 1
       return Reflect.apply(nativeShowModal, this, args)
     }
-    if (mobile) localStorage.setItem('lxq-portal-theme', 'tech')
+    if (mobile) localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'tech', appearance: 'system' }))
     if (otherDialog) {
       document.addEventListener('DOMContentLoaded', () => {
         const dialog = document.createElement('dialog')

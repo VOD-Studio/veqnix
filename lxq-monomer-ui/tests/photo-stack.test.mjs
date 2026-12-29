@@ -31,7 +31,7 @@ async function openPost(t, { theme = 'ink', mobile = false, reducedMotion = 'no-
   t.after(() => page.context().close())
   await installPortalMotionFixtures(page.context(), { baseUrl: run.baseUrl, guest: true })
   await page.addInitScript((theme) => {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance: 'light' }))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'light' }))
   }, theme)
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ body: '', contentType: 'text/css' }))
   await page.route((url) => url.pathname.startsWith('/statics/photo-stack-'), (route) => {

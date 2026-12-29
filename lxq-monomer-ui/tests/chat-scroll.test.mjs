@@ -33,7 +33,7 @@ async function openConversation(page, theme, onMessage) {
   await page.context().addCookies([{ url: baseUrl, name: 'Admin-Token', value: 'chat-scroll-fixture' }])
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
   await page.addInitScript((currentTheme) => {
-    localStorage.setItem('lxq-portal-theme', currentTheme)
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: currentTheme, appearance: 'system' }))
     localStorage.setItem('im-desktop-notify-dismissed', '1')
   }, theme)
   await page.route(/\/(?:screen-api|dev-api|statics)\//, (route) => {

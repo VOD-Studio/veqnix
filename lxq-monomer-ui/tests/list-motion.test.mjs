@@ -22,7 +22,7 @@ after(async () => {
 })
 
 function installProbe(theme) {
-  localStorage.setItem('lxq-portal-theme', theme)
+  localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'system' }))
   window.cardArrivals = []
   const animate = Element.prototype.animate
   Element.prototype.animate = function (...args) {

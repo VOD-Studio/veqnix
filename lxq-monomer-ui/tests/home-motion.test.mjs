@@ -21,7 +21,7 @@ after(async () => {
 })
 
 function installProbe({ theme, decoration, probeFirstPaint }) {
-  localStorage.setItem('lxq-portal-theme', theme)
+  localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'system' }))
   if (decoration) localStorage.setItem('lxq-portal-decoration', decoration)
 
   const motion = window.homeMotion = { animations: [], windowFrames: 0, windowRequests: 0 }

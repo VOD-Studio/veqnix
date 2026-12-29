@@ -111,7 +111,7 @@ for (const { appearance, accent, onAccent, accentHover, link, text } of [
     const context = page.context()
     await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
     await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
-    await context.addInitScript((appearance) => localStorage.setItem('lxq-portal-appearance:v1',
+    await context.addInitScript((appearance) => localStorage.setItem('lxq-portal-appearance:v2',
       JSON.stringify({ theme: 'porcelain', appearance })), appearance)
     await context.route('**/screen-api/api/music/player/playlists/11', (route) =>
       route.fulfill({ json: { code: 200, data: playlist } }))
@@ -159,7 +159,7 @@ for (const { appearance, accent, onAccent, accentHover, link, text } of [
 test('chat shares use the site queue without changing direct URLs or letting a stale lookup take over', async (t) => {
   const page = await run.browser.newPage()
   // 云朵首页自带播放器卡片，这里专门覆盖未初始化播放器时首次收到分享的场景。
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'porcelain', appearance: 'system' })))
   t.after(() => page.close())
   const context = page.context()
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
@@ -307,7 +307,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 for (const theme of ['porcelain', 'cloud']) {
   test(`${theme} player shares its moving background with sound quality choices and queue rows inside the shadow root`, async (t) => {
     const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 } })
-    await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
+    await page.addInitScript(value => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: value, appearance: 'system' })), theme)
     t.after(() => page.close())
     const context = page.context()
     await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, guest: true })

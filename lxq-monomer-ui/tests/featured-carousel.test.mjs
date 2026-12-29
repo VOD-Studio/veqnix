@@ -21,7 +21,7 @@ after(async () => {
 })
 
 async function openForum(page, theme, featuredPosts = posts, feed = []) {
-  await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
+  await page.addInitScript((mode) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: mode, appearance: 'system' })), theme)
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/screen-api/**', (route) => {
     const path = new URL(route.request().url()).pathname

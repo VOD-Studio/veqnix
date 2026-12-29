@@ -103,7 +103,7 @@ async function fixture(t, { path = '/admin/system/user', width = 1440, theme = '
     reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: 'light' })
   t.after(() => page.close())
   await page.addInitScript(({ theme, sampleOverview }) => {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance: 'light' }))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'light' }))
     if (!sampleOverview) return
     window.overviewSamples = []
     new MutationObserver(() => {
