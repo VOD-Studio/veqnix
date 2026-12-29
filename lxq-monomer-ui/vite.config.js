@@ -47,11 +47,12 @@ export default defineConfig(({ mode, command }) => {
       assetsDir: 'assets',
       chunkSizeWarningLimit: 2000,
       rollupOptions: {
-        // 两份政策作为独立 HTML 发布，访客和审核工具无需启动门户应用。
+        // 独立发布政策页面和骑行游戏，门户首屏无需加载三维引擎。
         input: {
           index: path.resolve(__dirname, 'index.html'),
           privacy: path.resolve(__dirname, 'privacy.html'),
-          terms: path.resolve(__dirname, 'terms.html')
+          terms: path.resolve(__dirname, 'terms.html'),
+          pelican: path.resolve(__dirname, 'pelican.html')
         },
         output: {
           // 拆出独立缓存分包：AI 图表 / 框架基础 / Element Plus / 旧门户公共件

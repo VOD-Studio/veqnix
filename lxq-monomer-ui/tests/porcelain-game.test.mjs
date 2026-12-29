@@ -50,7 +50,7 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   })
   const page = await context.newPage()
   await page.goto(server.baseUrl + '/game/ddz/history')
-  await page.locator('.game-archive').waitFor()
+  await page.locator('.vx-record-page').waitFor()
   const colors = () => page.evaluate(async () => {
     await Promise.allSettled(document.body.getAnimations().filter(animation => animation.transitionProperty === 'background-color').map(animation => animation.finished))
     return {
@@ -58,16 +58,17 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
       body: getComputedStyle(document.body).backgroundColor, appearance: document.documentElement.dataset.appearance,
     }
   })
-  assert.deepEqual(await colors(), { color: '#1b0f14', meta: '#1b0f14', dark: true, body: 'rgb(27, 15, 20)', appearance: 'light' })
-  await page.locator('.archive-cover a[href="/game"]').click()
+  const record = await colors()
+  await page.locator('.vx-record-page').getByRole('button', { name: '返回', exact: true }).click()
   await page.locator('.vx-games-page').waitFor()
-  // 手机 App 的游戏中心跟随 veqnix 浅色壳层，进入具体游戏/战绩后才使用深色外壳
+  // App 战绩页和中心均由 Veqnix 渲染，沿用同一套状态栏颜色。
   assert.equal(await page.evaluate(() => document.documentElement.dataset.gameShell || ''), '')
   t.diagnostic(await measure(page, [
     { label: 'App 顶栏', selector: '.vx-games-page .vx-tab-title', minimum: 4.5 },
     { label: 'App 导航', selector: '.vx-tabbar-wrap .vx-tab-btn.is-active', minimum: 4.5 },
   ]))
   const portal = await colors()
+  assert.deepEqual(record, portal)
   const hexToRgb = hex => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`
   assert.match(portal.color, /^#[0-9a-f]{6}$/i)
   assert.equal(portal.meta.toLowerCase(), portal.color.toLowerCase())
@@ -81,6 +82,17 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
     JSON.parse(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v1'))),
     { theme: 'porcelain', appearance: 'light' },
   )
+})
+
+test('手机网页的斗地主战绩使用游戏配色并能返回游戏中心', async t => {
+  const context = await openFixture(t, 'light', { viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await page.goto(server.baseUrl + '/game/ddz/history')
+  await page.locator('.game-archive').waitFor()
+  assert.equal(await backgroundOf(page.locator('body')), 'rgb(27, 15, 20)')
+  assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'), '#1b0f14')
+  await page.locator('.archive-cover a[href="/game"]').click()
+  await page.locator('.game-center').waitFor()
 })
 
 test('手机网页的游戏中心使用深色外壳', async t => {

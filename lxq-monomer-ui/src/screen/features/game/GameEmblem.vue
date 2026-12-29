@@ -1,5 +1,7 @@
 <template>
-  <svg class="game-emblem" aria-hidden="true" width="88" height="76" viewBox="0 0 104 86" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <img v-if="cover && !failed" class="game-emblem" :src="cover" :width="size || 88" :height="size || 76"
+       alt="" decoding="async" @error="failed = true" />
+  <svg v-else class="game-emblem" aria-hidden="true" :width="size || 88" :height="size || 76" viewBox="0 0 104 86" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="51" cy="44" r="38" stroke-opacity=".22" stroke-dasharray="2 5" />
     <path d="M6 66h90M24 72h57M13 18l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM86 9v10m-5-5h10" />
     <g v-if="game === 'gomoku'">
@@ -22,5 +24,22 @@
 </template>
 
 <script setup>
-defineProps({ game: { type: String, required: true } })
+import { computed, ref, watch } from 'vue'
+import { gameCatalog } from './gameRegistry'
+
+const props = defineProps({
+  game: { type: String, required: true },
+  size: Number
+})
+const failed = ref(false)
+const cover = computed(() => gameCatalog[props.game]?.cover)
+watch(cover, () => { failed.value = false })
 </script>
+
+<style scoped>
+.game-emblem {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+</style>

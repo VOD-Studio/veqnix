@@ -396,7 +396,7 @@
       <!-- 底部深夜行动卡片 -->
       <div class="vx-wolf-panel">
         <div class="vx-wp-head">
-          <VxGlassIcon name="wolf" :size="42" />
+          <GameEmblem game="werewolf" :size="42" />
           <div>
             <strong class="vx-row-title">{{ wolfRoleTitle }}</strong>
             <div class="vx-caption">{{ wolfPromptDesc }}</div>
@@ -447,7 +447,7 @@
           <strong class="vx-headline" style="display: block; margin: 4px 0;">{{ room.companyEventName || '平稳打工' }}</strong>
           <p class="vx-caption" style="margin: 0;">{{ room.companyEventDescription || `公账 ${room.companyMoney ?? 0} 元` }}</p>
         </div>
-        <VxGlassIcon name="ox" :size="68" />
+        <GameEmblem game="nms" :size="68" />
       </div>
 
       <!-- 对手玩家卡片网格（点选目标） -->
@@ -580,7 +580,7 @@ import {
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
-import VxGlassIcon from '../components/VxGlassIcon.vue'
+import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxStateView from '../components/VxStateView.vue'

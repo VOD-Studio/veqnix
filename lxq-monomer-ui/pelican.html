@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#141d37" />
+    <title>鹈鹕狂飙 • 落日海滩</title>
+    <link rel="icon" type="image/png" href="/src/screen/features/game/pelican/bill.png" />
+    <link rel="stylesheet" href="/src/screen/features/game/pelican/game.css" />
+    <link
+      rel="preload"
+      href="/src/screen/features/game/pelican/heiti.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            d="M5 4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z"
+          />
+        </symbol>
+        <symbol id="i-music" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            d="M9 3.3 22 1v15q0 4.6-5 4.6c-5.3 0-4.3-7.9 2.5-6.6V7L10 8.6v10Q10 23 5.3 23C-.9 23 .6 15 7.5 16V4.9Q7.5 3.5 9 3.3"
+          />
+        </symbol>
+        <symbol id="i-star" viewBox="0 0 28 28">
+          <path
+            d="m14 2 3.8 7.8 8.7 1.1-6.4 6.1 1.6 8.5-7.7-4.2-7.7 4.2L8 17 1.5 11l8.7-1.2Z"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="i-bolt" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M10.4 1h11l-7.7 8h6.1L4.2 24l4.4-11H3Z" />
+        </symbol>
+        <symbol id="i-bike" viewBox="0 0 36 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          >
+            <circle cx="8" cy="16.4" r="6" />
+            <circle cx="28" cy="16.4" r="6" />
+            <path d="m8 16.4 5.7-9.8H24l-6.7 9.8H8m9.3-.1-5-13.2M10 3h5M28 16l-5.5-14H27" />
+          </g>
+        </symbol>
+        <symbol id="i-left" viewBox="0 0 24 24">
+          <path
+            d="m14 5-7 7 7 7"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </symbol>
+        <symbol id="i-boot" viewBox="0 0 28 28">
+          <path
+            d="M4 3h11l-1 10 5 2 5-1q4 0 3 7l-22 3-1-4Zm1 23 22-3"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+            fill="currentColor"
+          />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 2 22 12 5 22Z" fill="currentColor" /></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24">
+          <path
+            d="M4 10a8.6 8.6 0 1 1 .23 5M4 3v7h7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linejoin="round"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <main id="game" aria-label="鹈鹕狂飙">
+      <canvas id="scene" aria-label="落日海滩滨海大道"></canvas>
+      <div id="fx"></div>
+      <div id="hud">
+        <canvas id="logo" width="720" height="432" aria-label="鹈鹕狂飙"></canvas>
+        <div id="top">
+          <div id="totals">
+            <div id="money">$0</div>
+            <div id="stars" aria-label="通缉等级"></div>
+          </div>
+          <button class="round" id="music" aria-label="切换音乐" title="音乐开关（M 键）">
+            <svg><use href="#i-music" /></svg>
+          </button>
+          <button class="round" id="pause" aria-label="暂停游戏" title="暂停游戏（退出键）">
+            <svg><use href="#i-pause" /></svg>
+          </button>
+        </div>
+        <div id="hunt" hidden>
+          <b id="status"></b><span id="pot"></span>
+          <div><i id="meter"></i></div>
+        </div>
+        <div id="toast" role="status"><b></b><span></span></div>
+        <div id="target" hidden>
+          <span id="offer"></span
+          ><svg viewBox="0 0 40 28">
+            <path
+              d="M3 3h34L20 24Z"
+              stroke="#172239"
+              stroke-width="4"
+              stroke-linejoin="round"
+              fill="#ffda43"
+            />
+          </svg>
+        </div>
+        <div id="location">
+          <div class="rim"><canvas id="map" width="448" height="448"></canvas></div>
+          <span id="hood">落日海滩</span>
+        </div>
+        <div id="bike">
+          <div class="speedline"><b id="speed">0</b><span>公里/时</span></div>
+          <div class="fuel">
+            <svg><use href="#i-bolt" /></svg>
+            <div id="tank"></div>
+          </div>
+          <div id="bikeLine">
+            <svg><use href="#i-bike" /></svg><span id="rideName">海滨巡游者</span>
+          </div>
+        </div>
+        <div id="keys">
+          <span><kbd>WASD</kbd> 骑行</span><button data-key="boost"><kbd>⇧</kbd> 加速</button
+          ><button data-key="kick"><kbd>空格</kbd> 飞踢</button
+          ><button data-key="steal"><kbd>E</kbd> 抢车</button>
+        </div>
+        <section id="touch" aria-label="骑行操控">
+          <div id="handle">
+            <button data-key="left" aria-label="左转">
+              <svg><use href="#i-left" /></svg></button
+            ><button data-key="right" aria-label="右转">
+              <svg style="transform: rotate(180deg)"><use href="#i-left" /></svg>
+            </button>
+          </div>
+          <div id="feet">
+            <button data-key="steal" class="grab">
+              <svg><use href="#i-bike" /></svg>抢车
+            </button>
+            <button data-key="kick" class="kick">
+              <svg><use href="#i-boot" /></svg>飞踢
+            </button>
+            <button data-key="boost" class="boost">
+              <svg><use href="#i-bolt" /></svg>加速
+            </button>
+            <button data-key="brake" class="brake">
+              <svg style="transform: rotate(-90deg)"><use href="#i-left" /></svg>刹车
+            </button>
+            <button data-key="ride" class="ride">
+              <svg style="transform: rotate(90deg)"><use href="#i-left" /></svg>骑行
+            </button>
+          </div>
+        </section>
+      </div>
+      <section id="overlay" hidden aria-label="游戏菜单">
+        <div id="sheet">
+          <header>
+            <div class="portrait">
+              <img src="/src/screen/features/game/pelican/rider.png" alt="" /><img
+                src="/src/screen/features/game/pelican/officer.png"
+                alt=""
+              />
+            </div>
+            <div>
+              <div id="sub">落日海滩</div>
+              <h1>已暂停</h1>
+            </div>
+          </header>
+          <p id="quip"></p>
+          <div id="ticket"></div>
+          <div id="stats"></div>
+          <div id="guide">
+            <h2>街头玩法</h2>
+            <p>
+              骑到对手身旁，抢车或一脚把他踢飞。连续出手，赚得更多！甩掉巡逻队，奖金才会入账。被抓就会损失未入账的奖金。
+            </p>
+            <p>拐进小巷躲开追兵，或加速冲上条纹跳台。每条金鱼能补满加速能量，还有 50 美元直接入账。</p>
+            <div id="bindings">
+              <div><kbd>WASD</kbd> <kbd>↑←↓→</kbd> 骑行</div>
+              <div><kbd>⇧ 上档键</kbd> 加速</div>
+              <div><kbd>空格</kbd> 飞踢</div>
+              <div><kbd>E</kbd> 抢车</div>
+              <div><kbd>B</kbd> 响铃</div>
+              <div><kbd>拖动</kbd> 环顾</div>
+            </div>
+          </div>
+          <div class="options">
+            <button id="tune">音乐开</button><button id="sfx">音效开</button><button id="bell">按铃</button
+            ><button id="exit">返回游戏中心</button>
+          </div>
+          <div class="buttons">
+            <button id="resume">
+              <svg><use href="#i-play" /></svg>继续骑行</button
+            ><button id="reset">
+              <svg><use href="#i-reset" /></svg>重新开始
+            </button>
+          </div>
+        </div>
+      </section>
+      <div id="loading">
+        <div>鹈鹕狂飙</div>
+        <span>正在给大嘴打蜡……</span><button hidden id="loadExit">返回游戏中心</button>
+      </div>
+    </main>
+    <script type="module" src="/src/screen/features/game/pelican/main.js"></script>
+  </body>
+</html>

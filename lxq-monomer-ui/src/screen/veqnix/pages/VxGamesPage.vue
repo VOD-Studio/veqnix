@@ -115,10 +115,11 @@
       </div>
       <div class="vx-game-grid">
         <button
-          v-for="g in allGames"
+          v-for="g in playableGames"
           :key="g.code"
           type="button"
           class="vx-card vx-game-card vx-tap"
+          :data-game="g.code"
           :class="{ 'is-disabled': !g.enabled }"
           :aria-disabled="!g.enabled ? 'true' : undefined"
           @click="openLobby(g)"
@@ -129,9 +130,7 @@
             已打 {{ statsByGame[g.code].totalGames }} 局
           </div>
           <div v-else-if="!g.enabled" class="vx-caption vx-gc-played">暂未开放</div>
-          <div class="vx-gc-icon">
-            <VxGlassIcon :name="g.icon" :size="56" />
-          </div>
+          <GameEmblem class="vx-gc-icon" :game="g.code" :size="82" />
         </button>
       </div>
     </section>
@@ -144,7 +143,7 @@
       </div>
       <div class="vx-room-list">
         <div v-for="room in openRooms" :key="`${room.game}-${room.roomId}`" class="vx-card vx-open-room vx-contain-item">
-          <VxGlassIcon :name="room.icon" :size="40" />
+          <GameEmblem :game="room.game" :size="40" />
           <div class="vx-or-copy">
             <div class="vx-row-title">{{ room.gameName }} · {{ seatedCountOf(room) }}/{{ room.maxPlayers }} 人</div>
             <div class="vx-caption">{{ hostNameOf(room) }}开房 · 房号 {{ room.roomNo || room.roomId }}</div>
@@ -280,7 +279,7 @@
           <GomokuDemo />
         </VxLegacy>
         <div class="vx-demo-rules">
-          <div v-for="g in CATALOG" :key="g.code" class="vx-demo-item">
+          <div v-for="g in playableGames" :key="g.code" class="vx-demo-item">
             <div class="vx-row-title">{{ g.name }} · {{ g.players }}</div>
             <p class="vx-caption" style="margin: 2px 0 0;">{{ gameRegistry[g.code]?.description || g.tagline }}</p>
           </div>
@@ -300,13 +299,13 @@ import { fetchMahjongActiveRooms, fetchMahjongMyStats, fetchMahjongOpenRooms, jo
 import { fetchDdzActiveRooms, fetchDdzMyStats, fetchDdzOpenRooms, joinDdzRoom } from '@/screen/entities/game/ddz'
 import { fetchWerewolfActiveRooms, fetchWerewolfMyStats, fetchWerewolfOpenRooms, joinWerewolfByNo, joinWerewolfRoom } from '@/screen/entities/game/werewolf'
 import { fetchNmsActiveRooms, fetchNmsMyStats, fetchNmsOpenRooms, joinNmsRoom } from '@/screen/entities/game/nms'
-import { gameRegistry } from '@/screen/features/game/gameRegistry'
+import { gameRegistry, pelicanGame } from '@/screen/features/game/gameRegistry'
 import { openProfileCard } from '@/screen/features/im/profileCard'
 import { fetchGameLeaderboardPeriod, joinDdzByNo, joinNmsByNo } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
-import VxGlassIcon from '../components/VxGlassIcon.vue'
+import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSheet from '../components/VxSheet.vue'
@@ -322,11 +321,11 @@ const auth = useAuthStore()
 const remarks = useRemarkStore()
 
 const CATALOG = [
-  { code: 'mahjong', name: '红中麻将', players: '4 人', icon: 'tile' },
-  { code: 'ddz', name: '斗地主', players: '3 或 4 人', icon: 'cards' },
-  { code: 'gomoku', name: '五子棋', players: '2 人', icon: 'gomoku' },
-  { code: 'werewolf', name: '狼人杀', players: '6 到 12 人', icon: 'wolf' },
-  { code: 'nms', name: '牛马杀', players: '4 到 8 人', icon: 'ox' }
+  { code: 'mahjong', name: '红中麻将', players: '4 人' },
+  { code: 'ddz', name: '斗地主', players: '3 或 4 人' },
+  { code: 'gomoku', name: '五子棋', players: '2 人' },
+  { code: 'werewolf', name: '狼人杀', players: '6 到 12 人' },
+  { code: 'nms', name: '牛马杀', players: '4 到 8 人' }
 ]
 
 const RANK_SORTS = [
@@ -362,6 +361,10 @@ const joiningByNo = ref(false)
 
 const joinableGames = CATALOG.filter((g) => g.code !== 'gomoku')
 const allGames = computed(() => CATALOG.map((g) => ({ ...g, enabled: enabledSet.value.has(g.code) })))
+const playableGames = computed(() => [
+  ...allGames.value,
+  { ...pelicanGame, code: pelicanGame.typeCode, enabled: true }
+])
 const activeLbGameName = computed(() => CATALOG.find((g) => g.code === lbGame.value)?.name || '红中麻将')
 const currentMyStats = computed(() => statsByGame[lbGame.value] || null)
 
@@ -566,16 +569,16 @@ async function loadGameOverview() {
 
   // 活跃房（当前用户已在内的房间）按游戏独立异步加载，避免单个慢接口阻塞等人的房间展示
   const activeFetchers = [
-    ['mahjong', '红中麻将', 'tile', (r) => r.maxPlayers || 4, fetchMahjongActiveRooms],
-    ['ddz', '斗地主', 'cards', (r) => r.playerMode || r.maxPlayers || 3, fetchDdzActiveRooms],
-    ['gomoku', '五子棋', 'gomoku', () => 2, fetchActiveGameRooms],
-    ['werewolf', '狼人杀', 'wolf', (r) => r.rule?.playerCount || r.playerCount || r.maxPlayers || 9, fetchWerewolfActiveRooms],
-    ['nms', '牛马杀', 'ox', (r) => r.playerMode || r.maxPlayers || 4, fetchNmsActiveRooms]
+    ['mahjong', '红中麻将', (r) => r.maxPlayers || 4, fetchMahjongActiveRooms],
+    ['ddz', '斗地主', (r) => r.playerMode || r.maxPlayers || 3, fetchDdzActiveRooms],
+    ['gomoku', '五子棋', () => 2, fetchActiveGameRooms],
+    ['werewolf', '狼人杀', (r) => r.rule?.playerCount || r.playerCount || r.maxPlayers || 9, fetchWerewolfActiveRooms],
+    ['nms', '牛马杀', (r) => r.playerMode || r.maxPlayers || 4, fetchNmsActiveRooms]
   ]
-  for (const [game, gameName, icon, maxOf, fetcher] of activeFetchers) {
+  for (const [game, gameName, maxOf, fetcher] of activeFetchers) {
     fetcher().then((list) => {
       const normalized = (Array.isArray(list) ? list : []).map((r) => ({
-        ...r, game, gameName, icon, maxPlayers: maxOf(r), _mine: true
+        ...r, game, gameName, maxPlayers: maxOf(r), _mine: true
       }))
       if (!normalized.length) return
       activeRooms.value = [
@@ -610,10 +613,10 @@ async function loadGameOverview() {
   if (sWf) statsByGame.werewolf = sWf
   if (sNms) statsByGame.nms = sNms
   openRooms.value = [
-    ...(mj || []).map((r) => ({ ...r, game: 'mahjong', gameName: '红中麻将', icon: 'tile', maxPlayers: 4 })),
-    ...(ddz || []).map((r) => ({ ...r, game: 'ddz', gameName: '斗地主', icon: 'cards', maxPlayers: r.playerMode || r.maxPlayers || 3 })),
-    ...(wf || []).map((r) => ({ ...r, game: 'werewolf', gameName: '狼人杀', icon: 'wolf', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9 })),
-    ...(nms || []).map((r) => ({ ...r, game: 'nms', gameName: '牛马杀', icon: 'ox', maxPlayers: r.playerMode || r.maxPlayers || 4 }))
+    ...(mj || []).map((r) => ({ ...r, game: 'mahjong', gameName: '红中麻将', maxPlayers: 4 })),
+    ...(ddz || []).map((r) => ({ ...r, game: 'ddz', gameName: '斗地主', maxPlayers: r.playerMode || r.maxPlayers || 3 })),
+    ...(wf || []).map((r) => ({ ...r, game: 'werewolf', gameName: '狼人杀', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9 })),
+    ...(nms || []).map((r) => ({ ...r, game: 'nms', gameName: '牛马杀', maxPlayers: r.playerMode || r.maxPlayers || 4 }))
   ]
 }
 
@@ -937,10 +940,17 @@ watch([lbGame, lbSort, lbPeriod], loadLeaderboard)
   font-weight: 500;
 }
 
+.vx-game-card[data-game="pelican"] {
+  background: color-mix(in srgb, #47ddd9 23%, var(--card, #fff));
+}
+
 .vx-gc-icon {
   position: absolute;
-  right: 12px;
-  bottom: 10px;
+  right: 6px;
+  bottom: 5px;
+  max-width: 48%;
+  object-position: right bottom;
+  filter: drop-shadow(0 4px 5px #10294220);
 }
 
 .vx-room-list {
