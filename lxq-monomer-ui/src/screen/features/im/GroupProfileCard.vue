@@ -70,6 +70,8 @@
             </dd>
           </div>
         </dl>
+        <GroupCollaboration v-if="inApp && groupId" :key="groupId" :group-id="groupId"
+          :account-id="currentUserId" :read-only="isArchivedFederationMirror(conversation?.federation)" />
       </div>
 
       <footer class="group-profile-card__actions">
@@ -88,6 +90,9 @@
 </template>
 
 <script setup>
+import { inApp } from '@/screen/shared/native'
+import { isArchivedFederationMirror } from '@/screen/entities/im/federation'
+import GroupCollaboration from './GroupCollaboration.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 const botProfile = ref(null)
@@ -182,7 +187,8 @@ async function load() {
   }
 }
 
-function onDocumentClick() {
+function onDocumentClick(event) {
+  if (event.target?.closest?.('.app-modal__dialog')) return
   emit('close')
 }
 

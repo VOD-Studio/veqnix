@@ -28,7 +28,7 @@
       />
 
       <div v-else-if="release.notes.length" class="vx-notes-list">
-        <article v-for="note in release.notes" :key="note.version" class="vx-card vx-note-card">
+        <article v-for="(note,index) in release.notes" :key="note.version" class="vx-card vx-note-card">
           <div class="vx-note-head">
             <div class="vx-note-ver">
               <strong class="vx-row-title">v{{ note.version }}</strong>
@@ -37,10 +37,12 @@
             </div>
             <time v-if="note.releasedAt" :datetime="releaseDateTime(note.releasedAt)" class="vx-caption">{{ releaseDateTime(note.releasedAt) }}</time>
           </div>
-          <h3 v-if="note.title" class="vx-callout vx-note-title">{{ note.title }}</h3>
-          <VxLegacy>
-            <ReleaseNoteBody :note="note" compact />
-          </VxLegacy>
+          <details :open="index === 0 || note.version === release.currentVersion">
+            <summary class="vx-callout vx-note-title" style="min-height:44px;padding-block:12px">{{ note.title || '查看更新详情' }}</summary>
+            <VxLegacy>
+              <ReleaseNoteBody :note="note" compact />
+            </VxLegacy>
+          </details>
         </article>
       </div>
 

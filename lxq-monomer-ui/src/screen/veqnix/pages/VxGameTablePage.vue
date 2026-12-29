@@ -548,10 +548,14 @@
       </div>
       <p v-else class="vx-caption" style="text-align: center; padding: 20px 0;">暂无步数记录</p>
     </VxSheet>
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
   </div>
 </template>
 
 <script setup>
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+const { confirmState, confirm: ask, settle } = useConfirm()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -900,6 +904,9 @@ async function placeGomoku(x, y) {
 
 async function doResign() {
   if (interactionLocked.value) return
+  const target = roomId.value
+  if (!await ask({title:'确认认输？', message:'当前对局将按认输结算，此操作无法撤销。', danger:true, confirmText:'确认认输'})) return
+  if (target !== roomId.value || interactionLocked.value || isSettled.value) return
   actionBusy.value = true
   try {
     if (gameType.value === 'gomoku') await resignGame(roomId.value)
@@ -1105,6 +1112,15 @@ async function doStartGame() {
 
 async function doLeaveOrCancel() {
   if (busy.value) return
+  const target = roomId.value
+  const owner = isRoomOwner.value
+  const label = owner ? '解散房间' : '退出房间'
+  if (!await ask({
+    title: '确定' + label + '？',
+    message: owner ? '其他玩家也将离开房间，原邀请会失效。' : '将释放你的座位并返回大厅。',
+    danger: true, confirmText: label
+  })) return
+  if (target !== roomId.value || owner !== isRoomOwner.value || busy.value || isSettled.value) return
   busy.value = true
   try {
     const t = gameType.value
@@ -1274,7 +1290,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: color-mix(in srgb,var(--bg) 58%,transparent);
 }
 
 .vx-table-root button:disabled {

@@ -324,6 +324,8 @@ function shareTrack() { actionTrack.value = player.currentTrack }
 <style scoped>
 .vx-player-page {
   height: 100%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
   display: flex;
   flex-direction: column;
   padding: calc(var(--vx-safe-top) + 64px) 24px calc(var(--vx-safe-bottom) + 20px);
@@ -342,6 +344,7 @@ function shareTrack() { actionTrack.value = player.currentTrack }
   justify-content: center;
 }
 
+@media(max-height:620px) { .vx-player-page .vx-player-stage{flex:none;min-height:440px;gap:10px} }
 .vx-player-stage {
   flex: 1;
   display: flex;
@@ -360,7 +363,7 @@ function shareTrack() { actionTrack.value = player.currentTrack }
 }
 
 .vx-player-cover {
-  width: min(296px, 72vw);
+  width: min(296px, 72vw, max(120px, 36dvh));
   aspect-ratio: 1;
   border-radius: 28px;
   object-fit: cover;

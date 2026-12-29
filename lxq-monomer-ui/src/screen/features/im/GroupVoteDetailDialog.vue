@@ -76,9 +76,13 @@
           </div>
         </template>
   </AppModal>
+  <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
 </template>
 
 <script setup>
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+const { confirmState, confirm: ask, settle } = useConfirm()
 import feedback from '@/utils/feedback'
 import { computed, ref, watch } from 'vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -194,6 +198,9 @@ async function submitVote() {
 
 async function closeVote() {
   if (props.readOnly || !props.voteId || acting.value) return
+  const target = props.voteId
+  if (!await ask({title:'提前截止投票？', message:'截止后无法再投票或改票，已有结果会保留。', danger:true, confirmText:'确认截止'})) return
+  if (!props.visible || target !== props.voteId || closed.value || acting.value || props.readOnly) return
   acting.value = 'close'
   try {
     await im.closeGroupVote(props.voteId, props.groupId)

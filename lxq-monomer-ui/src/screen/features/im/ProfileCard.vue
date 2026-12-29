@@ -96,6 +96,8 @@
             </li>
           </template>
         </ul>
+        <CommonGroups v-if="inApp && !isSelf && !profile.federationId && !profile.bot && profile.userId" :key="profile.userId"
+                      :user-id="profile.userId" @select="goToGroup" />
         <div v-if="!isSelf || showAppearanceAction" class="profile-card__primary-actions">
           <QqInviteButton v-if="!isSelf && canInvite(profile)" class="profile-card__invite" :peer="profile" variant="profile" />
           <button v-if="isSelf" type="button" @click="emit('appearance', $event)">
@@ -142,6 +144,7 @@ import { canInvite } from './qqInvite'
 import BotPortrait from './BotPortrait.vue'
 import QqInviteButton from './QqInviteButton.vue'
 import FederationProfile from './FederationProfile.vue'
+import CommonGroups from './CommonGroups.vue'
 import { inApp } from '@/screen/shared/native'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -194,6 +197,10 @@ const liveProfile = useLiveImProfiles(() => props.visible && props.profile?.user
 const profile = computed(() => props.profile?.federationId ? props.profile
   : im.unavailableProfiles[props.profile?.userId] ? null : liveProfile(props.profile))
 const router = useRouter()
+function goToGroup(groupId) {
+  closeAndRestore()
+  router.push({ name: 'PortalChat', query: { groupId } })
+}
 const route = useRoute()
 const cardId = useId()
 const avatarInstance = computed(() => `profile:${props.profile?.userId}:${cardId}`)

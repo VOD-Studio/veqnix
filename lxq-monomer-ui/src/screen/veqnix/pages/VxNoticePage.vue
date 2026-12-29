@@ -215,7 +215,7 @@ onBeforeUnmount(() => clearInterval(timer))
   flex-direction: column;
   justify-content: space-between;
   margin-bottom: 16px;
-  background: linear-gradient(155deg, #b89882 0%, #e0b77c 44%, #685c6b 100%);
+  background: linear-gradient(#0c163844,#06143880),url("/images/liquid/C2.jpg") center 40%/cover;
   box-shadow: var(--vx-sh-raised);
 }
 

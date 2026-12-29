@@ -595,10 +595,14 @@
         </div>
       </div>
     </VxSheet>
+    <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
   </div>
 </template>
 
 <script setup>
+import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
+import { useConfirm } from '@/screen/shared/ui/useConfirm'
+const { confirmState, confirm: ask, settle } = useConfirm()
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -939,6 +943,9 @@ async function submitKwSheet() {
 
 async function removeKwSheet() {
   if (!kwForm.id) return
+  const id = kwForm.id
+  if (!await ask({title:'删除关键词分组？', message:'该分组下的匹配规则将停止生效，删除后无法恢复。', danger:true, confirmText:'删除分组'})) return
+  if (id !== kwForm.id || !kwSheetOpen.value) return
   sheetBusy.value = true
   try {
     await deleteAppKeywordGroup(kwForm.id)
@@ -1009,6 +1016,7 @@ async function saveOverrideForGroup(group) {
 }
 
 async function removeOverride(item) {
+  if (!await ask({title:'移除群级例外？', message:'「' + item.groupName + '」将重新使用全局策略。', danger:true, confirmText:'移除例外'})) return
   try {
     await deleteAppGroupOverride(item.groupId)
     await loadAll()

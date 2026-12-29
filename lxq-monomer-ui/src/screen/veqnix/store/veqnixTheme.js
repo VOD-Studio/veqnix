@@ -145,7 +145,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     }
     meta.content = bg
     if (notifyNative) {
-      nativeRequest('theme', { color: bg, dark: isDark.value, accent: t.solid, wall: seed.value, texture: texture.value }).catch(() => {})
+      nativeRequest('theme', { color: bg, dark: isDark.value, accent: t.solid, wall: seed.value, texture: texture.value, temporary: forceDark.value }).catch(() => {})
     }
   }
 

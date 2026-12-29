@@ -97,6 +97,7 @@ async function fetchPage() {
 </script>
 
 <style scoped>
+.group-row {width:100%;min-height:48px;padding:12px 16px;border-radius:20px;display:flex;justify-content:space-between;background:var(--lg-surface,var(--screen-bg-soft));color:var(--ink,var(--screen-text-primary));box-shadow:var(--lg-depth);font-size:15px;text-align:left}
 .tabs,.cards {display:grid;gap:10px}
 .tabs {grid-template-columns:1fr 1fr;background:var(--portal-soft);border-radius:25px;padding:4px}
 .tabs button,.cards button {min-height:41px;border-radius:21px;color:inherit}

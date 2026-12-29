@@ -3,6 +3,7 @@ package com.lxq.yunmenhu
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import androidx.core.graphics.ColorUtils
 import org.json.JSONObject
 
@@ -27,6 +28,31 @@ internal object GlassPalette {
     fun surface(context: Context, fallback: Int) = prefs(context).getInt("surface", fallback)
     fun accent(context: Context) = prefs(context).getInt("accent", DEFAULT)
     fun actionColors(accent: Int) = intArrayOf(ColorUtils.blendARGB(accent, Color.WHITE, .12f), accent)
+
+    fun backdrop(context: Context, base: Int, dark: Boolean): LayerDrawable {
+        val preferences = prefs(context)
+        val resource = if (dark) R.drawable.glass_dark else R.drawable.glass_light
+        val image = requireNotNull(context.getDrawable(resource)).mutate()
+        val wall = preferences.getInt("wall", 0xff5a68f8.toInt())
+        val strength = preferences.getInt("texture", 100)
+        image.alpha = strength * 255 / 100
+        if (wall != 0xff5a68f8.toInt()) {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(wall, hsv)
+            val radians = Math.toRadians((hsv[0] - 233).toDouble())
+            val c = kotlin.math.cos(radians).toFloat()
+            val s = kotlin.math.sin(radians).toFloat()
+            val a = (1f - c) / 3f
+            val b = s / kotlin.math.sqrt(3f)
+            image.colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(
+                a+c, a-b, a+b, 0f, 0f,
+                a+b, a+c, a-b, 0f, 0f,
+                a-b, a+b, a+c, 0f, 0f,
+                0f,  0f,  0f,  1f, 0f
+            ))
+        }
+        return LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(base), image))
+    }
 
     fun wash(context: Context, base: Int): GradientDrawable {
         val wall = prefs(context).getInt("wall", DEFAULT)

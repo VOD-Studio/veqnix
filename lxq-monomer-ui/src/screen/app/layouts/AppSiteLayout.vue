@@ -1,6 +1,6 @@
 <template>
   <!-- 流动晕染背景：游戏牌桌由新壳层接管，普通页面保留统一背景过渡 -->
-  <VxWashBg :disabled="isGameTable" />
+  <VxWashBg :disabled="isGameTable && !isVxTable" />
 
   <div class="vx-shell-stage">
     <Transition :name="shellTransitionName">
@@ -69,6 +69,7 @@ const vxPlayer = useVeqnixPlayerStore()
 const { confirmState, confirm, settle } = useConfirm()
 
 const isLegacy = computed(() => useLegacyLayout(route))
+const isVxTable = computed(() => /^\/game\/(mahjong|ddz|nms|gomoku)\/room\//.test(route.path))
 const isGameTable = computed(() => route.meta.immersiveGame || /^Portal.*Room$/.test(String(route.name || '')))
 const isAuthPage = computed(() => ['UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'].includes(String(route.name || '')))
 const isSearchOpen = computed(() => route.query.view === 'search')

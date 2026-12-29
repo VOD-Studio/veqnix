@@ -40,7 +40,7 @@ const scene = computed(() => {
 .m-forum .ribbon,.m-me .ribbon{transform:rotate(16deg) scale(1.28);background-position:38% 60%}
 .dark .ribbon{opacity:.72}
 @media (prefers-reduced-motion: no-preference) {
-  .vx-wash:not(.still) .prism { animation: prism-light 22s ease-in-out infinite alternate }
+  .vx-wash:not(.still) .prism { animation: prism-light 9s ease-in-out 2 alternate }
 }
 @keyframes prism-light { to { transform: scale(1.025) } }
 </style>

@@ -19,6 +19,7 @@
           {{ cleaning ? '清理中…' : '清理缓存' }}
         </button>
       </div>
+      <progress v-if="cleaning" :value="cleanProgress" max="100" aria-label="缓存清理进度" style="width:100%;accent-color:var(--on)" />
     </div>
 
     <!-- AI 设置入口（仅 AI 管理员与超级管理员可见，普通成员自动隐藏） -->
@@ -200,6 +201,7 @@ const { confirmState, confirm, settle } = useConfirm()
 
 const totalMb = ref(null)
 const cleaning = ref(false)
+const cleanProgress = ref(0)
 const loggingOut = ref(false)
 const botSummary = ref(null)
 
@@ -248,11 +250,20 @@ async function estimateStorage() {
 
 async function clearLocalCache() {
   if (cleaning.value) return
+  if (!await confirm({
+    title:'清理临时缓存？',
+    message:'将清理本站的 Cache Storage 和当前账号的最近搜索。登录状态、收藏、最近播放和外观设置会保留。',
+    confirmText:'清理'
+  })) return
+  cleanProgress.value = 0
   cleaning.value = true
   try {
     if ('caches' in window) {
       const keys = await caches.keys()
-      await Promise.all(keys.map((k) => caches.delete(k)))
+      for (const [index, key] of keys.entries()) {
+        await caches.delete(key)
+        cleanProgress.value = Math.round(90 * (index + 1) / keys.length)
+      }
     }
     try {
       const uid = String(auth.userInfo?.userId || 'guest')
@@ -260,6 +271,7 @@ async function clearLocalCache() {
       localStorage.removeItem('veqnix:recent-searches')
     } catch { /* ignore */ }
     await estimateStorage()
+    cleanProgress.value = 100
     feedback.success('临时缓存已清理')
   } catch {
     feedback.error('清理缓存失败，请稍后重试')

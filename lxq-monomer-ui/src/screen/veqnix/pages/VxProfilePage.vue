@@ -318,10 +318,10 @@ onMounted(async () => {
 }
 
 .vx-nc-cover {
-  height: 112px;
-  background:
-    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--seed) 38%, transparent), transparent 62%),
-    linear-gradient(135deg, var(--own), var(--btn));
+  height:112px;
+  background:linear-gradient(#19224112,#0a163f5c),url("/images/liquid/A1.jpg") center 48%/cover;
+  filter:var(--lg-filter);
+  opacity:var(--lg-texture);
 }
 
 .vx-nc-body {

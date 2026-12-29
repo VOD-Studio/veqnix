@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.PorterDuff
 import androidx.core.net.toUri
 import androidx.core.graphics.toColorInt
 import android.net.http.SslError
@@ -16,6 +14,7 @@ import android.view.View
 import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.view.Gravity
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -138,7 +137,7 @@ class MainActivity : ComponentActivity() {
     private val startup = Startup()
     private lateinit var frame: FrameLayout
     private lateinit var panel: BrandPanel
-    private lateinit var cover: ImageView
+    private lateinit var cover: FrameLayout
     private var connecting = false
     private val showProgress = Runnable {
         if (connecting) {
@@ -170,8 +169,7 @@ class MainActivity : ComponentActivity() {
         frame = FrameLayout(this)
         panel = BrandPanel(this)
         frame.addView(panel)
-        cover = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.MATRIX
+        cover = FrameLayout(this).apply {
             contentDescription = "正在连接云门户…"
             visibility = View.GONE
             isClickable = true
@@ -264,18 +262,33 @@ class MainActivity : ComponentActivity() {
         val show = connecting && frame.width > 0 && frame.height.toFloat() / frame.width in 1.62f..2.56f
         if (connecting) panel.isVisible = !show
         if (show) {
-            if (cover.drawable == null) cover.setImageResource(R.drawable.launch_cover)
-            val image = cover.drawable
-            val scale = maxOf(frame.width.toFloat() / image.intrinsicWidth, frame.height.toFloat() / image.intrinsicHeight)
-            // 顶部保留月牙和星星，短屏优先裁掉下方的云层。
-            cover.imageMatrix = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate((frame.width - image.intrinsicWidth * scale) / 2,
-                    (frame.height - image.intrinsicHeight * scale) * 0.12f)
+            if (cover.childCount == 0) {
+                fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+                cover.background = GlassPalette.backdrop(this, background, dark)
+                val center = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    addView(ImageView(context).apply {
+                        setImageResource(R.drawable.glass_mascot)
+                    }, dp(210), dp(210))
+                    addView(android.widget.TextView(context).apply {
+                        text = "veqnix"
+                        textSize = 32f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(if (dark) Color.WHITE else 0xff122044.toInt())
+                    })
+                }
+                cover.addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                cover.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    isIndeterminate = true
+                    indeterminateTintList = android.content.res.ColorStateList.valueOf(GlassPalette.accent(context))
+                }, FrameLayout.LayoutParams(dp(86), dp(10), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = dp(60)
+                })
             }
-            cover.setColorFilter(if (dark) 0x730F062A else Color.TRANSPARENT, PorterDuff.Mode.SRC_OVER)
         } else if (cover.isVisible) {
-            cover.setImageDrawable(null)
+            cover.removeAllViews()
+            cover.background = null
         }
         cover.isVisible = show
     }
@@ -363,6 +376,7 @@ class MainActivity : ComponentActivity() {
         connecting = false
         updateCover()
         panel.visibility = View.GONE
+        panel.background = null
         page?.requestFocus()
     }
 
@@ -623,7 +637,7 @@ class MainActivity : ComponentActivity() {
                 "theme" -> {
                     val color = data.optString("color")
                     if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) {
-                        if (data.has("accent")) GlassPalette.save(this, data, color.toColorInt())
+                        if (data.has("accent") && !data.optBoolean("temporary")) GlassPalette.save(this, data, color.toColorInt())
                         themeColor(color.toColorInt())
                     }
                     else response.put("ok", false)

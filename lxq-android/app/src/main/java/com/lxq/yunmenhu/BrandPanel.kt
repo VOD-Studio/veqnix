@@ -25,12 +25,12 @@ class BrandPanel(context: Context) : ScrollView(context) {
     }
 
     fun show(message: String, background: Int, dark: Boolean, retry: (() -> Unit)?, browser: (() -> Unit)?) {
-        this.background = GlassPalette.wash(context, background)
+        this.background = GlassPalette.backdrop(context, background, dark)
         val ink = if (dark) 0xe6ffffff.toInt() else 0xe6000000.toInt()
         val muted = if (dark) 0x99ffffff.toInt() else 0x99000000.toInt()
         val accent = GlassPalette.accent(context)
         column.removeAllViews()
-        column.addView(ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) }, dp(76), dp(76))
+        column.addView(ImageView(context).apply { setImageResource(R.drawable.glass_mascot) }, dp(134), dp(134))
         column.addView(TextView(context).apply {
             text = context.getString(R.string.app_name)
             gravity = Gravity.CENTER

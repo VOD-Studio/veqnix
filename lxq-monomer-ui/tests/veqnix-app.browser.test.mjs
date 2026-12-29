@@ -1868,3 +1868,60 @@ test('液态主题范围、光纹、恢复，音乐收藏和本机记录，天�
   assert.equal(await district.inputValue(),'')
   assert.deepEqual(errors,[])
 })
+
+test('回答反馈校验及群协作的任务、投票和清单负责人', {timeout: 70000}, async t => {
+  const context = await run.browser.newContext({
+    viewport:{width:390,height:844}, isMobile:true, hasTouch:true,
+    userAgent:'Android YunmenhuApp/1.7.0', reducedMotion:'reduce'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, {baseUrl:run.baseUrl})
+  await installExtraVeqnixFixtures(context)
+  const stub = (url, data) => context.route('**/screen-api/' + url, r => r.fulfill({json:{code:200,data}}))
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', err => errors.push(err.message))
+  page.setDefaultTimeout(9000)
+  const button = name => page.getByRole('button',{name,exact: typeof name === 'string'})
+  const visit = path => page.goto(run.baseUrl + path,{waitUntil:'domcontentloaded'})
+  let feedback
+  await stub('ai/assistant/v1/sessions', [{id:42,sessionName:'工作周报',messageCount:2}])
+  await stub('ai/assistant/v1/sessions/42/generations', {
+    messages:[{id:1,role:'user',content:'整理周报'},{id:2,role:'assistant',content:'周报内容'}],actions:[],generations:[]
+  })
+  await context.route('**/ai/assistant/v1/messages/2/feedback', r => {
+    feedback = r.request().postDataJSON()
+    return r.fulfill({json:{code:200}})
+  })
+  await visit('/assistant?sessionId=42')
+  await button('回答反馈').tap()
+  assert.equal(await button('提交反馈').isDisabled(),true)
+  await button('遗漏了内容').tap()
+  await page.getByLabel('补充说明',{exact:true}).fill('请补充日期')
+  await button('提交反馈').tap()
+  await button('已收到你的反馈').waitFor()
+  assert.deepEqual(feedback,{reason:'遗漏了内容',detail:'请补充日期'})
+  const group = {groupId:18,groupName:'项目群',memberCount:2,myRole:1,unreadCount:0,lastMessageId:900}
+  await stub('api/im/groups/conversations**',[group])
+  await stub('api/im/groups/18',group)
+  await stub('api/im/groups/18/members**', [
+    {userId:501,nickName:'动效验收',role:1,status:0},{userId:701,nickName:'林清',role:3,status:0}
+  ])
+  await stub('api/im/groups/18/messages**',{records:[],pageNum:1,hasMore:false})
+  await stub('api/im/groups/18/messages/search**',{records:[
+    {msgType:10, content:JSON.stringify({taskId:31})},{msgType:11,content:JSON.stringify({voteId:32})}
+  ],hasMore:false})
+  await stub('api/im/groups/18/tasks/31',{taskId:31,groupId:18,title:'准备资料',status:0,confirmedCount:1,total:2})
+  await stub('api/im/groups/18/votes/32',{voteId:32,groupId:18,title:'选择日期',status:1,totalVoters:2})
+  await visit('/chat?groupId=18')
+  await button('查看群资料').first().tap()
+  await button(/任务与投票/).first().tap()
+  await page.getByText('准备资料',{exact:true}).waitFor()
+  await button('已结束').tap()
+  await page.getByText('选择日期',{exact:true}).waitFor()
+  await button('发起任务').tap()
+  await button('＋ 添加').tap()
+  await page.getByLabel('清单项 1',{exact:true}).fill('资料清单')
+  await page.getByLabel('负责人 1',{exact:true}).selectOption('701')
+  assert.deepEqual(errors,[])
+})

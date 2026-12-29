@@ -25,6 +25,9 @@
         <div v-for="(option, index) in options" :key="index" class="collab-dialog__option-row">
           <input v-model="options[index]" type="text" maxlength="60"
                  :placeholder="`选项 ${index + 1}`" @keydown.enter.prevent="addOption" />
+          <button v-if="index > 0" type="button" class="collab-dialog__option-remove"
+                  :aria-label="'上移选项 ' + (index + 1)" :disabled="submitting"
+                  @click="options.splice(index - 1, 0, ...options.splice(index, 1))">↑</button>
           <button v-if="options.length > 2" type="button" class="collab-dialog__option-remove"
                   :aria-label="`删除选项 ${index + 1}`" @click="options.splice(index, 1)">
             <AppIcon name="close" :size="12" />

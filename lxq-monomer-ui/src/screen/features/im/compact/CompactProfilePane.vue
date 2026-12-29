@@ -49,17 +49,7 @@
         </div>
       </form>
       <div v-else class="compact-chat-panel__flow">
-        <section v-if="!federatedMember" class="compact-chat-panel__flow">
-          <button type="button" class="compact-chat-panel__button" :disabled="finding" @click="findCommon">
-            {{ finding ? '正在查询…' : '共同群聊' }}{{ commonOpen ? ' · ' + common.length : '' }}
-          </button>
-          <template v-if="commonOpen">
-            <button v-for="group in common" :key="group.groupId" type="button" class="compact-chat-panel__button"
-                    @click="emit('message-group', group.groupId)">{{ group.groupName }} ›</button>
-            <p v-if="incomplete" role="status">部分群聊加载失败，请重试</p>
-            <p v-else-if="!finding && !common.length">还没有共同群聊</p>
-          </template>
-        </section>
+        <CommonGroups v-if="!federatedMember && userId" :key="userId" :user-id="userId" @select="emit('message-group', $event)" />
         <form v-if="!federatedMember" class="compact-chat-panel__flow" @submit.prevent="saveRemark(remark)">
           <label class="compact-chat-panel__field">
             <span>好友备注</span>
@@ -103,6 +93,7 @@
 </template>
 
 <script setup>
+import CommonGroups from '../CommonGroups.vue'
 import FederationProfile from '../FederationProfile.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { updateImFriendRemark, updateImUserProfile } from '@/screen/entities/im/api'
@@ -146,35 +137,6 @@ const signature = ref('')
 const patSuffix = ref('')
 const remark = ref('')
 let disposed = false
-
-const commonOpen = ref(false)
-const finding = ref(false)
-const incomplete = ref(false)
-const common = computed(() => im.groupContacts.filter(group =>
-  im.groupMembers[group.groupId]?.some(member =>
-    String(member.userId) === String(props.userId) && activeGroupMember(member))))
-async function findCommon() {
-  if (commonOpen.value && !incomplete.value) {
-    commonOpen.value = false
-    return
-  }
-  commonOpen.value = true
-  finding.value = true
-  incomplete.value = false
-  try {
-    await im.loadGroupContacts()
-    if (im.groupContactsError) incomplete.value = true
-    const groups = im.groupContacts.slice()
-    for (let i = 0; i < groups.length; i += 3) {
-      const result = await Promise.allSettled(groups.slice(i, i + 3).map(group => im.loadGroupMembers(group.groupId)))
-      if (result.some(entry => entry.status === 'rejected')) incomplete.value = true
-    }
-  } catch {
-    incomplete.value = true
-  } finally {
-    finding.value = false
-  }
-}
 
 const isSelf = computed(() => props.currentUserId != null && String(props.userId) === String(props.currentUserId))
 const appearance = computed(() => imAppearance.appearanceFor(props.userId))
