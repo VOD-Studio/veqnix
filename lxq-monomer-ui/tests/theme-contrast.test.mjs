@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
 
-const key = 'lxq-portal-appearance:v1'
+const key = 'lxq-portal-appearance:v2'
+const previousKey = 'lxq-portal-appearance:v1'
 const oldKey = 'lxq-portal-theme'
 const jobs = [{ id: 41, name: '对比度测试职位', category: '设计', requirements: '职位要求' }]
 const identity = {
@@ -86,7 +87,7 @@ async function fixture(t, { entries = {}, colorScheme = 'light', reducedMotion =
 } = {}) {
   const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme, reducedMotion })
   t.after(() => page.close())
-  await page.addInitScript(init, { entries, blockedKeys: disabled ? [key, oldKey] : [], capture: Boolean(startup) })
+  await page.addInitScript(init, { entries, blockedKeys: disabled ? [key, previousKey, oldKey] : [], capture: Boolean(startup) })
   if (admin) await page.context().addCookies([{ name: 'Admin-Token', value: 'contrast-admin-fixture', url: run.baseUrl }])
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
   await page.routeWebSocket('**/ws/**', () => {})
@@ -248,20 +249,35 @@ async function portalPreferences(page) {
   return page.getByRole('region', { name: '外观设置' })
 }
 
-for (const [theme, mode] of [['ink', 'light'], ['tech', 'dark'], ['porcelain', 'light']]) {
-  test(`legacy ${theme} paints the stored theme and migrates to the versioned record`, async (t) => {
+for (const [source, entries, appearance, mode] of [
+  ['legacy ink', { [oldKey]: 'ink' }, 'system', 'light'],
+  ['legacy tech', { [oldKey]: 'tech' }, 'system', 'light'],
+  ['legacy porcelain', { [oldKey]: 'porcelain' }, 'system', 'light'],
+  ['v1 ink', { [previousKey]: '{"theme":"ink","appearance":"dark"}' }, 'dark', 'dark'],
+  ['v1 tech', { [previousKey]: '{"theme":"tech","appearance":"light"}', [oldKey]: 'tech' }, 'light', 'light'],
+  ['v1 porcelain', { [previousKey]: '{"theme":"porcelain","appearance":"system"}' }, 'system', 'light'],
+  ['malformed v2', { [key]: '{', [previousKey]: '{"theme":"ink","appearance":"dark"}' }, 'dark', 'dark']
+]) {
+  test(`${source} starts on Cloud before hydration and keeps later choices`, async (t) => {
     let release
     const held = new Promise((resolve) => { release = resolve })
     t.after(() => release())
-    const page = await fixture(t, { entries: { [oldKey]: theme }, startup: held })
+    const page = await fixture(t, { entries, startup: held, reducedMotion: 'reduce' })
     try {
       await page.locator('#lxq-boot').waitFor()
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), null)
-      await expectMode(page, theme, 'system', mode)
+      await expectMode(page, 'cloud', appearance, mode)
       release()
       await hydrated(page)
-      await expectMode(page, theme, 'system', mode)
-      assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key), { theme, appearance: 'system' })
+      await expectMode(page, 'cloud', appearance, mode)
+      assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), { theme: 'cloud', appearance })
+      const preferences = await portalPreferences(page)
+      await preferences.getByRole('button', { name: '水墨', exact: true }).click()
+      await expectMode(page, 'ink', appearance, mode)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await hydrated(page)
+      await expectMode(page, 'ink', appearance, mode)
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), previousKey), entries[previousKey] ?? null)
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), oldKey), entries[oldKey] ?? null)
     } finally {
       release()
     }

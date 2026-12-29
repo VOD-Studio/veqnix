@@ -47,8 +47,7 @@ async function fixture(t, { path = '/forum', phone = false, theme = 'ink', appea
   const live = new Promise((resolve) => { connect = resolve })
   t.after(() => page.close())
   await page.addInitScript(({ theme, appearance }) => {
-    localStorage.setItem('lxq-portal-theme', theme)
-    if (appearance) localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance }))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: appearance || 'system' }))
     localStorage.setItem('im-desktop-notify-dismissed', '1')
     window.segmentMotion = []
     document.addEventListener('transitionrun', (event) => {

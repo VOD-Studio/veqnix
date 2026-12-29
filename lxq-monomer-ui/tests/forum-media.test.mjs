@@ -23,7 +23,7 @@ async function fixture(t, { theme = 'ink', appearance = 'system', path = '/forum
   const requested = []
   t.after(() => page.close())
   await page.addInitScript((preferences) => {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify(preferences))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify(preferences))
     window.imageLayoutShifts = []
     new PerformanceObserver((records) => window.imageLayoutShifts.push(...records.getEntries())).observe({ type: 'layout-shift' })
   }, { theme, appearance })

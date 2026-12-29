@@ -44,7 +44,7 @@ async function openWorkspace(t, { width, theme, openSession = false, reducedMoti
   t.after(() => page.close())
   page.on('pageerror', (error) => t.diagnostic(error.stack || error.message))
   await page.context().addCookies([{ url: run.baseUrl, name: 'Admin-Token', value: 'assistant-workspace-fixture' }])
-  await page.addInitScript((value) => localStorage.setItem('lxq-portal-theme', value), theme)
+  await page.addInitScript((value) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: value, appearance: 'system' })), theme)
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.routeWebSocket('**/ws/**', (socket) => socket.close())
 

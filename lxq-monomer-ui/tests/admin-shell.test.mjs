@@ -49,7 +49,7 @@ after(async () => {
 function probe({ theme, appearance, history, tagsView }) {
   const marker = 'admin-shell-test-ready'
   if (!sessionStorage.getItem(marker)) {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance }))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance }))
     localStorage.setItem('admin-command-history', JSON.stringify(history))
     if (tagsView) localStorage.setItem('layout-setting', JSON.stringify({ tagsView }))
     sessionStorage.setItem(marker, '1')

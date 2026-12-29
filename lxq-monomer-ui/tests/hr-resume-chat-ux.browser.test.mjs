@@ -226,7 +226,7 @@ test('MyResumes supports create, delete, password-protected share and public unl
   await page.getByText('星云科技 负责交易中台').waitFor()
 
   await page.getByRole('button', { name: '切换深色模式' }).click()
-  const appearanceKey = 'lxq-portal-appearance:v1'
+  const appearanceKey = 'lxq-portal-appearance:v2'
   assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), appearanceKey),
     { theme: 'cloud', appearance: 'dark' })
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ theme: 'tech', appearance: 'light' })), appearanceKey)

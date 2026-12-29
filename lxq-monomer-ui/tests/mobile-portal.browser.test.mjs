@@ -885,7 +885,7 @@ test('手机表情键盘可连续插入，点发送只产生一条消息，恢�
 
 for (const theme of ['cloud', 'porcelain']) test(`${theme} 手机和桌面论坛正文留白、卡片样式与热帖独立切换`, async t => {
   const page = await fixture(t)
-  await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
+  await page.addInitScript(value => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: value, appearance: 'system' })), theme)
   await visit(page, '/forum', '[data-forum-post="91"]')
   await page.getByRole('button', { name: '热帖', exact: true }).tap()
   await page.waitForURL('**/forum?scope=hot')
@@ -1098,7 +1098,7 @@ test('关键页面使用四种主题和两种明暗偏好，科技主题遵循�
       for (const appearance of ['light', 'dark']) {
         const pref = { theme, appearance }
         if (page.url() === 'about:blank') await visit(page, '/', '#home-title')
-        await page.evaluate(value => localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify(value)), pref)
+        await page.evaluate(value => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify(value)), pref)
         for (const { path, ready } of routes.filter(r => Boolean(r.guest) === guest && keyPages.includes(r.path))) {
           await visit(page, path, ready)
           const resolved = await page.evaluate(() => {

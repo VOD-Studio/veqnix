@@ -92,7 +92,7 @@ async function openConversation(t, { groupChat = false } = {}) {
     if (message.type() === 'error') console.log('[console.error]', message.text().slice(0, 400))
   })
   await page.addInitScript(() => {
-    localStorage.setItem('lxq-portal-theme', 'ink')
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'ink', appearance: 'system' }))
     localStorage.setItem('im-desktop-notify-dismissed', '1')
   })
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-pip-fixture', url: run.baseUrl }])

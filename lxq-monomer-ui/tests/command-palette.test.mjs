@@ -24,7 +24,7 @@ async function fixture(t, { authenticated = false, onSearch, clock = false, them
   const page = await run.browser.newPage({ reducedMotion: 'reduce', ...options })
   t.after(() => page.close())
   if (clock) await page.clock.install()
-  if (theme) await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
+  if (theme) await page.addInitScript(value => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: value, appearance: 'system' })), theme)
   await page.routeWebSocket('**/ws/**', (socket) => socket.close())
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route(/\/(?:screen-api|dev-api)\//, async (route) => {

@@ -255,7 +255,7 @@ for (const { theme, viewport } of [
 ]) {
   test(`${theme} fade and morph retain a visibly painted content heading`, { timeout: 45_000 }, async (t) => {
     const page = await fixture(t, { viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 })
-    await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
+    await page.addInitScript((mode) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: mode, appearance: 'system' })), theme)
     await open(page, '/', '#home-title')
     // An in-flow heading carries a test-only color marker through the real viewport snapshots.
     await page.addStyleTag({ content: `
@@ -302,7 +302,7 @@ for (const { theme, viewport } of [
 
 test('mobile home to jobs fades; job click and browser back morph; query-only changes stay instant', async (t) => {
   const page = await fixture(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'ink'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'ink', appearance: 'system' })))
   await open(page, '/', '#home-title')
   await assertCallCount(page, 0)
 
@@ -339,7 +339,7 @@ test('mobile home to jobs fades; job click and browser back morph; query-only ch
 
 test('tech forum crossfades and morphs one cover when the same post is also featured', async (t) => {
   const page = await fixture(t)
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'tech'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'tech', appearance: 'system' })))
   await open(page, '/jobs', '.position-list')
   await page.locator('.site-header__nav a[href="/forum"]').click()
   const coverFrame = page.locator('[data-forum-post="91"] [data-image-reveal]')
@@ -376,7 +376,7 @@ test('admin internal navigation and reduced-motion routes never start a view tra
   await assertCallCount(admin, 0)
 
   const reduced = await fixture(t, { reducedMotion: 'reduce' })
-  await reduced.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
+  await reduced.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'porcelain', appearance: 'system' })))
   await open(reduced, '/jobs', '[data-job-id="41"]')
   await reduced.locator('[data-job-id="41"]').click()
   await reduced.getByRole('heading', { name: positions[0].name }).waitFor()
@@ -390,7 +390,7 @@ test('admin internal navigation and reduced-motion routes never start a view tra
 
 test('theme ripple uses the button center, suppresses chrome names, and skips an in-flight ripple on repeated clicks', async (t) => {
   const page = await fixture(t)
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'porcelain', appearance: 'system' })))
   await open(page, '/jobs', '.position-list')
   const button = page.locator('.site-header__theme-control')
 
@@ -428,7 +428,7 @@ test('theme ripple uses the button center, suppresses chrome names, and skips an
 
 test('the porcelain transition fades without an ink or technology edge', async (t) => {
   const page = await fixture(t)
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'tech'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'tech', appearance: 'system' })))
   await open(page, '/jobs', '.position-list')
   await page.getByRole('button', { name: '切换为轻白主题' }).click()
   const call = await getCall(page, 0, 'appearance')

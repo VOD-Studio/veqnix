@@ -24,7 +24,7 @@ after(async () => {
 })
 
 function installProbe(theme) {
-  localStorage.setItem('lxq-portal-theme', theme)
+  localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'system' }))
   localStorage.setItem('im-desktop-notify-dismissed', '1')
   const state = window.chatProbe = { scrolls: [], frames: 0, animated: [], peak: 0 }
   const scrollTo = Element.prototype.scrollTo

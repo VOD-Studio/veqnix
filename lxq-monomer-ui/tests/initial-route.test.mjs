@@ -176,11 +176,11 @@ test('首个路由等待和出错时保留可操作反馈', async (t) => {
       await selectCloud.waitFor()
       assert.deepEqual(await html.evaluate(el => ({
         preference: localStorage.getItem('lxq-portal-theme'),
-        appearance: JSON.parse(localStorage.getItem('lxq-portal-appearance:v1')),
+        appearance: JSON.parse(localStorage.getItem('lxq-portal-appearance:v2')),
         theme: el.dataset.portalTheme,
         legacyDark: el.classList.contains('dark'),
         inlinePrimary: el.style.getPropertyValue('--el-color-primary')
-      })), { preference: 'tech', appearance: { theme: 'tech', appearance: 'light' }, theme: 'tech', legacyDark: false, inlinePrimary: '' })
+      })), { preference: null, appearance: { theme: 'tech', appearance: 'light' }, theme: 'tech', legacyDark: false, inlinePrimary: '' })
     } finally {
       await page.close()
     }

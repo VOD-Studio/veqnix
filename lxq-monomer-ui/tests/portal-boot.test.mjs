@@ -86,7 +86,7 @@ for (const { path, width, theme } of [
   test(`the captcha fills its frame at ${path} (${width}px, ${theme})`, async (t) => {
     const page = await run.browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
     t.after(() => page.close())
-    await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
+    await page.addInitScript((mode) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: mode, appearance: 'system' })), theme)
     await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
 
     const captchaImage = await page.evaluate(() => {
