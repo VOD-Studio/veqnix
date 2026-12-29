@@ -45,7 +45,7 @@ async function openScreen(t, screen, theme, viewport, reducedMotion, { ambientPa
   t.after(() => page.close())
 
   await page.addInitScript(({ mode, pause }) => {
-    localStorage.setItem('lxq-portal-theme', mode)
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: mode, appearance: 'system' }))
     if (pause) localStorage.setItem('lxq-ambient-paused', '1')
   }, { mode: theme, pause: ambientPaused })
   if (screen.name === 'admin-index' || screen.authenticated) {

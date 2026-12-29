@@ -34,7 +34,7 @@ async function openFixture(t, appearance, options = {}, theme = 'porcelain') {
   await installPortalMotionFixtures(context, { baseUrl: server.baseUrl })
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   await context.addInitScript(({ theme, appearance }) => {
-    localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({ theme, appearance }))
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance }))
   }, { theme, appearance })
   return context
 }
@@ -79,7 +79,7 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   await page.waitForURL(server.baseUrl + '/')
   assert.deepEqual(await colors(), portal)
   assert.deepEqual(
-    JSON.parse(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v1'))),
+    JSON.parse(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v2'))),
     { theme: 'porcelain', appearance: 'light' },
   )
 })

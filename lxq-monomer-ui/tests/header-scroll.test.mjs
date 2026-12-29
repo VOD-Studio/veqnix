@@ -21,7 +21,7 @@ async function fixture(t, { authenticated = false, ...options } = {}) {
   t.after(() => page.close())
   // 此套件验证旧主题的折叠顶栏和滑动指示器。云朵固定顶栏另有宽度矩阵测试。
   await page.addInitScript(() => {
-    if (!localStorage.getItem('lxq-portal-theme')) localStorage.setItem('lxq-portal-theme', 'porcelain')
+    if (!localStorage.getItem('lxq-portal-appearance:v2')) localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'porcelain', appearance: 'system' }))
   })
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.routeWebSocket('**/ws/**', (socket) => socket.close())
@@ -131,7 +131,7 @@ for (const [theme, duration] of [['ink', 0.3], ['tech', 0.24]]) {
   test(`${theme} positions the shared desktop indicator immediately and follows the active link after navigation`, async (t) => {
     const page = await fixture(t)
     await page.addInitScript((theme) => {
-      localStorage.setItem('lxq-portal-theme', theme)
+      localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'system' }))
       window.navMovements = []
       document.addEventListener('transitionrun', (event) => {
         if (event.target.matches('.site-header__indicator')) window.navMovements.push(event.propertyName)
@@ -238,7 +238,7 @@ for (const { theme, enter, enterOffset, leaveOffset } of [
 ]) {
   test(`390px dock shows the active route, clears the safe area and avoids the focused field in ${theme}`, async (t) => {
     const page = await fixture(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-    await page.addInitScript((theme) => localStorage.setItem('lxq-portal-theme', theme), theme)
+    await page.addInitScript((theme) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance: 'system' })), theme)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 24, bottomMax: 24 } })
     await open(page)

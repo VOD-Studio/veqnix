@@ -134,7 +134,7 @@ async function prepare(context, baseUrl, guest) {
 }
 
 function installProbes(config) {
-  if (config.appearance) localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify(config.appearance))
+  if (config.appearance) localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify(config.appearance))
   window.porcelainCheck = { firstPaint: null, shifts: [] }
   const observer = new MutationObserver(() => {
     const boot = document.querySelector('#lxq-boot')

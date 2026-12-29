@@ -15,7 +15,7 @@ async function assistantPage(t) {
   t.after(() => page.close())
   await installPortalMotionFixtures(page.context(), { baseUrl: run.baseUrl })
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
-  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'ink'))
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'ink', appearance: 'system' })))
   return page
 }
 

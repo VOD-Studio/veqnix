@@ -48,7 +48,7 @@ after(async () => {
 })
 
 function installProbes(appearance) {
-  localStorage.setItem('lxq-portal-appearance:v1', JSON.stringify({
+  localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({
     theme: appearance.theme, appearance: appearance.appearance
   }))
 

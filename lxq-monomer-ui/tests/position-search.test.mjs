@@ -10,7 +10,7 @@ for (const theme of ['cloud', 'ink']) test(`${theme} 机会刊榜单可重试且
   })
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   const compact = theme === 'cloud'
-  if (!compact) await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'ink'))
+  if (!compact) await page.addInitScript(() => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'ink', appearance: 'system' })))
   const positions = [
     { id: 41, name: '平面设计师', category: '设计', requiredSkills: '排版', requirements: '负责公共艺术展览的物料制作' },
     { id: 42, name: '视觉设计师', category: '设计', requiredSkills: '插画', requirements: '为演出场馆设计海报', company: '云杉科技', companySize: '100-499 人', city: '杭州', workMode: 'HYBRID' }
@@ -88,7 +88,7 @@ test('机会刊搜索通过鼠标和 Tab 聚焦时沿搜索容器显示提示', 
     await t.test(theme, async (themeTest) => {
       const page = await browser.newPage({ reducedMotion: 'reduce' })
       themeTest.after(() => page.close())
-      await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
+      await page.addInitScript((mode) => localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: mode, appearance: 'system' })), theme)
       await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
       await page.route('**/screen-api/**', (route) => route.fulfill({ json: [] }))
       await page.goto(`${baseUrl}/jobs`, { waitUntil: 'domcontentloaded' })

@@ -53,22 +53,22 @@
       function isTheme(value) {
         return value === 'cloud' || value === 'porcelain' || value === 'ink' || value === 'tech';
       }
-      var stored;
-      var theme = 'cloud';
+      function readRecord(key) {
+        try {
+          var value = JSON.parse(localStorage.getItem(key));
+          if (value && isTheme(value.theme)) return value;
+        } catch (e) { /* Storage can be unavailable or contain invalid JSON. */ }
+        return null;
+      }
+      var current = readRecord('lxq-portal-appearance:v2');
+      var stored = current || readRecord('lxq-portal-appearance:v1');
+      var theme = current ? current.theme : 'cloud';
       var mode = 'light';
-      try {
-        stored = JSON.parse(localStorage.getItem('lxq-portal-appearance:v1'));
-      } catch (e) { /* Storage can be unavailable or contain an old value. */ }
-      if (stored && isTheme(stored.theme)) {
-        theme = stored.theme;
+      if (stored) {
         mode = stored.appearance === 'light' || stored.appearance === 'dark' ? stored.appearance : 'system';
       } else {
         try {
-          var legacy = localStorage.getItem('lxq-portal-theme');
-          if (isTheme(legacy)) {
-            theme = legacy;
-            mode = 'system';
-          }
+          if (isTheme(localStorage.getItem('lxq-portal-theme'))) mode = 'system';
         } catch (e) { /* Use the defaults. */ }
       }
       var dark = theme === 'tech' || mode === 'dark' || (mode === 'system' && systemDark);

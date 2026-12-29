@@ -1,9 +1,10 @@
-export const APPEARANCE_STORAGE_KEY = 'lxq-portal-appearance:v1'
+const PREVIOUS_APPEARANCE_KEY = 'lxq-portal-appearance:v1'
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 const THEME_STORAGE_KEY = 'lxq-portal-theme'
 
 // The Android shell still uses its existing palette, including on its legacy routes.
 const appShell = /\bYunmenhuApp\b/.test(globalThis.navigator?.userAgent || '')
+export const APPEARANCE_STORAGE_KEY = appShell ? PREVIOUS_APPEARANCE_KEY : 'lxq-portal-appearance:v2'
 export const PORTAL_THEMES = [
   ...(appShell ? [] : [{ value: 'cloud', label: '云朵' }]),
   { value: 'porcelain', label: '轻白' },
@@ -43,23 +44,34 @@ export function writeStorage(key, value) {
   } catch { /* 当前会话仍可切换。 */ }
 }
 
+function readRecord(key) {
+  try {
+    const value = JSON.parse(readStorage(key))
+    if (isTheme(value?.theme)) return { theme: value.theme, appearance: normalizeAppearance(value.appearance) }
+  } catch { /* Ignore malformed preferences. */ }
+  return null
+}
+
 export function readAppearancePreferences() {
   // Keep the parser-blocking script in index.html in sync with the same preference contract.
-  let stored
-  try { stored = JSON.parse(readStorage(APPEARANCE_STORAGE_KEY)) } catch { /* 回退到旧偏好。 */ }
-  if (isTheme(stored?.theme)) {
-    return { theme: stored.theme, appearance: normalizeAppearance(stored.appearance) }
-  }
+  const current = readRecord(APPEARANCE_STORAGE_KEY)
+  if (current) return current
+
+  // Web v2 starts on Cloud once. Import only brightness, leaving App and old tabs' keys intact.
+  const previous = appShell ? null : readRecord(PREVIOUS_APPEARANCE_KEY)
   const legacy = readStorage(THEME_STORAGE_KEY)
-  if (!isTheme(legacy)) return { ...DEFAULT_PREFERENCES }
-  const preferences = { theme: legacy, appearance: 'system' }
+  if (!previous && !isTheme(legacy)) return { ...DEFAULT_PREFERENCES }
+  const preferences = {
+    theme: appShell ? legacy : DEFAULT_PREFERENCES.theme,
+    appearance: previous?.appearance ?? 'system'
+  }
   writeAppearancePreferences(preferences)
   return preferences
 }
 
 export function writeAppearancePreferences(preferences) {
   writeStorage(APPEARANCE_STORAGE_KEY, JSON.stringify(preferences))
-  writeStorage(THEME_STORAGE_KEY, preferences.theme)
+  if (appShell) writeStorage(THEME_STORAGE_KEY, preferences.theme)
 }
 
 export function resolveAppearance({ theme, appearance }, systemDark) {

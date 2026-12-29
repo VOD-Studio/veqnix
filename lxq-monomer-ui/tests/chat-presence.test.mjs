@@ -29,7 +29,7 @@ async function openChat(t, groups = [group]) {
   t.after(() => page.close())
   await page.context().addCookies([{ name: 'Admin-Token', value: 'chat-presence-fixture', url: run.baseUrl }])
   await page.addInitScript(() => {
-    localStorage.setItem('lxq-portal-theme', 'ink')
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'ink', appearance: 'system' }))
     localStorage.setItem('im-desktop-notify-dismissed', '1')
   })
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
