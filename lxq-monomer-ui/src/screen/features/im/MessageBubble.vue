@@ -1724,10 +1724,10 @@ async function collectFromMenu() {
 
 async function copyImageToClipboard() {
   try {
-    const message = await copyOriginal(menuMedia.value.url)
-    emit('notice', { message, tone: 'success' })
+    await copyOriginal(menuMedia.value.url)
+    emit('notice', { message: '已复制原图', tone: 'success' })
   } catch {
-    emit('notice', { message: '原图获取失败，请稍后重试' })
+    emit('notice', { message: '原图复制失败，请稍后重试' })
   }
 }
 
