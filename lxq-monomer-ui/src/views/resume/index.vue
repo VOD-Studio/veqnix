@@ -79,7 +79,7 @@
           <span class="chip" v-if="candidate.techStack">{{ candidate.techStack }}</span>
           <span class="chip" v-if="candidate.school">{{ candidate.school }}{{ candidate.doubleFirstClass ? '（双一流）' : '' }}</span>
           <span class="chip chip-accent" v-if="candidate.positionCategory">岗位类别 {{ candidate.positionCategory }}</span>
-          <a class="chip chip-accent link-chip" v-if="hasResume" :href="resumeFileUrl(candidate.id)" target="_blank">📎 查看简历附件</a>
+          <button type="button" class="chip chip-accent link-chip" v-if="hasResume" @click="openAttachment(candidate.id)">查看简历附件</button>
         </div>
       </transition>
     </div>
@@ -296,6 +296,16 @@
 
 <script setup name="ResumeBoard">
 import feedback from '@/utils/feedback'
+import { fetchResumeAttachment } from '@/screen/entities/candidate/api'
+
+async function openAttachment(id) {
+  try {
+    const blob = await fetchResumeAttachment(id)
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank', 'noopener,noreferrer')
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (error) { feedback.error(error.message || '附件加载失败') }
+}
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import * as echarts from 'echarts'
 import {
@@ -304,8 +314,7 @@ import {
   listEnabledPositions,
   confirmExtract as confirmExtractApi,
   submitExamAnswers as submitExamAnswersApi,
-  flowEventsUrl,
-  resumeFileUrl
+  flowEventsUrl
 } from '@/api/resume'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { observeChartSizes, readAdminChartPalette, themeAdminChart } from '@/utils/adminChartTheme'

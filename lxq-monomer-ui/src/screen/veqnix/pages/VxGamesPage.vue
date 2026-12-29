@@ -2,11 +2,11 @@
   <div class="vx-page vx-games-page">
     <VxTopBar mode="tab" :edge-fade="edgeFade">
       <template #actions>
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="输入房间号加入" @click="joinSheetOpen = true">
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" :disabled="!joinableGames.some(g => enabledSet.has(g.code))" aria-label="输入房间号加入" @click="joinSheetOpen = true">
           <VxIcon name="hash" :size="20" />
         </VxGlass>
         <VxNotifyBell />
-        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" aria-label="我的战绩" @click="router.push(`/game/${lbGame}/history`)">
+        <VxGlass tag="button" type="button" kind="thin" class="vx-top-icon-btn vx-tap" :radius="22" :disabled="!enabledSet.size" aria-label="我的战绩" @click="router.push(`/game/${lbGame}/history`)">
           <VxIcon name="history" :size="20" />
         </VxGlass>
       </template>
@@ -15,7 +15,9 @@
     <h1 class="vx-title vx-tab-title">游戏</h1>
 
     <!-- 主角牌桌（按实际房间/游戏类型匹配对应桌景与座位文案） -->
-    <section class="vx-game-hero" :data-hero-game="heroGameType">
+    <p v-if="typesError" role="alert">游戏列表加载失败 <button class="vx-btn-soft sm" @click="loadGameOverview">重试</button></p>
+    <p v-else-if="typesLoading" role="status">正在加载可用游戏…</p>
+    <section v-else-if="enabledSet.size" class="vx-game-hero" :data-hero-game="heroGameType">
       <div class="vx-table-stage" :class="`is-${heroGameType}`">
         <div class="vx-table-board" :class="`is-${heroGameType}`">
           <!-- 红中麻将：中 / 發 / 白 牌面 -->
@@ -156,7 +158,7 @@
     </section>
 
     <!-- 排行榜（按所选游戏 + 总榜/本周 + 三种排序 + 我的战绩 + 战绩入口跟随所选游戏） -->
-    <section class="vx-lb-section">
+    <section v-if="enabledSet.size" class="vx-lb-section">
       <div class="vx-sec-head">
         <div class="vx-lb-head-left">
           <h2>排行榜</h2>
@@ -181,7 +183,7 @@
       </div>
       <div class="vx-chips vx-lb-chips">
         <button
-          v-for="g in allGames"
+          v-for="g in allGames" :disabled="!g.enabled"
           :key="g.code"
           type="button"
           class="vx-chip is-card"
@@ -248,7 +250,7 @@
     </section>
 
     <!-- 输房号加入底部面板 -->
-    <VxSheet :open="joinSheetOpen" title="输入房间号加入" @close="joinSheetOpen = false">
+    <VxSheet :open="joinSheetOpen" title="输入房间号加入" @close="!joiningByNo && (joinSheetOpen = false)">
       <div class="vx-join-sheet">
         <div class="vx-chips">
           <button
@@ -257,16 +259,16 @@
             type="button"
             class="vx-chip is-card"
             :class="{ 'is-active': joinGame === g.code }"
-            @click="joinGame = g.code"
+            :disabled="joiningByNo || !enabledSet.has(g.code)" @click="joinGame = g.code"
           >
             {{ g.name }}
           </button>
         </div>
         <div class="vx-field" style="margin-top: 12px;">
           <VxIcon name="hash" :size="20" style="color: var(--sub);" />
-          <input v-model.trim="roomNoInput" type="text" maxlength="24" placeholder="输入房间号（字母或数字）" aria-label="房间号" />
+          <input v-model.trim="roomNoInput" :disabled="joiningByNo" type="text" maxlength="24" placeholder="输入房间号（字母或数字）" aria-label="房间号" />
         </div>
-        <button type="button" class="vx-btn-solid" style="width: 100%; margin-top: 16px;" :disabled="!roomNoInput || joiningByNo" @click="submitJoinByNo">
+        <button type="button" class="vx-btn-solid" style="width: 100%; margin-top: 16px;" :disabled="!roomNoInput || joiningByNo || !enabledSet.has(joinGame)" @click="submitJoinByNo">
           {{ joiningByNo ? '正在进房…' : '加入房间' }}
         </button>
       </div>
@@ -339,7 +341,7 @@ const RANK_PERIODS = [
   { value: 'week', label: '本周' }
 ]
 
-const enabledSet = ref(new Set(CATALOG.map((g) => g.code)))
+const enabledSet = ref(new Set())
 const activeRooms = ref([])
 const openRooms = ref([])
 const statsByGame = reactive({})
@@ -496,36 +498,39 @@ function openLobby(g) {
 }
 
 async function submitJoinByNo() {
+  if (joiningByNo.value) return
+  const game = joinGame.value
+  if (!enabledSet.value.has(game)) return feedback.info('此游戏暂未开放')
   if (!auth.isLoggedIn) { router.push({ name: 'UserLogin', query: { redirect: '/game' } }); return }
   const code = roomNoInput.value
   const existing = [...activeRooms.value, ...openRooms.value].find(
-    (r) => r.game === joinGame.value && String(r.roomNo || r.roomId) === String(code) && isUserInRoom(r)
+    (r) => r.game === game && String(r.roomNo || r.roomId) === String(code) && isUserInRoom(r)
   )
   if (existing) {
     joinSheetOpen.value = false
     roomNoInput.value = ''
-    router.push(`/game/${joinGame.value}/room/${existing.roomId}`)
+    router.push(`/game/${game}/room/${existing.roomId}`)
     return
   }
   joiningByNo.value = true
   try {
     let state
-    if (joinGame.value === 'mahjong') state = await joinMahjongByNo(code)
-    else if (joinGame.value === 'werewolf') state = await joinWerewolfByNo(code)
-    else if (joinGame.value === 'ddz') state = await joinDdzByNo(code)
-    else if (joinGame.value === 'nms') state = await joinNmsByNo(code)
+    if (game === 'mahjong') state = await joinMahjongByNo(code)
+    else if (game === 'werewolf') state = await joinWerewolfByNo(code)
+    else if (game === 'ddz') state = await joinDdzByNo(code)
+    else if (game === 'nms') state = await joinNmsByNo(code)
     joinSheetOpen.value = false
     roomNoInput.value = ''
-    if (state?.roomId) router.push(`/game/${joinGame.value}/room/${state.roomId}`)
+    if (state?.roomId) router.push(`/game/${game}/room/${state.roomId}`)
   } catch (err) {
     if (/已在该房间|已在房间/.test(err?.message || '')) {
       const matched = [...activeRooms.value, ...openRooms.value].find(
-        (r) => r.game === joinGame.value && String(r.roomNo || r.roomId) === String(code)
+        (r) => r.game === game && String(r.roomNo || r.roomId) === String(code)
       )
       if (matched?.roomId) {
         joinSheetOpen.value = false
         roomNoInput.value = ''
-        router.push(`/game/${joinGame.value}/room/${matched.roomId}`)
+        router.push(`/game/${game}/room/${matched.roomId}`)
         return
       }
     }
@@ -562,10 +567,33 @@ async function loadLeaderboard() {
   }
 }
 
+const typesLoading = ref(true)
+const typesError = ref(false)
+let overviewGeneration = 0
 async function loadGameOverview() {
+  const gen = ++overviewGeneration
+  typesLoading.value = true
+  typesError.value = false
+  activeRooms.value = []
+  openRooms.value = []
+  enabledSet.value = new Set()
+  const types = await fetchGameTypes().catch(() => null)
+  if (gen !== overviewGeneration) return
+  typesLoading.value = false
+  if (!Array.isArray(types)) {
+    typesError.value = true
+    return
+  }
+  const codes = types.map(t => t.typeCode || t.code)
+  const enabled = new Set(CATALOG.filter(g => codes.includes(g.code)).map(g => g.code))
+  enabledSet.value = enabled
+  if (!enabled.size) return
+  if (!enabled.has(joinGame.value)) joinGame.value = joinableGames.find(g => enabled.has(g.code))?.code || ''
+  const switchBoard = !enabled.has(lbGame.value)
+  if (switchBoard) lbGame.value = [...enabled][0]
   if (!auth.isLoggedIn) return
   // 排行榜独立并发拉取，不再阻塞在 10 个大厅/战绩请求之后
-  loadLeaderboard()
+  if (!switchBoard) loadLeaderboard()
 
   // 活跃房（当前用户已在内的房间）按游戏独立异步加载，避免单个慢接口阻塞等人的房间展示
   const activeFetchers = [
@@ -576,7 +604,9 @@ async function loadGameOverview() {
     ['nms', '牛马杀', (r) => r.playerMode || r.maxPlayers || 4, fetchNmsActiveRooms]
   ]
   for (const [game, gameName, maxOf, fetcher] of activeFetchers) {
+    if (!enabled.has(game)) continue
     fetcher().then((list) => {
+      if (gen !== overviewGeneration) return
       const normalized = (Array.isArray(list) ? list : []).map((r) => ({
         ...r, game, gameName, maxPlayers: maxOf(r), _mine: true
       }))
@@ -589,24 +619,20 @@ async function loadGameOverview() {
   }
 
   const [
-    types,
     mj, ddz, wf, nms,
     sMj, sDdz, sGo, sWf, sNms
   ] = await Promise.all([
-    fetchGameTypes().catch(() => null),
-    fetchMahjongOpenRooms().catch(() => []),
-    fetchDdzOpenRooms().catch(() => []),
-    fetchWerewolfOpenRooms().catch(() => []),
-    fetchNmsOpenRooms().catch(() => []),
-    fetchMahjongMyStats().catch(() => null),
-    fetchDdzMyStats().catch(() => null),
-    fetchGomokuMyStats().catch(() => null),
-    fetchWerewolfMyStats().catch(() => null),
-    fetchNmsMyStats().catch(() => null)
+    enabled.has('mahjong') ? fetchMahjongOpenRooms().catch(() => []) : [],
+    enabled.has('ddz') ? fetchDdzOpenRooms().catch(() => []) : [],
+    enabled.has('werewolf') ? fetchWerewolfOpenRooms().catch(() => []) : [],
+    enabled.has('nms') ? fetchNmsOpenRooms().catch(() => []) : [],
+    enabled.has('mahjong') ? fetchMahjongMyStats().catch(() => null) : null,
+    enabled.has('ddz') ? fetchDdzMyStats().catch(() => null) : null,
+    enabled.has('gomoku') ? fetchGomokuMyStats().catch(() => null) : null,
+    enabled.has('werewolf') ? fetchWerewolfMyStats().catch(() => null) : null,
+    enabled.has('nms') ? fetchNmsMyStats().catch(() => null) : null
   ])
-  if (Array.isArray(types) && types.length) {
-    enabledSet.value = new Set(types.map((t) => t.typeCode || t.code))
-  }
+  if (gen !== overviewGeneration) return
   if (sMj) statsByGame.mahjong = sMj
   if (sDdz) statsByGame.ddz = sDdz
   if (sGo) statsByGame.gomoku = sGo
@@ -623,8 +649,9 @@ async function loadGameOverview() {
 onMounted(loadGameOverview)
 
 watch(() => auth.isLoggedIn, (loggedIn) => {
-  if (loggedIn) loadGameOverview()
-  else {
+  loadGameOverview()
+  if (!loggedIn) {
+    lbSeq++
     leaderboard.value = []
     lbError.value = ''
   }

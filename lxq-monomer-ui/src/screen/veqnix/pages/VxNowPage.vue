@@ -12,11 +12,12 @@
       </template>
     </VxTopBar>
 
+    <div class="vx-app-brand"><img src="/images/app-cloud-mark.svg" width="28" height="28" alt="">云门户</div>
     <!-- 欢迎区 + 未读消息入口 -->
     <header class="vx-welcome">
-      <span class="vx-caption vx-greeting">{{ greeting }}</span>
+      <span class="vx-caption vx-greeting">{{ now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</span>
       <h1 id="home-title" class="vx-title vx-tab-title">
-        {{ auth.isLoggedIn ? (auth.displayName || '此刻') : '欢迎来到 veqnix' }}
+        {{ auth.isLoggedIn ? (greeting + '，' + (auth.displayName || '朋友')) : '欢迎来到云门户' }}
       </h1>
       <router-link class="vx-inbox-pill vx-tap" :to="auth.isLoggedIn ? '/chat' : '/login'">
         <i v-if="auth.isLoggedIn && im.unreadTotal" class="vx-inbox-dot" aria-hidden="true"></i>
@@ -42,66 +43,10 @@
       </WelcomeGuideBubble>
     </VxLegacy>
 
-    <!-- 常用服务（游客与登录态均可用，支持 4 格自定义编辑与「全部服务」检索） -->
-    <section class="vx-card vx-home-services" aria-labelledby="home-services-title">
-      <div class="vx-hs-head">
-        <h2 id="home-services-title" class="vx-row-title">常用服务</h2>
-        <button type="button" class="vx-hs-edit vx-tap" aria-label="编辑常用服务" aria-haspopup="dialog" @click="openShortcutEditor">
-          <VxIcon name="edit" :size="14" />
-          <span>编辑</span>
-        </button>
-      </div>
-      <nav class="vx-hs-grid" aria-label="常用服务">
-        <router-link
-          v-for="item in shortcuts"
-          :key="item.name"
-          :to="item.path"
-          class="vx-hs-item vx-tap"
-        >
-          <VxGlassIcon :name="SERVICE_ICON_MAP[item.name] || 'grid'" :size="46" />
-          <span class="vx-hs-label">{{ item.title }}</span>
-        </router-link>
-        <button type="button" class="vx-hs-item vx-tap" aria-label="更多服务" @click="openServices">
-          <VxGlassIcon name="grid" :size="46" />
-          <span class="vx-hs-label">全部</span>
-        </button>
-      </nav>
-    </section>
-
-    <!-- 头条热帖主角卡 / 错误重试 -->
-    <div v-if="loadingHot" class="vx-now-hero-skel">
-      <div class="vx-skel" style="height: 214px; border-radius: 28px;"></div>
-      <div class="vx-skel" style="height: 26px; width: 72%; margin-top: 14px;"></div>
-      <div class="vx-skel" style="height: 18px; width: 48%; margin-top: 8px;"></div>
-    </div>
-
-    <div v-else-if="hotError && !hotPosts.length" class="vx-card vx-retry-card">
-      <span class="vx-callout" style="color: var(--sub);">热帖加载失败</span>
-      <button type="button" class="vx-btn-soft sm" @click="loadHot(true)">热帖加载失败，点此重试</button>
-    </div>
-
-    <button
-      v-else-if="heroPost"
-      type="button"
-      class="vx-hero-post thread vx-tap"
-      @click="router.push(`/forum/${heroPost.postId}`)"
-    >
-      <div class="vx-hero-media">
-        <img v-if="heroCover" :src="heroCover" alt="" loading="lazy" decoding="async" />
-        <div v-else class="vx-hero-fallback">
-          <VxGlassIcon name="forum" :size="76" />
-        </div>
-      </div>
-      <h2 class="vx-headline vx-hero-title">{{ heroPost.title }}</h2>
-      <p class="vx-callout vx-hero-meta">
-        {{ postAuthorName(heroPost) }}发在论坛，{{ heroPost.commentCount || 0 }} 条回复
-      </p>
-    </button>
-
     <!-- 等你处理 -->
-    <section class="vx-now-sec">
+    <section class="vx-now-sec vx-pending vx-card">
       <div class="vx-sec-head">
-        <h2>等你处理</h2>
+        <h2>待处理 <small v-if="todos.length">{{ todos.length }}</small></h2>
       </div>
 
       <div v-if="!auth.isLoggedIn" class="vx-todo-list">
@@ -164,6 +109,65 @@
         </div>
       </div>
     </section>
+
+    <!-- 常用服务（游客与登录态均可用，支持 4 格自定义编辑与「全部服务」检索） -->
+    <section class="vx-card vx-home-services" aria-labelledby="home-services-title">
+      <div class="vx-hs-head">
+        <h2 id="home-services-title" class="vx-row-title">常用服务</h2>
+        <button type="button" class="vx-hs-edit vx-tap" aria-label="编辑常用服务" aria-haspopup="dialog" @click="openShortcutEditor">
+          <VxIcon name="edit" :size="14" />
+          <span>编辑</span>
+        </button>
+      </div>
+      <nav class="vx-hs-grid" aria-label="常用服务">
+        <router-link
+          v-for="item in shortcuts"
+          :key="item.name"
+          :to="item.path"
+          class="vx-hs-item vx-tap"
+        >
+          <span class="service-mark" :class="SERVICE_ICON_MAP[item.name]"><AppIcon :name="item.icon" :size="22" /></span>
+          <span class="vx-hs-label">{{ item.title }}</span>
+        </router-link>
+        <button type="button" class="vx-hs-item vx-tap" aria-label="更多服务" @click="openServices">
+          <span class="service-mark"><AppIcon name="grid" :size="22" /></span>
+          <span class="vx-hs-label">全部</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- 头条热帖主角卡 / 错误重试 -->
+    <div v-if="loadingHot" class="vx-now-hero-skel">
+      <div class="vx-skel" style="height: 214px; border-radius: 28px;"></div>
+      <div class="vx-skel" style="height: 26px; width: 72%; margin-top: 14px;"></div>
+      <div class="vx-skel" style="height: 18px; width: 48%; margin-top: 8px;"></div>
+    </div>
+
+    <div v-else-if="hotError && !hotPosts.length" class="vx-card vx-retry-card">
+      <span class="vx-callout" style="color: var(--sub);">热帖加载失败</span>
+      <button type="button" class="vx-btn-soft sm" @click="loadHot(true)">热帖加载失败，点此重试</button>
+    </div>
+
+    <button
+      v-else-if="heroPost"
+      type="button"
+      class="vx-hero-post thread vx-tap"
+      @click="router.push(`/forum/${heroPost.postId}`)"
+    >
+      <span class="vx-hot-section">论坛精选 <small>查看帖子 〉</small></span>
+      <div class="vx-hero-media">
+        <img v-if="heroCover" :src="heroCover" alt="" loading="lazy" decoding="async" />
+        <div v-else class="vx-hero-fallback">
+          <VxGlassIcon name="forum" :size="76" />
+        </div>
+      </div>
+      <h2 class="vx-headline vx-hero-title">{{ heroPost.title }}</h2>
+      <p class="vx-callout vx-hero-meta">
+        {{ postAuthorName(heroPost) }}发在论坛，{{ heroPost.commentCount || 0 }} 条回复
+      </p>
+    </button>
+
+
 
     <!-- 大家在聊 -->
     <section v-if="morePosts.length" class="vx-now-sec" aria-labelledby="home-talks">
@@ -306,6 +310,7 @@ import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import GameEmblem from '@/screen/features/game/GameEmblem.vue'
+import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
@@ -340,7 +345,7 @@ const SERVICE_ICON_MAP = {
   AiAssistant: 'bot'
 }
 const findService = (name) => phoneServices.find((item) => item.name === name)
-const DEFAULT_SHORTCUTS = ['PortalMusic', 'PositionList', 'Subscribe', 'AiAssistant'].map(findService).filter(Boolean)
+const DEFAULT_SHORTCUTS = ['PositionList', 'ProgressQuery', 'AiAssistant', 'PortalMusic'].map(findService).filter(Boolean)
 
 function readInitialShortcuts() {
   const raw = readStorage(SHORTCUT_KEY)
@@ -587,6 +592,7 @@ async function loadTodos(force = false) {
     items.push({
       key: `flow-${activeFlow.flowId}`,
       icon: 'progress',
+      cta: activeFlow.currentNode === 'writtenExam' ? '继续答题' : '看进度',
       title: activeFlow.targetPosition || '投递流程有新进展',
       sub: activeFlow.currentNodeName || (nodeName ? `${nodeName} · ${statusText || '等你处理'}` : (statusText || '点击查看当前进度')),
       action: () => router.push(`/flow/${activeFlow.flowId}`)
@@ -604,6 +610,14 @@ async function loadTodos(force = false) {
     })
   }
 
+  if (uid !== String(auth.userInfo?.userId || auth.token || '')) return
+  const important = items.filter(item => item.key.startsWith('flow-'))
+  const other = items.filter(item => !item.key.startsWith('flow-'))
+  if (im.unreadTotal) important.push({
+    key: 'messages', icon: 'chat', title: '即时协作', sub: im.unreadTotal + ' 条未读消息',
+    cta: '去回复', action: () => router.push('/chat')
+  })
+  items.splice(0, items.length, ...important, ...other)
   todos.value = items
   todosCache = { ts: Date.now(), uid, data: items }
 }
@@ -969,4 +983,37 @@ onMounted(() => {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+
+.vx-now-page .vx-welcome{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:6px;min-height:142px;text-align:left;padding:16px;margin:6px 0 13px;border-radius:22px;color:#202039;background:linear-gradient(90deg,#eee9ff 4%,#f2edffda 39%,transparent 68%),url('/images/portal-sky.webp') 78% 35% / auto 125%}
+.vx-welcome .vx-tab-title{max-width:60%;font-size:clamp(18px,5.25vw,24px);margin:0;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-welcome .vx-greeting{color:#55526b}
+.vx-welcome .vx-inbox-pill{position:static;align-self:flex-start;margin:0;color:#543ab2;background:#ffffffad}
+.vx-now-page .vx-pending,.vx-now-page .vx-home-services{padding:15px;margin:0 0 14px;border-radius:19px}
+.vx-pending .vx-sec-head{margin:0 0 6px}
+.vx-pending .vx-sec-head h2{font-size:17px}
+.vx-pending small{color:var(--on);font-size:13px}
+.vx-pending .vx-todo-list{gap:0}
+.vx-pending .vx-todo-row{min-height:68px;background:none;padding:10px 0;border-radius:0;box-shadow:none}
+.vx-pending .vx-todo-row+.vx-todo-row{border-top:1px solid var(--line)}
+.vx-pending .vx-todo-row:first-child button{background:#6546ec;color:white}
+.vx-pending .vx-todo-row button{min-height:44px}
+.vx-now-page .vx-hero-title{font-size:18px}
+
+.service-mark { display:grid; place-items:center; width:40px; height:40px; border-radius:14px; color:#515976; background:#edf0f7; }
+.service-mark.job { color:#c45615; background:#fff0de; }
+.service-mark.progress { color:#09786c; background:#ddf8ef; }
+.service-mark.bot { color:#673cea; background:#efe9ff; }
+.service-mark.music { color:#cd3060; background:#ffe7ef; }
+.service-mark.mail,.service-mark.resume { color:#2267d7; background:#e7f1ff; }
+
+
+.vx-app-brand { min-height: 50px; display:flex; align-items:center; gap:8px; font-size:18px; font-weight:750; }
+.vx-now-page .vx-welcome { margin-top: 0; min-height:132px; background-position:center,82% 34%; background-repeat:no-repeat; background-color:#eee9ff; }
+.vx-now-page .vx-hero-post { display:grid; grid-template-columns:minmax(0,1fr) 86px; align-items:center; gap:6px 14px; background:var(--card); border-radius:19px; padding:16px; box-shadow:var(--vx-sh-card); }
+.vx-hot-section { grid-column:1/-1; font-weight:700; font-size:17px; display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.vx-hot-section small { font-size:13px; color:var(--sub); font-weight:500; }
+.vx-hero-post .vx-hero-media { grid-area:2/2/4/3; width:86px; height:76px; margin:0; border-radius:12px; box-shadow:none; }
+.vx-hero-post .vx-hero-title { font-size:16px; margin:0; line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.vx-hero-post .vx-hero-meta { margin:0; font-size:12px; }
+
 </style>

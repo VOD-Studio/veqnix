@@ -8,19 +8,19 @@
           kind="thin"
           class="vx-top-icon-btn vx-tap"
           :radius="22"
-          :aria-label="searchOpen ? '收起搜索' : '搜索职位'"
-          @click="toggleSearch"
+          aria-label="已收藏职位"
+          :aria-pressed="activeCategory === 'favorites'"
+          @click="auth.isLoggedIn ? activeCategory = activeCategory === 'favorites' ? 'all' : 'favorites' : router.push('/login?redirect=/jobs')"
         >
-          <VxIcon :name="searchOpen ? 'x' : 'search'" :size="20" />
+          <VxIcon name="bookmark" :size="20" />
         </VxGlass>
       </template>
     </VxTopBar>
 
     <!-- 内联职位检索（16px 防止缩放，支持职位/公司/城市/技能/职位要求） -->
-    <div v-if="searchOpen" class="vx-job-search" role="search">
+    <div class="vx-job-search" role="search">
       <VxIcon name="search" :size="18" class="vx-js-ic" />
       <input
-        ref="searchRef"
         v-model.trim="kw"
         type="search"
         enterkeyhint="search"
@@ -33,16 +33,79 @@
       </button>
     </div>
 
-    <!-- 已经投递？查询进度入口（K1） -->
-    <router-link to="/progress" class="vx-card vx-progress-banner vx-tap">
-      <VxGlassIcon name="progress" :size="36" />
-      <div class="vx-pb-copy">
-        <strong class="vx-row-title">已经投递？查询进度</strong>
-        <span class="vx-caption">查看筛选进度、核对信息或参加在线笔试</span>
-      </div>
-      <VxIcon name="chevron-right" :size="18" class="vx-js-ic" />
-    </router-link>
+    <div v-if="loading" class="vx-skel-col">
+      <div class="vx-skel" style="height: 210px; border-radius: 30px;"></div>
+      <div class="vx-skel" style="height: 40px; border-radius: 20px; margin-top: 16px;"></div>
+      <div v-for="i in 4" :key="i" class="vx-skel" style="height: 68px; border-radius: 20px; margin-top: 10px;"></div>
+    </div>
 
+    <VxStateView
+      v-else-if="loadError"
+      icon="job"
+      :icon-size="140"
+      title="职位列表暂时无法加载"
+      :desc="loadError"
+      primary-label="重新加载"
+      @primary="loadPositions"
+    />
+
+    <VxStateView
+      v-else-if="!jobs.length"
+      icon="job"
+      :icon-size="148"
+      title="暂时没有在招职位"
+      desc="稍后再来逛逛，或者先完善一份简历"
+      primary-label="去整理简历"
+      @primary="router.push('/my-resumes')"
+    />
+
+    <template v-else>
+      <!-- 分类与已收藏筛选胶囊 -->
+      <div class="vx-chips vx-jobs-chips" role="group" aria-label="职位分类">
+        <button
+          v-for="cat in categoryTabs"
+          :key="cat.key"
+          type="button"
+          class="vx-chip is-card"
+          :class="{ 'is-active': activeCategory === cat.key }"
+          :aria-pressed="activeCategory === cat.key" @click="activeCategory = cat.key"
+        >
+          {{ cat.label }}
+        </button>
+      </div>
+
+      <!-- 职位列表 -->
+      <div v-if="filteredJobs.length" class="vx-job-list" role="region" aria-label="职位列表">
+        <div class="vx-sec-head"><h2>在招职位</h2><span class="vx-caption">共 {{ filteredJobs.length }} 个</span></div>
+        <button
+          v-for="job in filteredJobs"
+          :key="job.id"
+          type="button"
+          class="vx-job-row vx-tap"
+          :data-job-id="job.id"
+          @click="openJob(job)"
+        >
+          <span class="vx-co-mark" aria-hidden="true">{{ companyChar(job) }}</span>
+          <div class="vx-job-copy">
+            <div class="vx-job-name-line">
+              <strong class="vx-row-title vx-ellipsis">{{ job.name }}</strong>
+              <VxIcon v-if="favoriteIds.has(String(job.id))" name="bookmark" :size="14" class="vx-fav-ic" />
+            </div>
+            <span class="vx-caption vx-ellipsis">{{ jobMetaLine(job) }}</span>
+          </div>
+          <span class="vx-job-salary">{{ job.salaryRange || '面议' }}</span>
+        </button>
+      </div>
+
+      <p v-else class="vx-callout vx-empty-hint">
+        {{ activeCategory === 'favorites' ? '还没有收藏过职位' : '没有找到匹配的职位' }}
+      </p>
+    </template>
+
+    <nav class="vx-job-actions" aria-label="求职服务">
+      <router-link to="/my-resumes" class="vx-btn-soft"><VxIcon name="file" :size="17" /> 我的简历</router-link>
+      <router-link to="/progress" class="vx-btn-solid">投递进度 <VxIcon name="arrow-right" :size="17" /></router-link>
+    </nav>
     <!-- 热门投递榜单（最多 10 个，含投递数与独立失败重试） -->
     <section id="popular-positions" class="vx-pop-sec">
       <div class="vx-sec-head" style="margin-top: 0;">
@@ -72,104 +135,6 @@
       </div>
     </section>
 
-    <div v-if="loading" class="vx-skel-col">
-      <div class="vx-skel" style="height: 210px; border-radius: 30px;"></div>
-      <div class="vx-skel" style="height: 40px; border-radius: 20px; margin-top: 16px;"></div>
-      <div v-for="i in 4" :key="i" class="vx-skel" style="height: 68px; border-radius: 20px; margin-top: 10px;"></div>
-    </div>
-
-    <VxStateView
-      v-else-if="loadError"
-      icon="job"
-      :icon-size="140"
-      title="职位列表暂时无法加载"
-      :desc="loadError"
-      primary-label="重新加载"
-      @primary="loadPositions"
-    />
-
-    <VxStateView
-      v-else-if="!jobs.length"
-      icon="job"
-      :icon-size="148"
-      title="暂时没有在招职位"
-      desc="稍后再来逛逛，或者先完善一份简历"
-      primary-label="去整理简历"
-      @primary="router.push('/my-resumes')"
-    />
-
-    <template v-else>
-      <!-- 本周头条大卡 -->
-      <article
-        v-if="heroJob && !kw && activeCategory === 'all'"
-        class="vx-jobs-hero vx-tap"
-        :data-job-id="heroJob.id"
-        @click="openJob(heroJob)"
-      >
-        <div class="vx-jh-top">
-          <span class="vx-caption vx-jh-kicker">本周头条</span>
-          <span v-if="heroJob.headcount" class="vx-caption vx-jh-kicker">招 {{ heroJob.headcount }} 人</span>
-        </div>
-
-        <div class="vx-jh-mid">
-          <div class="vx-jh-copy">
-            <h1 class="vx-jh-title">{{ heroJob.name }}</h1>
-            <p class="vx-callout vx-jh-sub">{{ jobMetaLine(heroJob) }}</p>
-            <p v-if="heroBrief" class="vx-callout vx-jh-brief">{{ heroBrief }}</p>
-          </div>
-          <div class="vx-jh-art" aria-hidden="true">
-            <VxGlassIcon name="job" :size="104" />
-          </div>
-        </div>
-
-        <div class="vx-jh-foot">
-          <span class="vx-jh-salary">{{ heroJob.salaryRange || '面议' }}</span>
-          <span class="vx-jh-go" aria-hidden="true">
-            <VxIcon name="arrow-right" :size="22" />
-          </span>
-        </div>
-      </article>
-
-      <!-- 分类与已收藏筛选胶囊 -->
-      <div class="vx-chips vx-jobs-chips" role="tablist" aria-label="职位分类">
-        <button
-          v-for="cat in categoryTabs"
-          :key="cat.key"
-          type="button"
-          class="vx-chip is-card"
-          :class="{ 'is-active': activeCategory === cat.key }"
-          @click="activeCategory = cat.key"
-        >
-          {{ cat.label }}
-        </button>
-      </div>
-
-      <!-- 职位列表 -->
-      <div v-if="filteredJobs.length" class="vx-job-list" role="region" aria-label="职位列表">
-        <button
-          v-for="job in filteredJobs"
-          :key="job.id"
-          type="button"
-          class="vx-job-row vx-tap"
-          :data-job-id="job.id"
-          @click="openJob(job)"
-        >
-          <span class="vx-co-mark" aria-hidden="true">{{ companyChar(job) }}</span>
-          <div class="vx-job-copy">
-            <div class="vx-job-name-line">
-              <strong class="vx-row-title vx-ellipsis">{{ job.name }}</strong>
-              <VxIcon v-if="favoriteIds.has(String(job.id))" name="bookmark" :size="14" class="vx-fav-ic" />
-            </div>
-            <span class="vx-caption vx-ellipsis">{{ jobMetaLine(job) }}</span>
-          </div>
-          <span class="vx-job-salary">{{ job.salaryRange || '面议' }}</span>
-        </button>
-      </div>
-
-      <p v-else class="vx-callout vx-empty-hint">
-        {{ activeCategory === 'favorites' ? '还没有收藏过职位' : '没有找到匹配的职位' }}
-      </p>
-    </template>
   </div>
 </template>
 
@@ -187,10 +152,8 @@ import { WORK_MODE_TEXT } from '@/screen/entities/position/workMode'
 import { fetchFavoritePositions } from '../api'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
-import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
-import { useBackLayer } from '../composables/useBackLayer'
 
 defineProps({ edgeFade: { type: Number, default: 0 } })
 
@@ -207,30 +170,11 @@ const popularError = ref(false)
 const favoriteIds = ref(new Set())
 const activeCategory = ref(savedView.category || 'all')
 const kw = ref(savedView.kw || '')
-const searchOpen = ref(Boolean(savedView.kw))
-const searchRef = ref(null)
 const numFmt = new Intl.NumberFormat('zh-CN')
 
 function formatCount(n) {
   return numFmt.format(Number(n || 0))
 }
-
-const heroJob = computed(() => {
-  if (!jobs.value.length) return null
-  const topId = popularJobs.value[0]?.id
-  if (topId != null) {
-    const found = jobs.value.find((j) => String(j.id) === String(topId))
-    if (found) return found
-  }
-  return jobs.value[0]
-})
-
-const heroBrief = computed(() => {
-  const text = String(heroJob.value?.requirements || '').trim()
-  if (!text) return ''
-  const first = text.split(/\r?\n|。/)[0]?.trim() || ''
-  return first.slice(0, 26)
-})
 
 const categoryTabs = computed(() => {
   const base = [{ key: 'all', label: '全部' }]
@@ -248,9 +192,7 @@ const categoryTabs = computed(() => {
 
 const filteredJobs = computed(() => {
   const q = kw.value.toLowerCase()
-  const hideHeroId = (!q && activeCategory.value === 'all') ? heroJob.value?.id : null
   return jobs.value.filter((j) => {
-    if (hideHeroId != null && String(j.id) === String(hideHeroId)) return false
     if (activeCategory.value === 'favorites' && !favoriteIds.value.has(String(j.id))) return false
     if (activeCategory.value !== 'all' && activeCategory.value !== 'favorites' && j.category !== activeCategory.value) return false
     if (!q) return true
@@ -274,17 +216,6 @@ function jobMetaLine(job) {
   }
   return parts.join(' · ') || job.category || '正在招聘'
 }
-
-function toggleSearch() {
-  searchOpen.value = !searchOpen.value
-  if (searchOpen.value) nextTick(() => searchRef.value?.focus())
-  else kw.value = ''
-}
-
-useBackLayer(searchOpen, () => {
-  searchOpen.value = false
-  kw.value = ''
-})
 
 function saveViewState() {
   savedView = {
@@ -317,7 +248,7 @@ async function loadPositions() {
   loading.value = true
   loadError.value = ''
   try {
-    const tasks = [fetchEnabledPositions(100)]
+    const tasks = [fetchEnabledPositions()]
     if (auth.isLoggedIn) tasks.push(fetchFavoritePositions())
     const [allRes, favRes] = await Promise.allSettled(tasks)
     if (allRes.status === 'fulfilled') {
@@ -377,24 +308,6 @@ onBeforeUnmount(saveViewState)
   color: var(--sub);
 }
 
-.vx-progress-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  text-decoration: none;
-  color: var(--ink);
-}
-
-.vx-pb-copy {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .vx-pop-sec {
   margin-bottom: 18px;
 }
@@ -442,75 +355,24 @@ onBeforeUnmount(saveViewState)
 
 .vx-skel-col { display: flex; flex-direction: column; }
 
-.vx-jobs-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 30px;
-  padding: 20px 22px 22px;
-  background: linear-gradient(145deg, var(--own), var(--btn));
-  margin-bottom: 18px;
-  cursor: pointer;
-}
-
-.vx-jh-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.vx-jh-kicker { font-weight: 600; color: var(--ink); }
-
-.vx-jh-mid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px;
-  gap: 8px;
-  align-items: center;
-}
-
-.vx-jh-title {
-  margin: 0 0 8px;
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-}
-
-.vx-jh-sub, .vx-jh-brief { margin: 0 0 4px; color: var(--sub); }
-
-.vx-jh-foot {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.vx-jh-salary {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.vx-jh-go {
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
-  background: var(--solid);
-  color: var(--solidT);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .vx-jobs-chips { margin-bottom: 14px; }
 
 .vx-job-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
+  background: var(--card);
+  border-radius: 20px;
+  box-shadow: var(--vx-sh-card);
+  padding: 8px 16px;
 }
+.vx-job-list .vx-sec-head { margin: 10px 0; }
+.vx-job-actions { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; margin: 18px 0; }
+.vx-job-actions a { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.vx-job-row + .vx-job-row { border-top: 1px solid var(--fill); }
+.vx-job-list .vx-job-row { background: transparent; border-radius: 0; box-shadow: none; padding: 14px 0; min-height: 80px; }
+.vx-job-row:nth-child(3n) .vx-co-mark { background: #dcf8ef; color: #126f63; }
+.vx-job-row:nth-child(3n+1) .vx-co-mark { background: #e5efff; color: #265aca; }
 
 .vx-job-row {
   width: 100%;
@@ -565,4 +427,7 @@ onBeforeUnmount(saveViewState)
 }
 
 .vx-empty-hint { text-align: center; padding: 28px 0; color: var(--sub); }
+
+.vx-job-actions { position:sticky; bottom:0; z-index:3; background:var(--card); padding:10px 12px max(12px, var(--vx-safe-bottom)); border-radius:16px; box-shadow:0 -3px 20px rgb(25 29 83 / .06); }
+.vx-job-list .vx-job-row { scroll-margin-bottom:90px; }
 </style>

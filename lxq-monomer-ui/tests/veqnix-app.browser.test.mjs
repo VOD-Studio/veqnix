@@ -23,6 +23,8 @@ async function maybeShot(page, name) {
 
 async function installExtraVeqnixFixtures(context) {
   const ok = (route, data) => route.fulfill({ json: { code: 200, data } })
+  await context.route('**/screen-api/api/game/types**', (r) => ok(r,
+    ['mahjong', 'ddz', 'nms', 'gomoku', 'werewolf'].map(typeCode => ({ typeCode }))))
   await context.route('**/screen-api/forum/posts/likes**', (r) => ok(r, []))
   await context.route('**/screen-api/api/im/music/shares**', (r) => ok(r, [
     { trackId: '1001', title: '夜航', artist: '苗苗', duration: '3:34', sharerName: '苗苗', msgId: 1 }
@@ -483,7 +485,7 @@ test('veqnix APP 全局搜索字段映射、离线错误态、职位缓存、账
   let posCalls = 0
   await context.route('**/screen-api/resume/api/positions/enabled**', (route) => {
     const url = new URL(route.request().url())
-    if (url.searchParams.get('limit') === '60') posCalls++
+    if (!url.searchParams.has('limit')) posCalls++
     return route.fulfill({ json: { code: 200, data: [{ id: 41, name: '交互设计师', company: '云门户', city: '上海', category: '设计', salaryRange: '20-30K' }] } })
   })
   await context.route('**/screen-api/api/im/messages/search/global**', (route) => route.fulfill({
@@ -1163,8 +1165,8 @@ test('veqnix APP 机会刊/订阅/云音乐修复与筛选流程、简历原生�
 
   // 1. 机会刊点职位进入 /job/41（不再进 404 /jobs/41），仍在壳层内
   await page.goto(run.baseUrl + '/jobs', { waitUntil: 'domcontentloaded' })
-  await page.locator('.vx-jobs-hero').waitFor({ timeout: 15000 })
-  await page.locator('.vx-jobs-hero').click()
+  await page.locator('.vx-job-row[data-job-id="41"]').waitFor({ timeout: 15000 })
+  await page.locator('.vx-job-row[data-job-id="41"]').click()
   await page.waitForURL(/\/job\/41/, { timeout: 10000 })
   await page.locator('.vx-job-detail-page .vx-jd-title').waitFor({ timeout: 10000 })
   assert.equal(await page.evaluate(() => document.documentElement.dataset.veqnixApp), '1')
@@ -1727,3 +1729,56 @@ test('veqnix APP 发帖底部工具栏不换行、游戏页底部排行榜默认
 
   assert.deepEqual(errors, [])
 })
+
+for (const app of [false, true]) {
+  test((app ? 'APP' : 'Web') + ' 群管理卡片仅发起人能确认，取消不发送指令', { timeout: 45000 }, async (t) => {
+    const context = await run.browser.newContext({
+      viewport: { width: app ? 390 : 1440, height: 844 },
+      hasTouch: app,
+      isMobile: app,
+      reducedMotion: 'reduce',
+      userAgent: app ? 'Android YunmenhuApp/1.6.0' : undefined
+    })
+    t.after(() => context.close())
+    await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+    await installExtraVeqnixFixtures(context)
+    await context.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ body: '' }))
+    const group = { groupId: 18, groupName: '项目群', memberCount: 3, myRole: 1, unreadCount: 2, lastMessageId: 900, lastMessageTime: '2026-12-25 11:55:00.000' }
+    const message = (msgId, content) => ({ msgId, groupId: 18, senderId: 602, msgType: 1, status: 1, content, mentionList: [], sendTime: '2026-12-25 11:56:00.000' })
+    await context.route('**/api/im/groups/conversations**', (r) => r.fulfill({ json: { code: 200, data: [group] } }))
+    await context.route('**/api/im/groups/18/messages**', (r) => r.fulfill({ json: { code: 200, data: { records: [message(900, '看一下这条')], pageNum: 1, hasMore: false } } }))
+    const outgoing = []
+    let chatSocket
+    await context.routeWebSocket('**/ws/chat', socket => {
+      chatSocket = socket
+      socket.onMessage(raw => {
+        const msg = JSON.parse(raw)
+        if (msg.type === 'group_message') outgoing.push(msg.data.content)
+      })
+      socket.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    await page.goto(run.baseUrl + '/chat?groupId=18', { waitUntil: 'domcontentloaded' })
+    await page.locator('.chat-window').getByText('看一下这条').waitFor()
+    const dialog = page.locator('dialog[open]').filter({ hasText: '确认执行' })
+    function card(id, action, initiatorId, token) {
+      const title = action === 'mute' ? '确认禁言' : '确认移出群聊'
+      const content = JSON.stringify({ action, title, preview: '林清（ID 602）', initiatorId, groupId: '18', token, expiresAtMs: Date.now() + 180000 })
+      chatSocket.send(JSON.stringify({ type: 'group_message', data: { ...message(id, content), senderBot: true, senderId: -2, msgType: 13 } }))
+    }
+    card(901, 'mute', '701', '11111111')
+    await page.locator('.chat-window').getByText('确认禁言').first().waitFor()
+    assert.equal(await dialog.count(), 0)
+    card(902, 'mute', '501', '1234abef')
+    await dialog.getByText('确认禁言').waitFor()
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(outgoing, [])
+    card(903, 'remove', '501', '7654abcd')
+    await dialog.getByText('确认移出群聊').waitFor()
+    await dialog.getByText('确认执行').click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(outgoing, ['确认 7654abcd'])
+  })
+}

@@ -284,4 +284,14 @@ onMounted(load)
   .rule-manage__row { display: block; padding: 12px 0; }
   .rule-manage__row-side { margin-top: 4px; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.rule-manage__list) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.rule-manage__list) { padding: 22px 26px; }
+}
 </style>

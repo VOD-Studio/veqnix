@@ -47,34 +47,17 @@ public class ExtractNode implements NodeAction {
         candidate.setRawText(text);
 
         // 2. AI / 确定性分段高保真提取结构化字段
-        boolean usedDefault = false;
+        boolean needsReview = false;
         Map<String, Object> extracted = Map.of();
         if (!text.isBlank()) {
             extracted = resumeExtractService.extractStructured(text);
             resumeExtractService.applyToCandidate(candidate, extracted, false);
         }
 
-        // 3. 关键字段缺失 → 使用默认值保证流程可跑，标记 FAILED 允许人工补录
-        if (candidate.getAge() == null || candidate.getEducation() == null || candidate.getWorkYears() == null) {
-            usedDefault = true;
-            if (candidate.getAge() == null) {
-                candidate.setAge(28);
-            }
-            if (candidate.getEducation() == null) {
-                candidate.setEducation("本科");
-            }
-            if (candidate.getFullTime() == null) {
-                candidate.setFullTime(true);
-            }
-            if (candidate.getWorkYears() == null) {
-                candidate.setWorkYears(5);
-            }
-            if (candidate.getTechStack() == null || candidate.getTechStack().isBlank()) {
-                candidate.setTechStack("Java,Spring");
-            }
-        }
-        candidate.setExtractStatus(usedDefault ? "FAILED" : "SUCCESS");
-        if (candidate.getDoubleFirstClass() == null) {
+        // 不把未识别的字段转成候选人事实。资料不足时使用现有人工确认断点。
+        needsReview = text.isBlank() || extracted.isEmpty() || incomplete(candidate);
+        candidate.setExtractStatus(needsReview ? "FAILED" : "SUCCESS");
+        if (candidate.getSchool() != null && candidate.getDoubleFirstClass() == null) {
             candidate.setDoubleFirstClass(resumeExtractService.isDoubleFirstClassSchool(candidate.getSchool()));
         }
         candidateRepository.save(candidate);
@@ -82,21 +65,21 @@ public class ExtractNode implements NodeAction {
         // 4. 简历提取的姓名/手机/邮箱与表单填写不一致 → 走人工确认分支
         List<Map<String, String>> conflicts = findConflicts(candidate, extracted);
 
-        String detail = buildDetail(candidate, text, usedDefault);
+        String detail = buildDetail(candidate, text, needsReview);
         Map<String, Object> result = new HashMap<>();
         result.put(FlowKeys.RESUME_TEXT, text);
         result.put(FlowKeys.PROFILE, toProfile(candidate));
-        if (!conflicts.isEmpty()) {
+        if (needsReview || !conflicts.isEmpty()) {
             result.put(FlowKeys.EXTRACT_MISMATCH, true);
             try {
                 detail += "\nCONFLICTS:" + objectMapper.writeValueAsString(conflicts);
             } catch (Exception ignored) {
                 // 序列化失败不影响主流程
             }
-            result.put(FlowKeys.LOGS, List.of("[简历解析] 提取信息与表单填写存在 " + conflicts.size() + " 处不一致，等待人工确认"));
+            result.put(FlowKeys.LOGS, List.of(needsReview ? "[简历解析] 资料不足，等待补录" : "[简历解析] 提取信息与表单填写存在 " + conflicts.size() + " 处不一致，等待人工确认"));
         } else {
             result.put(FlowKeys.EXTRACT_MISMATCH, false);
-            result.put(FlowKeys.LOGS, List.of("[简历解析] " + (usedDefault ? "关键字段缺失，已使用默认值（支持人工补录）" : "提取成功，与表单信息一致")));
+            result.put(FlowKeys.LOGS, List.of("[简历解析] " + (needsReview ? "关键字段缺失，待核实（支持人工补录）" : "提取成功，与表单信息一致")));
         }
         result.put(FlowKeys.NODE_DETAIL, detail);
         return result;
@@ -120,6 +103,11 @@ public class ExtractNode implements NodeAction {
         }
     }
 
+    public static boolean incomplete(Candidate c) {
+        return c.getAge() == null || c.getEducation() == null || c.getEducation().isBlank()
+                || c.getFullTime() == null || c.getWorkYears() == null || c.getTechStack() == null || c.getTechStack().isBlank();
+    }
+
     private Map<String, Object> toProfile(Candidate c) {
         Map<String, Object> profile = new HashMap<>();
         profile.put("name", c.getName());
@@ -135,12 +123,12 @@ public class ExtractNode implements NodeAction {
         return profile;
     }
 
-    private String buildDetail(Candidate c, String text, boolean usedDefault) {
+    private String buildDetail(Candidate c, String text, boolean needsReview) {
         return String.format(
                 "简历文本 %d 字；提取结果：姓名=%s 年龄=%s 学校=%s 学历=%s%s 工作年限=%s年 技能=%s%s",
                 text == null ? 0 : text.length(), c.getName(), c.getAge(), c.getSchool(),
-                c.getEducation(), Boolean.TRUE.equals(c.getFullTime()) ? "(全日制)" : "(非全日制)",
+                c.getEducation(), Boolean.TRUE.equals(c.getFullTime()) ? "(全日制)" : c.getFullTime() == null ? "(待核实)" : "(非全日制)",
                 c.getWorkYears(), c.getTechStack(),
-                usedDefault ? "；部分字段缺失已用默认值，可通过 PUT /api/candidates/{id} 人工补录" : "");
+                needsReview ? "；部分字段缺失待核实，可通过 PUT /api/candidates/{id} 人工补录" : "");
     }
 }

@@ -19,6 +19,15 @@
       </div>
     </div>
 
+    <section v-if="!loading && flow.status === 'WAITING_HUMAN' && flow.currentNode === 'backgroundCheck'" class="flow-result__chapter">
+      <h2>待人工核验</h2>
+      <p>请核对背景材料和评估记录。确认通过将继续生成并发送录用通知，未通过将进入拒绝流程。</p>
+      <template v-if="String(reviewAuth.userInfo?.userId) === '1'">
+        <AppButton :disabled="reviewing" @click="review(true)">核验通过</AppButton>
+        <AppButton :disabled="reviewing" type="plain" @click="review(false)">未通过</AppButton>
+      </template>
+      <p v-else>需由站点管理员确认。</p>
+    </section>
     <div v-if="loading" class="flow-result__skeleton" aria-busy="true" aria-label="候选人档案加载中">
       <SkeletonBlock height="130px" />
       <div class="flow-result__skeleton-grid">
@@ -300,6 +309,20 @@ const openingAttachment = ref(false)
 const interviewerNote = ref('')
 const noteSaved = ref(false)
 const noteError = ref('')
+import { authApi } from '@/screen/shared/api/request'
+import { useAuthStore } from '@/screen/app/store/auth'
+const reviewAuth = useAuthStore()
+const reviewing = ref(false)
+async function review(passed) {
+  if (reviewing.value || !window.confirm(passed ? '确认核验通过并继续发送录用通知？' : '确认核验未通过并进入拒绝流程？')) return
+  reviewing.value = true
+  try {
+    await authApi.post('/resume/api/candidates/review/' + encodeURIComponent(route.params.id) + '?passed=' + passed)
+    feedback.success('核验已提交')
+    await load()
+  } catch (e) { feedback.error(e.message || '未能提交核验') }
+  finally { reviewing.value = false }
+}
 const reviewState = reactive({ keyPoints: [], starred: [] })
 let loadRequest = 0
 

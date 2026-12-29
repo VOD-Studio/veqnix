@@ -1,6 +1,8 @@
 <template>
   <AndroidHome v-if="inApp && isPhone" :positions="positions" :loading="positionLoading" :error="positionError"
                :session="recentSession" @retry="loadPositions" />
+  <PortalDashboard v-else-if="!theme.isTech" :positions="positions" :loading="positionLoading" :error="positionError"
+                   :session="recentSession" @retry="loadPositions" />
   <div v-else class="home-editorial" :class="{ 'has-window-backdrop': windowEnabled }">
     <WindowBackdrop v-if="showWindow" :in-view="heroInView" />
     <section ref="hero" class="home-editorial__hero" :class="{ 'is-offscreen': !heroVisible }"
@@ -145,6 +147,7 @@ import { fetchChatSessions } from '@/screen/entities/ai/api'
 import { fetchEnabledPositions } from '@/screen/entities/position/api'
 import { vHomeArrival } from '@/screen/features/content-motion/arrival'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
+import PortalDashboard from './PortalDashboard.vue'
 import PositionCard from '@/screen/widgets/PositionCard.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'

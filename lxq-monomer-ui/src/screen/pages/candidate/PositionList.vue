@@ -4,23 +4,7 @@
       <div class="page-container position-list__intro-inner">
         <InkPageTitle seal="职">机会刊</InkPageTitle>
         <p>查找开放职位，按岗位、技能或职位描述筛选。</p>
-        <a class="position-list__browse-link" href="#position-results">
-          浏览职位 <AppIcon name="chevron-down" :size="14" />
-        </a>
-      </div>
-    </header>
-
-    <div v-if="!appPhone" id="position-popularity" class="page-container position-list__ranking">
-      <PopularPositions />
-    </div>
-
-    <details v-else class="page-container android-ranking">
-      <summary><ServiceIcon name="briefcase" />热门投递<AppIcon name="chevron-down" /></summary>
-      <PopularPositions />
-    </details>
-    <section id="position-results" class="page-container position-list__content" aria-label="职位列表" tabindex="-1">
-      <div class="position-list__tools">
-        <form class="position-list__search" data-search-field role="search" @submit.prevent>
+        <form class="position-list__search" data-search-field role="search" @submit.prevent="browseJobs">
           <AppIcon name="search" :size="16" />
           <input
             v-model.trim="keyword"
@@ -33,6 +17,28 @@
             <AppIcon name="close" :size="17" />
           </button>
         </form>
+        <a class="position-list__browse-link" href="#position-results">
+          浏览职位 <AppIcon name="chevron-down" :size="14" />
+        </a>
+      </div>
+    </header>
+
+    <aside class="position-list__services">
+      <h2>求职服务</h2>
+      <router-link to="/my-resumes"><AppIcon name="file" :size="21" />我的简历 <AppIcon name="chevron-right" :size="16" /></router-link>
+      <router-link to="/progress"><AppIcon name="chart" :size="21" />投递进度 <AppIcon name="chevron-right" :size="16" /></router-link>
+    </aside>
+    <div v-if="!appPhone" id="position-popularity" class="page-container position-list__ranking">
+      <PopularPositions :compact="wide && theme.isPorcelain" />
+    </div>
+
+    <details v-else class="page-container android-ranking">
+      <summary><ServiceIcon name="briefcase" />热门投递<AppIcon name="chevron-down" /></summary>
+      <PopularPositions />
+    </details>
+    <section id="position-results" class="page-container position-list__content" aria-label="职位列表" tabindex="-1">
+      <div class="position-list__tools">
+
 
         <nav class="position-list__categories" aria-label="职位类别"
              v-sliding-highlight="{ items: 'button', selected: 'button[aria-pressed=true]' }">
@@ -92,6 +98,11 @@
 </template>
 
 <script setup>
+function browseJobs() {
+  document.getElementById('position-results')?.focus()
+}
+
+import { useThemeStore } from '@/screen/app/store/theme'
 import { inApp } from '@/screen/shared/native'
 import { useMediaQuery } from '@vueuse/core'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -108,6 +119,8 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import EmptyState from '@/screen/shared/ui/EmptyState.vue'
 import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
 
+const theme = useThemeStore()
+const wide = useMediaQuery('(min-width: 960px)')
 const appPhone = inApp && useMediaQuery('(max-width: 767px)')
 const ALL = '全部'
 const route = useRoute()
@@ -502,5 +515,47 @@ html[data-portal-theme='tech'] .position-list__progress-note {
 @media (max-width: 560px) {
   .position-list__categories button { min-height: 44px; }
   .position-list__progress-note a { margin-left: 28px; }
+}
+
+
+.position-list__services { display: none; }
+.position-list__intro-inner .position-list__search { width: min(100%, 415px); margin-top: 16px; }
+.position-list .position-list__tools { grid-template-columns: minmax(0,1fr); }
+html[data-portal-theme='porcelain'] .position-list { --position-accent: color-mix(in srgb, var(--portal-accent), var(--portal-text) 22%); }
+html[data-portal-theme='porcelain'] .position-list__intro-inner {
+  background: linear-gradient(98deg,var(--portal-accent-soft) 34%,transparent 83%),url('/images/carousel/jobs-studio.webp') right center/60% auto no-repeat;
+  border-radius: 22px; padding: 30px 38px 18px;
+}
+.position-list__intro .position-list__browse-link { color: var(--position-accent); }
+@media (min-width: 960px) {
+  html[data-portal-theme='porcelain'] .position-list {
+    width: min(1200px, 100% - 56px); margin: 28px auto 64px; display:grid;
+    grid-template-columns:minmax(0,2.45fr) minmax(260px,1fr);
+    grid-template-rows: auto auto 1fr; gap:20px; align-items:start;
+  }
+  .position-list__intro { grid-column: 1/-1; }
+  html[data-portal-theme='porcelain'] .position-list :is(.position-list__intro-inner,.position-list__content,.position-list__ranking,.position-list__services) { width:100%; max-width:none; min-width:0; }
+  html[data-portal-theme='porcelain'] .position-list :is(.position-list__content,.position-list__services,.position-list__ranking) {
+    padding: 20px 26px; background:var(--portal-surface); border:1px solid var(--portal-border); border-radius:20px;
+  }
+  html[data-portal-theme='porcelain'] .position-list__content { grid-column:1; grid-row:2/4; }
+  html[data-portal-theme='porcelain'] .position-list__services { grid-column:2; display:grid; gap:8px; }
+  .position-list__services h2 { font-size:18px; margin: 2px 0 10px; }
+  .position-list__services a { display:flex; gap:12px; align-items:center; min-height:54px; font-weight:600; }
+  .position-list__services a svg:first-child { color:var(--position-accent); }
+  .position-list__services a svg:last-child { margin-left:auto; }
+  html[data-portal-theme='porcelain'] .position-list__ranking { grid-column:2; overflow:auto; }
+}
+@media(max-width:959px){
+  html[data-portal-theme='porcelain'] .position-list .position-list__intro-inner { width:calc(100% - 32px); margin:16px auto; padding:20px 18px 8px; background:var(--portal-accent-soft); }
+}
+
+
+html[data-portal-theme='porcelain'] .position-list .position-list__intro-inner :deep(h1) { font-size: clamp(28px,3vw,36px); }
+html[data-portal-theme='porcelain'] .position-list__categories { justify-self:start; }
+html[data-portal-theme='porcelain'] .position-list__intro-inner .position-list__search { border-radius:12px; }
+@media(min-width:1120px){
+  html[data-portal-theme='porcelain'] .position-list__intro-inner .position-list__search { display:inline-flex; vertical-align: middle; margin-bottom:16px; }
+  html[data-portal-theme='porcelain'] .position-list__browse-link { vertical-align: middle; margin-left:12px; border-radius:12px; padding:0 16px; background:#6144e9; color:white; }
 }
 </style>

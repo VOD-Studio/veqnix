@@ -12,7 +12,7 @@
   >
     <aside class="auth-frame__edition" aria-hidden="true">
       <div v-if="theme.isPorcelain" :key="sceneRevision" class="auth-frame__scene auth-frame__scene--porcelain">
-        <PorcelainAuthScene />
+
       </div>
       <div v-if="!theme.isPorcelain" :key="sceneRevision" class="auth-frame__scene" :class="{ 'is-replaying': sceneReplaying }">
         <img class="auth-frame__landscape" src="/images/lxq-ink-landscape.webp" alt=""
@@ -79,7 +79,6 @@ import { useThemeStore } from '@/screen/app/store/theme'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import InkPageTitle from '@/screen/widgets/ink/InkPageTitle.vue'
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
-import PorcelainAuthScene from './PorcelainAuthScene.vue'
 
 defineProps({
   title: { type: String, default: '' },
@@ -847,4 +846,15 @@ html .site-layout .auth-frame.auth-frame--mobile .auth-frame__heading {
 .auth-frame--mobile .auth-frame__policies { margin-top:auto; padding-top:8px; }
 .auth-frame--mobile :deep(.login-form--prominent) { margin-bottom:16px; }
 .auth-frame--mobile :deep(.social-sign-in__waiting) { justify-content:center; flex-wrap:wrap; text-align:center; }
+
+html[data-portal-theme='porcelain'] .auth-frame__scene--porcelain {
+  background: linear-gradient(#f2edff 15%,transparent 58%),url('/images/portal-sky.webp') 95% bottom / auto 78% no-repeat,#f2edff;
+}
+html[data-portal-theme='porcelain'] .auth-frame__body { border-radius: 22px; }
+
+
+@media(min-width:900px){
+  html[data-portal-theme='porcelain'] .auth-frame .auth-frame__edition .auth-frame__caption { position:absolute; inset: 6% auto auto 0; padding: 22px clamp(36px, 6vw, 100px); color: #22233f; }
+  html[data-portal-theme='porcelain'] .auth-frame__edition .auth-frame__caption p { color:#474764; }
+}
 </style>

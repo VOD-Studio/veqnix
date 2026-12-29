@@ -1,5 +1,5 @@
 <template>
-  <PageShell title="用户管理">
+  <PageShell title="用户管理" description="按部门查找成员，分配角色和管理账号状态。">
     <template #actions>
       <el-button v-hasPermi="['system:user:add']" type="primary" plain icon="Plus" :loading="openingEditor" @click="openEditor(undefined, $event)">新增</el-button>
       <el-button type="info" plain icon="Upload" @click="handleImport" v-hasPermi="['system:user:import']">导入</el-button>
@@ -7,7 +7,12 @@
       <right-toolbar v-model:showSearch="showSearch" :gutter="0" @queryTable="getList" :columns="columns" storageKey="xxxxxxxx" />
     </template>
     <div class="app-container tree-sidebar-manage-wrap">
-      <tree-panel title="组织机构" :tree-data="deptOptions" search-placeholder="请输入部门名称" storage-key="dept-sidebar-width" :defaultExpandAll="true" @node-click="handleNodeClick" @refresh="getDeptTree" ref="deptTreeRef" />
+      <div v-if="compactUsers" class="user-mobile-tools">
+        <el-button @click="showDepartments = !showDepartments" :aria-expanded="showDepartments">组织机构</el-button>
+        <el-button @click="showSearch = !showSearch" :aria-expanded="showSearch">筛选</el-button>
+        <el-button @click="assistant.emit()">智能助手</el-button>
+      </div>
+      <tree-panel v-show="!compactUsers || showDepartments" title="组织机构" :tree-data="deptOptions" search-placeholder="请输入部门名称" storage-key="dept-sidebar-width" :defaultExpandAll="true" @node-click="handleNodeClick" @refresh="getDeptTree" ref="deptTreeRef" />
       <div class="tree-sidebar-content">
         <div class="content-inner">
           <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
@@ -188,7 +193,13 @@
   </PageShell>
 </template>
 
+<style scoped>
+.user-mobile-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+.user-mobile-tools .el-button { margin: 0; min-height: 38px; }
+</style>
+
 <script setup name="User">
+import { useEventBus, useMediaQuery } from '@vueuse/core'
 import TreePanel from "@/components/TreePanel"
 import ExcelImportDialog from "@/components/ExcelImportDialog"
 import PageShell from "@/components/PageShell"
@@ -219,7 +230,10 @@ const tableState = ref(null)
 let editorTrigger
 const loading = ref(true)
 const loadError = ref('')
-const showSearch = ref(true)
+const compactUsers = useMediaQuery('(max-width: 700px)')
+const assistant = useEventBus('portal:assistant-toggle')
+const showDepartments = ref(false)
+const showSearch = ref(!compactUsers.value)
 const ids = ref([])
 const selectedIds = computed(() => new Set(ids.value))
 const total = ref(0)

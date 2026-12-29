@@ -103,11 +103,11 @@
       </nav>
 
       <div class="vx-signup-foot">
-        <router-link class="vx-btn-text vx-foot-link" to="/login">已有账号？直接登录</router-link>
+        <router-link class="vx-btn-text vx-foot-link" :to="{ path: '/login', query: { redirect: route.query.redirect } }">已有账号？直接登录</router-link>
         <div class="vx-legal-links">
-          <router-link :to="{ path: '/me', query: { tab: 'privacy' } }">隐私政策</router-link>
+          <a href="/privacy" @click.prevent="openPolicy('privacy')">隐私政策</a>
           <span aria-hidden="true">·</span>
-          <router-link :to="{ path: '/me', query: { tab: 'terms' } }">用户服务协议</router-link>
+          <a href="/terms" @click.prevent="openPolicy('terms')">用户服务协议</a>
         </div>
       </div>
     </div>
@@ -128,7 +128,7 @@
           type="text"
           inputmode="numeric"
           maxlength="1"
-          class="vx-otp-box"
+          class="vx-otp-box" @focus="$event.target.select()"
           :aria-label="`第 ${idx + 1} 位验证码`"
           @input="onOtpInput(idx, $event)"
           @keydown="onOtpKeydown(idx, $event)"
@@ -149,7 +149,7 @@
       <button
         type="button"
         class="vx-btn-solid vx-step-btn"
-        :disabled="form.code.length < 6"
+        :disabled="!/^\d{6}$/.test(form.code)"
         @click="step = 3"
       >
         下一步
@@ -217,8 +217,10 @@
 </template>
 
 <script setup>
+import { inject as injectPolicy } from 'vue'
+const openPolicy = injectPolicy('open-policy', () => {})
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { checkRegisterAvailability, getSocialProviders, register, sendEmailCode } from '@/screen/entities/auth/api'
 import { completeSocialLogin, useAppAuthorization } from '@/screen/features/user-auth/appAuth'
@@ -231,6 +233,7 @@ import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const goBack = inject('vx-go-back', null)
@@ -258,7 +261,7 @@ const form = reactive({
 })
 
 const otpRefs = []
-const otpDigits = computed(() => Array.from({ length: 6 }, (_, i) => form.code[i] || ''))
+const otpDigits = computed(() => Array.from({ length: 6 }, (_, i) => form.code[i]?.trim() || ''))
 
 const visibleProviders = computed(() => (
   showWebQq.value || !providers.value.some((p) => p.id === 'qqandroid')
@@ -362,10 +365,15 @@ async function resendCode() {
   }
 }
 
+function destination() {
+  const target = route.query.redirect
+  return typeof target === 'string' && /^\/(?!\/)/.test(target) && !target.includes('\\') ? target : '/'
+}
+
 function setOtpAt(idx, ch) {
   const arr = otpDigits.value.slice()
   arr[idx] = ch
-  form.code = arr.join('').slice(0, 6)
+  form.code = arr.map(digit => digit || ' ').join('').trimEnd()
 }
 
 function onOtpInput(idx, e) {
@@ -382,9 +390,9 @@ function onOtpInput(idx, e) {
     setOtpAt(idx, raw)
     if (idx < 5) otpRefs[idx + 1]?.focus()
   }
-  if (form.code.length === 6) {
+  if (/^\d{6}$/.test(form.code)) {
     errorMsg.value = ''
-    setTimeout(() => { if (step.value === 2 && form.code.length === 6) step.value = 3 }, 180)
+    setTimeout(() => { if (step.value === 2 && /^\d{6}$/.test(form.code)) step.value = 3 }, 180)
   }
 }
 
@@ -429,9 +437,9 @@ async function submitSignup() {
     if (res?.access_token) {
       auth.setToken(res.access_token, res.expires_in)
       await auth.fetchUser().catch(() => {})
-      await router.replace('/')
+      await router.replace(destination())
     } else {
-      await router.replace({ name: 'UserLogin', query: { registered: '1' } })
+      await router.replace({ name: 'UserLogin', query: { registered: '1', redirect: route.query.redirect } })
     }
   } catch (err) {
     errorMsg.value = err?.message || '注册失败，请稍后重试'
@@ -445,8 +453,8 @@ async function loginWithProvider(provider) {
   socialNotice.value = ''
   currentProvider.value = provider.id
   try {
-    const data = await authorize(provider.id, 'login', { redirect: '/' })
-    await completeSocialLogin(auth, router, data, { provider: provider.id, providerName: provider.name, redirect: '/' })
+    const data = await authorize(provider.id, 'login', { redirect: destination() })
+    await completeSocialLogin(auth, router, data, { provider: provider.id, providerName: provider.name, redirect: destination() })
   } catch (err) {
     if (provider.id === 'qqandroid') showWebQq.value = true
     socialNotice.value = err?.message || '授权失败，请重新尝试。'

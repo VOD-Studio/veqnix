@@ -398,4 +398,16 @@ html[data-portal-theme='tech'] .workbench__overview strong { color: var(--hr-acc
     padding: 0 11px;
   }
 }
+
+html[data-portal-theme='porcelain'] .workbench__section-heading > a {color: color-mix(in srgb,var(--portal-accent),var(--portal-text) 22%);}
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.workbench__overview,.workbench__recent) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+  background-color: var(--portal-surface);
+}
+@media(min-width: 780px) {
+  html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.workbench__overview,.workbench__recent) { padding: 22px 26px; }
+}
 </style>

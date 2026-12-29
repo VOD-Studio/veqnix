@@ -225,9 +225,11 @@
     <AppConfirm :state="confirmState" :container="confirmOutlet" @settle="settleConfirmation" />
 
   </div>
+  <BotApproval />
 </template>
 
 <script setup>
+import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'

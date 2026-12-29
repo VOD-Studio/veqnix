@@ -152,6 +152,8 @@ public class LocalImGroupBotAiGateway implements ImGroupBotAiGateway
         var transaction = actions.turn(request, tools);
         String confirmation = transaction.confirm();
         if (confirmation != null) return confirmation;
+        String preview = transaction.moderationPreview();
+        if (preview != null) return preview;
         var toolbox = new GroupBotToolbox(tools, knowledgeSearchService, jobPositionRepository, publicToolsEnabled());
         var inspection = new Inspection(tools);
         var callbacks = new ArrayList<ToolCallback>(Arrays.asList(ToolCallbacks.from(toolbox, inspection)));

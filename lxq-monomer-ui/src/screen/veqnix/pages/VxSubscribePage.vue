@@ -1,6 +1,6 @@
 <template>
   <div class="vx-page vx-sub-page">
-    <VxTopBar mode="detail" title="生活订阅" :edge-fade="edgeFade" />
+    <VxTopBar mode="detail" :title="auth.isSuperAdmin ? '全部订阅 · 管理员' : '生活订阅'" :edge-fade="edgeFade" />
 
     <div v-if="loading" class="vx-sub-skel">
       <div class="vx-skel" style="height: 296px; border-radius: 32px;"></div>
@@ -29,6 +29,7 @@
 
         <div class="vx-weather-bottom">
           <div class="vx-weather-left">
+            <div v-if="auth.isSuperAdmin">{{ activeCity.email }}</div>
             <div class="vx-weather-place">{{ weather?.city || activeCity.city }}，{{ tomorrowWeekday }}</div>
             <div class="vx-weather-temp">
               {{ weather ? `${weather.tempMax}°` : (weatherLoading ? '…' : '--°') }}
@@ -73,7 +74,7 @@
                 <span v-if="item.province && item.province !== item.city" class="vx-caption">{{ item.province }}</span>
               </div>
               <span class="vx-caption">
-                {{ item.enabled ? `寄到 ${item.email}` : '暂停中，打开就继续寄' }}
+                {{ auth.isSuperAdmin ? item.email : item.enabled ? `寄到 ${item.email}` : '暂停中，打开就继续寄' }}
               </span>
             </div>
             <div @click.stop>

@@ -154,4 +154,11 @@ onMounted(loadPage)
   .feature-actions span { font-size: 12px; }
   .game-center .game-feature__enter { padding-inline: 12px; min-width: 120px; }
 }
+
+html[data-portal-theme='porcelain']:not([data-veqnix-app]) :is(.game-feature) {
+  border: 1px solid var(--portal-border);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(34 38 80 / 3%);
+}
+
 </style>

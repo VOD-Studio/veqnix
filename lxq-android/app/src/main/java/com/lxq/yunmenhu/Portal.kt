@@ -10,7 +10,7 @@ class Portal(val origin: String) {
     private val pages = Regex(
         "/(?:jobs|progress|login|register|forgot-password|me|my-resumes|assistant|subscribe|chat|music|bind-email|" +
             "forum(?:/[0-9]+)?|(?:moments|job)/[0-9]+|(?:flow|apply/success|resume/share)/[A-Za-z0-9_-]+|" +
-            "game(?:/(?:gomoku|ddz|nms|mahjong|werewolf)(?:/(?:history|room/[0-9]+))?)?)?/?"
+            "game(?:/(?:pelican|(?:gomoku|ddz|nms|mahjong|werewolf)(?:/(?:history|room/[0-9]+))?))?)?/?"
     )
     private val blocked = Regex("/(?:admin|hr|download|redirect|401|lock)(?:/.*)?", RegexOption.IGNORE_CASE)
     private val invite = Regex(Regex.escape(origin + "/app/qq-invite?user=") + "([1-9][0-9]{0,18})")

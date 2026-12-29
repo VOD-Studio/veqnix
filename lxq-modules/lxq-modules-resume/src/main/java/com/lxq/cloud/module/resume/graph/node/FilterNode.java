@@ -34,6 +34,9 @@ public class FilterNode implements NodeAction {
         Candidate candidate = candidateRepository.findById(candidateId)
                 .orElseThrow(() -> new IllegalStateException("候选人不存在: " + candidateId));
 
+        if ("FAILED".equals(candidate.getExtractStatus()) || ExtractNode.incomplete(candidate)) {
+            throw new IllegalStateException("简历资料尚未核实，不能继续筛选");
+        }
         // 岗位表配置（必需技能/最低年限/类别）优先于全局规则
         JobPosition position = jobPositionRepository.findByName(nullSafe(candidate.getTargetPosition()))
                 .filter(p -> Boolean.TRUE.equals(p.getEnabled()))

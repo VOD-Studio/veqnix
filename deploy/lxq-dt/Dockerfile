@@ -2,7 +2,7 @@ ARG LXQ_JRE_IMAGE=eclipse-temurin:17-jre-noble
 FROM ${LXQ_JRE_IMAGE}
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl fontconfig fonts-dejavu-core fonts-noto-cjk \
+    && apt-get install -y --no-install-recommends curl fontconfig fonts-dejavu-core fonts-noto-cjk fonts-wqy-zenhei \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/lxq-dt

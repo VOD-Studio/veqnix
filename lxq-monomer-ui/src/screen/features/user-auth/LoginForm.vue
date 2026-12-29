@@ -32,7 +32,7 @@
     <div class="login-form__field">
       <div class="login-form__field-header">
         <label class="login-form__label" for="login-password">密码</label>
-        <router-link v-if="editorial" to="/forgot-password">忘记密码？</router-link>
+        <router-link v-if="editorial" :to="{ path: '/forgot-password', query: { redirect: route.query.redirect } }">忘记密码？</router-link>
       </div>
       <div class="login-form__password">
         <input
@@ -104,10 +104,10 @@
       {{ submitting ? '正在登录…' : '登录' }}
     </AppButton>
 
-    <p v-if="editorial" class="login-form__switch">还没有账号？ <router-link to="/register">注册</router-link></p>
+    <p v-if="editorial" class="login-form__switch">还没有账号？ <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }">注册</router-link></p>
     <div v-else class="login-form__links">
-      <router-link to="/forgot-password">忘记密码？</router-link>
-      <router-link to="/register">创建账号</router-link>
+      <router-link :to="{ path: '/forgot-password', query: { redirect: route.query.redirect } }">忘记密码？</router-link>
+      <router-link :to="{ path: '/register', query: { redirect: route.query.redirect } }">创建账号</router-link>
     </div>
 
     <SocialSignIn v-if="social" :redirect="loginDestination()" />

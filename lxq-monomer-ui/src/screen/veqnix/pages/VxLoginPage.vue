@@ -21,7 +21,7 @@
 
     <div class="vx-login-head">
       <span class="vx-login-brand">veqnix</span>
-      <h1 class="vx-display">朋友都在这儿了</h1>
+      <h1 class="vx-display">欢迎回来</h1>
     </div>
 
     <form class="vx-login-form" novalidate :aria-busy="submitting" @submit.prevent="submit">
@@ -101,8 +101,8 @@
     </form>
 
     <div class="vx-login-links">
-      <router-link class="vx-btn-text vx-link-btn" to="/register">创建账号</router-link>
-      <router-link class="vx-btn-text vx-link-btn" to="/forgot-password">忘记密码？</router-link>
+      <router-link class="vx-btn-text vx-link-btn" :to="{ path: '/register', query: { redirect: route.query.redirect } }">创建账号</router-link>
+      <router-link class="vx-btn-text vx-link-btn" :to="{ path: '/forgot-password', query: { redirect: route.query.redirect } }">忘记密码？</router-link>
     </div>
 
     <!-- 第三方登录（保留第三方官方专属 logo，沿用 SocialSignIn / appAuth 逻辑） -->
@@ -149,14 +149,16 @@
     </nav>
 
     <footer class="vx-legal-links" aria-label="法律条款">
-      <router-link :to="{ path: '/me', query: { tab: 'privacy' } }">隐私政策</router-link>
+      <a href="/privacy" @click.prevent="openPolicy('privacy')">隐私政策</a>
       <span aria-hidden="true">·</span>
-      <router-link :to="{ path: '/me', query: { tab: 'terms' } }">用户服务协议</router-link>
+      <a href="/terms" @click.prevent="openPolicy('terms')">用户服务协议</a>
     </footer>
   </div>
 </template>
 
 <script setup>
+import { inject as injectPolicy } from 'vue'
+const openPolicy = injectPolicy('open-policy', () => {})
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -340,7 +342,10 @@ onMounted(async () => {
 
 .vx-login-collage {
   position: relative;
-  height: 196px;
+  height: clamp(110px,20dvh,184px);
+  background:url('/images/portal-sky.webp') right 30% / auto 135% no-repeat;
+  border-radius:24px;
+  overflow:hidden;
   margin: 2px 0 14px;
 }
 
@@ -612,5 +617,18 @@ onMounted(async () => {
   color: var(--sub);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.vx-login-collage > * {display:none}
+.vx-login .vx-field { border-radius:15px }
+@media (orientation:landscape) and (max-height:500px) {
+ .vx-login {display:grid;grid-template-columns:36% 1fr;gap:6px 24px;justify-content:stretch;align-content:start;padding-block:8px}
+ .vx-login>* {grid-column:2}
+ .vx-login .vx-auth-top{grid-column:1;grid-row:1}
+ .vx-login .vx-login-collage{grid-column:1;grid-row:2 / 6;height:190px;margin:0}
+ .vx-login .vx-login-head {grid-row:1;display:flex;align-items:center;gap:8px;margin:0}
+ .vx-login h1{font-size:21px;margin:0}
+ .vx-login .vx-login-form{gap:9px;margin:0}
+ .vx-login .vx-login-submit{min-height:44px;margin:0}
+ .vx-login .vx-login-links{margin:0}
 }
 </style>

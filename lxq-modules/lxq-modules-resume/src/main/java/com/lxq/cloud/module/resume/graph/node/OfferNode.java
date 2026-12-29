@@ -72,11 +72,11 @@ public class OfferNode implements NodeAction {
         offerInfoRepository.save(offer);
 
         Map<String, Object> map = new HashMap<>();
-        map.put(FlowKeys.OFFER_PATH, offer.getPdfPath());
-        map.put(FlowKeys.NODE_DETAIL, String.format("Offer 已生成：岗位=%s 薪资=%s 入职日期=%s 邮件=%s",
+        if (offer.getPdfPath() != null) map.put(FlowKeys.OFFER_PATH, offer.getPdfPath());
+        map.put(FlowKeys.NODE_DETAIL, String.format("Offer 处理结果：岗位=%s 薪资=%s 入职日期=%s 邮件=%s",
                 jobLine, offer.getSalary(), offer.getEntryDate(),
                 Boolean.TRUE.equals(offer.getEmailSent()) ? "已发送" : "发送失败（详见服务端日志）"));
-        map.put(FlowKeys.LOGS, List.of("[Offer] 已生成并发送至 " + c.getEmail()));
+        map.put(FlowKeys.LOGS, List.of(offer.getPdfPath() == null ? "[Offer] 文件生成失败，未发信" : Boolean.TRUE.equals(offer.getEmailSent()) ? "[Offer] 已发送" : "[Offer] 已生成，邮件未发送成功"));
         return map;
     }
 

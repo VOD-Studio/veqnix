@@ -26,6 +26,7 @@ public class GradingService {
      */
     public double gradeAll(String flowId) {
         List<Question> questions = questionRepository.findByFlowIdOrderByIdAsc(flowId);
+        if (questions.isEmpty()) throw new IllegalStateException("笔试题目缺失，需人工复核");
         double total = 0;
         int graded = 0;
         for (Question q : questions) {
@@ -33,7 +34,7 @@ public class GradingService {
                 q.setScore(0.0);
                 q.setAiComment("未作答");
             } else if (aiService.isMock()) {
-                mockGrade(q);
+                throw new IllegalStateException("未启用真实批改服务，需人工复核");
             } else {
                 aiGrade(q);
             }
@@ -41,24 +42,7 @@ public class GradingService {
             graded++;
         }
         questionRepository.saveAll(questions);
-        return graded == 0 ? 0 : Math.round(total / graded * 10) / 10.0;
-    }
-
-    private void mockGrade(Question q) {
-        int len = q.getAnswer().length();
-        boolean hasCode = q.getAnswer().contains("public") || q.getAnswer().contains("class")
-                || q.getAnswer().contains("def ") || q.getAnswer().contains("=>");
-        double score;
-        String comment;
-        if (Question.TYPE_CODING.equals(q.getType())) {
-            score = hasCode ? (len > 200 ? 88 : 78) : 45;
-            comment = hasCode ? "包含代码实现，结构完整（模拟批改）" : "缺少代码实现（模拟批改）";
-        } else {
-            score = len > 300 ? 85 : len > 150 ? 72 : 55;
-            comment = "回答长度 " + len + " 字，" + (len > 150 ? "论述较充分" : "论述偏简略") + "（模拟批改）";
-        }
-        q.setScore(score);
-        q.setAiComment(comment);
+        return Math.round(total / graded * 10) / 10.0;
     }
 
     private void aiGrade(Question q) {
@@ -71,21 +55,22 @@ public class GradingService {
                 COMMENT|一句评语
                 """, Question.TYPE_CODING.equals(q.getType()) ? "编程题" : "案例分析题",
                 q.getContent(), q.getAnswer());
-        String result = aiService.chatOrDefault(prompt, "SCORE|60\nCOMMENT|AI 批改异常，默认 60 分");
-        double score = 60;
+        String result = aiService.chatOrDefault(prompt, "");
+        double score = Double.NaN;
         String comment = "AI 批改";
         for (String line : result.split("\n")) {
             if (line.startsWith("SCORE|")) {
                 try {
-                    score = Math.max(0, Math.min(100, Double.parseDouble(
-                            line.substring(6).replaceAll("[^0-9.]", "").trim())));
+                    if (!Double.isNaN(score)) throw new IllegalStateException("重复的笔试分数");
+                    score = Double.parseDouble(line.substring(6).trim());
                 } catch (Exception ignored) {
-                    // 保留默认分
+                    throw new IllegalStateException("无法解析笔试分数");
                 }
             } else if (line.startsWith("COMMENT|")) {
                 comment = line.substring(8).trim();
             }
         }
+        if (!Double.isFinite(score) || score < 0 || score > 100) throw new IllegalStateException("批改结果无效，请人工复核");
         q.setScore(score);
         q.setAiComment(comment);
     }

@@ -259,12 +259,12 @@ watch([isLegacy, () => vxTheme.isDark, () => vxTheme.seed, () => vxTheme.mode], 
   }
 }, { immediate: true, flush: 'sync' })
 
-// 冷启动挂载后即发 ready，不等页面级异步分包加载完成
+// 新壳的 ready 由实际页面挂载或可重试提示触发
 onMounted(() => {
   window.addEventListener('veqnix:game-back-confirm', onGameBackConfirm)
   vxPlayer.initPublicConfig()
   loadPublicSiteConfig()
-  nativeRequest('ready').catch(() => {})
+  if (isLegacy.value) nativeRequest('ready').catch(() => {})
 })
 
 onBeforeUnmount(() => {

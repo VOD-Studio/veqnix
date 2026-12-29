@@ -98,11 +98,15 @@ public class FlowEngineService {
      */
     public void confirmExtract(String flowId, Map<String, String> fields) {
         FlowInstance instance = getFlow(flowId);
-        if (!FlowInstance.STATUS_WAITING_HUMAN.equals(instance.getStatus())) {
+        if (!FlowInstance.STATUS_WAITING_HUMAN.equals(instance.getStatus()) || !FlowNodes.HITL_EXTRACT_NODE.equals(instance.getCurrentNode())) {
             throw new IllegalStateException("当前流程不在人工介入等待状态: " + instance.getStatus());
         }
         Candidate candidate = candidateRepository.findById(instance.getCandidateId())
                 .orElseThrow(() -> new IllegalStateException("候选人不存在"));
+        if ("FAILED".equals(candidate.getExtractStatus()) ||
+                com.lxq.cloud.module.resume.graph.node.ExtractNode.incomplete(candidate)) {
+            throw new IllegalStateException("简历识别不完整，请补录资料后再确认");
+        }
         if (fields.get("name") != null && !fields.get("name").isBlank()) {
             candidate.setName(fields.get("name").trim());
         }
@@ -117,6 +121,20 @@ public class FlowEngineService {
         flowInstanceRepository.save(instance);
         resumeAt(flowId, FlowNodes.HITL_EXTRACT_NODE, Map.of(FlowKeys.EXTRACT_CONFIRMED, true));
         log.info("信息确认完成，流程恢复: flowId={}", flowId);
+    }
+
+    public void reviewBackground(String flowId, boolean passed, Long reviewer) {
+        if (flowInstanceRepository.claimReview(flowId) != 1) {
+            throw new IllegalStateException("该流程不在待复核状态，请刷新后重试");
+        }
+        String result = (passed ? "PASS" : "FAIL") + " 人工核验，操作人 " + reviewer;
+        try {
+            nodeStatusDecorator.recordBackgroundReview(flowId, passed, result);
+            resumeAt(flowId, "backgroundCheck", Map.of(FlowKeys.BG_RESULT, result, FlowKeys.LOGS, List.of(result)));
+        } catch (RuntimeException e) {
+            markFlowFailed(flowId);
+            throw e;
+        }
     }
 
     /** 通用断点恢复：写入人工反馈 → 从挂起节点继续 */
@@ -176,7 +194,10 @@ public class FlowEngineService {
             // 挂起点：初筛未开始说明停在「信息确认」，否则停在「笔试作答」
             boolean filterStarted = records.stream()
                     .anyMatch(r -> "filter".equals(r.getNodeKey()) && !FlowNodeRecord.PENDING.equals(r.getStatus()));
-            String waitingNode = filterStarted ? FlowNodes.HITL_NODE : FlowNodes.HITL_EXTRACT_NODE;
+            boolean decisionDone = records.stream().anyMatch(r -> "decision".equals(r.getNodeKey())
+                    && FlowNodeRecord.PASSED.equals(r.getStatus()));
+            String waitingNode = decisionDone ? "backgroundCheck"
+                    : filterStarted ? FlowNodes.HITL_NODE : FlowNodes.HITL_EXTRACT_NODE;
             instance.setStatus(FlowInstance.STATUS_WAITING_HUMAN);
             // 挂起期间保留 currentNode=等待的 HITL 节点：前端快照凭它渲染信息确认/笔试作答组件
             instance.setCurrentNode(waitingNode);

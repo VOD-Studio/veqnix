@@ -136,7 +136,7 @@ public class GraphConfig {
         CompileConfig compileConfig = CompileConfig.builder()
                 .saverConfig(SaverConfig.builder().register(saver).build())
                 // HITL：笔试作答前挂起（等候选人交卷自动恢复）；信息不一致时在确认节点前挂起（等用户确认）
-                .interruptBefore(FlowNodes.HITL_NODE, FlowNodes.HITL_EXTRACT_NODE)
+                .interruptBefore(FlowNodes.HITL_NODE, FlowNodes.HITL_EXTRACT_NODE, "backgroundCheck")
                 .build();
         return graph.compile(compileConfig);
     }
