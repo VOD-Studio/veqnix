@@ -555,33 +555,42 @@ public class ImGroupBotResponder
                     ? List.of("mention".equals(triggerType) ? "直接 @机器人"
                     : "followup".equals(triggerType) ? "回复后延续监听" : "回复机器人消息")
                     : matchedKeywords;
+            ImGroupMessageVO sent = null;
             if (reply.startsWith("@@IM_BOT_CONFIRM_CARD@@"))
             {
-                ImGroupMessageVO sentCard = messageService.sendBotCard(groupId, ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE,
-                        reply.substring("@@IM_BOT_CONFIRM_CARD@@".length()), clientMsgId, floor);
-                if (globalBotTriggerService != null)
+                try
                 {
-                    globalBotTriggerService.recordActualReply(groupId, group.getGroupName(), triggerType,
-                            logKeywords, parsed.prompt(), "[操作确认卡片]", triggerUserId, triggerUserName);
-                    globalBotTriggerService.openOrRefreshFollowupWindow(
-                            groupId, sentCard == null ? null : sentCard.getMsgId(), "[操作确认卡片]",
-                            triggerUserId, triggerUserName, explicitWake);
+                    sent = messageService.sendBotCard(groupId, ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE,
+                            reply.substring("@@IM_BOT_CONFIRM_CARD@@".length()), clientMsgId, floor);
+                    if (sent == null || sent.getMsgId() == null) throw new IllegalStateException("确认卡片缺少消息 ID");
+                }
+                catch (RuntimeException ex)
+                {
+                    log.warn("群机器人确认卡片发送失败 groupId={} triggerMsgId={} err={}",
+                            groupId, triggerMsgId, ex.getClass().getSimpleName());
+                    // 卡片事务结束后复核可见性。沿用同一幂等键，避免重复回复或泄露确认码。
+                    scopedTools.checkCaller();
+                    sent = null;
+                    reply = "确认卡片发送失败，本次操作尚未执行，请重新发起。";
                 }
             }
-            else
+            if (sent == null)
             {
                 String finalReply = sanitizeReply(reply, triggerUserName);
                 List<ImMentionVO> replyMentions = List.of(new ImMentionVO(triggerUserId, triggerUserName, 0, triggerUserName.length() + 1));
-                ImGroupMessageVO sentMsg = messageService.sendBotMessage(groupId, finalReply, replyMentions, clientMsgId, floor);
-                if (globalBotTriggerService != null)
-                {
-                    String historyReply = reply.startsWith(GroupBotBalanceQuery.HEADER) ? GroupBotBalanceQuery.REDACTED : finalReply;
-                    globalBotTriggerService.recordActualReply(groupId, group.getGroupName(), triggerType,
-                            logKeywords, parsed.prompt(), historyReply, triggerUserId, triggerUserName);
-                    globalBotTriggerService.openOrRefreshFollowupWindow(
-                            groupId, sentMsg == null ? null : sentMsg.getMsgId(), historyReply,
-                            triggerUserId, triggerUserName, explicitWake);
-                }
+                sent = messageService.sendBotMessage(groupId, finalReply, replyMentions, clientMsgId, floor);
+            }
+            if (globalBotTriggerService != null && sent != null && sent.getMsgId() != null)
+            {
+                String historyReply = sent.getContent();
+                if (Objects.equals(sent.getMsgType(), ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE))
+                    historyReply = "[操作确认卡片]";
+                else if (reply.startsWith(GroupBotBalanceQuery.HEADER))
+                    historyReply = GroupBotBalanceQuery.REDACTED;
+                globalBotTriggerService.recordActualReply(groupId, group.getGroupName(), triggerType,
+                        logKeywords, parsed.prompt(), historyReply, triggerUserId, triggerUserName);
+                globalBotTriggerService.openOrRefreshFollowupWindow(
+                        groupId, sent.getMsgId(), historyReply, triggerUserId, triggerUserName, explicitWake);
             }
         }
         catch (Exception ex)
@@ -844,6 +853,7 @@ public class ImGroupBotResponder
             case ImMessageContentValidator.IMAGE_MESSAGE_TYPE -> "[发了一张图片]";
             case ImMessageContentValidator.VIDEO_MESSAGE_TYPE -> "[发了一段视频]";
             case ImMessageContentValidator.VOICE_MESSAGE_TYPE -> "[发了一条语音]";
+            case ImMessageContentValidator.BOT_CONFIRMATION_MESSAGE_TYPE -> "[操作确认卡片]";
             case ImMessageContentValidator.FILE_MESSAGE_TYPE ->
             {
                 try

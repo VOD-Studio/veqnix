@@ -312,8 +312,10 @@ public class ImGroupMessageService
 
         if (messageMapper.insertIdempotently(message) == 0)
         {
+            // INSERT IGNORE 也会跳过违反 CHECK 的行，只有查到原消息才是幂等命中。
             ImGroupMessage duplicate = messageMapper.selectByClientMessage(ImGroupBotService.BOT_USER_ID, safeClientId);
-            return toView(duplicate != null ? duplicate : message);
+            if (duplicate == null) throw new ServiceException("机器人消息保存失败，请稍后重试");
+            return toView(duplicate);
         }
         if (room != null && !room.archived() && federation.appendMessage(message))
         {
@@ -322,7 +324,7 @@ public class ImGroupMessageService
         }
         if (groupMapper.updateAfterMessage(groupId, message.getId(), now) != 1)
         {
-            return ImGroupMessageVO.from(message);
+            throw new ServiceException("群状态已变化，机器人消息发送失败");
         }
         memberMapper.incrementUnreadExceptSender(groupId, ImGroupBotService.BOT_USER_ID);
         if (!safeMentions.isEmpty())
