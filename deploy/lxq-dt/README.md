@@ -109,7 +109,30 @@ bash deploy/lxq-dt/deploy.sh --rollback
 
 使用 `--rollback <提交号>` 切回一个已保留的发布。应用回滚继续使用当前持久化数据。数据库和有状态服务的恢复单独处理。
 
-生产主机的固定运维入口为 `sudo /opt/lxq-dt/bin/deploy.sh --status`。同一路径的 `--rollback` 可启用上一套通过验收的应用制品。首次容器化只有一个成功发布版本时，数据库和原运行制品由迁移备份保护。已预备的制品遇到切换中断时，在主机用 `sudo /opt/lxq-dt/bin/deploy.sh --activate <提交号>` 重试已有快照，保留首次制品与数据库台账的关联。
+生产主机的固定运维入口为 `sudo /opt/lxq-dt/bin/deploy.sh --status`。同一路径的 `--rollback` 可启用上一套通过验收的应用制品。首次容器化只有一个成功发布版本时，数据库和原运行制品由迁移备份保护。已预备的制品在确认没有待恢复的发布后，可在主机用 `sudo /opt/lxq-dt/bin/deploy.sh --activate <提交号>` 重试已有快照，保留首次制品与数据库台账的关联。
+
+### 单机蓝绿发布
+
+后端发布时，`deploy.sh` 在 `app` 和 `app-green` 之间交替切换。平时只运行一个 Java 实例。`current-slot` 记录已验收的槽位。前端单独发布仍按原方式原子替换入口。请沿用发布脚本，直接运行 `docker compose up` 可能重建承载流量的实例，也不会执行后台任务接管。
+
+1. 发布前检查活动槽位和内存。默认每个后端容器上限为 1408 MiB，可在 `compose.env` 设置 `LXQ_APP_MEMORY`。可用物理内存不足 900 MiB，或加上空闲交换区不足 1600 MiB 时中止更新。阈值是对当前小规格主机的初步保护，首次生产切换需观测峰值、交换和 API 延时。
+2. 原实例继续提供服务。数据库迁移必须兼容新旧两版，删列、改名和长时间锁表操作请分期处理。两槽共用 Redis、上传目录和数据库。候选实例通过论坛查询、Redis、版本、登录签名配置检查后，才允许入口切换。
+3. Nginx 测试新配置并平滑重载，通过容器内的 `127.0.0.1:9300/slot` 验证实际路由。再验证两套 API、首页和联邦发现，发布前端和公告。验收失败会切回仍在运行的旧实例。停止旧实例后才允许新实例接管 Quartz、Spring 定时任务和游戏房间恢复。旧实例退出到任务接管之间可能有短暂的调度延迟。
+4. 正常 HTTP 请求可继续完成。Spring 优雅停机每阶段等待 30 秒，容器总宽限为 60 秒，超长的流式请求可能仍需重试。聊天和游戏使用 WebSocket 1012 通知客户端快速重连，原 TCP 连接不会迁移。首次升级时旧客户端和旧后端仍使用原有重连机制。
+
+首次从旧架构上线请同时发布后端、前端和部署包。原 Web 容器保留挂载，脚本在其可写层更新 Nginx 主配置引用，不修改历史快照。新建 Web 容器直接挂载 `nginx/live`。Kizuna 模板的旧适配地址会迁移至仅容器网络可达的 `web:9299`，边车在首次迁移时会重建，跨站处理可能短暂停顿。自定义适配地址需要单独核对。应用以服务名在重载时解析，手工重建活动容器后若 IP 改变，需要重新验证并重载 Nginx。
+
+正常验收失败时查看 `DEPLOY.log`。若进程中断并残留 `pending-release`，先检查 `--status`，再用 `--rollback` 恢复已验收的槽位。首次升级尚未安装新版固定入口时使用 `sudo /opt/lxq-dt/bin/rollout.sh --rollback`。回滚到不支持待机的历史 JAR 时，为避免重复执行任务，脚本会先停当前实例，期间会有中断。手工回滚和自动恢复都不撤销 SQL。
+
+原生 Linux 主机上可执行以下隔离演练。使用真实 Nginx 和模拟业务响应，不连接生产服务，也不向宿主机映射端口。两种模式分别覆盖已有 Web 容器的单文件挂载与新部署的目录挂载。
+
+~~~bash
+docker pull nginx:1.27.5-alpine
+sudo bash deploy/lxq-dt/tests/rolling-deploy.sh legacy
+sudo bash deploy/lxq-dt/tests/rolling-deploy.sh managed
+~~~
+
+### 联邦配置
 
 启用发布时，`kizuna.sh sync` 会把模板新增的媒体类型补进 `$LXQ_ROOT/kizuna/config/config-streaming.yaml`，只增不删，互信配置等现场改动保持原样。配置内容变化后，`deploy.sh` 会重建 Kizuna 容器。手工修改配置并需要立即生效时，重启 Compose 项目的 `kizuna` 服务容器。
 

@@ -514,6 +514,13 @@ jobs:
           bash deploy/lxq-dt/tests/kizuna-config.sh
           bash deploy/lxq-dt/tests/publish-android.sh
 
+      - name: Exercise backend handover and rollback on isolated networks
+        if: runner.environment == 'github-hosted'
+        run: |
+          docker pull nginx:1.27.5-alpine
+          sudo bash deploy/lxq-dt/tests/rolling-deploy.sh legacy
+          sudo bash deploy/lxq-dt/tests/rolling-deploy.sh managed
+
       - name: Verify announcement on disposable MySQL
         env:
           CI_HOST: ${{ runner.environment }}

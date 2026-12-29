@@ -53,6 +53,22 @@ public class ImSessionRegistry
         lastActiveBySession.remove(sessionId);
     }
 
+    /** 流量已切至新实例。通知客户端立即重连，避免等待心跳超时。 */
+    @EventListener(org.springframework.context.event.ContextClosedEvent.class)
+    public void closeForRestart()
+    {
+        userSessions.values().forEach(sessions -> sessions.values().forEach(session -> {
+            try
+            {
+                if (session.isOpen()) session.close(CloseStatus.SERVICE_RESTARTED);
+            }
+            catch (IOException | RuntimeException ex)
+            {
+                log.debug("服务切换时连接已关闭，sessionId={}", session.getId(), ex);
+            }
+        }));
+    }
+
     @EventListener
     public void closeRevokedSessions(LoginSessionsRevoked event)
     {

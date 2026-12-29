@@ -32,7 +32,7 @@ build_image() (
         *) fail '不支持的 CPU 架构' ;;
     esac
     verify_archive "$arch"
-    tag=lxq-kizuna:$version-$arch-ready
+    tag=lxq-kizuna:$version-$arch-web-ready
     if ! docker --host unix:///var/run/docker.sock image inspect "$tag" >/dev/null 2>&1; then
         for ca in /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt; do
             [[ ! -s $ca ]] || break
@@ -47,7 +47,7 @@ build_image() (
 #!/bin/sh
 set -eu
 if [ "${1:-}" = serve ]; then
-    while ! wget -T 4 -qO- 'http://app:9299/forum/browse/posts?pageNum=1&pageSize=1' |
+    while ! wget -T 4 -qO- 'http://web:9299/forum/browse/posts?pageNum=1&pageSize=1' |
         grep -Eq '"code"[[:space:]]*:[[:space:]]*200[,}]'; do
         sleep 2
     done
@@ -153,10 +153,23 @@ sync_config() {
     printf 'Kizuna：已补充媒体类型 %s\n' "${missing//$'\n'/ }"
 }
 
+sync_adapter() {
+    local config=$config_dir/config-streaming.yaml staged
+    # 只迁移旧模板的固定内网地址，保留现场自定义地址。
+    if grep -Eq '^  adapter_url: http://app:9299/internal/kizuna/adapter/v1[[:space:]]*$' "$config"; then
+        staged=$(mktemp "$config_dir/.config-streaming.XXXXXXXX")
+        sed -E 's|^(  adapter_url: http://)app(:9299/internal/kizuna/adapter/v1[[:space:]]*)$|\1web\2|' "$config" > "$staged"
+        chown --reference="$config" -- "$staged"
+        chmod --reference="$config" -- "$staged"
+        mv -fT -- "$staged" "$config"
+    fi
+}
+
 case ${1:-} in
     verify) verify_archive amd64; verify_archive arm64 ;;
     build) build_image ;;
     init) [[ $# == 3 ]] || fail '用法：kizuna.sh init <域名> <站点 URL>'; init_config "$2" "$3" ;;
     sync) sync_config ;;
+    adapter) sync_adapter ;;
     *) fail '用法：kizuna.sh verify | build | init <域名> <站点 URL> | sync' ;;
 esac

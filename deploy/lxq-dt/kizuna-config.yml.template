@@ -4,7 +4,7 @@ server:
   listen: 0.0.0.0:8448
   local_listen: 0.0.0.0:8449
 site:
-  adapter_url: http://app:9299/internal/kizuna/adapter/v1
+  adapter_url: http://web:9299/internal/kizuna/adapter/v1
   secret_file: /etc/kizuna/adapter-secret
 storage:
   path: /var/lib/kizuna/kizuna.db

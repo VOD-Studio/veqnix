@@ -11,8 +11,8 @@ import com.lxq.cloud.module.game.vo.DdzStateVO;
 import com.lxq.cloud.module.game.vo.GameRoomEventVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import com.lxq.common.core.event.BackendActivated;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>超时机制：deadline 落库（game_ddz_room.deadline），内存 ScheduledExecutorService
  * 定时触发 roomService.autoAct（与用户动作竞争同一把条带锁与同一条条件 UPDATE）；
- * 服务重启经 ApplicationRunner 扫描 BIDDING/PLAYING 房间重挂——已过期的立即补执行。
+ * 服务重启经 BackendActivated 扫描 BIDDING/PLAYING 房间重挂——已过期的立即补执行。
  * 单实例假设与 GameSessionRegistry 一致（多实例化需照 im 的 Redis Pub/Sub 模式改造）。
  *
  * @author lxq
@@ -40,8 +40,11 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class DdzRealtimeService implements ApplicationRunner
+public class DdzRealtimeService
 {
+    // 切流到接管之间的新动作已落库，接管时按最新状态统一恢复。
+    private volatile boolean timersEnabled;
+
     /** 超时任务的额外宽限（毫秒）：让"恰好压线"的用户动作先落库 */
     private static final long TIMEOUT_GRACE_MS = 500;
 
@@ -229,6 +232,7 @@ public class DdzRealtimeService implements ApplicationRunner
     /** 重挂超时任务（先取消旧任务；已过期的 delay=0 立即触发） */
     public void scheduleTimeout(Long roomId, LocalDateTime deadline)
     {
+        if (!timersEnabled) return;
         cancelTimeout(roomId);
         long delay = Duration.between(LocalDateTime.now(), deadline).toMillis() + TIMEOUT_GRACE_MS;
         timeoutTasks.put(roomId, timeoutScheduler.schedule(() -> onTimeout(roomId),
@@ -273,9 +277,10 @@ public class DdzRealtimeService implements ApplicationRunner
     }
 
     /** 启动恢复：扫描进行中房间重挂定时器（deadline 已过期的立即补执行自动动作） */
-    @Override
-    public void run(ApplicationArguments args)
+    @EventListener(BackendActivated.class)
+    public void recoverRooms()
     {
+        timersEnabled = true;
         try
         {
             List<GameDdzRoom> running = roomService.findRunningRooms();

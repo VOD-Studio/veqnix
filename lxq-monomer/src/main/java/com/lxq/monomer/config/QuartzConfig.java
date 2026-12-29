@@ -23,7 +23,8 @@ public class QuartzConfig
     /** job 模块用（任务定义来自 monomer-lxq-cloud.sys_job）；@Primary 供 actuator QuartzEndpoint 解析 */
     @Bean
     @org.springframework.context.annotation.Primary
-    public SchedulerFactoryBean platformScheduler()
+    public SchedulerFactoryBean platformScheduler(
+            @org.springframework.beans.factory.annotation.Value("${lxq.deploy.managed:false}") boolean managed)
     {
         SchedulerFactoryBean factory = new SchedulerFactoryBean();
         factory.setSchedulerName("platformScheduler");
@@ -36,7 +37,7 @@ public class QuartzConfig
         props.setProperty("org.quartz.scheduler.instanceID", "AUTO");
         factory.setQuartzProperties(props);
         factory.setOverwriteExistingJobs(true);
-        factory.setAutoStartup(true);
+        factory.setAutoStartup(!managed);
         factory.setStartupDelay(15);
         return factory;
     }

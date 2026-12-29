@@ -54,6 +54,14 @@ cp "$config" "$tmp/before"
 if sync 2>/dev/null; then echo '行内列表应当报错' >&2; exit 1; fi
 cmp "$tmp/before" "$config"
 [[ -z $(find "${config%/*}" -name '.config-streaming.*') ]]
+# 首次切流只迁移原有模板的地址。自定义地址、互信配置保持原样。
+sed 's|http://web:9299|http://app:9299|' "$template" > "$config"
+bash "$script_dir/../kizuna.sh" adapter
+cmp "$template" "$config"
+sed 's|http://web:9299|http://custom:9090|' "$template" > "$config"
+cp "$config" "$tmp/before"
+bash "$script_dir/../kizuna.sh" adapter
+cmp "$tmp/before" "$config"
 echo 'kizuna 配置合并测试通过'
 
 # 只读容器必须给 SQLite 可写的临时目录，否则较大的批次整批失败，跨站消息堵住。

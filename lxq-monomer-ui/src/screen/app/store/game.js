@@ -71,12 +71,15 @@ function startHeartbeat(store) {
   store.socketError = ''
 }
 
-function scheduleReconnect(store) {
+function scheduleReconnect(store, restarting = false) {
   if (manualClose || !socketToken) return
   window.clearTimeout(reconnectTimer)
   reconnectAttempts += 1
   const baseDelay = Math.min(30_000, 1000 * 2 ** Math.min(reconnectAttempts - 1, 5))
-  const delay = baseDelay + Math.floor(Math.random() * 500)
+  // 1012 表示新实例已就绪。仅首次快速重连，失败后仍按原策略退避。
+  const delay = restarting && reconnectAttempts === 1
+    ? Math.floor(Math.random() * 200)
+    : baseDelay + Math.floor(Math.random() * 500)
   store.socketState = 'reconnecting'
   reconnectTimer = window.setTimeout(() => openSocket(store), delay)
 
@@ -130,7 +133,7 @@ function openSocket(store) {
         handleUnauthorized(connectionToken)
         return
       }
-      scheduleReconnect(store)
+      scheduleReconnect(store, event.code === 1012)
     }
   } catch (error) {
     socket = null
@@ -201,6 +204,7 @@ export const useGameStore = defineStore('game', {
       const { type, data } = envelope || {}
       switch (type) {
         case 'ready':
+          reconnectAttempts = 0
           this.socketUserId = data?.userId ?? null
           this.socketState = 'connected'
           startHeartbeat(this)

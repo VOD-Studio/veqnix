@@ -20,7 +20,7 @@ import com.lxq.cloud.module.im.vo.ImUserVO;
 import com.lxq.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import com.lxq.common.core.event.BackendActivated;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -84,7 +84,7 @@ public class ImGroupBotService
         return room == null || room.isOwner() && !room.isDirect();
     }
 
-    @EventListener(ApplicationReadyEvent.class)
+    @EventListener(BackendActivated.class)
     public void syncExistingRooms()
     {
         if (!federation.isEnabled()) return;

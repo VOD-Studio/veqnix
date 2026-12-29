@@ -10,8 +10,8 @@ import com.lxq.cloud.module.game.websocket.GameFrameTypes;
 import com.lxq.cloud.module.game.websocket.GameSessionRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import com.lxq.common.core.event.BackendActivated;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>超时机制与斗地主同款：deadline 落库（game_nms_room.deadline），内存定时器触发
  * roomService.autoAct（与用户动作竞争同一把条带锁与同一条条件 UPDATE）；服务重启经
- * ApplicationRunner 扫描 PLAYING 房间重挂——已过期的立即补执行。机器人待动作时另挂
+ * BackendActivated 扫描 PLAYING 房间重挂——已过期的立即补执行。机器人待动作时另挂
  * 短延迟机器人定时器（400~1200ms 拟人延迟），先于 deadline 触发。
  *
  * @author lxq
@@ -40,8 +40,11 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class NmsRealtimeService implements ApplicationRunner
+public class NmsRealtimeService
 {
+    // 切流到接管之间的新动作已落库，接管时按最新状态统一恢复。
+    private volatile boolean timersEnabled;
+
     /** 超时任务的额外宽限（毫秒）：让"恰好压线"的用户动作先落库 */
     private static final long TIMEOUT_GRACE_MS = 500;
 
@@ -208,6 +211,7 @@ public class NmsRealtimeService implements ApplicationRunner
     /** 按引擎态挂定时器：终局清理；机器人待动作挂短延迟机器人定时器；否则挂 deadline 超时 */
     private void scheduleTimers(NmsRoomService.NmsOutcome outcome)
     {
+        if (!timersEnabled) return;
         Long roomId = outcome.roomId;
         NmsGameState state = outcome.state;
         if (state == null || state.isFinished())
@@ -316,9 +320,10 @@ public class NmsRealtimeService implements ApplicationRunner
     }
 
     /** 启动恢复：扫描进行中房间修复停滞现场并重挂定时器（deadline 已过期的立即补执行） */
-    @Override
-    public void run(ApplicationArguments args)
+    @EventListener(BackendActivated.class)
+    public void recoverRooms()
     {
+        timersEnabled = true;
         try
         {
             List<GameNmsRoom> running = roomService.findRunningRooms();
