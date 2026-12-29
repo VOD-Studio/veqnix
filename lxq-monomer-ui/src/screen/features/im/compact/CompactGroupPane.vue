@@ -90,7 +90,7 @@
       <p v-else-if="!loading && !loadFailed" class="compact-chat-panel__hint">暂无成员信息</p>
     </section>
 
-    <GroupCollaboration v-if="groupId" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
+    <GroupCollaboration v-if="groupId" :can-federate="federation?.role === 'owner' && !federation?.archived" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
     <GroupHeaderSettings v-if="manage && groupId" :key="groupId" :conversation="conversation" />
     <details v-if="manage && groupId && (federation?.role || federation?.canManage)">
       <summary>跨站群聊</summary>

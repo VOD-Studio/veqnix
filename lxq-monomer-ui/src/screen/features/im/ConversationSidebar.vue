@@ -8,7 +8,12 @@
         </span>
         <p v-if="connectionLabel" class="chat-sidebar__connection" :class="`is-${connectionState}`" role="status">{{ connectionLabel }}</p>
       </div>
-      <div class="chat-sidebar__header-actions">
+      <div v-if="inApp && phoneList" class="chat-sidebar__header-actions">
+        <button type="button" class="chat-sidebar__tool" aria-label="查看联系人" @click="$emit('tab', 'contacts')"><AppIcon name="users" :size="20" /></button>
+        <button ref="quickTrigger" type="button" class="chat-sidebar__tool" aria-label="快捷操作" aria-haspopup="dialog"
+                :aria-expanded="quickOpen" @click="quickOpen = true"><AppIcon name="plus" :size="22" /></button>
+      </div>
+      <div v-else class="chat-sidebar__header-actions">
         <button v-if="canEditAppearance" type="button" class="chat-sidebar__tool" title="聊天外观"
                 aria-label="聊天外观" aria-haspopup="dialog" @click="$emit('appearance', $event)">
           <AppIcon name="palette" :size="19" />
@@ -208,11 +213,28 @@
         </button>
       </div>
     </Teleport>
+    <AppModal v-if="inApp && phoneList" v-model="quickOpen" title="快捷操作" placement="sheet" @closed="finishQuick">
+      <div class="quick-list">
+        <button v-for="action in quickActions" :key="action.key" type="button" @click="chooseQuick(action.key)">
+          <AppIcon :name="action.icon" :size="23" />{{ action.title }}
+        </button>
+      </div>
+      <button class="quick-nav" type="button" @click="chooseQuick('nav')"><AppIcon name="grid" :size="19" />打开导航</button>
+    </AppModal>
+    <AppModal v-if="inApp && phoneList" v-model="directOpen" title="跨站私聊" placement="sheet">
+      <form class="direct-form" @submit.prevent="submitAddress">
+        <label for="chat-direct-address">跨站地址</label>
+        <input id="chat-direct-address" v-model.trim="address" placeholder="账号@站点" maxlength="200" autocomplete="off" />
+        <p>也可在共同跨站群的成员列表中选择对方。</p>
+        <AppButton :disabled="!validAddress" native-type="submit" @click.prevent="submitAddress">发起私聊</AppButton>
+      </form>
+    </AppModal>
     <BotProfile ref="botProfile" />
   </aside>
 </template>
 
 <script setup>
+import AppModal from '@/screen/shared/ui/AppModal.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { canInvite } from './qqInvite'
 import QqInviteButton from './QqInviteButton.vue'
@@ -267,11 +289,52 @@ const props = defineProps({
   pinning: { type: Set, default: () => new Set() }
 })
 
-const emit = defineEmits(['appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
+const emit = defineEmits(['start-direct', 'appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
   'group-profile', 'retry-conversations', 'retry-group-contacts', 'pin-conversation', 'mute-conversation', 'delete-conversation', 'favorites'])
 const imAppearance = useImAppearanceStore()
 const im = useImStore()
 
+const quickTrigger = ref(null)
+const quickOpen = ref(false)
+const directOpen = ref(false)
+const address = ref('')
+const validAddress = computed(() => /^[^@\s]+@[^@\s]+$/.test(address.value))
+const quickActions = computed(() => [
+  { key:'private', title:'发起私聊', icon:'users' },
+  { key:'create-group', title:'发起群聊', icon:'group-add' },
+  { key:'direct', title:'跨站私聊', icon:'link' },
+  { key:'favorites', title:'消息收藏', icon:'bookmark' },
+  ...(props.canEditAppearance ? [{ key:'appearance', title:'聊天外观', icon:'palette' }] : []),
+  { key:'settings', title:'聊天设置', icon:'sliders' }
+])
+let pendingAction = ''
+function chooseQuick(key) {
+  pendingAction = key
+  quickOpen.value = false
+}
+function finishQuick() {
+  const key = pendingAction
+  pendingAction = ''
+  const trigger = quickTrigger.value
+  if (!trigger || !key) return
+  trigger.focus({preventScroll:true})
+  if (key === 'private') {
+    emit('tab','contacts')
+    emit('contact-kind','friends')
+    nextTick(() => sidebarRoot.value?.querySelector('input[type=search]')?.focus())
+  } else if (key === 'direct') {
+    address.value = ''
+    directOpen.value = true
+  } else if (key === 'nav') more.emit(trigger)
+  else if (key === 'appearance') emit('appearance', {currentTarget:trigger})
+  else if (key === 'create-group') emit('create-group')
+  else emit(key, trigger)
+}
+function submitAddress() {
+  if (!validAddress.value || !directOpen.value) return
+  directOpen.value = false
+  emit('start-direct',address.value)
+}
 const sidebarRoot = ref(null)
 const listHeading = ref(null)
 const tabHighlight = { items: 'button', selected: 'button[aria-pressed="true"]' }
@@ -511,6 +574,12 @@ defineExpose({ focusConversation })
 </script>
 
 <style scoped>
+.quick-list { display:grid;grid-template-columns:repeat(3,1fr);gap:10px }
+.quick-list button,.quick-nav { display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;color:var(--ink);font-weight:600 }
+.quick-list button { flex-direction:column;border-radius:24px;background:var(--lg-surface);box-shadow:var(--lg-depth);font-size:14px;min-height:82px }
+.quick-nav { width:100%;margin-top:14px;color:var(--on) }
+.direct-form {display:grid;gap:12px}
+.direct-form input {padding:12px 16px;font-size:16px;background:var(--lg-surface);border-radius:24px;color:var(--ink)}
 .chat-sidebar {
   display: flex;
   min-width: 0;

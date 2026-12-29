@@ -70,7 +70,7 @@
             </dd>
           </div>
         </dl>
-        <GroupCollaboration v-if="inApp && groupId" :key="groupId" :group-id="groupId"
+        <GroupCollaboration v-if="inApp && groupId" :can-federate="conversation?.federation?.role === 'owner' && !conversation?.federation?.archived" :key="groupId" :group-id="groupId"
           :account-id="currentUserId" :read-only="isArchivedFederationMirror(conversation?.federation)" />
       </div>
 

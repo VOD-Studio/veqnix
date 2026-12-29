@@ -18,6 +18,13 @@ const SHOT_DIR = process.env.VEQNIX_SHOTS || ''
 async function maybeShot(page, name) {
   if (!SHOT_DIR) return
   fs.mkdirSync(SHOT_DIR, { recursive: true })
+  if (!name.includes('slide-mid')) {
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await Promise.race([Promise.allSettled(Array.from(document.images, img => img.decode())), new Promise(resolve => setTimeout(resolve, 550))])
+    })
+    await page.waitForTimeout(320)
+  }
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) })
 }
 
@@ -1898,6 +1905,7 @@ test('回答反馈校验及群协作的任务、投票和清单负责人', {time
   assert.equal(await button('提交反馈').isDisabled(),true)
   await button('遗漏了内容').tap()
   await page.getByLabel('补充说明',{exact:true}).fill('请补充日期')
+  await maybeShot(page, '101-feedback')
   await button('提交反馈').tap()
   await button('已收到你的反馈').waitFor()
   assert.deepEqual(feedback,{reason:'遗漏了内容',detail:'请补充日期'})
@@ -1917,11 +1925,59 @@ test('回答反馈校验及群协作的任务、投票和清单负责人', {time
   await button('查看群资料').first().tap()
   await button(/任务与投票/).first().tap()
   await page.getByText('准备资料',{exact:true}).waitFor()
+  await maybeShot(page, '102-group')
   await button('已结束').tap()
   await page.getByText('选择日期',{exact:true}).waitFor()
   await button('发起任务').tap()
   await button('＋ 添加').tap()
   await page.getByLabel('清单项 1',{exact:true}).fill('资料清单')
   await page.getByLabel('负责人 1',{exact:true}).selectOption('701')
+  await maybeShot(page, '103-list')
   assert.deepEqual(errors,[])
+})
+
+test('音乐分享在确认后通过当前账号发送到所选好友，快捷操作可返回', {timeout:50000}, async t => {
+  const context = await run.browser.newContext({
+    viewport:{width:390,height:844}, isMobile:true, hasTouch:true,
+    userAgent:'Android YunmenhuApp/1.7.0', reducedMotion:'reduce'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, {baseUrl:run.baseUrl})
+  await installExtraVeqnixFixtures(context)
+  const payloads = []
+  await context.routeWebSocket('**/ws/chat', socket => {
+    socket.send(JSON.stringify({type:'ready',data:{userId:501}}))
+    socket.onMessage(raw => {
+      const frame = JSON.parse(String(raw))
+      if (frame.type === 'message') payloads.push(frame.data)
+    })
+  })
+  await context.route('**/api/im/conversation', r => r.fulfill({json:{code:200,data:{
+    peerUserId:r.request().postDataJSON().userId,conversationId:101,peerNickName:'林清'
+  }}}))
+  const page = await context.newPage()
+  page.setDefaultTimeout(8500)
+  const tap = name => page.getByRole('button',{name,exact:typeof name === 'string'}).tap()
+  await page.goto(run.baseUrl + '/music',{waitUntil:'domcontentloaded'})
+  await tap('雨后更多操作')
+  await tap('分享给好友')
+  await tap(/林清.*lin/)
+  await maybeShot(page,'104-share')
+  assert.equal(payloads.length,0)
+  await tap('确认发送')
+  await page.getByRole('dialog',{name:'分享给好友'}).waitFor({state:'hidden'})
+  assert.equal(payloads.length,1)
+  assert.equal(String(payloads[0].receiverId),'701')
+  assert.ok(payloads[0].content.includes('雨后'))
+  await page.goto(run.baseUrl + '/chat',{waitUntil:'domcontentloaded'})
+  await tap('快捷操作')
+  await page.getByRole('dialog',{name:'快捷操作'}).waitFor()
+  await maybeShot(page,'105-quick')
+  await tap('发起私聊')
+  await page.getByRole('button',{name:'好友',exact:true}).waitFor()
+  await tap('快捷操作')
+  await tap('跨站私聊')
+  await page.getByRole('dialog',{name:'跨站私聊'}).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog',{name:'跨站私聊'}).waitFor({state:'hidden'})
 })

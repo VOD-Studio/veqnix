@@ -124,7 +124,7 @@
                 {{ identitySaving ? '保存中…' : '保存昵称' }}
               </button>
             </form>
-            <GroupCollaboration v-if="inApp && groupId" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
+            <GroupCollaboration v-if="inApp && groupId" :can-federate="federation?.role === 'owner' && !federation?.archived" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
     <GroupHeaderSettings v-if="groupId" :key="groupId" :conversation="conversation" inline />
           </section>
         </div>

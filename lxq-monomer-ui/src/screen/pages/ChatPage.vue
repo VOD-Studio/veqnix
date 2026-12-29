@@ -72,6 +72,7 @@
       @pin-conversation="toggleConversationPin"
       @mute-conversation="toggleConversationMuted"
       @create-group="openGroupCreate"
+      @start-direct="startFederatedDirectConversation($event, true)"
       @favorites="openFavorites"
       @profile="openUserProfile"
       @group-profile="openGroupProfile"

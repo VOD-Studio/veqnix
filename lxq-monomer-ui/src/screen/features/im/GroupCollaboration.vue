@@ -22,8 +22,8 @@
       <AppButton @click="creating='vote'">发起投票</AppButton>
     </template>
   </AppModal>
-  <GroupTaskCreateDialog v-if="creating==='task'" visible :group-id="groupId" @created="show" @close="creating=''" />
-  <GroupVoteCreateDialog v-if="creating==='vote'" visible :group-id="groupId" @created="show" @close="creating=''" />
+  <GroupTaskCreateDialog v-if="creating==='task'" visible :group-id="groupId" :can-federate="canFederate" @created="show" @close="creating=''" />
+  <GroupVoteCreateDialog v-if="creating==='vote'" visible :group-id="groupId" :can-federate="canFederate" @created="show" @close="creating=''" />
   <GroupTaskDetailDialog v-if="selected?.task" visible :read-only="readOnly" :task-id="selected.id"
                          :group-id="groupId" :account-id="accountId" @close="selected=null" />
   <GroupVoteDetailDialog v-else-if="selected" visible :read-only="readOnly" :vote-id="selected.id"
@@ -41,7 +41,7 @@ import GroupVoteCreateDialog from './GroupVoteCreateDialog.vue'
 import GroupTaskDetailDialog from './GroupTaskDetailDialog.vue'
 import GroupVoteDetailDialog from './GroupVoteDetailDialog.vue'
 
-const props = defineProps({groupId:[String, Number], accountId:[String, Number], readOnly:Boolean})
+const props = defineProps({groupId:[String, Number], accountId:[String, Number], readOnly:Boolean, canFederate:Boolean})
 const im = useImStore()
 const open = ref(false), finished = ref(false), busy = ref(false), more = ref(false), failed = ref(false)
 const rows = ref([]), selected = ref(null), creating = ref('')
