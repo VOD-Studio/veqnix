@@ -2185,6 +2185,7 @@ test('APP 回应名单按表情筛选，仅本人可撤销自己的回应', asyn
     return ok(r,{...message,reactions:[{emoji:'👍',userIds:['701']},{emoji:'🎉',userIds:['701']}]})
   })
   await visit('/chat?conversationId=101')
+  await page.getByText('周末一起出发', {exact:true}).waitFor({timeout:30000})
   await button('查看回应成员').tap()
   const dialog = page.getByRole('dialog',{name:'回应这条消息'})
   await dialog.getByRole('button',{name:'🎉 1'}).tap()
