@@ -46,18 +46,36 @@ public class AiBillingClient
         if (cached != null && cached.checked().plusSeconds(refresh ? 5 : 300).isAfter(now)
                 && cached.checked().atZone(ZoneOffset.UTC).getDayOfYear() == now.atZone(ZoneOffset.UTC).getDayOfYear())
             return cached;
-        var rows = models.selectList(new LambdaQueryWrapper<AiModelConfig>()
+        var rows = configuredAccounts();
+        boolean useProxy = rows.stream().anyMatch(row -> "OpenAI".equals(AiUsageRecorder.provider(row.getBaseUrl()))
+                && Boolean.TRUE.equals(row.getUseProxy()));
+        cached = new Billing(now, deepSeekBalances(rows), organization(useProxy, now));
+        return cached;
+    }
+
+    /** 群内点查绕过五分钟缓存，不读取组织用量或费用。 */
+    public synchronized List<Balance> liveDeepSeek()
+    {
+        cached = null;
+        return deepSeekBalances(configuredAccounts());
+    }
+
+    private List<AiModelConfig> configuredAccounts()
+    {
+        return models.selectList(new LambdaQueryWrapper<AiModelConfig>()
                 .select(AiModelConfig::getId, AiModelConfig::getBaseUrl, AiModelConfig::getApiKey, AiModelConfig::getUseProxy)
                 .eq(AiModelConfig::getDelFlag, "0").in(AiModelConfig::getModelType, "chat", "vision", "search")
                 .orderByAsc(AiModelConfig::getStatus, AiModelConfig::getId));
+    }
+
+    private List<Balance> deepSeekBalances(List<AiModelConfig> rows)
+    {
         List<Balance> balances = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        boolean useProxy = false;
         for (var row : rows)
         {
             String provider = AiUsageRecorder.provider(row.getBaseUrl());
             boolean proxy = Boolean.TRUE.equals(row.getUseProxy());
-            if ("OpenAI".equals(provider)) useProxy |= proxy;
             String key = row.getApiKey();
             if (!"DeepSeek".equals(provider) || key == null || key.isBlank() || !seen.add(key.strip())) continue;
             String label = "DeepSeek #" + row.getId();
@@ -72,8 +90,7 @@ public class AiBillingClient
                 balances.add(new Balance(label, null, null, null, null, false, "余额查询失败，请检查密钥和网络"));
             }
         }
-        cached = new Billing(now, balances, organization(useProxy, now));
-        return cached;
+        return balances;
     }
 
     static List<Balance> parseBalance(String label, JsonNode data) throws IOException

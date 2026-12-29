@@ -9,6 +9,7 @@ import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotTriggerService;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
+import com.lxq.cloud.module.im.group.bot.GroupBotBalanceQuery;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotCapability;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotCapabilityRegistry;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
@@ -244,6 +245,12 @@ public class ImGroupBotResponder
             var followupOpt = globalBotTriggerService.getActiveFollowupWindow(groupId, triggerUserId);
             if (followupOpt.isPresent())
             {
+                // 余额追问必须在没有可用对话模型时也能回答。
+                if (GroupBotBalanceQuery.parse(text) != GroupBotBalanceQuery.NONE)
+                {
+                    handleBotInvocation(msg, "followup", List.of("模型余额追问"), false, false);
+                    return;
+                }
                 var win = followupOpt.get();
                 String botName = botService.resolveBotName(groupId);
                 Map<Long, String> memberNames = buildMemberNameMap(triggerUserId, groupId, botName);
@@ -281,7 +288,14 @@ public class ImGroupBotResponder
             if (!decision.shouldReply()) return;
 
             // 直呼机器人昵称或明确求助动作（如「小爱同学 发个五子棋链接」「小爱记住群规」）直接走完整工具链
-            if (decision.directToolInvoke())
+            boolean balanceQuery = GroupBotBalanceQuery.parse(text) != GroupBotBalanceQuery.NONE;
+            // 无人点名且未进入追问窗口时，避免主动在群里播报账户余额。
+            if (balanceQuery)
+            {
+                String name = botService.resolveBotName(groupId);
+                if (name == null || name.isBlank() || !text.contains(name)) return;
+            }
+            if (decision.directToolInvoke() || balanceQuery)
             {
                 if (!globalBotTriggerService.canAcquireProactiveQuota(groupId)) return;
                 if (!globalBotTriggerService.tryAcquireProactiveInFlight(groupId)) return;
@@ -558,10 +572,11 @@ public class ImGroupBotResponder
                 ImGroupMessageVO sentMsg = messageService.sendBotMessage(groupId, finalReply, replyMentions, clientMsgId, floor);
                 if (globalBotTriggerService != null)
                 {
+                    String historyReply = reply.startsWith(GroupBotBalanceQuery.HEADER) ? GroupBotBalanceQuery.REDACTED : finalReply;
                     globalBotTriggerService.recordActualReply(groupId, group.getGroupName(), triggerType,
-                            logKeywords, parsed.prompt(), finalReply, triggerUserId, triggerUserName);
+                            logKeywords, parsed.prompt(), historyReply, triggerUserId, triggerUserName);
                     globalBotTriggerService.openOrRefreshFollowupWindow(
-                            groupId, sentMsg == null ? null : sentMsg.getMsgId(), finalReply,
+                            groupId, sentMsg == null ? null : sentMsg.getMsgId(), historyReply,
                             triggerUserId, triggerUserName, explicitWake);
                 }
             }
@@ -762,6 +777,9 @@ public class ImGroupBotResponder
 
     private String annotated(ImGroupMessageVO message)
     {
+        if (ImGroupBotService.isBotUserId(message.getSenderId()) && message.getContent() != null
+                && message.getContent().contains(GroupBotBalanceQuery.HEADER))
+            return GroupBotBalanceQuery.REDACTED;
         Set<Long> targets = mentionIds(message);
         String body = describeMessageContent(message.getMsgType(), message.getContent());
         if (Objects.equals(message.getMsgType(), ImMessageContentValidator.QUOTED_MESSAGE_TYPE))

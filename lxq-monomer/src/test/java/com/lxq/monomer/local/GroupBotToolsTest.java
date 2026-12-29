@@ -2,6 +2,7 @@ package com.lxq.monomer.local;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.ai.service.AiModelManager;
+import com.lxq.cloud.module.ai.service.AiBillingClient;
 import com.lxq.cloud.module.forum.service.ForumPostService;
 import com.lxq.cloud.module.forum.vo.*;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.*;
@@ -30,7 +31,8 @@ class GroupBotToolsTest
     private final ForumPostService forum = mock(ForumPostService.class);
     private final ChatClient vision = mock(ChatClient.class,RETURNS_DEEP_STUBS);
     private final AiModelManager models = mock(AiModelManager.class);
-    private final LocalImGroupBotAiGateway gateway = new LocalImGroupBotAiGateway(mock(ChatClient.class),vision,models,new ObjectMapper(),null);
+    private final AiBillingClient billing = mock(AiBillingClient.class);
+    private final LocalImGroupBotAiGateway gateway = new LocalImGroupBotAiGateway(mock(ChatClient.class),vision,models,billing,new ObjectMapper(),null);
     private final ImGroupService groups = mock(ImGroupService.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final GroupBotActions actions = new GroupBotActions(groups,null,redis,new ObjectMapper(),null,null,null,null,null,null);

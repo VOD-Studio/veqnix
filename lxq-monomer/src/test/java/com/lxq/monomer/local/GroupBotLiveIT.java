@@ -75,7 +75,7 @@ class GroupBotLiveIT
         var json = new ObjectMapper().findAndRegisterModules();
         registry.registerSingleton("json",json);
         for (Class<?> type : List.of(ImAttachmentService.class, ImFederationStore.class, ImOnlineService.class,
-                ImFederationPolls.class,ImFederationControlClient.class,AiAttachmentService.class,GroupBotProviders.class))
+                ImFederationPolls.class,ImFederationControlClient.class,AiAttachmentService.class,com.lxq.cloud.module.ai.service.AiBillingClient.class,GroupBotProviders.class))
             registry.registerSingleton(type.getSimpleName(), mock(type));
         var reader = new ImGroupBotAttachmentReader(registry.getBean(ImAttachmentService.class),json,root.toString(),null);
         registry.registerSingleton("reader", reader);
