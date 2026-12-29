@@ -202,7 +202,6 @@ html[data-portal-theme='cloud'] .cloud-auth .cloud-auth__form {
     border-radius: 13px;
   }
   & .social-sign-in__link:hover { background: var(--cloud-soft); }
-  & .social-sign-in__link img { width: 21px; height: 21px; object-fit: contain; }
   @media (max-width: 550px) {
     & .social-sign-in__options { gap: 8px; }
     & .social-sign-in__link { padding: 0 8px; }
