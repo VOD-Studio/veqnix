@@ -31,6 +31,8 @@ dd if=/dev/zero of=/tmp/stream bs=1024 count=48 2>/dev/null
 cat > /etc/nginx/conf.d/default.conf <<EOF
 server {
     listen 9299;
+    # 与生产 Tomcat 一致，拒绝包含下划线的 Host。
+    if (\$http_host ~ "_") { return 400; }
     location = /ai/assistant/v1/stream { alias /tmp/stream; limit_rate 8192; }
     location /system/release/version { return 200 '{"version":"$VER"}'; }
     location /forum/browse/posts { return 200 '{"code":200}'; }
@@ -148,6 +150,7 @@ wait "$stream"
 [[ $(wc -c < "$tmp/stream") == 49152 ]]
 echo '跨切换的流式请求完整收取 49152 字节'
 [[ $(cat "$tmp/current-slot") == app-green ]]
+[[ $(curl -fsS --noproxy '*' "$addr:9299/internal/kizuna/adapter/v1") == 2.0.0 ]]
 if deploy eeeeeee; then exit 1; fi
 [[ $(cat "$tmp/current-slot") == app-green && ! -f $tmp/pending-release ]]
 if deploy ccccccc; then exit 1; fi
