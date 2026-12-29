@@ -43,6 +43,10 @@ function adaptPortalRoutes(routes) {
 // 公共路由
 export const constantRoutes = [
   {
+    path: '/app/verify-email', hidden: true,
+    redirect: () => ({ path: '/me', query: { tab: 'security', method: 'email' }, hash: '' })
+  },
+  {
     path: '/app/qq-invite', name: 'PortalQqInvite', hidden: true,
     meta: { title: '好友邀请' },
     component: () => import('@/screen/features/im/QqInviteLanding.vue'),
@@ -315,6 +319,9 @@ installPortalRouteProgress(router)
 if (!inApp) installViewTransitions(router)
 
 if (inApp) {
+  window.addEventListener('yunmenhu:verifyEmailOpen', () => {
+    router.push({ path: '/me', query: { tab: 'security', method: 'email' } })
+  })
   window.addEventListener('yunmenhu:qqInviteOpen', event => {
     const user = inviteUser(event.detail?.user)
     if (user) router.push({ path: '/chat', query: { userId: user } })

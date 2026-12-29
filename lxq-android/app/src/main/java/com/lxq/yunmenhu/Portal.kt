@@ -15,6 +15,9 @@ class Portal(val origin: String) {
     private val blocked = Regex("/(?:admin|hr|download|redirect|401|lock)(?:/.*)?", RegexOption.IGNORE_CASE)
     private val invite = Regex(Regex.escape(origin + "/app/qq-invite?user=") + "([1-9][0-9]{0,18})")
 
+    fun emailEntry(url: String?): String? =
+        if (url == origin + "/app/verify-email") "/me?tab=security&method=email" else null
+
     // Only native entry points accept this scheme. WebView and sharing stay HTTPS-only.
     fun incomingInvite(url: String?, packageName: String): String? {
         val prefix = "$packageName://invite/chat?user="

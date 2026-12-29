@@ -21,6 +21,20 @@ public class EmailVerificationController
 {
     private final MailUtils mailUtils;
 
+    @org.springframework.beans.factory.annotation.Value("${PORTAL_ORIGIN:${social.qq.portal-origin:}}")
+    private String portalOrigin;
+
+    // Never put the address or one-time code into a link, browser history or mail scanner request.
+    static String returnLink(String scene, String origin)
+    {
+        if (!EmailVerificationConstants.SCENE_CHANGE_EMAIL.equals(scene) || origin == null
+                || !origin.matches("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?"))
+        {
+            return "";
+        }
+        return "<p><a href=\"" + origin.replaceFirst("/$", "") + "/app/verify-email\">返回云门户填写验证码</a></p>";
+    }
+
     @InnerAuth
     @PostMapping("/send")
     @Operation(summary = "认证中心内部发送验证码邮件")
@@ -45,6 +59,7 @@ public class EmailVerificationController
                 + "<p>你正在" + purpose + "，本次验证码为：</p>"
                 + "<p style=\"font-size:30px;font-weight:700;letter-spacing:8px;color:#4A90D9\">" + code + "</p>"
                 + "<p>验证码 5 分钟内有效且仅可使用一次。若非本人操作，请忽略此邮件。</p>"
+                + returnLink(normalizedScene, portalOrigin)
                 + "</div>";
         mailUtils.sendHtmlMail(email, "云门户验证码", html);
         return R.ok();

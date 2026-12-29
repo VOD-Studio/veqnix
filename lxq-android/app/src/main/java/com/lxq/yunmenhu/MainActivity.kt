@@ -210,9 +210,10 @@ class MainActivity : ComponentActivity() {
         })
         val route = savedInstanceState?.getString("route")?.let { portal.restorable(portal.origin + it) }
         val inviter = if (intent.action == Intent.ACTION_VIEW) portal.incomingInvite(intent.dataString, packageName) else null
-        start(inviter?.let { "/chat?user=$it" } ?: route ?: "/")
+        val emailEntry = if (intent.action == Intent.ACTION_VIEW) portal.emailEntry(intent.dataString) else null
+        start(emailEntry ?: inviter?.let { "/chat?user=$it" } ?: route ?: "/")
         VendorPush.onRegistered = { runOnUiThread { if (startup.ready) event("pushRegistered") } }
-        if (inviter != null) intent.data = null else handleLink(intent)
+        if (inviter != null || emailEntry != null) intent.data = null else handleLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -233,6 +234,14 @@ class MainActivity : ComponentActivity() {
         if (intent.action != Intent.ACTION_VIEW) return
         val link = intent.dataString.orEmpty()
         intent.data = null
+        portal.emailEntry(link)?.let { route ->
+            if (startup.ready && channel != null && portal.classify(page?.url) == Destination.PAGE) {
+                event("verifyEmailOpen")
+            } else {
+                start(route)
+            }
+            return
+        }
         portal.incomingInvite(link, packageName)?.let { user ->
             if (startup.ready && channel != null && portal.classify(page?.url) == Destination.PAGE) {
                 event("qqInviteOpen", JSONObject().put("user", user))

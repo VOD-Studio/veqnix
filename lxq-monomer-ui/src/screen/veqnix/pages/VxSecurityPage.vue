@@ -694,7 +694,7 @@ function applyRouteQuery() {
     handled = true
   }
   if (handled) router.replace({ query })
-  if (query.method === 'email') openSheet('email')
+  if (query.method === 'email' && sheet.value !== 'email') openSheet('email')
   else if (query.method === 'password') openSheet('password')
   else if (query.method === 'qq' && !providers[0].disabled) openSocial('qq', 'QQ', providers[0].configured)
   else if (query.method === 'google' && !providers[1].disabled) openSocial('google', 'Google', providers[1].configured)

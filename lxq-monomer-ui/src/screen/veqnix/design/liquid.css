@@ -322,3 +322,52 @@ html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
   html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer__section h3 small {color:var(--sub);font-size:13px;font-weight:500}
   html[data-liquid] .app-modal__dialog[data-fullscreen] .appearance-drawer {padding:0;overflow:visible}
 }
+
+/* Confirmations float above the current page without replacing its palette. */
+html[data-liquid] .app-modal__dialog[open][data-state=open]:not([data-fullscreen])::backdrop {
+  background: color-mix(in srgb, var(--bg) 32%, transparent);
+  backdrop-filter: blur(3px);
+}
+html[data-liquid] .app-modal__dialog:not([data-fullscreen]):not([data-contained]):has(.app-confirm__message) {
+  width: min(420px, calc(100% - 28px));
+  margin-inline: auto;
+}
+html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.app-confirm__message) {
+  bottom: calc(12px + var(--vx-safe-bottom));
+}
+html[data-liquid] .app-modal__dialog:not([data-fullscreen]) .app-modal__sheet:has(.app-confirm__message) {
+  background: var(--lg-panel);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+  color: var(--ink);
+  border: 0;
+  border-radius: 28px;
+  padding: 6px 4px;
+}
+html[data-liquid] .app-modal__dialog:has(.app-confirm__message) :is(.app-modal__header,.app-modal__footer,.app-modal__body) {
+  background: transparent;
+  border: 0;
+  padding: 10px 16px;
+}
+html[data-liquid] .app-modal__dialog:has(.app-confirm__message) :is(.app-modal__title,.app-modal__close) {
+  color: var(--ink);
+  font-weight: 650;
+}
+html[data-liquid] .app-modal__dialog .app-confirm__message {
+  color: var(--sub);
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+html[data-liquid] .app-modal__dialog .app-button.confirm-action.app-button--plain {
+  background: var(--lg-surface);
+  color: var(--on);
+  box-shadow: var(--lg-depth);
+}
+html[data-liquid] .app-modal__dialog .app-button.confirm-action.app-button--danger {
+  background: #c52f46;
+  color: white;
+}
+html[data-liquid][data-veqnix-solid-glass] .app-modal__dialog[open]::backdrop {
+  backdrop-filter: none;
+}

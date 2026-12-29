@@ -38,7 +38,7 @@ function receive({ data }) {
   if (type === 'back' && features.has('back') && typeof id === 'string') {
     const handled = !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true }))
     host.postMessage(JSON.stringify({ type: 'backResult', id, handled }))
-  } else if (type === 'resume' || type === 'qqInviteOpen' || (type === 'chatOpen' && features.has('chatNotifications'))
+  } else if (type === 'resume' || type === 'verifyEmailOpen' || type === 'qqInviteOpen' || (type === 'chatOpen' && features.has('chatNotifications'))
     || (type === 'pushRegistered' && features.has('chatBackground'))
     || (type === 'keyboard' && typeof message.visible === 'boolean')
     || (type === 'oauthCallback' && features.has('oauth'))) {

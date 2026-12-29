@@ -92,7 +92,8 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(var(--scrim), .28);
+  background: color-mix(in srgb, var(--bg) 32%, transparent);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -175,6 +176,7 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
+.is-page, html[data-veqnix-solid-glass] .vx-sheet-backdrop { backdrop-filter: none }
 .is-page {
   padding: 0;
   background: var(--bg);

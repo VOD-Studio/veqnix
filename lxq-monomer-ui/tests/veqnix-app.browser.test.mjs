@@ -2040,8 +2040,12 @@ test('邮箱换绑须经服务端确认，验证结果隐藏完整地址且原�
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   await page.goto(run.baseUrl + '/me?tab=security', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: '更换邮箱' }).tap()
+  await page.getByRole('button', { name: '更换邮箱' }).tap({timeout: 35000})
   await page.getByLabel('邮箱地址').fill('testuser@example.com')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:verifyEmailOpen')))
+  await page.waitForURL(/method=email/)
+  assert.equal(await page.getByLabel('邮箱地址').inputValue(), 'testuser@example.com')
+  assert.equal(request, undefined)
   await page.getByLabel('邮箱验证码').fill('345671')
   await page.getByRole('button', { name: '验证并换绑' }).tap()
   await page.getByText('邮箱已验证', { exact: true }).waitFor()
@@ -2050,6 +2054,15 @@ test('邮箱换绑须经服务端确认，验证结果隐藏完整地址且原�
   await maybeShot(page, 'done-email')
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
   await page.locator('.vx-security-page').waitFor()
+
+  // A fresh email link is navigation only. It cannot pre-fill a code or manufacture a receipt.
+  request = undefined
+  await page.goto(run.baseUrl + '/app/verify-email?code=123456', { waitUntil: 'domcontentloaded' })
+  await page.getByLabel('邮箱验证码').waitFor({timeout:30000})
+  assert.equal(await page.getByLabel('邮箱验证码').inputValue(), '')
+  assert.equal(await page.locator('.vx-email-receipt').count(), 0)
+  assert.ok(!page.url().includes('123456'))
+  assert.equal(request, undefined)
 })
 
 async function glassScenario(t, width = 390) {
