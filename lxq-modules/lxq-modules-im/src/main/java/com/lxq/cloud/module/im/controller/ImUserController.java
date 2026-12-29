@@ -73,14 +73,19 @@ public class ImUserController
         Long from = SecurityUtils.getUserId();
         // Fetch 元数据只用于排除浏览器。授权依据为当前会话、来信记录和双方绑定，不能信任客户端自报的应用号。
         ImUserService.QqRecipient recipient = null;
+        String status = "unavailable";
         if (!inviter.equals(from)) return ResponseEntity.status(403).build();
         if (request.getHeader("Sec-Fetch-Mode") == null && request.getHeader("Origin") == null
-                && appId.matches("[0-9]{5,20}") && appId.equals(androidClientId)
-                && redis.increment("im:qq-invite:" + from, 1, TimeUnit.MINUTES) <= 12)
+                && appId.matches("[0-9]{5,20}") && appId.equals(androidClientId))
         {
-            recipient = userService.qqRecipient(from, userId, androidClientId);
+            status = "limited";
+            if (redis.increment("im:qq-invite:" + from, 1, TimeUnit.MINUTES) <= 12)
+            {
+                recipient = userService.qqRecipient(from, userId, androidClientId);
+                status = recipient == null ? "manual" : "directed";
+            }
         }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(R.ok(recipient));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Invite-Status", status).body(R.ok(recipient));
     }
 
     @GetMapping

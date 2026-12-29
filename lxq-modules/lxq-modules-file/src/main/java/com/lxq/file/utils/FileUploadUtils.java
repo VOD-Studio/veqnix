@@ -1,5 +1,6 @@
 package com.lxq.file.utils;
 
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Paths;
@@ -82,6 +83,11 @@ public class FileUploadUtils
         assertAllowed(file, allowedExtension);
 
         String fileName = extractFilename(file);
+        if ("png".equalsIgnoreCase(FileTypeUtils.getExtension(file)) && animatedPng(file))
+        {
+            // 扩展名仍为 PNG，让聊天列表能区分动画和普通缩略图，无需逐张请求原件。
+            fileName = fileName.substring(0, fileName.length() - 4) + "-apng.png";
+        }
 
         String absPath = getAbsoluteFile(baseDir, fileName).getAbsolutePath();
         file.transferTo(Paths.get(absPath));
@@ -95,6 +101,27 @@ public class FileUploadUtils
     {
         return StringUtils.format("{}/{}_{}.{}", DateUtils.datePath(),
                 FilenameUtils.getBaseName(file.getOriginalFilename()), Seq.getId(Seq.uploadSeqType), FileTypeUtils.getExtension(file));
+    }
+
+    static boolean animatedPng(MultipartFile file) throws IOException
+    {
+        if (file.getSize() < 45) return false;
+        try (var in = new DataInputStream(file.getInputStream()))
+        {
+            if (in.readLong() != 0x89504E470D0A1A0AL) return false;
+            long remaining = file.getSize() - 8;
+            // acTL 必须出现在首个 IDAT 前，按块跳过元数据，避免把像素内容误判为动画。
+            for (int i = 0; i < 1024 && remaining >= 12; i++)
+            {
+                long length = Integer.toUnsignedLong(in.readInt());
+                int type = in.readInt();
+                if (length + 12 > remaining || type == 0x49444154 || type == 0x49454E44) return false;
+                if (type == 0x6163544C) return length == 8 && in.readInt() > 1;
+                in.skipNBytes(length + 4);
+                remaining -= length + 12;
+            }
+            return false;
+        }
     }
 
     private static final File getAbsoluteFile(String uploadDir, String fileName) throws IOException

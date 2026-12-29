@@ -74,6 +74,9 @@ class PortalFiles(private val activity: ComponentActivity) {
         photo = null
     }
 
+    private var remaining = 9
+    fun albumLimit(count: Int) { remaining = count.coerceIn(1, 9) }
+
     fun select(request: ValueCallback<Array<Uri>>, options: FileChooserParams, chat: Boolean, dark: Boolean) {
         if (pickerBusy) {
             request.onReceiveValue(null)
@@ -83,6 +86,8 @@ class PortalFiles(private val activity: ComponentActivity) {
         albumChoice = null
         val types = options.acceptTypes.flatMap { it.split(',') }.map { it.trim() }
             .filter { it.contains('/') }.distinct().toTypedArray()
+        val requested = remaining
+        remaining = 9
         val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = types.singleOrNull() ?: "*/*"
@@ -92,10 +97,15 @@ class PortalFiles(private val activity: ComponentActivity) {
         val chooser = Intent.createChooser(documents, "选择文件")
         val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
         try {
-            if (chat && options.mode == FileChooserParams.MODE_OPEN_MULTIPLE &&
-                types.toSet() == setOf("image/*", "video/*")) {
+            if (!options.isCaptureEnabled && types.isNotEmpty() &&
+                types.all { it.startsWith("image/") || it.startsWith("video/") } &&
+                options.acceptTypes.none { it.contains('.') }) {
+                val send = chat && options.mode == FileChooserParams.MODE_OPEN_MULTIPLE &&
+                    types.toSet() == setOf("image/*", "video/*")
                 pickerBusy = true
-                album.launch(Intent(activity, ChatAlbumActivity::class.java).putExtra("dark", dark))
+                album.launch(Intent(activity, ChatAlbumActivity::class.java).putExtra("dark", dark)
+                    .putExtra("types", types).putExtra("chat", send)
+                    .putExtra("limit", if (options.mode == FileChooserParams.MODE_OPEN_MULTIPLE) requested else 1))
                 return
             }
             val image = types.any { it.startsWith("image/") || it == "*/*" }
@@ -120,6 +130,7 @@ class PortalFiles(private val activity: ComponentActivity) {
     }
 
     private class Save(val name: String, val size: Int, var reply: Reply?) {
+        var clipboardFile: File? = null
         var uri: Uri? = null
         var sink: Transfer? = null
         var busy = false
@@ -152,6 +163,22 @@ class PortalFiles(private val activity: ComponentActivity) {
     fun save(type: String, data: JSONObject, reply: Reply) {
         val save = active
         when (type) {
+            "clipBegin" -> {
+                val ext = data.optString("ext")
+                val size = data.optInt("size")
+                if (active != null || waiting || ext !in setOf("png", "jpg", "gif", "webp", "avif", "bmp") ||
+                    size !in 1..32 * 1024 * 1024) return reply(false, "请稍后重试或保存原图")
+                val transfer = Save("image.$ext", size, null)
+                active = transfer
+                write(transfer, reply, false) {
+                    val folder = File(activity.cacheDir, "clipboard")
+                    folder.mkdirs()
+                    folder.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600000 }?.forEach { it.delete() }
+                    val file = File.createTempFile("image-", ".$ext", folder)
+                    transfer.clipboardFile = file
+                    transfer.sink = Transfer(file.outputStream(), size, transfer.name)
+                }
+            }
             "saveBegin" -> {
                 val name = data.optString("name")
                 val size = data.opt("size") as? Int ?: 0
@@ -174,7 +201,15 @@ class PortalFiles(private val activity: ComponentActivity) {
                 if (save == null || save.busy || save.sink == null) return reply(false, "文件保存会话无效")
                 write(save, reply, type == "saveEnd") {
                     val sink = requireNotNull(save.sink)
-                    if (type == "saveEnd") sink.finish()
+                    if (type == "saveEnd") {
+                        sink.finish()
+                        save.clipboardFile?.let { file ->
+                            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                            val expected = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
+                            require(bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outMimeType == expected)
+                        }
+                    }
                     else sink.append(data.opt("offset") as? Int ?: -1, data.getString("base64"))
                 }
             }
@@ -186,10 +221,18 @@ class PortalFiles(private val activity: ComponentActivity) {
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, 45000)
         io.execute {
-            val success = runCatching(operation).isSuccess
+            var success = runCatching(operation).isSuccess
             handler.post {
                 if (active !== save) return@post
                 save.busy = false
+                if (success && complete) save.clipboardFile?.let { file ->
+                    success = runCatching {
+                        val uri = FileProvider.getUriForFile(activity, activity.packageName + ".camera", file)
+                        activity.getSystemService(android.content.ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newUri(resolver, "图片原件", uri))
+                        Handler(Looper.getMainLooper()).postDelayed({ file.delete() }, 3600000)
+                    }.isSuccess
+                }
                 if (!success) cancel()
                 else if (complete) {
                     handler.removeCallbacks(expire)
@@ -211,6 +254,7 @@ class PortalFiles(private val activity: ComponentActivity) {
         save.reply = null
         io.execute {
             runCatching { save.sink?.abort() }
+            save.clipboardFile?.delete()
             save.uri?.let(::remove)
         }
     }

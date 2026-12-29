@@ -6,7 +6,7 @@ const account = { userId: 501, userName: 'fixture', nickName: '测试账号', em
 const peer = { userId: 701, nickName: '林清' }
 const contact = { conversationId: 101, peerUserId: peer.userId, peerNickName: peer.nickName }
 const group = { groupId: 18, groupName: '协作项目组', memberCount: 2, myRole: 1 }
-const song = { id: '27808770', title: '넘버나인 (No.9) - 舞曲版', artists: [{ name: 'T-ara' }], album: { name: 'Again' }, durationMs: 228_000, access: 'vip' }
+const song = { id: '27808770', title: '넘버나인 (No.9) - 舞曲版', artists: [{ name: 'T-ara' }], album: { name: 'Again', cover: '/statics/motion-fixture-cover.svg' }, durationMs: 228_000, access: 'vip' }
 const shareUrl = 'https://music.163.com/song?id=27808770'
 const content = `分享歌曲：${song.title}\n歌手：T-ara\n时长：3:48\n${shareUrl}`
 const draft = '音乐之外还要发这句话'
@@ -47,6 +47,7 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
     const frames = []
     const searches = []
     const trackReads = []
+    let preview = true
     const streams = []
     const errors = []
     let allowOldResult
@@ -73,6 +74,9 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
         send(`${frame.type}_ack`, frames.at(-1).message)
       })
     })
+    await page.route('**/statics/motion-fixture-cover.svg', route => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle r="20" cx="20" cy="20"/></svg>'
+    }))
     await page.route(/\/(?:screen-api|dev-api)\//, async (route) => {
       const request = route.request()
       const { pathname, searchParams } = new URL(request.url())
@@ -124,6 +128,8 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
         assert.equal(request.headers().authorization, 'Bearer chat-music-fixture')
         assert.equal(searchParams.get('checkPlayback'), 'true')
         assert.ok(searchParams.get('quality'))
+        if (preview) return reply({ ...song, playable: true, trial: true,
+          stream: '/api/music/stream/27808770?fixture=preview' })
         trackReads.push(path)
         if (trackReads.length === 1) return reply({
           ...song, access: 'vip', playable: false,
@@ -192,6 +198,12 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
     }
     const result = dialog.getByRole('listitem').filter({ hasText: song.title })
     await result.getByText('T-ara · Again · VIP 曲目', { exact: true }).waitFor()
+    assert.equal(await result.locator('.music-share-dialog__cover img').count(), 1)
+    await result.getByRole('button', { name: `试听 ${song.title}`, exact: true }).click()
+    await result.getByRole('button', { name: `暂停试听 ${song.title}`, exact: true }).click()
+    assert.equal(frames.length, 0)
+    assert.deepEqual(streams.splice(0), ['preview'])
+    preview = false
     await result.getByRole('button', { name: `分享 ${song.title}`, exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
     assert.equal(await draftInput.inputValue(), draft)

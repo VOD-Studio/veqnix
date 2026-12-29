@@ -134,8 +134,23 @@ public class NeteaseProvider implements MusicProvider
     {
         JsonNode result = client.get("/api/search/get", searchParams(keyword, 1, limit, offset), cookie(credential))
                 .body().path("result");
-        return new Page<>(NeteaseMapper.tracks(result.path("songs"), loggedIn(credential), cap()),
-                result.path("songCount").asInt(0));
+        List<MusicTrackVO> tracks = NeteaseMapper.tracks(result.path("songs"), loggedIn(credential), cap());
+        // 搜索摘要常常只有专辑名。按整页批量补封面，不改搜索顺序、权限或总数。
+        Map<String, String> covers = new LinkedHashMap<>();
+        List<Long> missing = tracks.stream().filter(t -> t.getAlbum().getCover().isBlank())
+                .map(MusicTrackVO::getId).filter(id -> id.matches("[0-9]{1,18}"))
+                .distinct().map(Long::valueOf).toList();
+        try
+        {
+            songDetails(missing, credential).forEach(t -> covers.put(t.getId(), t.getAlbum().getCover()));
+            tracks.stream().filter(t -> covers.containsKey(t.getId()))
+                    .forEach(t -> t.getAlbum().setCover(covers.get(t.getId())));
+        }
+        catch (MusicProviderException ignored)
+        {
+            // 详情服务暂时不可用时仍返回可分享的搜索结果。
+        }
+        return new Page<>(tracks, result.path("songCount").asInt(0));
     }
 
     @Override

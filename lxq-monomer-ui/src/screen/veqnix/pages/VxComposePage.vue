@@ -151,16 +151,15 @@
     </VxSheet>
     <!-- 底部悬浮工具条 -->
     <div class="vx-compose-dock">
-      <div v-if="emojiOpen" class="vx-compose-emojis">
-        <button v-for="e in emojis" :key="e" type="button" class="vx-emoji-chip vx-tap" @click="insertAtCursor(e)">{{ e }}</button>
-      </div>
+      <VxForumEmoji v-if="emojiOpen" class="vx-compose-emojis" :disabled="submitting"
+                    @select="insertAtCursor" @files="media.addFiles($event)" />
       <VxGlass kind="thick" :radius="26" class="vx-compose-toolbar">
         <div class="vx-compose-toolbar-inner">
-          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': imageCount > 0 }" :disabled="submitting" @click="imageInputRef?.click()">
+          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': imageCount > 0 }" :disabled="submitting" @click="openAlbum(imageInputRef, 9 - imageCount)">
             <VxIcon name="image" :size="19" class="vx-tool-ic" />
             <span>图片{{ imageCount ? ` ${imageCount}` : '' }}</span>
           </button>
-          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': videoCount > 0 }" :disabled="submitting" @click="videoInputRef?.click()">
+          <button type="button" class="vx-tool-item vx-tap" :class="{ 'is-active': videoCount > 0 }" :disabled="submitting" @click="openAlbum(videoInputRef, 1 - videoCount)">
             <VxIcon name="video" :size="19" class="vx-tool-ic" />
             <span>视频{{ videoCount ? ` ${videoCount}` : '' }}</span>
           </button>
@@ -192,6 +191,8 @@
 </template>
 
 <script setup>
+import VxForumEmoji from '../components/VxForumEmoji.vue'
+import { openAlbum } from '@/screen/shared/openAlbum'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createForumPost, fetchForumPost, updateForumPost, uploadForumFile } from '@/screen/entities/forum/api'
@@ -272,7 +273,6 @@ const imageInputRef = ref(null)
 const videoInputRef = ref(null)
 const previewState = reactive({ open: false, urls: [], index: 0 })
 
-const emojis = ['😀', '😂', '🥹', '🌿', '☕️', '🌃', '✨', '🔥', '👍', '🎉', '🐱', '🎵']
 
 const media = useStagedMedia({
   maxImages: 9,
@@ -332,7 +332,7 @@ function insertAtCursor(str) {
     content.value = content.value.slice(0, start) + str + content.value.slice(end)
     nextTick(() => {
       const pos = start + str.length
-      el.focus()
+      if (!emojiOpen.value) el.focus()
       el.setSelectionRange(pos, pos)
     })
   } else {
@@ -666,32 +666,7 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 
-.vx-compose-emojis {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-  margin-bottom: 10px;
-  padding: 10px;
-  border-radius: 24px;
-  background: var(--gthick);
-  box-shadow: var(--gsh), inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.7);
-  backdrop-filter: blur(16px) saturate(1.7);
-}
-
-.vx-emoji-chip {
-  height: 44px;
-  border-radius: 14px;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background .16s ease, transform .16s ease;
-}
-
-.vx-emoji-chip:active {
-  background: var(--fill);
-}
+.vx-compose-emojis { margin-bottom: 10px; }
 
 .vx-compose-dock {
   position: fixed;

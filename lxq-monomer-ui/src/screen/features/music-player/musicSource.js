@@ -302,6 +302,7 @@ function sharedPlaybackSnapshot(state = {}) {
   const issue = state.error && state.current?.playbackIssue
   return {
     key: state.current ? String(state.current.id) : null,
+    cover: state.current?.album?.cover || '',
     pendingKey: sharedRequest?.fetching ? sharedRequest.key : null,
     playing: Boolean(state.playing) && audio?.paused !== true,
     loading: Boolean(state.loading),
@@ -345,6 +346,47 @@ export function pauseSharedPlayback() {
   // 音频元素先改变 paused，后发 timeupdate 和 pause。界面立即同步，避免刚打开的嵌入播放器被旧状态收起。
   musicPlayer.store.set({ playing: false, loading: false })
   clearSharedRequest(musicPlayer)
+}
+
+// 试听使用独立的单曲队列。只有仍持有该队列时才恢复，避免覆盖用户主动切换的音乐。
+export function createSharePreview() {
+  let previous
+  let pending = 0
+  let preview
+  const identity = currentIdentity()
+  function close() {
+    pending++
+    if (!previous || identity !== currentIdentity()) return
+    const player = getLxqMusicPlayer()
+    if (player.state.current === preview) {
+      pauseSharedPlayback()
+      player.setQueue(previous.queue, previous.index, previous.playlist, false)
+      if (previous.current) player.seek(previous.time || 0)
+      if (previous.playing) player.play().catch(() => {})
+    }
+    previous = preview = null
+  }
+  async function toggle(id) {
+    guardIdentity()
+    const player = getLxqMusicPlayer()
+    if (!player.hasSource()) player.setSource(createLxqMusicSource())
+    const version = ++pending
+    if (preview && preview === player.state.current && String(preview.id) === id && player.state.playing) {
+      pauseSharedPlayback()
+      return
+    }
+    const track = await player.loadTrack(id)
+    if (version !== pending || identity !== currentIdentity()) return
+    if (!track || String(track.id) !== id) throw new Error('无法获取试听信息')
+    if (!canPlay(track) || !track.stream) throw blockedTrackError(track)
+    if (!previous || player.state.current !== preview) previous = { ...player.state }
+    pauseSharedPlayback()
+    player.setQueue([track], 0, null, false)
+    preview = player.state.current
+    await player.play()
+    return track
+  }
+  return { toggle, close }
 }
 
 /** 在现有队列选中分享歌曲，直链沿用原地址和同一个音频元素。 */

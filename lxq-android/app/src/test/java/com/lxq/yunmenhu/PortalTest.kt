@@ -51,6 +51,10 @@ class PortalTest {
         val pkg = "com.lxq.yunmenhu"
         val custom = "$pkg://invite/chat?user=12"
         assertEquals("12", portal.incomingInvite(link, pkg))
+        assertEquals("12", portal.incomingInvite("$link&from=qq&_wv=1", pkg))
+        assertEquals("12", portal.incomingInvite("$origin/app/qq-invite?from=qq&user=12", pkg))
+        for (bad in listOf("$link&user=13", "$link&redirect=evil", "$link#code", "$link&from=qq%26user=1"))
+            assertNull(portal.incomingInvite(bad, pkg))
         assertEquals("12", portal.incomingInvite(custom, pkg))
         assertEquals(Destination.BLOCK, portal.classify(custom))
         assertNull(portal.incomingInvite(custom, "$pkg.debug"))

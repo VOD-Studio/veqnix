@@ -14,7 +14,7 @@
 </template>
 
 <script setup>
-import { imageVariant } from '@/utils/imageVariant'
+import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { computed, ref } from 'vue'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'

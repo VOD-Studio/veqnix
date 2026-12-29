@@ -226,12 +226,17 @@
             <div class="assistant-page__input-tools">
               <span v-if="!touchInput" class="assistant-page__input-hint">Shift + Enter 换行</span>
               <div class="assistant-page__input-actions">
-                <button type="button" class="is-attach" aria-label="上传图片或文件" title="上传图片或文件"
+                <button v-if="inApp" type="button" class="is-attach" aria-label="选择图片"
+                        :disabled="historyLoading || !!historyError" @click="openAlbum(photoInput, 6 - attachments.length)">
+                  <AppIcon name="image" />
+                </button>
+                <input v-if="inApp" ref="photoInput" type="file" multiple accept="image/*" hidden @change="onFileChange" />
+                <button type="button" class="is-attach" :aria-label="inApp ? '上传文件' : '上传图片或文件'" title="上传文件"
                         :disabled="historyLoading || !!historyError"
                         @click="fileInputEl && fileInputEl.click()">
                   <AppIcon v-if="appPhone" name="paperclip" /><i v-else class="fa-solid fa-paperclip" aria-hidden="true"></i>
                 </button>
-                <input ref="fileInputEl" type="file" multiple :accept="ATTACH_ACCEPT" hidden @change="onFileChange" />
+                <input ref="fileInputEl" type="file" multiple :accept="inApp ? ATTACH_ACCEPT.replace('image/*,', '') : ATTACH_ACCEPT" hidden @change="onFileChange" />
                 <button v-if="currentJob" type="button" class="is-stop" aria-label="停止生成" @click="stop(currentJob.jobId)">
                   <AppIcon v-if="appPhone" name="square" /><i v-else class="fa-solid fa-stop" aria-hidden="true"></i>
                 </button>
@@ -275,6 +280,7 @@ import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import ListBadgeIcon from '@/screen/shared/ui/ListBadgeIcon.vue'
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { inApp } from '@/screen/shared/native'
+import { openAlbum } from '@/screen/shared/openAlbum'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import feedback from '@/utils/feedback'
@@ -421,6 +427,7 @@ const sessionGroups = computed(() => {
 
 // ---- 多模态附件（上传状态机：uploading → done / failed，可重试） ----
 const attachments = ref([])
+const photoInput = ref(null)
 const fileInputEl = ref(null)
 const dragOver = ref(false)
 let attachUid = 0

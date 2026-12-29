@@ -41,6 +41,7 @@ class QqShareActivity : Activity(), IUiListener {
     private var panel: Dialog? = null
     private val io = Executors.newSingleThreadExecutor()
     private var directed = false
+    private var fallbackReason = "需要双方使用手机 QQ 绑定云门户，且你收到过对方的有效私信。也请确认双方是 QQ 好友。"
     private var pending: Runnable? = null
     private var resumed = false
 
@@ -56,17 +57,21 @@ class QqShareActivity : Activity(), IUiListener {
     private fun prepare() {
         val peer = intent.getStringExtra("inviteeId")
         val sender = Portal(BuildConfig.ORIGIN).inviteUser(intent.getStringExtra("targetUrl"))
-        if (peer == null || sender == null) return share(null)
+        if (peer == null || sender == null) return manual("邀请卡片缺少有效的好友信息。")
         val token = CookieManager.getInstance().getCookie(BuildConfig.ORIGIN).orEmpty()
             .split(';').map { it.trim() }.firstOrNull { it.startsWith("Admin-Token=") }
             ?.substringAfter('=')?.takeIf { it.isNotBlank() } ?: return complete("error")
         io.execute {
             val result = runCatching { recipient(peer, sender, token) }
-                .recoverCatching { if (it is SocketTimeoutException) null else throw it }
+                .recoverCatching {
+                    if (it !is SocketTimeoutException) throw it
+                    fallbackReason = "查询好友超时，请稍后重试。"
+                    null
+                }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result.isFailure) return@runOnUiThread complete("error")
-                whenForeground { share(result.getOrNull()) }
+                whenForeground { result.getOrNull()?.let { share(it) } ?: manual(fallbackReason) }
             }
         }
     }
@@ -86,7 +91,14 @@ class QqShareActivity : Activity(), IUiListener {
             request.setRequestProperty("X-Invite-From", sender)
             val status = request.responseCode
             // 临时服务故障不影响已取得的普通卡片。会话失效及业务拒绝不能绕过。
-            if (status in 500..599 || status == 429) return null
+            if (status in 500..599 || status == 429) {
+                fallbackReason = "好友查询暂不可用，请稍后重试。"
+                return null
+            }
+            when (request.getHeaderField("X-Invite-Status")) {
+                "limited" -> fallbackReason = "邀请过于频繁，请等待一分钟再试。"
+                "unavailable" -> fallbackReason = "当前版本无法使用定向分享，请检查应用版本和站点配置。"
+            }
             check(status == 200)
             val response = JSONObject(request.inputStream.bufferedReader().use { it.readText() })
             check(response.optInt("code") == 200)
@@ -110,6 +122,13 @@ class QqShareActivity : Activity(), IUiListener {
     override fun onPause() {
         resumed = false
         super.onPause()
+    }
+
+    private fun manual(reason: String) {
+        panel = portalSheet(intent.getBooleanExtra("dark", false), R.drawable.guide_qq,
+            "暂时无法预选 QQ 好友", reason, "手动选择好友", "取消") {
+            if (it) share(null) else complete("cancelled")
+        }
     }
 
     private fun share(extension: String?) {
@@ -149,7 +168,7 @@ class QqShareActivity : Activity(), IUiListener {
     override fun onError(error: UiError?) {
         if (directed && QqInvite.canPickManually(error?.errorCode, error?.errorDetail)) {
             directed = false
-            window.decorView.post { whenForeground { share(null) } }
+            window.decorView.post { whenForeground { manual("QQ 无法识别这位好友，请确认好友关系和当前登录账号。") } }
             return
         }
         complete("error")

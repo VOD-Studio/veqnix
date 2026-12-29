@@ -372,6 +372,8 @@
                 </button>
               </li>
             </ul>
+            <button v-if="copiedPicture && chatEnabled && !submitting" type="button"
+                    class="chat-paste-original" @click="pasteOriginal">粘贴原图</button>
             <div class="chat-window__input-row">
               <div ref="inputBox" class="chat-window__input-box">
                 <!-- 键盘 / 语音切换（仅手机全屏输入栏），与输入框连成一体，上次选的模式会记住 -->
@@ -506,7 +508,8 @@
 <script setup>
 import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
-import { imageVariant } from '@/utils/imageVariant'
+import { copiedPicture, pastedOriginal } from './originalClipboard'
+import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { canInvite } from './qqInvite'
 import QqInviteButton from './QqInviteButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -2102,8 +2105,15 @@ function removeStagedAttachment(id) {
 }
 
 // 浏览器有时同时提供 files 和 items，只读取一份。普通文字沿用原生粘贴。
+function pasteOriginal() {
+  const file = pastedOriginal()
+  if (file && chatEnabled.value && draftKey.value && !submitting.value) addStagedImages([file])
+}
+
 function onPaste(event) {
-  const files = clipboardFiles(event.clipboardData || event.dataTransfer)
+  const data = event.clipboardData || event.dataTransfer
+  const original = data && pastedOriginal(data)
+  const files = original ? [original] : clipboardFiles(data)
   if (!files.length) return
   event.preventDefault()
   if (!draftKey.value || isMuted.value || isArchived.value || recording.value || voicePreview.value || submitting.value) return
@@ -2395,6 +2405,7 @@ defineExpose({
 .chat-window__input { display:flex;padding:7px;flex-direction:column;gap:6px;background:var(--portal-surface,var(--screen-bg-card));border:1px solid var(--screen-border-color);border-radius:17px;transition:border-color var(--screen-transition-fast),box-shadow var(--screen-transition-fast); }
 .chat-window__input:focus-within { border-color:var(--screen-border-focus);box-shadow:0 0 0 2px var(--screen-focus-ring,rgba(26,26,26,.08)); }
 .chat-window__input.is-disabled { background:var(--screen-bg-soft); }
+.chat-paste-original { padding: 5px 12px; border-radius: 16px; color: var(--color-primary, #3561cb); background: rgba(109,141,255,.12); border: 0; cursor: pointer; align-self: flex-start; }
 .chat-window__input-row { display:flex;align-items:flex-end;gap:8px; }
 .chat-window__attachments { display:flex;gap:6px;margin:0;padding:2px;overflow-x:auto;overscroll-behavior-inline:contain;list-style:none; }
 .chat-window__attachment { display:flex;min-width:0;width:min(220px,90%);flex:0 0 auto;align-items:center;gap:8px;padding:4px 4px 4px 9px;border:1px solid var(--screen-border-hairline);border-radius:8px;background:var(--screen-bg-soft);color:var(--screen-text-secondary); }

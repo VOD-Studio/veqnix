@@ -46,6 +46,12 @@ import kotlin.math.roundToInt
 /** Only checked content URIs leave this private activity, and only on Send. */
 class ChatAlbumActivity : ComponentActivity() {
     private data class Media(val uri: Uri, val video: Boolean, val duration: Long = 0, val folder: String = "", val bytes: Long = -1)
+    private val chat by lazy { intent.getBooleanExtra("chat", true) }
+    private val limit by lazy { intent.getIntExtra("limit", 9).coerceIn(1, 9) }
+    private val types by lazy { intent.getStringArrayExtra("types")?.toSet().orEmpty() }
+    private fun allows(kind: String) = types.isEmpty() || types.any { it.startsWith("$kind/") }
+    private fun accepts(mime: String) = (mime.startsWith("image/") || mime.startsWith("video/")) &&
+        (types.isEmpty() || mime in types || mime.substringBefore('/') + "/*" in types)
     private val selected = linkedMapOf<Uri, Media>()
     private val library = mutableListOf<Media>()
     private var visible = listOf<Media>()
@@ -94,14 +100,16 @@ class ChatAlbumActivity : ComponentActivity() {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
         Build.VERSION.SDK_INT >= 33 -> arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         else -> arrayOf(READ_EXTERNAL_STORAGE)
-    }
+    }.filter { permission ->
+        (permission != READ_MEDIA_IMAGES || allows("image")) && (permission != READ_MEDIA_VIDEO || allows("video"))
+    }.toTypedArray()
     private val grant = registerForActivityResult(RequestMultiplePermissions()) { refresh() }
     private val system = registerForActivityResult(PickMultipleVisualMedia(9)) { uris ->
         io.execute {
             val additions = uris.distinct().mapNotNull { uri ->
                 if (uri.scheme != "content" || uri.authority?.substringAfterLast('@') == "$packageName.camera") return@mapNotNull null
                 val type = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
-                if (!type.startsWith("image/") && !type.startsWith("video/")) null
+                if (!accepts(type)) null
                 else Media(uri, type.startsWith("video/"), bytes = fileSize(uri))
             }
             runOnUiThread {
@@ -155,7 +163,11 @@ class ChatAlbumActivity : ComponentActivity() {
         setOnCheckedChangeListener { _, _ -> redraw(); if (::send.isInitialized) update() }
     }
     private fun pickMore() {
-        runCatching { system.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
+        runCatching { system.launch(PickVisualMediaRequest(when {
+            !allows("video") -> PickVisualMedia.ImageOnly
+            !allows("image") -> PickVisualMedia.VideoOnly
+            else -> PickVisualMedia.ImageAndVideo
+        })) }
             .onFailure { toast("无法打开系统相册，请在设置中允许照片和视频权限") }
     }
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -281,10 +293,13 @@ class ChatAlbumActivity : ComponentActivity() {
         val rows = mutableListOf<Pair<Long, Media>>()
         for (uri in listOf(images, videos)) {
             val video = uri == videos
+            if (!allows(if (video) "video" else "image")) continue
             val columns = if (video) arrayOf("_id", "date_added", "bucket_display_name", "_size", "duration")
                 else arrayOf("_id", "date_added", "bucket_display_name", "_size")
             try {
-                contentResolver.query(uri, columns, "_size > 0", null, "date_added DESC")?.use { cursor ->
+                val restrict = types.isNotEmpty() && types.none { it.endsWith("/*") }
+                val condition = if (restrict) "_size > 0 AND mime_type IN (" + types.joinToString { "?" } + ")" else "_size > 0"
+                contentResolver.query(uri, columns, condition, if (restrict) types.toTypedArray() else null, "date_added DESC")?.use { cursor ->
                     while (cursor.moveToNext()) {
                         if (Thread.interrupted()) return@buildList
                         val entry = Media(ContentUris.withAppendedId(uri, cursor.getLong(0)), video,
@@ -298,7 +313,7 @@ class ChatAlbumActivity : ComponentActivity() {
         rows.mapTo(this) { it.second }
     }
     private fun folders() {
-        val options = (listOf("最近项目", "全部视频", "全部图片") + library.map { it.folder }.filter { it.isNotBlank() }).distinct()
+        val options = (listOfNotNull("最近项目", "全部视频".takeIf { allows("video") }, "全部图片".takeIf { allows("image") }) + library.map { it.folder }.filter { it.isNotBlank() }).distinct()
         PopupMenu(this, title).apply {
             options.forEach { menu.add(it) }
             setOnMenuItemClickListener { chooseFolder(it.title.toString()); true }; show()
@@ -321,14 +336,14 @@ class ChatAlbumActivity : ComponentActivity() {
     private fun update(reloadAdapter: Boolean = false) {
         val n = selected.size
         val photos = selected.values.count { !it.video }
-        mode.isVisible = n >= 2
+        mode.isVisible = chat && n >= 2
         byType.isVisible = merge.isChecked && photos in 1 until n
-        fileSize.text = if (n == 0) "长按或横滑可多选" else {
+        fileSize.text = if (n == 0) (if (limit == 1) "请选择一项" else "长按或横滑可多选") else {
             val total = if (selected.values.any { it.bytes <= 0 }) "大小未知"
                 else android.text.format.Formatter.formatShortFileSize(this, selected.values.sumOf { it.bytes })
             "原文件($total)"
         }
-        send.text = if (n == 0) "发送" else "发送 ($n)"
+        send.text = (if (chat) "发送" else "完成") + (if (n == 0) "" else " ($n)")
         send.isEnabled = n > 0; send.alpha = if (n > 0) 1f else .36f
         preview.text = if (focus != null) "返回" else if (n > 0) "预览($n)" else "预览"
         preview.isEnabled = n > 0 || focus != null; preview.alpha = if (preview.isEnabled) 1f else .4f
@@ -344,7 +359,8 @@ class ChatAlbumActivity : ComponentActivity() {
     }
     private fun toggle(item: Media): Boolean {
         if (selected.remove(item.uri) == null) {
-            if (selected.size >= 9) { toast("一次最多选择 9 项"); return false }
+            if (limit == 1) selected.clear()
+            if (selected.size >= limit) { toast("一次最多选择 $limit 项"); return false }
             selected[item.uri] = item
         }
         update(); return true
@@ -538,11 +554,11 @@ class ChatAlbumActivity : ComponentActivity() {
                 val item = visible[i]
                 if (selectingMode) {
                     if (!selected.containsKey(item.uri)) {
-                        if (selected.size < 9) {
+                        if (selected.size < limit) {
                             selected[item.uri] = item
                         } else if (!limitNotified) {
                             limitNotified = true
-                            toast("一次最多选择 9 项")
+                            toast("一次最多选择 $limit 项")
                         }
                     }
                 } else {

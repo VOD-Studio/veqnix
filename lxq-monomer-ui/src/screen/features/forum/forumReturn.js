@@ -1,4 +1,19 @@
 const visitKey = 'lxq-forum-list-visit'
+let snapshot
+let expiry
+
+// 只在内存中保留最近一次离开的列表，避免把帖子内容写进浏览器历史。
+export function cacheForumList(visit, posts, hasMore) {
+  clearTimeout(expiry)
+  snapshot = { key: JSON.stringify(visit), posts, hasMore }
+  expiry = setTimeout(() => { snapshot = null }, 120000)
+}
+
+export function takeForumList(visit) {
+  const hit = snapshot
+  snapshot = null
+  return hit?.key === JSON.stringify(visit) ? hit : null
+}
 
 export function rememberForumVisit(visit) {
   history.replaceState({ ...history.state, [visitKey]: visit }, '')

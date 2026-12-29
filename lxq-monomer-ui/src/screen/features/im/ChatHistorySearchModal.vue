@@ -195,7 +195,7 @@
 
 <script setup>
 import { inApp } from '@/screen/shared/native'
-import { imageVariant } from '@/utils/imageVariant'
+import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { searchImGroupMessages, searchImMessages } from '@/screen/entities/im/api'

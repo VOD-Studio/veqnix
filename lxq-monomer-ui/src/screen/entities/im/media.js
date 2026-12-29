@@ -4,9 +4,13 @@
 import { GROUP_NOTICE_MESSAGE_TYPE, formatGroupNotice } from '@/screen/entities/im/groupNotice'
 import { imageVariant } from '@/utils/imageVariant'
 
-// 只在表情和回应位置保留跨站 GIF 动画，作为普通图片发送的 GIF 仍显示首帧。
+// 缩略图服务会展平动画。消息、引用、收藏与表情共用同一预览策略。
+export function chatPreview(url, size = 'm') {
+  return /(?:\.(gif|webp|apng)|-apng\.png)(?:[?#]|$)/i.test(url) ? url : imageVariant(url, size)
+}
+
 export function emojiPreview(url) {
-  return /\/file\/statics\/kizuna\/[^/?#]+\.gif(?:[?#]|$)/i.test(url) ? url : imageVariant(url, 's')
+  return chatPreview(url, 's')
 }
 
 /** 把文件服务返回的地址归一化为网关相对路径；无法识别时返回空串。 */

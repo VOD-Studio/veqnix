@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { appDownload } from '@/screen/shared/config/appDownload'
 import { inviteUser } from './qqInvite'
@@ -47,10 +47,22 @@ const copied = ref(false)
 const manual = ref(false)
 let timer
 function reset() {
+  clearTimeout(autoTimer)
   clearTimeout(timer)
   opening.value = failed.value = copied.value = manual.value = false
 }
+// 无手势唤起可能被拦截，始终保留可点击链接。
+let autoTimer
+onMounted(() => {
+  if (!user.value || document.hidden || /MicroMessenger/i.test(navigator.userAgent)) return
+  autoTimer = setTimeout(() => {
+    if (document.hidden || opening.value || !user.value) return
+    try { window.location.assign(scheme.value) } catch { failed.value = true }
+    timer = setTimeout(() => { if (!document.hidden) failed.value = true }, 1600)
+  }, 250)
+})
 function launch(event) {
+  clearTimeout(autoTimer)
   if (opening.value) return event.preventDefault()
   reset()
   opening.value = true
@@ -69,7 +81,7 @@ async function copyInvite() {
   }
 }
 function visibilityChanged() {
-  if (document.hidden && opening.value) reset()
+  if (document.hidden) reset()
 }
 watch(user, reset)
 window.addEventListener('pagehide', reset)
