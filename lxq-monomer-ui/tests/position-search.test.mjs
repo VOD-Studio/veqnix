@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startBrowserTestServer } from './browser-test-server.mjs'
 
-test('机会刊榜单可重试且不干扰职位列表按描述筛选', async (t) => {
+for (const theme of ['cloud', 'ink']) test(`${theme} 机会刊榜单可重试且不干扰职位列表按描述筛选`, async (t) => {
   const { server, baseUrl, browser } = await startBrowserTestServer('position-search')
   t.after(async () => {
     await browser.close()
     await server.close()
   })
   const page = await browser.newPage({ reducedMotion: 'reduce' })
+  const compact = theme === 'cloud'
+  if (!compact) await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'ink'))
   const positions = [
     { id: 41, name: '平面设计师', category: '设计', requiredSkills: '排版', requirements: '负责公共艺术展览的物料制作' },
     { id: 42, name: '视觉设计师', category: '设计', requiredSkills: '插画', requirements: '为演出场馆设计海报', company: '云杉科技', companySize: '100-499 人', city: '杭州', workMode: 'HYBRID' }
@@ -35,13 +37,15 @@ test('机会刊榜单可重试且不干扰职位列表按描述筛选', async (t
 
   await page.goto(`${baseUrl}/jobs`)
   await page.locator('[data-job-id="42"]').waitFor()
-  await page.getByText('榜单暂时无法加载。', { exact: true }).waitFor()
+  const retry = page.getByRole('button', { name: compact ? '加载失败，重试' : '重试', exact: true })
+  await retry.waitFor()
+  if (!compact) await page.getByText('榜单暂时无法加载。', { exact: true }).waitFor()
   await page.getByRole('searchbox', { name: '搜索职位或技能关键词' }).fill('杭州')
   await page.locator('[data-job-id="42"]').getByText('云杉科技 · 杭州', { exact: true }).waitFor()
   assert.deepEqual(await page.locator('[data-job-id]').evaluateAll(rows => rows.map(row => row.dataset.jobId)), ['42'])
   await page.getByRole('searchbox', { name: '搜索职位或技能关键词' }).fill('公共艺术展览')
   assert.deepEqual(await page.locator('[data-job-id]').evaluateAll(rows => rows.map(row => row.dataset.jobId)), ['41'])
-  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await retry.click()
   await page.getByText('17 次投递', { exact: true }).first().waitFor()
   assert.equal(rankingRequests, 2)
   assert.deepEqual(await page.locator('[data-job-id]').evaluateAll(rows => rows.map(row => row.dataset.jobId)), ['41'])
@@ -52,8 +56,13 @@ test('机会刊榜单可重试且不干扰职位列表按描述筛选', async (t
     page.getByRole('heading', { name: '机会刊' }).boundingBox(),
     results.boundingBox(),
   ])
-  assert.ok(rankingPosition.y < resultsPosition.y)
-  assert.ok(Math.abs(rankingPosition.x - headingPosition.x) < 2)
+  if (compact) {
+    assert.ok(rankingPosition.x >= resultsPosition.x + resultsPosition.width)
+    assert.ok(rankingPosition.y > headingPosition.y)
+  } else {
+    assert.ok(rankingPosition.y < resultsPosition.y)
+    assert.ok(Math.abs(rankingPosition.x - headingPosition.x) < 2)
+  }
   await page.getByRole('link', { name: '浏览职位' }).click()
   await page.waitForURL(/#position-results$/)
   await page.locator('[data-job-id="41"]').click()
@@ -75,7 +84,7 @@ test('机会刊搜索通过鼠标和 Tab 聚焦时沿搜索容器显示提示', 
     await server.close()
   })
 
-  for (const theme of ['porcelain', 'ink', 'tech']) {
+  for (const theme of ['cloud', 'porcelain', 'ink', 'tech']) {
     await t.test(theme, async (themeTest) => {
       const page = await browser.newPage({ reducedMotion: 'reduce' })
       themeTest.after(() => page.close())
@@ -85,14 +94,18 @@ test('机会刊搜索通过鼠标和 Tab 聚焦时沿搜索容器显示提示', 
       await page.goto(`${baseUrl}/jobs`, { waitUntil: 'domcontentloaded' })
 
       const search = page.getByRole('searchbox', { name: '搜索职位或技能关键词' })
-      const results = page.getByRole('region', { name: '职位列表' })
-      const unfocusedBorder = await results.getByRole('search').evaluate((form) => getComputedStyle(form).borderTopColor)
+      const unfocusedBorder = await search.evaluate(input => getComputedStyle(input.form).borderTopColor)
       assert.equal(await page.locator('html').getAttribute('data-portal-theme'), theme === 'ink' ? null : theme)
 
       async function assertSearchFocus() {
         await page.waitForFunction(
-          ({ input, idleBorder }) => getComputedStyle(input.form).borderTopColor !== idleBorder,
-          { input: await search.elementHandle(), idleBorder: unfocusedBorder },
+          ({ input, idleBorder, theme }) => {
+            const style = getComputedStyle(input.form)
+            return theme === 'cloud'
+              ? style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2
+              : style.borderTopColor !== idleBorder
+          },
+          { input: await search.elementHandle(), idleBorder: unfocusedBorder, theme },
           { timeout: 3000 }
         )
         const focus = await search.evaluate((input) => {
@@ -111,8 +124,8 @@ test('机会刊搜索通过鼠标和 Tab 聚焦时沿搜索容器显示提示', 
       await search.click()
       await assertSearchFocus()
 
-      await results.focus()
-      await page.keyboard.press('Tab')
+      await page.getByRole('link', { name: '浏览职位' }).focus()
+      await page.keyboard.press('Shift+Tab')
       await assertSearchFocus()
     })
   }

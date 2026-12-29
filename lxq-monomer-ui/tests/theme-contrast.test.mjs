@@ -287,7 +287,7 @@ test('the actual portal appearance controls work when preference storage is deni
   assert.deepEqual(await page.evaluate(([current, legacy]) => [localStorage[current] ?? null, localStorage[legacy] ?? null], [key, oldKey]), [null, null])
 })
 
-test('system changes animate ink and cloud, while tech preserves the independent preference', async (t) => {
+test('system changes animate ink and porcelain, while tech preserves the independent preference', async (t) => {
   const page = await fixture(t, { entries: {
     [key]: JSON.stringify({ theme: 'ink', appearance: 'system' }),
     'lxq-portal-decoration': 'on', 'lxq-ambient-paused': '1',
@@ -310,10 +310,10 @@ test('system changes animate ink and cloud, while tech preserves the independent
   await expectMode(page, 'tech', 'system', 'dark')
   assert.equal(await page.evaluate(() => window.appearanceTransitions.length), 2)
   await page.locator('.site-header__theme-control').click()
-  await expectMode(page, 'cloud', 'system', 'light')
+  await expectMode(page, 'porcelain', 'system', 'light')
   await page.waitForFunction(() => window.appearanceTransitions.length === 3 && window.appearanceTransitions[2].done)
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expectMode(page, 'cloud', 'system', 'dark')
+  await expectMode(page, 'porcelain', 'system', 'dark')
   await page.waitForFunction(() => window.appearanceTransitions.length === 4 && window.appearanceTransitions[3].ready &&
     window.appearanceTransitions[3].done && !document.documentElement.hasAttribute('data-appearance-ripple'))
   const saved = await page.evaluate((key) => ({
@@ -321,7 +321,18 @@ test('system changes animate ink and cloud, while tech preserves the independent
     decoration: localStorage.getItem('lxq-portal-decoration'),
     paused: localStorage.getItem('lxq-ambient-paused'),
   }), key)
-  assert.deepEqual(saved, { preference: { theme: 'cloud', appearance: 'system' }, decoration: 'on', paused: '1' })
+  assert.deepEqual(saved, { preference: { theme: 'porcelain', appearance: 'system' }, decoration: 'on', paused: '1' })
+})
+
+test('cloud follows system changes without losing the saved theme', async (t) => {
+  const preference = { theme: 'cloud', appearance: 'system' }
+  const page = await fixture(t, { entries: { [key]: JSON.stringify(preference) } })
+  await expectMode(page, 'cloud', 'system', 'light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expectMode(page, 'cloud', 'system', 'dark')
+  await page.waitForFunction(() => window.appearanceTransitions.length === 1 && window.appearanceTransitions[0].done &&
+    !document.documentElement.hasAttribute('data-appearance-ripple'))
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), preference)
 })
 
 for (const theme of ['ink', 'porcelain']) {
