@@ -6,16 +6,8 @@
     @click="emit('open')"
   >
     <div class="game-invite-card__main">
-      <div class="game-invite-card__logo" :class="{ 'is-svg': isSvgCover }">
-        <img
-          v-if="coverSrc && !logoFailed"
-          :src="coverSrc"
-          :alt="displayTitle"
-          loading="lazy"
-          decoding="async"
-          @error="logoFailed = true"
-        />
-        <GameEmblem v-else :game="normalizedType" class="game-invite-card__emblem" />
+      <div class="game-invite-card__logo">
+        <GameEmblem :game="normalizedType" class="game-invite-card__emblem" />
       </div>
 
       <div class="game-invite-card__info">
@@ -43,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { gameOf } from '@/screen/features/game/gameRegistry'
 import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -55,18 +47,10 @@ const props = defineProps({
 
 const emit = defineEmits(['open'])
 
-const logoFailed = ref(false)
-
 const normalizedType = computed(() => String(props.invite?.gameType || 'gomoku').toLowerCase())
 const gameMeta = computed(() => gameOf(normalizedType.value))
 
-const coverSrc = computed(() => gameMeta.value?.cover || '')
-const isSvgCover = computed(() => /\.svg(?:\?|$)/i.test(coverSrc.value))
 const palette = computed(() => gameMeta.value?.coverPalette || 'indigo')
-
-watch(coverSrc, () => {
-  logoFailed.value = false
-})
 
 const displayTitle = computed(() => props.invite?.gameName || gameMeta.value?.name || '对战邀请')
 
@@ -180,18 +164,6 @@ const ctaLabel = computed(() => {
   background: linear-gradient(145deg, color-mix(in srgb, var(--gic-accent) 18%, var(--fill, var(--screen-bg-soft, #f2f4f8))), var(--fill, var(--screen-bg-soft, #f2f4f8)));
   border: 1px solid color-mix(in srgb, var(--gic-accent) 22%, transparent);
   box-shadow: 0 4px 10px -4px var(--gic-glow);
-}
-
-.game-invite-card__logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.game-invite-card__logo.is-svg img {
-  padding: 5px;
-  object-fit: contain;
 }
 
 .game-invite-card__emblem {

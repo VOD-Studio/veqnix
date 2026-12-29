@@ -169,6 +169,7 @@ const VxJobsPage = defineAsyncComponent(() => import('./pages/VxJobsPage.vue'))
 const VxJobDetailPage = defineAsyncComponent(() => import('./pages/VxJobDetailPage.vue'))
 const VxApplyPage = defineAsyncComponent(() => import('./pages/VxApplyPage.vue'))
 const VxResumePage = defineAsyncComponent(() => import('./pages/VxResumePage.vue'))
+const PelicanPage = defineAsyncComponent(() => import('@/screen/pages/game/PelicanPage.vue'))
 const VxGameLobbyPage = defineAsyncComponent(() => import('./pages/VxGameLobbyPage.vue'))
 const VxGameTablePage = defineAsyncComponent(() => import('./pages/VxGameTablePage.vue'))
 const VxGameRecordPage = defineAsyncComponent(() => import('./pages/VxGameRecordPage.vue'))
@@ -283,6 +284,7 @@ const pageView = computed(() => {
   }
   if (name === 'PortalForumDetail') return { id: 'post', comp: VxPostDetailPage, tab: -1, fadeStart: 330, backFallback: '/forum' }
 
+  if (name === 'PortalPelican') return { id: 'pelican', comp: PelicanPage, tab: -1, ownScroller: true, gameTable: true, backFallback: '/game' }
   if (name === 'PortalGame') return { id: 'games', comp: VxGamesPage, tab: 3 }
   if (/^Portal.*Hall$/.test(String(name || ''))) return { id: 'lobby', comp: VxGameLobbyPage, tab: -1, backFallback: '/game' }
   if (/^Portal.*History$/.test(String(name || ''))) return { id: 'record', comp: VxGameRecordPage, tab: -1, backFallback: '/game' }

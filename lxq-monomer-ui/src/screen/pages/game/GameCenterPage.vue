@@ -6,7 +6,7 @@
     <!-- 手机目录固定，横滑时先显示卡片，待服务端确认开放状态再启用入口。 -->
     <div v-if="loading && !appPhone" class="game-center__hint" role="status">游戏列表加载中…</div>
     <GameRoomListFeedback v-else-if="typesIssue" :issue="typesIssue" label="游戏列表" @retry="loadPage" />
-    <nav v-else-if="catalog.length" id="game-center-featured" aria-label="游戏大厅" :aria-busy="loading">
+    <nav v-if="!loading || appPhone" id="game-center-featured" aria-label="游戏大厅" :aria-busy="loading">
       <div v-if="featured && !appPhone" class="game-feature" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
         <GameScene :game="featured.typeCode" />
         <div :key="featured.typeCode" class="game-feature__copy">
@@ -14,7 +14,7 @@
           <h2>{{ featured.name }}</h2>
           <p>{{ featured.tagline }}</p>
           <div class="feature-actions">
-            <router-link class="game-feature__enter" :to="featured.hallPath">进入大厅<AppIcon name="arrow-right" :size="19" /></router-link>
+            <router-link class="game-feature__enter" :to="featured.hallPath">{{ featured === pelicanGame ? '开始骑行' : '进入大厅' }}<AppIcon name="arrow-right" :size="19" /></router-link>
             <span v-if="history[featured.typeCode] != null">历史对局 {{ history[featured.typeCode] }} 局</span>
           </div>
         </div>
@@ -35,7 +35,6 @@
         </component>
       </div>
     </nav>
-    <p v-else class="game-center__hint">暂无开放的游戏。</p>
     <GomokuDemo v-if="availableGames.some(game => game.typeCode === 'gomoku')" class="game-center__demo" />
   </section>
 </template>
@@ -47,7 +46,7 @@ import { inApp } from '@/screen/shared/native'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import GameScene from '@/screen/features/game/GameScene.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
-import { gameRegistry } from '@/screen/features/game/gameRegistry'
+import { gameRegistry, gameCatalog, pelicanGame } from '@/screen/features/game/gameRegistry'
 import GameRoomListFeedback from '@/screen/features/game/GameRoomListFeedback.vue'
 import GomokuDemo from '@/screen/features/game/GomokuDemo.vue'
 import { useGameRoomList } from '@/screen/features/game/useGameRoomList'
@@ -68,9 +67,9 @@ const { rows: serverTypes, loading, issue: typesIssue, load: loadTypes } = useGa
 })
 const history = reactive({})
 const historyFetchers = { gomoku: fetchGomokuMyStats, ddz: fetchDdzMyStats, nms: fetchNmsMyStats, mahjong: fetchMahjongMyStats, werewolf: fetchWerewolfMyStats }
-const availableGames = computed(() => serverTypes.value.map(item => gameRegistry[item.typeCode]).filter(game => game?.hallPath))
-const catalog = computed(() => (appPhone.value ? Object.values(gameRegistry) : availableGames.value).map(game => ({
-  ...game, enabled: !loading.value && availableGames.value.includes(game)
+const availableGames = computed(() => [...serverTypes.value.map(item => gameRegistry[item.typeCode]).filter(game => game?.hallPath), pelicanGame])
+const catalog = computed(() => (appPhone.value ? Object.values(gameCatalog) : availableGames.value).map(game => ({
+  ...game, enabled: game === pelicanGame || (!loading.value && availableGames.value.includes(game))
 })))
 const selected = ref('')
 const featured = computed(() => availableGames.value.find(game => game.typeCode === selected.value) || availableGames.value[0])
@@ -134,14 +133,19 @@ onMounted(loadPage)
   .game-entry { animation: shelf-in .42s ease-out calc(var(--index)*65ms) backwards; }
   @keyframes shelf-in { from { opacity: 0; transform: translateY(12px); } }
 }
+.game-entry[data-game=nms] img { object-position: 89% center; }
+.game-entry[data-game=pelican] img { object-position: 86% center; }
+@media (min-width: 801px) and (max-width: 1050px) {
+  .game-shelf { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 @media (max-width: 800px) {
   .game-center__demo :deep(figcaption) { display: grid; gap: 0; }
   .game-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 12px; }
   .game-entry { min-height: clamp(146px,36vw,180px); padding: 12px; }
   .game-entry:first-child:nth-last-child(odd) { grid-column: 1/-1; }
   .android-games .game-shelf { margin-top: 0; }
-  .android-games .game-entry:first-child { min-height: clamp(180px,50vw,280px); }
-  .android-games .game-entry:first-child strong { font-size: 30px; }
+  .android-games .game-entry:first-child:nth-last-child(odd) { min-height: clamp(180px,50vw,280px); }
+  .android-games .game-entry:first-child:nth-last-child(odd) strong { font-size: 30px; }
   .game-entry:first-child img { object-position: 58% 55%; }
   .game-feature { min-height: 310px; padding: 18px; align-items: end; }
   .game-feature__copy p { font-size: 13px; }

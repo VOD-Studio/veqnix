@@ -110,7 +110,7 @@ onMounted(async () => {
   border: 1px solid var(--screen-border-hairline); background: var(--screen-bg-card); border-radius: 18px;
   color: var(--screen-text-secondary); font-size: 14px;
 }
-.archive-empty > svg { --lobby-card: var(--screen-bg-card); width: 118px; height: 98px; color: var(--screen-text-secondary); }
+.archive-empty > .game-emblem { --lobby-card: var(--screen-bg-card); width: 118px; height: 98px; color: var(--screen-text-secondary); }
 .archive-empty p { margin: 0; }
 .archive-more, .archive-empty a {
   display: flex; gap: 9px; min-height: 48px; align-items: center; justify-content: center; cursor: pointer;

@@ -68,7 +68,7 @@
             class="vx-rec-row vx-tap"
             @click="router.push(`/game/${item.gameType}/room/${item.roomId}`)"
           >
-            <VxGlassIcon :name="item.icon" :size="40" />
+            <GameEmblem :game="item.gameType" :size="40" />
             <div class="vx-rec-copy">
               <strong class="vx-row-title vx-ellipsis">{{ item.headline }}</strong>
               <span class="vx-caption vx-ellipsis">{{ item.subline }}</span>
@@ -91,6 +91,7 @@ import { fetchDdzHistory } from '@/screen/entities/game/ddz'
 import { fetchWerewolfHistory } from '@/screen/entities/game/werewolf'
 import { fetchNmsHistory } from '@/screen/entities/game/nms'
 import VxTopBar from '../components/VxTopBar.vue'
+import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
 
@@ -146,7 +147,7 @@ function formatWhen(val) {
   return `${d.getMonth() + 1}月${d.getDate()}日`
 }
 
-function normalizeRecords(type, icon, label, rows, myUid) {
+function normalizeRecords(type, label, rows, myUid) {
   return (rows || []).map((r) => {
     const roomId = r.roomId || r.id
     const time = r.settledAt || r.finishTime || r.updateTime || r.createTime || ''
@@ -162,7 +163,6 @@ function normalizeRecords(type, icon, label, rows, myUid) {
       uid: `${type}-${roomId}`,
       gameType: type,
       roomId,
-      icon,
       win,
       ts,
       headline: `${label}，${detail}`,
@@ -186,11 +186,11 @@ onMounted(async () => {
     ])
     const pick = (r) => (r.status === 'fulfilled' ? (r.value?.records || r.value?.rows || (Array.isArray(r.value) ? r.value : [])) : [])
     const merged = [
-      ...normalizeRecords('mahjong', 'tile', '红中麻将', pick(mj), myUid),
-      ...normalizeRecords('ddz', 'cards', '斗地主', pick(ddz), myUid),
-      ...normalizeRecords('gomoku', 'gomoku', '五子棋', pick(gm), myUid),
-      ...normalizeRecords('werewolf', 'wolf', '狼人杀', pick(wf), myUid),
-      ...normalizeRecords('nms', 'ox', '牛马杀', pick(nms), myUid)
+      ...normalizeRecords('mahjong', '红中麻将', pick(mj), myUid),
+      ...normalizeRecords('ddz', '斗地主', pick(ddz), myUid),
+      ...normalizeRecords('gomoku', '五子棋', pick(gm), myUid),
+      ...normalizeRecords('werewolf', '狼人杀', pick(wf), myUid),
+      ...normalizeRecords('nms', '牛马杀', pick(nms), myUid)
     ]
     merged.sort((a, b) => b.ts - a.ts)
     entries.value = merged

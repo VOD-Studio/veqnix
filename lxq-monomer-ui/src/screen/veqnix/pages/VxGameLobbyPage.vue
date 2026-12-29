@@ -13,7 +13,7 @@
 
     <!-- 当前选中的游戏主图标、标题与规则简介 -->
     <div class="vx-lobby-hero">
-      <VxGlassIcon :name="activeGame.icon" :size="104" />
+      <GameEmblem :game="activeGame.type" :size="104" />
       <h1 class="vx-lobby-name">{{ activeGame.name }}</h1>
       <p class="vx-caption">{{ activeGame.players }} · {{ gameMeta?.tagline || '' }}</p>
     </div>
@@ -40,7 +40,7 @@
         :class="{ 'is-active': selectedType === g.type }"
         @click="selectGame(g.type)"
       >
-        <VxGlassIcon :name="g.icon" :size="40" />
+        <GameEmblem :game="g.type" :size="40" />
       </button>
     </div>
 
@@ -287,7 +287,7 @@
           class="vx-card vx-room-card vx-tap"
           @click="enterOrJoin(r)"
         >
-          <VxGlassIcon :name="activeGame.icon" :size="36" />
+          <GameEmblem :game="activeGame.type" :size="36" />
           <div class="vx-rc-copy">
             <strong class="vx-row-title">房号 {{ r.roomNo || r.roomId || r.id }}</strong>
             <span class="vx-caption">
@@ -379,7 +379,7 @@ import { createDdzRoomExt, joinDdzByNo, joinNmsByNo } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
-import VxGlassIcon from '../components/VxGlassIcon.vue'
+import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxSwitch from '../components/VxSwitch.vue'
@@ -397,11 +397,11 @@ const im = useImStore()
 const remarks = useRemarkStore()
 
 const GAMES = [
-  { type: 'mahjong', name: '红中麻将', players: '4 人', icon: 'tile', routeName: 'PortalMahjongHall', path: '/game/mahjong' },
-  { type: 'ddz', name: '斗地主', players: '3–4 人', icon: 'cards', routeName: 'PortalDdzHall', path: '/game/ddz' },
-  { type: 'gomoku', name: '五子棋', players: '2 人', icon: 'gomoku', routeName: 'PortalGameHall', path: '/game/gomoku' },
-  { type: 'werewolf', name: '狼人杀', players: '6–12 人', icon: 'wolf', routeName: 'PortalWerewolfHall', path: '/game/werewolf' },
-  { type: 'nms', name: '牛马杀', players: '4–8 人', icon: 'ox', routeName: 'PortalNmsHall', path: '/game/nms' }
+  { type: 'mahjong', name: '红中麻将', players: '4 人', routeName: 'PortalMahjongHall', path: '/game/mahjong' },
+  { type: 'ddz', name: '斗地主', players: '3–4 人', routeName: 'PortalDdzHall', path: '/game/ddz' },
+  { type: 'gomoku', name: '五子棋', players: '2 人', routeName: 'PortalGameHall', path: '/game/gomoku' },
+  { type: 'werewolf', name: '狼人杀', players: '6–12 人', routeName: 'PortalWerewolfHall', path: '/game/werewolf' },
+  { type: 'nms', name: '牛马杀', players: '4–8 人', routeName: 'PortalNmsHall', path: '/game/nms' }
 ]
 
 const FAN_ROWS = [

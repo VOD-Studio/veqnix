@@ -6,12 +6,12 @@
 export const gameRegistry = {
   gomoku: {
     typeCode: 'gomoku',
-    scene: '/images/games/gomoku-scene.webp',
+    scene: '/images/games/gomoku-scene.webp?v=2',
     players: '2 人',
     tagline: '执黑先行，横、竖或斜向连成五子即胜。',
     name: '五子棋',
     icon: 'gamepad',
-    cover: '/images/games/gomoku.webp',
+    cover: '/images/games/gomoku.webp?v=2',
     coverPalette: 'jade',
     category: '棋盘对弈',
     description: '15×15 棋盘，黑先轮流落子，横竖斜先连五子者胜',
@@ -24,12 +24,12 @@ export const gameRegistry = {
   },
   ddz: {
     typeCode: 'ddz',
-    scene: '/images/games/ddz-scene.webp',
+    scene: '/images/games/ddz-scene.webp?v=2',
     players: '3 / 4 人',
     tagline: '叫分抢地主，抢先出完手中的牌。',
     name: '斗地主',
     icon: 'star',
-    cover: '/images/games/ddz.webp',
+    cover: '/images/games/ddz.webp?v=2',
     coverPalette: 'cinnabar',
     category: '经典牌局',
     description: '3 人一副牌或 4 人两副牌，叫分定地主，先出完手牌的一方获胜',
@@ -42,12 +42,12 @@ export const gameRegistry = {
   },
   nms: {
     typeCode: 'nms',
-    scene: '/images/games/nms-scene.webp',
+    scene: '/images/games/nms-scene.webp?v=2',
     players: '4–8 人',
     tagline: '老板亮明身份，暗中找出你的同盟。',
     name: '牛马杀',
     icon: 'clipboard',
-    cover: '/images/games/nms.webp',
+    cover: '/images/games/nms.webp?v=2',
     coverPalette: 'indigo',
     category: '身份推理',
     description: '4~8 人职场身份推理卡牌：老板明牌，忠臣/牛马/间谍暗置，支持机器人补位',
@@ -60,12 +60,12 @@ export const gameRegistry = {
   },
   mahjong: {
     typeCode: 'mahjong',
-    scene: '/images/games/mahjong-scene.webp',
+    scene: '/images/games/mahjong-scene.webp?v=2',
     players: '4 人',
     tagline: '红中当赖子，摸一手好牌，等一张自摸。',
     name: '红中麻将',
     icon: 'star',
-    cover: '/images/games/mahjong.svg',
+    cover: '/images/games/mahjong.webp?v=2',
     coverPalette: 'jade',
     category: '经典牌局',
     description: '4 人休闲麻将：红中固定为赖子，可选是否加入东南西北发白（112/136 张），默认仅自摸，可选吃牌和点炮胡，支持机器人补位',
@@ -78,12 +78,12 @@ export const gameRegistry = {
   },
   werewolf: {
     typeCode: 'werewolf',
-    scene: '/images/games/werewolf-scene.webp',
+    scene: '/images/games/werewolf-scene.webp?v=2',
     players: '6–12 人',
     tagline: '入夜隐藏身份，天亮用发言找出狼人。',
     name: '狼人杀',
     icon: 'gamepad',
-    cover: '/images/games/werewolf.svg',
+    cover: '/images/games/werewolf.webp?v=2',
     coverPalette: 'indigo',
     category: '身份推理',
     description: '6~12 人社交推理：狼人夜袭、预言家查验、女巫用药、猎人开枪、守卫守护，白天发言投票放逐，支持机器人补位',
@@ -95,6 +95,20 @@ export const gameRegistry = {
     boardComponent: () => import('@/components/WerewolfRoles/index.vue')
   }
 }
+
+// 单人游戏仅供游戏中心展示，不参与多人房间、邀请和排行榜。
+export const pelicanGame = {
+  typeCode: 'pelican',
+  name: '鹈鹕狂飙',
+  category: '街头骑行',
+  players: '单人',
+  tagline: '沿海飞驰，抢辆好车，甩掉巡逻队。',
+  scene: '/images/games/pelican-scene.webp',
+  cover: '/images/games/pelican.webp',
+  hallPath: '/game/pelican'
+}
+
+export const gameCatalog = { ...gameRegistry, pelican: pelicanGame }
 
 /** 按 typeCode 取注册项（通知跳转/聊天卡片按 gameType 寻路；未注册返回 null） */
 export function gameOf(typeCode) {
@@ -109,6 +123,12 @@ export const gameRoutes = [
     name: 'PortalGame',
     component: () => import('@/screen/pages/game/GameCenterPage.vue'),
     meta: { title: '游戏中心', requiresAuth: true }
+  },
+  {
+    path: 'game/pelican',
+    name: 'PortalPelican',
+    component: () => import('@/screen/pages/game/PelicanPage.vue'),
+    meta: { title: pelicanGame.name, requiresAuth: true, immersiveGame: true }
   },
   {
     path: 'game/gomoku',

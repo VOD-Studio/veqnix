@@ -68,7 +68,7 @@ const vxPlayer = useVeqnixPlayerStore()
 const { confirmState, confirm, settle } = useConfirm()
 
 const isLegacy = computed(() => useLegacyLayout(route))
-const isGameTable = computed(() => /^Portal.*Room$/.test(String(route.name || '')))
+const isGameTable = computed(() => route.meta.immersiveGame || /^Portal.*Room$/.test(String(route.name || '')))
 const isAuthPage = computed(() => ['UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'].includes(String(route.name || '')))
 const isSearchOpen = computed(() => route.query.view === 'search')
 

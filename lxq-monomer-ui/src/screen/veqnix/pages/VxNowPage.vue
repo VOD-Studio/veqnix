@@ -122,7 +122,8 @@
           class="vx-todo-row vx-tap"
           @click="item.action()"
         >
-          <VxGlassIcon :name="item.icon" :size="40" />
+          <GameEmblem v-if="item.game" :game="item.game" :size="40" />
+          <VxGlassIcon v-else :name="item.icon" :size="40" />
           <div class="vx-todo-copy">
             <div class="vx-row-title">{{ item.title }}</div>
             <div class="vx-caption">{{ item.sub }}</div>
@@ -146,10 +147,10 @@
 
       <div v-else class="vx-todo-list">
         <div class="vx-todo-row vx-tap" @click="router.push('/game')">
-          <VxGlassIcon name="tile" :size="40" />
+          <GameEmblem game="mahjong" :size="40" />
           <div class="vx-todo-copy">
             <div class="vx-row-title">去游戏厅找一桌</div>
-            <div class="vx-caption">红中麻将、斗地主、五子棋、狼人杀、牛马杀</div>
+            <div class="vx-caption">红中麻将、斗地主、五子棋、狼人杀、牛马杀、鹈鹕狂飙</div>
           </div>
           <VxIcon name="chevron-right" :size="18" class="vx-todo-arrow" />
         </div>
@@ -304,6 +305,7 @@ import { fetchMyApplicationFlows } from '../api'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
+import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
@@ -497,24 +499,24 @@ async function loadTodos(force = false) {
   ])
 
   const firstActive = [
-    ...(mjActive || []).map((r) => ({ ...r, g: 'mahjong', label: '红中麻将', icon: 'tile' })),
-    ...(ddzActive || []).map((r) => ({ ...r, g: 'ddz', label: '斗地主', icon: 'cards' })),
-    ...(goActive || []).map((r) => ({ ...r, g: 'gomoku', label: '五子棋', icon: 'gomoku' })),
-    ...(wfActive || []).map((r) => ({ ...r, g: 'werewolf', label: '狼人杀', icon: 'wolf' })),
-    ...(nmsActive || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀', icon: 'ox' }))
+    ...(mjActive || []).map((r) => ({ ...r, g: 'mahjong', label: '红中麻将' })),
+    ...(ddzActive || []).map((r) => ({ ...r, g: 'ddz', label: '斗地主' })),
+    ...(goActive || []).map((r) => ({ ...r, g: 'gomoku', label: '五子棋' })),
+    ...(wfActive || []).map((r) => ({ ...r, g: 'werewolf', label: '狼人杀' })),
+    ...(nmsActive || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀' }))
   ][0]
 
   const firstOpen = [
-    ...(mjOpen || []).map((r) => ({ ...r, g: 'mahjong', label: '红中麻将', icon: 'tile', maxPlayers: 4, join: joinMahjongRoom })),
-    ...(ddzOpen || []).map((r) => ({ ...r, g: 'ddz', label: '斗地主', icon: 'cards', maxPlayers: r.playerMode || r.maxPlayers || 3, join: joinDdzRoom })),
-    ...(wfOpen || []).map((r) => ({ ...r, g: 'werewolf', label: '狼人杀', icon: 'wolf', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9, join: joinWerewolfRoom })),
-    ...(nmsOpen || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀', icon: 'ox', maxPlayers: r.playerMode || r.maxPlayers || 4, join: joinNmsRoom }))
+    ...(mjOpen || []).map((r) => ({ ...r, g: 'mahjong', label: '红中麻将', maxPlayers: 4, join: joinMahjongRoom })),
+    ...(ddzOpen || []).map((r) => ({ ...r, g: 'ddz', label: '斗地主', maxPlayers: r.playerMode || r.maxPlayers || 3, join: joinDdzRoom })),
+    ...(wfOpen || []).map((r) => ({ ...r, g: 'werewolf', label: '狼人杀', maxPlayers: r.rule?.playerCount || r.playerCount || r.maxPlayers || 9, join: joinWerewolfRoom })),
+    ...(nmsOpen || []).map((r) => ({ ...r, g: 'nms', label: '牛马杀', maxPlayers: r.playerMode || r.maxPlayers || 4, join: joinNmsRoom }))
   ][0]
 
   if (firstActive) {
     items.push({
       key: `active-${firstActive.g}-${firstActive.roomId}`,
-      icon: firstActive.icon,
+      game: firstActive.g,
       title: `${firstActive.label}，还在等你回来`,
       sub: `房间 ${firstActive.roomNo || firstActive.roomId}`,
       cta: '继续',
@@ -536,7 +538,7 @@ async function loadTodos(force = false) {
     const hostName = r.seats?.[0]?.nickName || r.ownerNickName || r.ownerName || '朋友'
     items.push({
       key: `open-${r.g}-${r.roomId}`,
-      icon: r.icon,
+      game: r.g,
       title: maxP === 4 && need === 1 ? `${r.label}，三缺一` : `${r.label}，${seated} 人在等`,
       sub: alreadyIn ? '你已在该房间内，点此直接回到房间' : `${hostName}开的房间，都在等你`,
       avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: s.nickName || '玩家', avatar: s.avatar || '' })),
@@ -560,16 +562,16 @@ async function loadTodos(force = false) {
     })
   } else {
     const pendingInv = [
-      ...(mjInv || []).map((i) => ({ ...i, g: 'mahjong', label: '红中麻将', icon: 'tile' })),
-      ...(ddzInv || []).map((i) => ({ ...i, g: 'ddz', label: '斗地主', icon: 'cards' })),
-      ...(goInv || []).map((i) => ({ ...i, g: 'gomoku', label: '五子棋', icon: 'gomoku' })),
-      ...(wfInv || []).map((i) => ({ ...i, g: 'werewolf', label: '狼人杀', icon: 'wolf' })),
-      ...(nmsInv || []).map((i) => ({ ...i, g: 'nms', label: '牛马杀', icon: 'ox' }))
+      ...(mjInv || []).map((i) => ({ ...i, g: 'mahjong', label: '红中麻将' })),
+      ...(ddzInv || []).map((i) => ({ ...i, g: 'ddz', label: '斗地主' })),
+      ...(goInv || []).map((i) => ({ ...i, g: 'gomoku', label: '五子棋' })),
+      ...(wfInv || []).map((i) => ({ ...i, g: 'werewolf', label: '狼人杀' })),
+      ...(nmsInv || []).map((i) => ({ ...i, g: 'nms', label: '牛马杀' }))
     ][0]
     if (pendingInv) {
       items.push({
         key: `inv-${pendingInv.g}-${pendingInv.inviteId || pendingInv.id}`,
-        icon: pendingInv.icon,
+        game: pendingInv.g,
         title: `${pendingInv.inviterNickName || '朋友'}邀你打${pendingInv.label}`,
         sub: '点进去就能入座',
         cta: '去看看',

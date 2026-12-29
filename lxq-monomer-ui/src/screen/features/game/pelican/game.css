@@ -1,0 +1,1155 @@
+@font-face {
+  font-family: Wave;
+  src: url(yellowtail-latin-400-normal.woff2);
+}
+@font-face {
+  font-family: Race;
+  src: url(racing-sans-one-latin-400-normal.woff2);
+}
+@font-face {
+  font-family: Label;
+  src: url(barlow-condensed-latin-800-normal.woff2);
+}
+@font-face {
+  font-family: Slant;
+  src: url(barlow-condensed-latin-800-italic.woff2);
+}
+@font-face {
+  font-family: Body;
+  src: url(barlow-latin-700-normal.woff2);
+}
+
+:root {
+  --ink: #121e35;
+  --pink: #ff367b;
+  --gold: #ffd143;
+  --mint: #53ffcd;
+  --edge: clamp(16px, 2.6vmin, 36px);
+  --fs: clamp(13px, 2vmin, 24px);
+  --rim: clamp(128px, 20vmin, 270px);
+  --round: clamp(39px, 5.55vmin, 71px);
+}
+html,
+body,
+main,
+#scene,
+#fx,
+#hud,
+#overlay,
+#loading {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+* {
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+body {
+  background: #84d9fb;
+  font:
+    var(--fs) Label,
+    sans-serif;
+  color: #fff;
+}
+[hidden] {
+  display: none !important;
+}
+#hud,
+#fx {
+  pointer-events: none;
+}
+#hud {
+  inset: max(env(safe-area-inset-top), var(--edge)) max(env(safe-area-inset-right), var(--edge))
+    max(env(safe-area-inset-bottom), var(--edge)) max(env(safe-area-inset-left), var(--edge));
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+#fx {
+  background: radial-gradient(ellipse at center, transparent 64%, #28274717);
+  transition: box-shadow 0.24s;
+}
+#fx.boost {
+  box-shadow: inset 0 0 9vmin #3bfff49c;
+}
+#fx.danger {
+  box-shadow: inset 0 0 16vmin #f1165b;
+}
+button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+  transition:
+    background 0.15s,
+    transform 0.15s,
+    color 0.15s;
+  text-transform: uppercase;
+}
+button:active,
+button.active {
+  transform: scale(0.92) !important;
+}
+button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 4px;
+}
+svg {
+  width: 1.2em;
+  height: 1.2em;
+  display: block;
+}
+#logo {
+  position: absolute;
+  top: -0.8em;
+  left: -0.64em;
+  width: clamp(158px, 25.7vmin, 343px);
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 0.15em 0.05em #1b21424d);
+}
+#top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65em;
+}
+.round {
+  width: var(--round);
+  height: var(--round);
+  border-radius: 50%;
+  background: #121f38ed;
+  color: white;
+  border: 0.125em solid #ffffffe8;
+  box-shadow: 0 0.15em 0 #101b33ac;
+}
+.round svg {
+  width: 49%;
+  height: 49%;
+}
+#music.off:after {
+  content: '';
+  position: absolute;
+  width: 0.14em;
+  height: 1.62em;
+  border-radius: 1em;
+  background: white;
+  box-shadow: 0 0 0 2px #152035;
+  transform: rotate(-45deg);
+}
+#totals {
+  text-align: right;
+  margin-right: 0.43em;
+  filter: drop-shadow(0 2px 0 #11183190);
+}
+#money,
+#speed,
+#hood,
+.speedline span,
+#bikeLine,
+#toast b {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.135em var(--ink);
+  text-shadow: 0.035em 0.079em 0 var(--ink);
+}
+#money {
+  font: 2.71em/0.93 Race;
+  color: var(--mint);
+  padding-right: 0.05em;
+}
+#stars {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.1em;
+  margin-top: 0.37em;
+}
+#stars svg {
+  width: 1.48em;
+  height: 1.48em;
+  fill: #39516a9c;
+  stroke: var(--ink);
+  stroke-width: 2.75;
+}
+#stars svg.lit {
+  fill: var(--gold);
+}
+#location {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.rim {
+  width: var(--rim);
+  height: var(--rim);
+  border: 0.26em solid var(--ink);
+  border-radius: 50%;
+  padding: 0.115em;
+  background: #fff;
+  box-shadow:
+    0 0.2em 0.04em #151e3880,
+    0 0.3em 0.85em #101a3442;
+}
+#map {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #7dd2c9;
+}
+#hood {
+  position: absolute;
+  left: 81%;
+  white-space: nowrap;
+  bottom: 0.03em;
+  font: 1.66em/1 Wave;
+  transform: rotate(-5deg);
+  -webkit-text-stroke: 0.17em var(--ink);
+}
+#bike {
+  position: absolute;
+  bottom: 0.15em;
+  right: 0.4em;
+  text-align: right;
+  filter: drop-shadow(0 0.13em 0 #1417356e);
+}
+.speedline {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.46em;
+}
+#speed {
+  font: 4em/0.84 Race;
+  letter-spacing: -0.045em;
+  -webkit-text-stroke: 0.107em var(--ink);
+}
+.speedline span {
+  font: 1.26em/1 Slant;
+  letter-spacing: 0.035em;
+  -webkit-text-stroke: 0.22em var(--ink);
+}
+.fuel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.2em;
+}
+.fuel svg {
+  width: 1.84em;
+  height: 1.93em;
+  color: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 3;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  z-index: 1;
+}
+#tank {
+  display: flex;
+  gap: 0.125em;
+  transform: skew(-18deg);
+  background: var(--ink);
+  padding: 0.215em;
+  border-radius: 0.18em;
+  margin-left: -0.1em;
+}
+#tank i {
+  height: 0.68em;
+  width: 0.85em;
+  background: #41516a;
+}
+#tank i.full {
+  background: var(--gold);
+}
+#bikeLine {
+  display: flex;
+  gap: 0.37em;
+  align-items: center;
+  justify-content: flex-end;
+  font: 1.14em Slant;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  -webkit-text-stroke: 0.25em var(--ink);
+  margin-top: 0.12em;
+}
+#bikeLine svg {
+  width: 1.64em;
+  height: 1.28em;
+  filter: drop-shadow(1px 2px 0 var(--ink)) drop-shadow(-1px -1px 0 var(--ink));
+}
+#keys {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.08em;
+  padding: 0.55em 1.07em;
+  border-radius: 2em;
+  background: #101a31e0;
+  box-shadow: 0 0.16em 0 #111c3177;
+  white-space: nowrap;
+  font: 1em Label;
+  text-transform: uppercase;
+}
+#keys > *,
+#bindings div {
+  display: inline-flex;
+  gap: 0.38em;
+  align-items: center;
+}
+kbd {
+  display: inline-block;
+  border-radius: 0.25em;
+  color: var(--ink);
+  background: #fff;
+  padding: 0.17em 0.36em;
+  min-width: 1.44em;
+  text-align: center;
+  box-shadow: 0 0.1em 0 #a6b4c4;
+  font: 0.9em/1.05 Label;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#keys .ready kbd,
+#keys .active kbd {
+  background: var(--gold);
+  box-shadow: 0 0.1em 0 #d08521;
+}
+#keys .ready {
+  color: var(--gold);
+}
+#target,
+#toast,
+#hunt {
+  position: absolute;
+  text-align: center;
+  text-transform: uppercase;
+}
+#target {
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  filter: drop-shadow(0 0.13em 0 #18214166);
+  white-space: nowrap;
+}
+#target svg {
+  width: 1.95em;
+  height: 1.39em;
+  animation: bob 1.25s ease-in-out infinite alternate;
+}
+#offer {
+  font: 1.14em Slant;
+  display: flex;
+  align-items: center;
+  gap: 0.37em;
+  background: var(--ink);
+  padding: 0.23em 0.58em;
+  box-shadow: 0 0.16em 0 var(--gold);
+  transform: rotate(-3deg);
+  border-radius: 0.3em;
+}
+#offer:empty {
+  display: none;
+}
+#offer kbd {
+  background: var(--gold);
+  box-shadow: none;
+}
+@keyframes bob {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+#toast,
+#hunt {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 0.2em;
+}
+#toast {
+  top: 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.16s;
+  transform: translateX(-50%) rotate(-4deg);
+  width: max-content;
+}
+#toast.show {
+  opacity: 1;
+  animation: pop 0.24s ease-out;
+}
+#toast b {
+  font: 2.5em/0.96 Race;
+  letter-spacing: -0.03em;
+  color: var(--gold);
+}
+#toast span {
+  font: 1.13em Slant;
+  letter-spacing: 0.045em;
+  margin-top: 0.45em;
+  background: var(--ink);
+  padding: 0.19em 0.68em;
+  transform: skew(-8deg);
+}
+#toast span:empty {
+  display: none;
+}
+@keyframes pop {
+  0% {
+    scale: 0.77;
+  }
+  75% {
+    scale: 1.12;
+  }
+  100% {
+    scale: 1;
+  }
+}
+#hunt {
+  font: 1.21em Slant;
+  line-height: 1.25;
+  letter-spacing: 0.027em;
+  background: var(--ink);
+  padding: 0.3em 0.92em 0.46em;
+  transform: translateX(-50%) skew(-8deg);
+  border-radius: 0.21em;
+  min-width: 11em;
+}
+#hunt b {
+  font-weight: 400;
+}
+#pot {
+  margin-left: 0.7em;
+  color: var(--gold);
+}
+#hunt div {
+  background: #3f5065;
+  margin-top: 0.25em;
+  height: 0.28em;
+  overflow: hidden;
+}
+#meter {
+  display: block;
+  background: var(--pink);
+  height: 100%;
+  transform-origin: left;
+}
+#touch {
+  display: none;
+}
+#overlay,
+#loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0819319c;
+  backdrop-filter: blur(6px);
+  z-index: 4;
+  padding: 12px;
+}
+#loading {
+  flex-direction: column;
+  background: linear-gradient(154deg, #0c3756, #172041 72%);
+  font: 1.18em Label;
+  letter-spacing: 0.14em;
+  gap: 1.8em;
+}
+#loading div {
+  font: 4.3em/0.96 Wave;
+  letter-spacing: 0;
+  transform: rotate(-8deg);
+  text-shadow: 0 0.07em var(--pink);
+}
+#sheet {
+  background: #12203bef;
+  box-shadow: 0 0.5em 0 #09132880;
+  border-radius: 1.35em;
+  width: min(96vw, 30em);
+  max-height: 95dvh;
+  overflow: auto;
+  padding: 1.5em 1.7em;
+  text-align: center;
+  touch-action: pan-y;
+}
+#sheet * {
+  touch-action: pan-y;
+}
+#sub,
+#sheet h2,
+.options button {
+  font: 1em Label;
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 0.115em;
+}
+#sheet h1 {
+  font: 4em/0.96 Race;
+  letter-spacing: -0.04em;
+  margin: 0.06em 0 0.28em;
+  transform: rotate(-4deg);
+  text-shadow: 0 0.08em 0 var(--pink);
+  text-transform: uppercase;
+}
+#sheet p {
+  font: 0.97em/1.4 Body;
+  color: #dfecfc;
+  margin: 0.54em 0;
+}
+#sheet h2 {
+  margin: 1em 0 0.18em;
+}
+#stats {
+  display: flex;
+  justify-content: space-around;
+  background: #0b162c;
+  border-radius: 0.6em;
+  padding: 0.67em 0.5em;
+  gap: 0.1em;
+}
+#stats small {
+  display: block;
+  font: 0.85em Label;
+  color: #adbed6;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#stats b {
+  font: 1.45em Race;
+  color: var(--gold);
+}
+#bindings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.57em 0.86em;
+  margin-top: 0.85em;
+  text-transform: uppercase;
+}
+.options,
+.buttons {
+  display: flex;
+  gap: 0.7em;
+  align-items: stretch;
+}
+.options {
+  flex-wrap: wrap;
+  margin-top: 1em;
+  padding: 1em 0;
+  border-top: 1px solid #ffffff33;
+  justify-content: center;
+}
+#loadExit,
+.options button {
+  font-size: 0.94em;
+  letter-spacing: 0.04em;
+  border-radius: 0.4em;
+  background: #253552;
+  padding: 0.48em 0.84em;
+  color: #fff;
+}
+.options .off {
+  opacity: 0.66;
+}
+.buttons button {
+  font: 1.37em Race;
+  gap: 0.48em;
+  flex: 1;
+  padding: 0.51em 0.15em;
+  border-radius: 0.4em;
+  background: var(--mint);
+  color: var(--ink);
+  box-shadow: 0 0.17em #109982;
+}
+.buttons svg {
+  width: 0.93em;
+}
+#reset {
+  background: var(--pink);
+  color: white;
+  box-shadow: 0 0.17em #b11658;
+}
+#sheet.caught #resume,
+#sheet.caught #guide {
+  display: none;
+}
+#sheet.caught h1 {
+  color: var(--gold);
+}
+#sheet.caught #quip {
+  font-size: 1.16em;
+  margin: 1.2em 0;
+}
+@media (hover: hover) {
+  button:hover {
+    transform: translateY(-2px);
+    color: var(--gold);
+  }
+  .buttons button:hover,
+  .options button:hover {
+    background: #fff;
+    color: var(--ink);
+  }
+}
+@media (max-aspect-ratio: 1.5/1) {
+  #hood {
+    left: 0;
+    bottom: -0.26em;
+    width: 100%;
+    text-align: center;
+    font-size: 1.42em;
+  }
+  #keys {
+    font-size: 0.91em;
+    gap: 0.66em;
+  }
+}
+@media (max-width: 710px) {
+  #keys {
+    font-size: 12px;
+    gap: 0.6em;
+    bottom: -6px;
+  }
+  #hood {
+    font-size: 1.36em;
+  }
+  #bike,
+  #location {
+    bottom: 36px;
+  }
+  #logo {
+    width: 140px;
+  }
+  #hunt {
+    top: 12%;
+  }
+  #toast {
+    top: 20%;
+  }
+}
+@media (max-width: 500px) {
+  :root {
+    --fs: 13px;
+    --round: 35px;
+    --edge: 12px;
+    --rim: 102px;
+  }
+  #totals {
+    margin-right: 0.1em;
+  }
+  #money {
+    font-size: 2em;
+  }
+  #stars svg {
+    width: 1.14em;
+    height: 1.14em;
+  }
+  #logo {
+    width: 124px;
+  }
+  #keys {
+    font-size: 11px;
+    gap: 0.62em;
+  }
+  #top {
+    gap: 0.4em;
+  }
+  #bike {
+    font-size: 11px;
+  }
+  #toast b {
+    font-size: 1.92em;
+  }
+}
+@media (max-height: 520px) {
+  :root {
+    --fs: 12px;
+    --round: 34px;
+    --edge: 12px;
+    --rim: 102px;
+  }
+  #logo {
+    width: 128px;
+  }
+  #sheet {
+    width: min(93vw, 61em);
+    font-size: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    align-items: center;
+    gap: 6px 20px;
+    padding: 1.3em 1.8em;
+  }
+  #sheet h1 {
+    font-size: 3.26em;
+  }
+  #guide {
+    grid-column: 2;
+    grid-row: 1/5;
+  }
+  #sheet h2 {
+    margin: 0;
+  }
+  #sheet.caught {
+    display: block;
+    width: 34em;
+  }
+  .options {
+    margin-top: 0.3em;
+    padding: 0.51em 0;
+  }
+  .buttons {
+    grid-column: 1/3;
+  }
+  .buttons button {
+    font-size: 1.16em;
+  }
+  #hunt {
+    top: 0.13em;
+    font-size: 1em;
+  }
+  #toast {
+    top: 14%;
+  }
+  #toast b {
+    font-size: 1.86em;
+  }
+  #toast span {
+    font-size: 0.96em;
+  }
+  #bike,
+  #location {
+    bottom: 0;
+  }
+}
+.touch #keys,
+.touch #bindings {
+  display: none;
+}
+.touch #touch {
+  display: block;
+  --btn: clamp(48px, 9vmin, 83px);
+}
+#handle,
+#feet {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.57em;
+  bottom: 0.1em;
+}
+#handle {
+  left: 0;
+}
+#feet {
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, var(--btn));
+  grid-template-rows: repeat(2, var(--btn));
+  gap: 0.42em;
+}
+#touch button {
+  width: var(--btn);
+  height: var(--btn);
+  border-radius: 50%;
+  background: #101e38b9;
+  border: 2px solid #ffffffd4;
+  font: 1em Slant;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-shadow: 0 0.17em 0 #0e182fad;
+}
+#touch button svg {
+  width: 44%;
+  height: 43%;
+}
+#touch #handle button {
+  width: calc(var(--btn) * 1.14);
+  height: calc(var(--btn) * 1.14);
+}
+#handle button svg {
+  width: 61%;
+  height: 60%;
+}
+#feet .brake {
+  grid-column: 2;
+}
+#feet .boost {
+  color: var(--gold);
+}
+#feet .kick {
+  background: #f42c68df;
+}
+#feet .ride {
+  background: #41e8bfef;
+  color: var(--ink);
+}
+#touch button.active,
+#touch .ready {
+  background: var(--gold);
+  color: var(--ink);
+}
+.touch #location {
+  bottom: clamp(73px, 12.6vmin, 118px);
+}
+.touch #bike {
+  bottom: clamp(122px, 21.2vmin, 198px);
+  font-size: clamp(10px, 1.7vmin, 20px);
+}
+.touch #hood {
+  font-size: 1.4em;
+  left: 0;
+  bottom: -0.28em;
+  width: 100%;
+  text-align: center;
+}
+@media (max-height: 540px) {
+  .touch #bike {
+    font-size: 9px;
+  }
+  .touch #speed {
+    font-size: 3em;
+  }
+  .touch #touch {
+    --btn: clamp(43px, 11.5vh, 53px);
+  }
+  .touch #location {
+    --rim: clamp(75px, 23vh, 105px);
+  }
+  .touch #bike {
+    bottom: 30vh;
+  }
+  .touch #hood {
+    font-size: 1.17em;
+  }
+  .touch #top {
+    font-size: 11px;
+  }
+  .touch #handle button {
+    width: 51px !important;
+    height: 51px !important;
+  }
+}
+@media (max-height: 345px) {
+  .touch #bikeLine,
+  .touch #hood {
+    display: none;
+  }
+  .touch #logo {
+    width: 101px;
+  }
+  .touch #location {
+    bottom: 58px;
+  }
+  .touch #bike {
+    bottom: 102px;
+  }
+}
+
+#offer strong {
+  font: 1em Slant;
+  color: var(--mint);
+}
+#sheet header {
+  display: flex;
+  align-items: center;
+  gap: 1.13em;
+  justify-content: center;
+  padding-bottom: 1em;
+}
+#sheet header h1 {
+  margin-bottom: 0.12em;
+}
+#sheet .portrait {
+  width: 6.75em;
+  height: 6.75em;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(165deg, #ffcb3c 6%, #fc8a61 60%, #ff488b);
+  box-shadow: 0 0.22em 0 var(--pink);
+  border: 0.21em solid #fff;
+  transform: rotate(-7deg);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#sheet.caught .portrait img:first-child {
+  display: none;
+}
+#sheet.caught .portrait {
+  transform: rotate(6deg);
+  background: linear-gradient(150deg, #8bffdf, #40aeff);
+}
+#sheet.caught #quip {
+  color: white;
+  margin: 0.06em 0 0.39em;
+  line-height: 1.25;
+}
+#ticket {
+  font: 1.08em Slant;
+  letter-spacing: 0.04em;
+  color: #ff9db1;
+  text-transform: uppercase;
+  padding-bottom: 1.12em;
+}
+#ticket:empty {
+  display: none;
+}
+#sheet #stats {
+  padding: 0.77em 0.5em;
+}
+#guide p {
+  max-width: 27em;
+  margin: 0.64em auto;
+}
+@media (max-height: 520px) {
+  #sheet .portrait {
+    height: 5.1em;
+    width: 5.1em;
+  }
+  #sheet header {
+    padding: 0;
+    gap: 0.72em;
+  }
+  #sheet.caught header {
+    margin-bottom: 0.82em;
+  }
+  #guide {
+    grid-row: 1/4;
+  }
+  #sheet.caught #ticket {
+    padding-bottom: 0.54em;
+  }
+}
+@media (max-width: 444px) and (min-height: 521px) {
+  #sheet .portrait {
+    height: 5.25em;
+    width: 5.25em;
+  }
+  #sheet h1 {
+    font-size: 3.46em;
+  }
+  #sheet header {
+    gap: 0.74em;
+  }
+  #sheet {
+    padding: 1.2em 1em;
+  }
+  .options button {
+    padding: 0.49em 0.69em;
+  }
+}
+@media (max-width: 620px) {
+  #offer {
+    font-size: 0.95em;
+  }
+}
+@font-face {
+  font-family: Hei;
+  src: url(heiti.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Fun;
+  src: url(happy.woff2) format('woff2');
+  font-display: swap;
+}
+:root {
+  --cn: Hei, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+body,
+#keys,
+#sheet h2,
+#sub,
+.options button,
+#touch button,
+#ticket,
+#hunt,
+#offer,
+#hunt b,
+#bikeLine,
+#toast span,
+#loading,
+#stats small,
+#offer strong {
+  font-family: Label, var(--cn);
+}
+#hood,
+#loading div {
+  font-family: Fun, var(--cn);
+}
+#hood {
+  font-size: 1.36em;
+  bottom: 0.18em;
+  left: 89%;
+  -webkit-text-stroke: 0.21em var(--ink);
+}
+#keys {
+  font-size: 0.94em;
+  gap: 1em;
+}
+kbd {
+  font-family: Label, var(--cn);
+  line-height: 1.25;
+}
+.speedline span {
+  font: 1.02em/1 var(--cn);
+  letter-spacing: 0;
+}
+#bikeLine {
+  font-size: 1em;
+  letter-spacing: 0.05em;
+}
+#sheet h1,
+#toast b,
+.buttons button {
+  font-family: Race, var(--cn);
+  font-weight: 400;
+}
+#sheet h1 {
+  font-size: 3.35em;
+  line-height: 1.15;
+  transform: rotate(-4deg) skew(-7deg);
+  white-space: nowrap;
+}
+#sheet p {
+  font-family: Body, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  line-height: 1.6;
+  font-weight: 500;
+}
+#guide p {
+  text-align: justify;
+  max-width: 25em;
+  font-size: 0.94em;
+}
+#sheet #quip {
+  font-weight: 700;
+}
+#sheet .buttons button {
+  font-size: 1.21em;
+  white-space: nowrap;
+}
+#toast b {
+  font-size: 2.15em;
+  line-height: 1.14;
+  transform: skew(-8deg);
+  -webkit-text-stroke: 0.16em var(--ink);
+}
+#toast span {
+  font-size: 1.04em;
+  letter-spacing: 0.025em;
+}
+#hunt {
+  font-size: 1.07em;
+}
+#loading div {
+  font-size: min(4.3em, 17vw);
+}
+#offer {
+  font-size: 1em;
+}
+#sheet.caught #sub {
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+#sheet.caught h1 {
+  padding-left: 0.44em;
+}
+@media (max-aspect-ratio: 1.56/1) {
+  #hood {
+    left: 0;
+    bottom: -0.32em;
+    width: 100%;
+    text-align: center;
+    font-size: 1.24em;
+  }
+  #keys {
+    font-size: 0.87em;
+    gap: 0.65em;
+  }
+}
+@media (max-height: 520px) {
+  #sheet h1 {
+    font-size: 2.74em;
+  }
+  #sheet #guide p {
+    line-height: 1.52;
+  }
+  #sheet .buttons button {
+    font-size: 1.05em;
+  }
+  #toast b {
+    font-size: 1.65em;
+  }
+  #hunt {
+    font-size: 1em;
+  }
+  #toast span {
+    font-size: 0.95em;
+  }
+}
+@media (max-width: 710px) {
+  #keys {
+    font-size: 11px;
+    gap: 0.5em;
+  }
+  #offer {
+    font-size: 0.94em;
+  }
+}
+@media (max-width: 460px) {
+  #toast b {
+    font-size: 1.83em;
+  }
+  #sheet h1 {
+    font-size: 2.83em;
+  }
+  #sheet.caught h1 {
+    font-size: 2.35em;
+  }
+  #sheet #guide p {
+    font-size: 1em;
+  }
+}
+@media (max-width: 365px) {
+  #sheet h1 {
+    font-size: 2.33em;
+  }
+  #sheet.caught h1 {
+    font-size: 2.08em;
+  }
+  #sheet .portrait {
+    width: 4.4em;
+    height: 4.4em;
+  }
+  #keys {
+    font-size: 10px;
+  }
+}

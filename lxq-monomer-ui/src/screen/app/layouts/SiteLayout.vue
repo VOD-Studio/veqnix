@@ -1,7 +1,7 @@
 <template>
   <div class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'is-keyboard': keyboard }" data-quiet-motion>
     <a href="#portal-main" class="site-layout__skip" @click.prevent="skipToContent">跳到主要内容</a>
-    <SiteHeader :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
+    <SiteHeader v-if="!activeRoute.meta.immersiveGame" :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
     <main id="portal-main" ref="main" class="site-layout__main" tabindex="-1"
           :data-app-tab-direction="activeRoute.meta.appTabDirection" :data-app-tab-fallback="activeRoute.meta.appTabFallback">
       <router-view :route="activeRoute" />
@@ -95,7 +95,7 @@ if (!props.appManaged) {
 const authPage = computed(() => [
   'UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'
 ].includes(activeRoute.value.name))
-const workspacePage = computed(() => [
+const workspacePage = computed(() => activeRoute.value.meta.immersiveGame || [
   'PortalChat', 'AiAssistant', 'PortalGameRoom', 'PortalDdzRoom', 'PortalNmsRoom', 'PortalMahjongRoom', 'PortalWerewolfRoom'
 ].includes(activeRoute.value.name))
 const ownBar = computed(() => ['PortalChat', 'AiAssistant', 'PortalForumDetail'].includes(activeRoute.value.name) ||
