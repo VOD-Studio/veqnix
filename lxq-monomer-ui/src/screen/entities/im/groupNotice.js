@@ -78,8 +78,10 @@ export function formatGroupNotice(rawContent, { currentUserId = null, resolveNam
       return `${target || actor || '群成员'} 退出了群聊`
     case 'member_removed':
       return actor ? `${actor} 将 ${target || '成员'} 移出了群聊` : `${target || '成员'} 被移出了群聊`
-    case 'member_muted':
-      return actor ? `${actor} 禁言了 ${target || '成员'}` : `${target || '成员'} 已被禁言`
+    case 'member_muted': {
+      const base = actor ? `${actor} 禁言了 ${target || '成员'}` : `${target || '成员'} 已被禁言`
+      return detail ? `${base}（原因：${detail}）` : base
+    }
     case 'member_unmuted':
       return actor ? `${actor} 解除了 ${target || '成员'} 的禁言` : `${target || '成员'} 已解除禁言`
     case 'admin_granted':

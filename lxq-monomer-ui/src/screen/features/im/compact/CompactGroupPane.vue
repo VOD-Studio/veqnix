@@ -61,15 +61,21 @@
                      @click="activateMember(member)">
             <AvatarPendant :name="personName(member)" :src="member.avatar" :size="34"
                            :frame="imAppearance.appearanceFor(member.userId)?.avatarFrameId" />
-            <span class="compact-chat-panel__person-name">{{ personName(member) }}</span>
-            <small :title="member.federationId">
+            <span class="compact-chat-panel__person-name">
+              {{ personName(member) }}
+              <template v-if="!isBotMember(member) && member.siteBadges?.length">
+                <em v-for="badge in member.siteBadges" :key="badge.label" class="compact-chat-panel__site-badge"
+                    :class="badge.tone === 'accent' ? 'is-accent' : 'is-neutral'">{{ badge.label }}</em>
+              </template>
+            </span>
+            <small :title="[member.federationId, member.muted && member.mutedUntil ? `禁言至 ${member.mutedUntil.slice(0, 16)}` : '', member.muted && member.muteReason ? `原因：${member.muteReason}` : ''].filter(Boolean).join(' · ')">
               <template v-if="isBotMember(member)">AI 机器人</template>
               <template v-else-if="member.federationId && canMessageFederatedMembers">
                 {{ federatedDirectPending === member.federationId ? '打开中…' : '跨站私聊' }}
               </template>
               <template v-else>{{ member.federationId ? member.federationId.split('@')[1] : groupRoleText(member.role) }}</template>
               <template v-if="member.federationId && member.online"> · 在线</template>
-              <template v-if="member.muted"> · 禁言</template>
+              <template v-if="member.muted"> · 禁言{{ member.muteReason ? `（${member.muteReason}）` : '' }}</template>
             </small>
             <AppIcon v-if="canOpenMember(member)"
                      :name="member.federationId ? 'message' : 'arrow-right'" :size="14" />
@@ -307,5 +313,24 @@ async function exitGroup() {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.compact-chat-panel__site-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+.compact-chat-panel__site-badge.is-accent {
+  color: var(--screen-color-primary);
+  background: color-mix(in srgb, var(--screen-color-primary) 13%, transparent);
+}
+.compact-chat-panel__site-badge.is-neutral {
+  color: var(--screen-text-secondary);
+  background: var(--screen-bg-soft);
 }
 </style>

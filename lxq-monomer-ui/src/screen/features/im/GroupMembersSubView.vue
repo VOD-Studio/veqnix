@@ -31,8 +31,15 @@
           <em v-if="!preview && member.role === 1" class="group-drawer__role is-owner">群主</em>
           <em v-else-if="!preview && member.role === 2" class="group-drawer__role is-admin">管理员</em>
           <em v-else-if="!preview && isBotMember(member)" class="group-drawer__role is-bot">AI 机器人</em>
+          <template v-if="!preview && !isBotMember(member) && member.siteBadges?.length">
+            <em v-for="badge in member.siteBadges" :key="badge.label" class="group-drawer__role"
+                :class="badge.tone === 'accent' ? 'is-site-accent' : 'is-site-neutral'">{{ badge.label }}</em>
+          </template>
           <ImTitleStrip v-if="!preview" :titles="imAppearance.appearanceFor(member.userId)?.titles" />
-          <em v-if="!preview && member.muted" class="group-drawer__role is-muted">已禁言</em>
+          <em v-if="!preview && member.muted" class="group-drawer__role is-muted"
+              :title="[member.mutedUntil ? `截止 ${member.mutedUntil.slice(0, 16)}` : '永久禁言', member.muteReason ? `原因：${member.muteReason}` : ''].filter(Boolean).join(' · ')">已禁言</em>
+          <small v-if="!preview && member.muted && member.muteReason" class="group-drawer__member-origin"
+                 :title="member.muteReason">{{ member.muteReason }}</small>
         </component>
         <button v-if="member.federationId && (!isBotMember(member) || memberActions(member).length)" type="button"
                 class="group-drawer__member-settings"
@@ -123,6 +130,8 @@ html[data-portal-theme='porcelain'] .group-drawer__role.is-admin {
   background: var(--portal-accent-soft);
 }
 .group-drawer__role.is-muted { color:var(--screen-text-secondary);background:rgba(26,26,26,.1); }
+.group-drawer__role.is-site-accent { color:var(--screen-color-primary);background:color-mix(in srgb,var(--screen-color-primary) 13%,transparent); }
+.group-drawer__role.is-site-neutral { color:var(--screen-text-secondary);background:var(--screen-bg-soft); }
 .group-drawer__member-add { display:flex;min-height:74px;padding:7px 2px 6px;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--screen-text-secondary);background:transparent;border:1.5px dashed var(--screen-border-hairline);border-radius:9px;cursor:pointer; }
 .group-drawer__member-add:hover { color:var(--screen-color-primary);border-color:var(--screen-color-primary); }
 .group-drawer__member-add span { font-size:12px; }
