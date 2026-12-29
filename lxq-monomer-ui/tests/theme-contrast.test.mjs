@@ -150,11 +150,12 @@ const checks = [
 ]
 
 for (const variant of [
-  { name: 'first visit with a dark OS', theme: 'porcelain', appearance: 'light', mode: 'light', colorScheme: 'dark', entries: {} },
+  { name: 'first visit with a dark OS', theme: 'cloud', appearance: 'light', mode: 'light', colorScheme: 'dark', entries: {} },
+  { name: 'cloud dark', theme: 'cloud', appearance: 'dark', mode: 'dark', colorScheme: 'light' },
   { name: 'porcelain light', theme: 'porcelain', appearance: 'light', mode: 'light', colorScheme: 'dark' },
   { name: 'porcelain dark', theme: 'porcelain', appearance: 'dark', mode: 'dark', colorScheme: 'light' },
   { name: 'porcelain system dark', theme: 'porcelain', appearance: 'system', mode: 'dark', colorScheme: 'dark' },
-  { name: 'invalid theme record without a valid legacy theme', theme: 'porcelain', appearance: 'light', mode: 'light', colorScheme: 'dark',
+  { name: 'invalid theme record without a valid legacy theme', theme: 'cloud', appearance: 'light', mode: 'light', colorScheme: 'dark',
     entries: { [key]: '{"theme":"unknown","appearance":"dark"}', [oldKey]: '' } },
   { name: 'valid versioned theme with an invalid appearance', theme: 'porcelain', appearance: 'system', mode: 'dark', colorScheme: 'dark',
     entries: { [key]: '{"theme":"porcelain","appearance":"unknown"}', [oldKey]: 'ink' } },
@@ -188,6 +189,9 @@ for (const variant of [
       const startupSamples = await page.evaluate(() => window.themeBootFrames)
       assert.ok(startupSamples.some((sample) => sample.boot))
       assert.ok(startupSamples.some((sample) => !sample.boot))
+      if (theme === 'cloud') {
+        assert.deepEqual(startupSamples[0].color, mode === 'dark' ? [16, 26, 43, 255] : [243, 247, 255, 255])
+      }
       if (theme === 'porcelain') {
         assert.deepEqual(startupSamples[0].color, mode === 'dark' ? [13, 13, 17, 255] : [247, 247, 250, 255])
       }
@@ -266,11 +270,11 @@ for (const [theme, mode] of [['ink', 'light'], ['tech', 'dark'], ['porcelain', '
 
 test('the actual portal appearance controls work when preference storage is denied and motion is reduced', async (t) => {
   const page = await fixture(t, { disabled: true, colorScheme: 'light', reducedMotion: 'reduce' })
-  await expectMode(page, 'porcelain', 'light', 'light')
+  await expectMode(page, 'cloud', 'light', 'light')
   const preferences = await portalPreferences(page)
   const scheme = preferences.getByRole('group', { name: '明暗' })
   await scheme.getByRole('button', { name: '深色', exact: true }).click()
-  await expectMode(page, 'porcelain', 'dark', 'dark')
+  await expectMode(page, 'cloud', 'dark', 'dark')
   const palettes = preferences.getByRole('group', { name: '配色' })
   await palettes.getByRole('button', { name: '科技', exact: true }).click()
   await expectMode(page, 'tech', 'dark', 'dark')
@@ -318,6 +322,17 @@ test('system changes animate ink and porcelain, while tech preserves the indepen
     paused: localStorage.getItem('lxq-ambient-paused'),
   }), key)
   assert.deepEqual(saved, { preference: { theme: 'porcelain', appearance: 'system' }, decoration: 'on', paused: '1' })
+})
+
+test('cloud follows system changes without losing the saved theme', async (t) => {
+  const preference = { theme: 'cloud', appearance: 'system' }
+  const page = await fixture(t, { entries: { [key]: JSON.stringify(preference) } })
+  await expectMode(page, 'cloud', 'system', 'light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expectMode(page, 'cloud', 'system', 'dark')
+  await page.waitForFunction(() => window.appearanceTransitions.length === 1 && window.appearanceTransitions[0].done &&
+    !document.documentElement.hasAttribute('data-appearance-ripple'))
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key), preference)
 })
 
 for (const theme of ['ink', 'porcelain']) {

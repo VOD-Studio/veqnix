@@ -1,7 +1,8 @@
 <template>
   <AndroidHome v-if="inApp && isPhone" :positions="positions" :loading="positionLoading" :error="positionError"
                :session="recentSession" @retry="loadPositions" />
-  <PortalDashboard v-else-if="!theme.isTech" :positions="positions" :loading="positionLoading" :error="positionError"
+  <!-- 水墨与科技网页保留各自的首屏动效，App 继续沿用原来的路由分配。 -->
+  <PortalDashboard v-else-if="theme.isCloud || theme.isPorcelain || (inApp && theme.isInk)" :positions="positions" :loading="positionLoading" :error="positionError"
                    :session="recentSession" @retry="loadPositions" />
   <div v-else class="home-editorial" :class="{ 'has-window-backdrop': windowEnabled }">
     <WindowBackdrop v-if="showWindow" :in-view="heroInView" />

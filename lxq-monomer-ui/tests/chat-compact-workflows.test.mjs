@@ -152,7 +152,9 @@ test('pip window keeps group information and group creation inside the floating 
 
   assert.equal(await clickButton('查看群资料'), true, '应找到"查看群资料"按钮')
   await checkPanel(page, 'group')
-  assert.equal(await inPip((doc) => [...doc.querySelectorAll('*')].some((node) => node.textContent === '林清')), true)
+  await pollUntil(page, () => Array.from(documentPictureInPicture.window?.document
+    ?.querySelectorAll('[data-compact-chat-panel="group"] .compact-chat-panel__person-name') ?? [])
+    .some(node => node.textContent.trim() === '林清'), '小窗群资料应加载并显示群成员姓名')
   await pollUntil(page, () => documentPictureInPicture.window?.document
     ?.querySelector('[data-compact-chat-panel="group"]')?.textContent.includes('小窗协作公告'), '群资料应显示公告预览')
   assert.equal(await clickButton('查看全文'), true)

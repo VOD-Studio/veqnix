@@ -1,7 +1,7 @@
 <template>
-  <div class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'is-keyboard': keyboard }" data-quiet-motion>
+  <div class="screen-scope site-layout" :class="{ 'site-layout--dock': showDock, 'site-layout--own-bar': ownBar, 'site-layout--cloud': cloudNav, 'is-keyboard': keyboard }" data-quiet-motion>
     <a href="#portal-main" class="site-layout__skip" @click.prevent="skipToContent">跳到主要内容</a>
-    <SiteHeader v-if="!activeRoute.meta.immersiveGame" :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
+    <SiteHeader v-if="!activeRoute.meta.immersiveGame && !(theme.isCloud && authPage)" :auth-page="authPage" :workspace-page="!showDock" :own-bar="ownBar" :hide-dock="appManaged" />
     <main id="portal-main" ref="main" class="site-layout__main" tabindex="-1"
           :data-app-tab-direction="activeRoute.meta.appTabDirection" :data-app-tab-fallback="activeRoute.meta.appTabFallback">
       <router-view :route="activeRoute" />
@@ -36,6 +36,7 @@ import { usePortalProfileCard } from '@/screen/features/im/profileCard'
 import { pauseSharedPlayback, sharedPlaybackRequested } from '@/screen/features/music-player/musicSource'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import SiteHeader from '@/screen/widgets/SiteHeader.vue'
+import { useThemeStore } from '@/screen/app/store/theme'
 import SiteFooter from '@/screen/widgets/SiteFooter.vue'
 
 const props = defineProps({
@@ -55,6 +56,7 @@ watch(() => route.fullPath, () => {
 }, { flush: 'sync' })
 const activeRoute = computed(() => (props.appManaged ? frozenLegacyRoute.value : route))
 const auth = useAuthStore()
+const theme = useThemeStore()
 const im = useImStore()
 if (!props.appManaged) useMobileNotifications(auth, im)
 const { keyboard } = usePortalViewport()
@@ -95,6 +97,7 @@ if (!props.appManaged) {
 const authPage = computed(() => [
   'UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'
 ].includes(activeRoute.value.name))
+const cloudNav = computed(() => !inApp && theme.isCloud && !authPage.value && !activeRoute.value.meta.immersiveGame)
 const workspacePage = computed(() => activeRoute.value.meta.immersiveGame || [
   'PortalChat', 'AiAssistant', 'PortalGameRoom', 'PortalDdzRoom', 'PortalNmsRoom', 'PortalMahjongRoom', 'PortalWerewolfRoom'
 ].includes(activeRoute.value.name))

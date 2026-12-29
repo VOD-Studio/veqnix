@@ -55,7 +55,7 @@ async function holdChunk(page, pageComponent) {
 test('the 2px bar covers the lazy route chunk and fades once independently of the page transition', { timeout: 45_000 }, async (t) => {
   const page = await open(t)
   const jobs = await holdChunk(page, 'PositionList')
-  await page.locator('.home-editorial__links a[href="/jobs"]').click()
+  await page.locator('#services a[href="/jobs"]').click()
   try {
     await jobs.requested
     const bar = page.locator(`${progressSelector}.is-visible:not(.is-complete)`)

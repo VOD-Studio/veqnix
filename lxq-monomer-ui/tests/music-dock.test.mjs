@@ -158,6 +158,8 @@ for (const { appearance, accent, onAccent, accentHover, link, text } of [
 
 test('chat shares use the site queue without changing direct URLs or letting a stale lookup take over', async (t) => {
   const page = await run.browser.newPage()
+  // 云朵首页自带播放器卡片，这里专门覆盖未初始化播放器时首次收到分享的场景。
+  await page.addInitScript(() => localStorage.setItem('lxq-portal-theme', 'porcelain'))
   t.after(() => page.close())
   const context = page.context()
   await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
@@ -302,105 +304,109 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   })
 }
 
-test('the player shares its moving background with sound quality choices and queue rows inside the shadow root', async (t) => {
-  const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 } })
-  t.after(() => page.close())
-  const context = page.context()
-  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, guest: true })
-  await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
-  await context.route('**/screen-api/api/music/public/config', (route) =>
-    route.fulfill({ json: { code: 200, data: { ...config, quality: 'hires' } } }))
-  await context.route('**/screen-api/api/music/public/playlists/11', (route) =>
-    route.fulfill({ json: { code: 200, data: { ...playlist, tracks: [
-      ...playlist.tracks,
-      { ...playlist.tracks[0], id: '2', title: '夜色' },
-      { ...playlist.tracks[0], id: '3', title: '微风' }
-    ] } } }))
-  await context.route('**/screen-api/api/music/public/test-audio.wav*', (route) =>
-    route.fulfill({ body: testAudio(), contentType: 'audio/wav' }))
+for (const theme of ['porcelain', 'cloud']) {
+  test(`${theme} player shares its moving background with sound quality choices and queue rows inside the shadow root`, async (t) => {
+    const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
+    t.after(() => page.close())
+    const context = page.context()
+    await installPortalMotionFixtures(context, { baseUrl: run.baseUrl, guest: true })
+    await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }))
+    await context.route('**/screen-api/api/music/public/config', (route) =>
+      route.fulfill({ json: { code: 200, data: { ...config, quality: 'hires' } } }))
+    await context.route('**/screen-api/api/music/public/playlists/11', (route) =>
+      route.fulfill({ json: { code: 200, data: { ...playlist, tracks: [
+        ...playlist.tracks,
+        { ...playlist.tracks[0], id: '2', title: '夜色' },
+        { ...playlist.tracks[0], id: '3', title: '微风' }
+      ] } } }))
+    await context.route('**/screen-api/api/music/public/test-audio.wav*', (route) =>
+      route.fulfill({ body: testAudio(), contentType: 'audio/wav' }))
 
-  const host = page.locator('kite-player.site-music-player')
-  await page.goto(run.baseUrl, { waitUntil: 'commit' })
-  await host.locator('.bar').waitFor()
-  assert.equal(await host.getAttribute('theme'), 'light')
+    const host = page.locator('kite-player.site-music-player')
+    await page.goto(run.baseUrl, { waitUntil: 'commit' })
+    await host.locator('.bar').waitFor()
+    assert.equal(await host.getAttribute('theme'), 'light')
 
-  async function dragBy(selector, point, offset) {
-    const locator = host.locator(selector)
-    const before = await locator.boundingBox()
-    await page.mouse.move(before.x + point.x, before.y + point.y)
-    await page.mouse.down()
-    await page.mouse.move(before.x + point.x + offset.x, before.y + point.y + offset.y, { steps: 10 })
-    await page.mouse.up()
-    await page.waitForFunction(({ selector, x, y }) => {
-      const element = document.querySelector('kite-player').shadowRoot.querySelector(selector)
-      const box = element.getBoundingClientRect()
-      return Math.abs(box.x - x) < 2 && Math.abs(box.y - y) < 2
-    }, { selector, x: before.x + offset.x, y: before.y + offset.y })
-  }
+    async function dragBy(selector, point, offset) {
+      const locator = host.locator(selector)
+      const before = await locator.boundingBox()
+      await page.mouse.move(before.x + point.x, before.y + point.y)
+      await page.mouse.down()
+      await page.mouse.move(before.x + point.x + offset.x, before.y + point.y + offset.y, { steps: 10 })
+      await page.mouse.up()
+      await page.waitForFunction(({ selector, x, y }) => {
+        const element = document.querySelector('kite-player').shadowRoot.querySelector(selector)
+        const box = element.getBoundingClientRect()
+        return Math.abs(box.x - x) < 2 && Math.abs(box.y - y) < 2
+      }, { selector, x: before.x + offset.x, y: before.y + offset.y })
+    }
 
-  await dragBy('.bar', { x: 105, y: 35 }, { x: 105, y: -38 })
-  await host.locator('.bar .disc').click()
-  const volume = host.getByRole('slider', { name: '音量' })
-  const initialVolume = Number(await volume.inputValue())
-  await volume.press('ArrowLeft')
-  assert.ok(Number(await volume.inputValue()) < initialVolume)
+    await dragBy('.bar', { x: 105, y: 35 }, { x: 105, y: -38 })
+    await host.locator('.bar .disc').click()
+    const volume = host.getByRole('slider', { name: '音量' })
+    const initialVolume = Number(await volume.inputValue())
+    await volume.press('ArrowLeft')
+    assert.ok(Number(await volume.inputValue()) < initialVolume)
 
-  await host.getByRole('button', { name: /^音质/ }).click()
-  const qualityMenu = host.getByRole('menu')
-  const stage = host.locator('.stage')
-  const stageBackground = () => stage.locator('.stage-amb').evaluate((element) => getComputedStyle(element).backgroundColor)
-  const menuColors = () => qualityMenu.evaluate((element) => ({
-    background: getComputedStyle(element).backgroundColor,
-    selected: getComputedStyle(element.querySelector('[aria-checked="true"]')).color
-  }))
+    await host.getByRole('button', { name: /^音质/ }).click()
+    const qualityMenu = host.getByRole('menu')
+    const stage = host.locator('.stage')
+    const stageBackground = () => stage.locator('.stage-amb').evaluate((element) => getComputedStyle(element).backgroundColor)
+    const menuColors = () => qualityMenu.evaluate((element) => ({
+      background: getComputedStyle(element).backgroundColor,
+      selected: getComputedStyle(element.querySelector('[aria-checked="true"]')).color
+    }))
 
-  assert.equal(await stageBackground(), 'rgb(255, 255, 255)')
-  assert.deepEqual(await menuColors(), { background: 'rgb(255, 255, 255)', selected: 'rgb(90, 63, 217)' })
+    assert.equal(await stageBackground(), 'rgb(255, 255, 255)')
+    assert.deepEqual(await menuColors(), { background: 'rgb(255, 255, 255)', selected: theme === 'cloud' ? 'rgb(33, 92, 204)' : 'rgb(90, 63, 217)' })
 
-  async function expectAlignment(group, option, pseudo = '::after') {
-    const groupEl = await group.elementHandle()
-    const optionEl = await option.elementHandle()
-    await page.waitForFunction(({ group, option, pseudo }) => {
-      const style = getComputedStyle(group, pseudo)
-      const y = new DOMMatrixReadOnly(style.transform).m42
-      return Number(style.opacity) > .99 && Math.abs(y - option.offsetTop) < 1
-    }, { group: groupEl, option: optionEl, pseudo })
-  }
+    async function expectAlignment(group, option, pseudo = '::after') {
+      const groupEl = await group.elementHandle()
+      const optionEl = await option.elementHandle()
+      await page.waitForFunction(({ group, option, pseudo }) => {
+        const style = getComputedStyle(group, pseudo)
+        const y = new DOMMatrixReadOnly(style.transform).m42
+        return Number(style.opacity) > .99 && Math.abs(y - option.offsetTop) < 1
+      }, { group: groupEl, option: optionEl, pseudo })
+    }
 
-  const checked = qualityMenu.getByRole('menuitemradio', { checked: true })
-  await expectAlignment(qualityMenu, checked, '::before')
-  const otherQuality = qualityMenu.getByRole('menuitemradio', { checked: false }).last()
-  await otherQuality.hover()
-  await expectAlignment(qualityMenu, otherQuality)
-  await expectAlignment(qualityMenu, checked, '::before')
-  await page.keyboard.press('Escape')
-  await qualityMenu.waitFor({ state: 'hidden' })
-  await dragBy('.stage', { x: 96, y: 28 }, { x: 50, y: -26 })
+    const checked = qualityMenu.getByRole('menuitemradio', { checked: true })
+    await expectAlignment(qualityMenu, checked, '::before')
+    const otherQuality = qualityMenu.getByRole('menuitemradio', { checked: false }).last()
+    await otherQuality.hover()
+    await expectAlignment(qualityMenu, otherQuality)
+    await expectAlignment(qualityMenu, checked, '::before')
+    await page.keyboard.press('Escape')
+    await qualityMenu.waitFor({ state: 'hidden' })
+    await dragBy('.stage', { x: 96, y: 28 }, { x: 50, y: -26 })
 
-  await stage.getByRole('button', { name: '播放列表', exact: true }).click()
-  const queue = host.getByRole('dialog', { name: '播放列表' }).locator('.list')
-  const second = queue.getByRole('listitem').filter({ hasText: '夜色' })
-  const third = queue.getByRole('listitem').filter({ hasText: '微风' })
-  const first = queue.getByRole('listitem').filter({ hasText: '雨后' })
-  await second.hover()
-  await expectAlignment(queue, second)
-  await third.hover()
-  await expectAlignment(queue, third)
-  await expectAlignment(queue, first, '::before')
-  await third.click()
-  await expectAlignment(queue, third, '::before')
-  await page.mouse.move(4, 4)
-  await expectAlignment(queue, third, '::before')
+    await stage.getByRole('button', { name: '播放列表', exact: true }).click()
+    const queue = host.getByRole('dialog', { name: '播放列表' }).locator('.list')
+    const second = queue.getByRole('listitem').filter({ hasText: '夜色' })
+    const third = queue.getByRole('listitem').filter({ hasText: '微风' })
+    const first = queue.getByRole('listitem').filter({ hasText: '雨后' })
+    await second.hover()
+    await expectAlignment(queue, second)
+    await third.hover()
+    await expectAlignment(queue, third)
+    await expectAlignment(queue, first, '::before')
+    await third.click()
+    await expectAlignment(queue, third, '::before')
+    await page.mouse.move(4, 4)
+    await expectAlignment(queue, third, '::before')
 
-  await page.evaluate(async () => {
-    const { useThemeStore } = await import('/src/screen/app/store/theme.js')
-    useThemeStore().setAppearance('dark')
+    await page.evaluate(async () => {
+      const { useThemeStore } = await import('/src/screen/app/store/theme.js')
+      useThemeStore().setAppearance('dark')
+    })
+    await page.waitForFunction(() => document.documentElement.dataset.resolvedAppearance === 'dark')
+    const darkSurface = theme === 'cloud' ? 'rgb(25, 39, 62)' : 'rgb(29, 28, 36)'
+    assert.equal(await host.getAttribute('theme'), theme === 'cloud' ? 'dark' : 'light')
+    assert.equal(await stageBackground(), darkSurface)
+    assert.equal(await queue.evaluate((element) => getComputedStyle(element.closest('.sheet')).backgroundColor), darkSurface)
   })
-  await page.waitForFunction(() => document.documentElement.dataset.resolvedAppearance === 'dark')
-  assert.equal(await host.getAttribute('theme'), 'light')
-  assert.equal(await stageBackground(), 'rgb(29, 28, 36)')
-  assert.equal(await queue.evaluate((element) => getComputedStyle(element.closest('.sheet')).backgroundColor), 'rgb(29, 28, 36)')
-})
+}
 
 test('Android 播放卡只有音浪和柔光循环，暂停环境动效或减少动态效果时都停止', async t => {
   const page = await run.browser.newPage({

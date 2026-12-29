@@ -205,7 +205,7 @@
         <Transition name="chat-picker" :css="!contained && !phoneComposer" @before-leave="disableComposerPicker">
           <EmojiPicker v-if="emojiVisible && !isArchived" ref="emojiPicker" class="chat-window__emoji"
                        :panel-transition="!contained" @select="insertEmoji" @select-sticker="onStickerPicked">
-            <template v-if="phoneComposer && hasContent" #extra>
+            <template v-if="phoneComposer && !cloud && hasContent" #extra>
               <button type="button" class="chat-window__extra" :disabled="!chatEnabled" @click="toggleTools">
                 <AppIcon name="grid" :size="16" />工具
               </button>
@@ -247,7 +247,7 @@
                @change="onAttachmentsPicked" />
         <p v-if="composerStatus" id="chat-composer-status" class="chat-window__composer-status" role="status">{{ composerStatus }}</p>
         <div class="chat-window__input" :class="{ 'is-disabled': isMuted || isArchived }">
-          <div v-if="!isArchived" v-show="!phoneComposer || toolsOpen" ref="toolsPanel"
+          <div v-if="!isArchived" v-show="!phoneComposer || cloud || toolsOpen" ref="toolsPanel"
                role="group" aria-label="聊天工具" @click="onToolChosen" v-sliding-highlight="{ items: 'button' }" class="chat-window__tools">
             <button v-if="!phoneComposer" ref="emojiToggle" type="button" data-emoji-toggle :disabled="!chatEnabled" title="表情" aria-label="选择表情"
                     :aria-expanded="emojiVisible" :class="{ 'is-active': emojiVisible }" @click="toggleEmoji">
@@ -397,7 +397,7 @@
                         :aria-expanded="emojiVisible" @click="showKeyboardToggle ? returnToKeyboard() : openEmoji()">
                   <AppIcon :name="showKeyboardToggle ? 'keyboard' : 'smile'" :size="inApp ? 21 : 27" :stroke-width="inApp ? 1.75 : 1.65" />
                 </button>
-                <button v-if="phoneComposer && !isArchived && !hasContent" ref="toolsToggle" type="button" class="chat-window__quick chat-window__more"
+                <button v-if="phoneComposer && !cloud && !isArchived && !hasContent" ref="toolsToggle" type="button" class="chat-window__quick chat-window__more"
                         aria-label="更多聊天功能" :aria-expanded="toolsOpen" :disabled="!chatEnabled" @click="toggleTools">
                   <AppIcon :name="inApp ? 'plus' : 'plus-circle'" :size="inApp ? 20 : 27" :stroke-width="inApp ? 1.8 : 1.65" />
                 </button>
@@ -441,9 +441,10 @@
       <div class="chat-window__welcome-mark">
         <button v-if="!reducedMotion" type="button" data-no-scene-pulse aria-label="重播即时协作图标动效" title="重播图标动效"
                 @click="welcomeMarkReplay += 1">
-          <AppIcon name="message" :size="30" :stroke-width="1.5" />
+          <ServiceIcon v-if="cloud" name="mail" />
+          <AppIcon v-else name="message" :size="30" :stroke-width="1.5" />
         </button>
-        <span v-else><AppIcon name="message" :size="30" :stroke-width="1.5" /></span>
+        <span v-else><ServiceIcon v-if="cloud" name="mail" /><AppIcon v-else name="message" :size="30" :stroke-width="1.5" /></span>
         <span v-if="welcomeMarkReplay" :key="welcomeMarkReplay" class="chat-window__welcome-wake" aria-hidden="true"></span>
       </div>
       <h2>选择一个会话开始聊天</h2>
@@ -493,6 +494,8 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 const botProfile = ref(null)
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { inApp } from '@/screen/shared/native'
+import { useThemeStore } from '@/screen/app/store/theme'
+import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
 import ChatAlbum from './ChatAlbum.vue'
@@ -596,6 +599,8 @@ const chatWindowElement = ref(null)
 const overlayOutlet = ref(null)
 const narrowScreen = useMediaQuery('(max-width: 767px), (pointer: coarse) and (max-height: 767px)')
 const phoneComposer = computed(() => narrowScreen.value && props.windowMode === 'full')
+const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud && props.windowMode === 'full')
 const useAlbum = computed(() => phoneComposer.value || (inApp && props.windowMode === 'full'))
 const toolsOpen = ref(false)
 const toolsToggle = ref(null)
@@ -694,7 +699,7 @@ const composerStatus = computed(() => {
     ? '跨站私聊已归档，仅可查看历史消息。'
     : '跨站群聊已归档，仅可查看历史消息。'
   if (isMuted.value) {
-    const self = memberMap.value.get(String(accountId.value))
+    const self = memberMap.value.get(String(props.accountId ?? props.currentUser?.userId))
     const until = self?.mutedUntil ? `（截止 ${String(self.mutedUntil).slice(0, 16)}）` : ''
     const reason = self?.muteReason ? ` · 原因：${self.muteReason}` : ''
     return `该群暂时禁止你发言${until}${reason}`

@@ -9,7 +9,7 @@ import { adminRoutes, installAdminMotionFixtures } from './motion-regression-adm
 let run
 const output = process.env.LXQ_MOBILE_SCREENSHOTS
 const phone = { width: 360, height: 640 }
-const paths = ['/', '/forum', '/chat', '/game', '/me']
+const paths = ['/', '/chat', '/forum', '/assistant', '/me']
 const tabs = ':is(.site-header__dock, .vx-tabbar-wrap)'
 before(async () => {
   if (output) await mkdir(output, { recursive: true })
@@ -40,7 +40,7 @@ async function screenshot(page, name) {
   if (output) await page.screenshot({ path: join(output, name + '.png'), animations: 'disabled' })
 }
 
-test('首页服务和继续处理在桌面保留卡片间距，在手机使用带分隔线的分组列表', async t => {
+test('云朵首页的常用服务、继续上次和最近消息在各个宽度下可见，长标题不挤占操作区', async t => {
   const page = await fixture(t)
   await page.route('**/ai/assistant/v1/sessions', route => route.fulfill({ json: { code: 200, data: [
     { id: 42, messageCount: 1, sessionName: '长会话标题'.repeat(10) }
@@ -48,37 +48,25 @@ test('首页服务和继续处理在桌面保留卡片间距，在手机使用�
   await page.route('**/api/im/unread/count', route => route.fulfill({ json: {
     code: 200, data: { total: 3, conversations: {}, groups: {} }
   } }))
-  await visit(page, '/', '#home-continue + .home-editorial__rows a:nth-child(2)')
-  for (const width of [320, 390, 767, 768, 1024, 1119, 1120, 1440]) {
-    const { overflow } = await dimensions(page, width, 844)
-    assert.ok(overflow <= 0, String(width))
-    const rows = await page.locator('.home-editorial__rows').evaluateAll(groups => groups.map(group =>
-      [...group.querySelectorAll('a')].map(link => {
-        const box = link.getBoundingClientRect()
-        const style = getComputedStyle(link)
-        return {
-          x: box.left, y: box.top, right: box.right, bottom: box.bottom,
-          leftInset: link.firstElementChild.getBoundingClientRect().left - box.left,
-          rightInset: box.right - link.lastElementChild.getBoundingClientRect().right,
-          radius: parseFloat(style.borderRadius), divider: parseFloat(style.borderTopWidth),
-          shadow: style.boxShadow, overflow: link.scrollWidth - link.clientWidth
-        }
-      })))
-    assert.deepEqual(rows.map(group => group.length), [2, 5])
-    const services = rows[1]
-    assert.equal(services.filter(r => r.y === services[0].y).length, width < 768 ? 1 : width < 1120 ? 2 : 5)
-    for (const group of rows) {
-      for (const [i, item] of group.entries()) {
-        assert.ok(item.leftInset >= 14 && item.rightInset >= 14 && item.overflow <= 0, JSON.stringify(item))
-        if (width < 768) {
-          assert.equal(item.radius, 0)
-          assert.equal(item.shadow, 'none')
-          if (i) assert.equal(item.divider, 1)
-        } else {
-          for (const prev of group.slice(0, i)) {
-            assert.ok(Math.max(item.x - prev.right, item.y - prev.bottom) >= 11.5, JSON.stringify({ width, prev, item }))
-          }
-        }
+  await visit(page, '/', '.cloud-home .actions a.item')
+  await page.locator('.cloud-home .messages a.item').first().waitFor()
+  assert.equal(await page.locator('.cloud-home .summary a[href="/chat"] b').textContent(), '3')
+  for (const width of [320, 390, 640, 641, 767, 768, 940, 941, 1024, 1119, 1120, 1440]) {
+    const { overflow, clipped, hit } = await dimensions(page, width, 844)
+    assert.ok(overflow <= 0 && !clipped && hit, String(width))
+    const rows = await page.locator('.cloud-home :is(.services nav > *, .actions a.item, .messages a.item)')
+      .evaluateAll(links => links.map(el => {
+        const box = el.getBoundingClientRect()
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom,
+          width: box.width, height: box.height, overflow: el.scrollWidth - el.clientWidth }
+      }))
+    assert.equal(rows.length, 8)
+    assert.equal(rows.filter(r => r.top === rows[0].top).length, width <= 640 ? 3 : 6)
+    for (const [i, item] of rows.entries()) {
+      assert.ok(item.width >= 44 && item.height >= 44 && item.overflow <= 0 && item.left >= 0 && item.right <= width, JSON.stringify({ width, item }))
+      for (const prev of rows.slice(0, i)) {
+        assert.ok(Math.max(item.left - prev.right, prev.left - item.right, item.top - prev.bottom, prev.top - item.bottom) >= -0.5,
+          JSON.stringify({ width, item, prev }))
       }
     }
   }
@@ -89,10 +77,10 @@ test('手机五个固定入口显示完整文字，更多服务复用登录回�
   await visit(page, '/', '#home-title')
   const links = page.locator(tabs + ' a')
   assert.deepEqual(await links.evaluateAll(a => a.map(el => el.pathname)), paths)
-  assert.deepEqual(await links.allInnerTexts(), ['首页', '论坛', '聊天', '游戏', '我的'])
+  assert.deepEqual(await links.allInnerTexts(), ['首页', '聊天', '论坛', '智能助手', '我的'])
   await page.getByRole('button', { name: '更多服务', exact: true }).tap()
   const panel = page.locator('#site-more-services')
-  for (const path of ['/jobs', '/progress', '/subscribe', '/my-resumes', '/assistant', '/music', '/download']) {
+  for (const path of ['/jobs', '/progress', '/subscribe', '/my-resumes', '/game', '/music', '/download']) {
     assert.equal(await panel.locator('a[href="' + path + '"]').isVisible(), true, path)
   }
   await panel.locator('a[href="/my-resumes"]').tap()
@@ -797,13 +785,19 @@ test('手机单层会话栏、加号工具与输入法互斥，面板返回不�
   assert.equal(await tools.isVisible(), true)
   assert.equal(await send.isVisible(), false)
   const blank = await field.boundingBox()
+  const toolBox = await tools.boundingBox()
   await field.fill('文字草稿')
   assert.equal(await tools.count(), 0)
   assert.equal(await send.innerText(), '发送')
   assert.equal(await send.locator('svg').count(), 0)
-  assert.ok((await send.boundingBox()).height >= 44)
+  // Android 的 legacyBridge.css 将按钮固定为 40px，不套用云朵网页的工具栏。
+  assert.equal(await page.locator('html').getAttribute('data-portal-theme'), 'porcelain')
+  const sendBox = await send.boundingBox()
+  assert.equal(sendBox.height, 40)
   const filled = await field.boundingBox()
-  assert.ok(blank.width - filled.width <= 14 && blank.height === filled.height)
+  assert.equal(filled.height, blank.height)
+  assert.equal(filled.x, blank.x)
+  assert.equal(blank.width - filled.width, sendBox.width - toolBox.width)
   await screenshot(page, 'app-draft')
   await page.getByRole('button', { name: '选择表情' }).tap()
   await page.getByRole('button', { name: '工具', exact: true }).tap()
@@ -869,8 +863,12 @@ test('手机表情键盘可连续插入，点发送只产生一条消息，恢�
   assert.deepEqual(outgoing, ['你好😀😀'])
   assert.equal(await field.inputValue(), '')
   assert.equal(await picker.isVisible(), false)
-  assert.equal(await page.locator('.chat-window__send').isVisible(), false)
-  assert.equal(await page.getByRole('button', { name: '更多聊天功能' }).isVisible(), true)
+  // 云朵网页的工具栏常驻，空草稿下发送键留在原位并禁用。
+  const send = page.getByRole('button', { name: '发送消息', exact: true })
+  assert.equal(await send.isVisible(), true)
+  assert.ok((await send.boundingBox()).height >= 44)
+  assert.equal(await send.isDisabled(), true)
+  assert.equal(await page.getByRole('group', { name: '聊天工具' }).isVisible(), true)
   await field.tap()
   const ime = await page.context().newCDPSession(page)
   await ime.send('Input.imeSetComposition', { text: '继续输入', selectionStart: 4, selectionEnd: 4 })
@@ -878,15 +876,16 @@ test('手机表情键盘可连续插入，点发送只产生一条消息，恢�
   assert.equal(await page.locator('.chat-window__more').count(), 0)
   assert.equal(outgoing.length, 1)
   await page.getByRole('button', { name: '发送消息', exact: true }).tap()
-  await page.locator('.chat-window__more').waitFor()
   await page.locator('[data-msg-id="946"]').waitFor()
+  assert.equal(await send.isDisabled(), true)
   assert.equal(await field.inputValue(), '')
   assert.equal(await field.evaluate(el => document.activeElement === el), true)
   assert.deepEqual(outgoing, ['你好😀😀', '继续输入'])
 })
 
-test('手机和桌面论坛正文留白、无悬停外框，热帖独立切换', async t => {
+for (const theme of ['cloud', 'porcelain']) test(`${theme} 手机和桌面论坛正文留白、卡片样式与热帖独立切换`, async t => {
   const page = await fixture(t)
+  await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
   await visit(page, '/forum', '[data-forum-post="91"]')
   await page.getByRole('button', { name: '热帖', exact: true }).tap()
   await page.waitForURL('**/forum?scope=hot')
@@ -902,9 +901,15 @@ test('手机和桌面论坛正文留白、无悬停外框，热帖独立切换',
       const css = getComputedStyle(el)
       return [css.boxShadow, css.borderRadius, parseFloat(css.paddingInlineStart), css.borderLeftWidth]
     })
-    assert.deepEqual(style.slice(0, 2), ['none', '0px'])
-    assert.ok(style[2] >= 16 && style[3] === '0px', JSON.stringify(style))
-    await screenshot(page, width + '-feed')
+    assert.ok(style[2] >= 16, JSON.stringify(style))
+    if (theme === 'cloud') {
+      assert.notEqual(style[0], 'none')
+      assert.ok(parseFloat(style[1]) >= 16 && parseFloat(style[3]) >= 1, JSON.stringify(style))
+    } else {
+      assert.deepEqual(style.slice(0, 2), ['none', '0px'])
+      assert.equal(style[3], '0px')
+    }
+    await screenshot(page, width + '-' + theme + '-feed')
   }
 })
 
@@ -1018,7 +1023,7 @@ async function dimensions(page, width, height) {
       .filter(animation => animation instanceof CSSTransition && animation.playState === 'running')
       .map(animation => animation.finished))
     const root = document.documentElement
-    const header = document.querySelector('.site-header__inner')
+    const header = document.querySelector('.site-header__inner, .cloud-auth__nav')
     const sections = [...header.children].map(el => el.getBoundingClientRect())
     const clipped = sections.some((box, i) => box.left < -1 || box.right > innerWidth + 1 ||
       (i && box.left < sections[i - 1].right - 1))
@@ -1083,13 +1088,13 @@ test('矩阵逐页验证业务内容、七种视口、底栏、导航命中和�
   assert.deepEqual(issues, [])
 })
 
-test('关键页面使用三种主题和两种明暗偏好，科技主题遵循固定深色约定', async t => {
+test('关键页面使用四种主题和两种明暗偏好，科技主题遵循固定深色约定', async t => {
   const results = []
   const keyPages = ['/', '/login', '/chat', '/assistant', '/download', '/game/gomoku/room/43']
   for (const guest of [true, false]) {
     const page = await fixture(t, { guest })
     await examples(page)
-    for (const theme of ['porcelain', 'ink', 'tech']) {
+    for (const theme of ['cloud', 'porcelain', 'ink', 'tech']) {
       for (const appearance of ['light', 'dark']) {
         const pref = { theme, appearance }
         if (page.url() === 'about:blank') await visit(page, '/', '#home-title')
@@ -1111,7 +1116,7 @@ test('关键页面使用三种主题和两种明暗偏好，科技主题遵循�
     await page.close()
   }
   if (output) await writeFile(join(output, 'themes.json'), JSON.stringify(results, null, 2))
-  assert.equal(results.length, 36)
+  assert.equal(results.length, keyPages.length * 4 * 2)
 })
 
 test('桌面和手机直达及从门户进入管理端、工作台，顶栏菜单可用且还原 viewport', async t => {
@@ -1285,10 +1290,27 @@ test('迷你播放器避开导航，展开时隐藏导航，原生返回先收�
 test('窄桌面导航与下载互不挤压，末项可见且可操作', async t => {
   for (const guest of [true, false]) {
     const page = await fixture(t, { guest, viewport: { width: 1440, height: 900 } })
+    if (!guest) await page.route('**/api/im/unread/count', route => route.fulfill({ json: {
+      code: 200, data: { total: 132, conversations: {}, groups: {} }
+    } }))
     await visit(page, '/', '#home-title')
+    if (!guest) await page.locator('.cloud-nav__count').waitFor()
+    const icons = page.locator('.cloud-home .services .cloud-glyph, .cloud-nav .cloud-glyph')
+    assert.ok(await icons.count() >= 8)
+    await icons.evaluateAll(items => Promise.all(items.map(img => img.decode())))
     const errors = []
-    for (const width of [1440, 1250, 1200, 1180, 1080, 1024, 980, 979, 768, 430, 360, 320]) {
+    for (const width of [1440, 1280, 1250, 1200, 1180, 1080, 1051, 1024, 980, 979, 855, 768, 430, 360, 320]) {
       const metrics = await dimensions(page, width, 740)
+      if (width >= 768) {
+        const clear = await page.evaluate(() => {
+          const search = document.querySelector('.yun-note-trigger')
+          const label = search.querySelector('span')
+          const actions = document.querySelector('.site-header__actions')
+          return search.getBoundingClientRect().right <= actions.getBoundingClientRect().left &&
+            label.scrollWidth <= label.clientWidth
+        })
+        if (!clear) errors.push({ width, guest, control: 'search' })
+      }
       if (metrics.clipped || !metrics.hit || metrics.overflow > 0) errors.push({ width, ...metrics })
     }
     const last = page.locator('.site-footer a:visible').last()
@@ -1432,7 +1454,9 @@ async function openChatAlbum(page) {
   })
   await visit(page, '/chat', '[data-conversation-id="101"]')
   await page.locator('[data-conversation-id="101"]').tap()
-  await page.getByRole('button', { name: '更多聊天功能' }).tap()
+  await page.getByLabel('消息内容', { exact: true }).waitFor()
+  const more = page.getByRole('button', { name: '更多聊天功能' })
+  if (await more.isVisible()) await more.tap()
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '相册，选择图片和视频' }).tap()])
   assert.ok(picker.isMultiple())
   const photo = { name: 'one.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }

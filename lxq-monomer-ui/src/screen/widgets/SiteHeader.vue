@@ -1,14 +1,19 @@
 <template>
   <header ref="headerRef" class="site-header" :class="{ 'site-header--auth': authPage, 'site-header--has-dock': showPhoneDock }"
-          :data-compact="!isPhone && compact && !authPage && !activeMenu">
+          :data-compact="!theme.isCloud && !isPhone && compact && !authPage && !activeMenu">
     <div v-show="!isPhone || !ownBar" class="site-header__bar" :class="{ 'is-sky': transparentBar }">
     <div class="site-header__inner">
       <div class="site-header__workspace">
-        <button v-if="appBack" type="button" class="android-back" aria-label="返回" @click="returnFromService">
+        <router-link v-if="cloudDesktop" to="/" class="cloud-brand" aria-label="云门户首页">
+          <img src="/images/cloud/mark.svg" width="44" height="44" alt="" />
+          <span>云门户</span>
+        </router-link>
+        <button v-else-if="appBack" type="button" class="android-back" aria-label="返回" @click="returnFromService">
           <AppIcon name="arrow-left" :size="22" />{{ phoneTitle }}
         </button>
         <span v-else-if="isPhone && !authPage && !phoneServiceActive" class="site-header__brand site-header__phone-title">
-          <AppLogo v-if="!inApp && route.name === 'Home'" class="site-header__mark" :size="24" alt="" />
+          <img v-if="theme.isCloud" src="/images/cloud/mark.svg" width="33" height="33" alt="" />
+          <AppLogo v-else-if="!inApp && route.name === 'Home'" class="site-header__mark" :size="24" alt="" />
           {{ phoneTitle }}
         </span>
         <router-link v-else to="/" class="site-header__brand" aria-label="返回首页">
@@ -18,7 +23,7 @@
           <span v-if="!isPhone" class="site-header__workspace-name">云门户</span>
         </router-link>
         <button
-          v-if="!authPage && !inApp"
+          v-if="!authPage && !inApp && !theme.isCloud"
           ref="switcherButton"
           type="button"
           class="site-header__switcher-btn"
@@ -52,7 +57,17 @@
       </div>
 
       <div class="site-header__center" v-sliding-highlight="mainHighlight">
-        <nav v-if="!authPage && isWide" class="site-header__nav" aria-label="主导航">
+        <nav v-if="cloudDesktop" class="cloud-nav" aria-label="主导航">
+          <router-link v-for="item in cloudMain" :key="item.name" :to="item.path"
+                       :aria-current="isActive(item) ? 'page' : undefined">
+            <CloudGlyph :name="item.name" :size="25" />{{ item.title }}
+            <span v-if="item.name === 'PortalChat' && im.unreadTotal" class="cloud-nav__count">{{ unreadBadge }}</span>
+            <svg v-if="isActive(item)" class="cloud-nav__mark" viewBox="0 0 42 9" aria-hidden="true">
+              <path d="M3 6Q18 1 39 5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </router-link>
+        </nav>
+        <nav v-else-if="!authPage && isWide && !theme.isCloud" class="site-header__nav" aria-label="主导航">
           <div ref="segmented" class="site-header__segmented">
             <span class="site-header__indicator" aria-hidden="true"></span>
             <router-link v-for="item in primaryNav" :key="item.name" :to="item.path" class="site-header__nav-item"
@@ -65,10 +80,16 @@
         </nav>
         <button v-if="!authPage" ref="navigationButton" class="site-header__menu-button" type="button"
                 :class="{ 'is-active': menuActive }" :aria-current="menuActive ? 'true' : undefined"
-                :aria-expanded="mobileOpen" :aria-label="isWide ? '更多服务' : mobileOpen ? '关闭导航' : '打开导航'"
+                :aria-expanded="mobileOpen" :aria-label="isWide || cloudDesktop || (theme.isCloud && showPhoneDock) ? '更多服务' : mobileOpen ? '关闭导航' : '打开导航'"
                 :aria-controls="navigationId" @click="toggleMenu('navigation', $event)">
-          <AppIcon :name="mobileOpen ? 'close' : isPhone || isWide ? 'grid' : 'menu'" :size="isPhone ? 20 : 16" />
-          <span v-if="isWide">更多</span>
+          <template v-if="cloudDesktop">
+            更多<AppIcon :name="mobileOpen ? 'chevron-up' : 'chevron-down'" :size="16" />
+          </template>
+          <template v-else>
+            <CloudGlyph v-if="theme.isCloud && !mobileOpen" name="grid" :size="24" />
+            <AppIcon v-else :name="mobileOpen ? 'close' : isPhone || isWide ? 'grid' : 'menu'" :size="isPhone ? 20 : 16" />
+            <span v-if="isWide">更多</span>
+          </template>
         </button>
         <button v-if="auth.isLoggedIn && !authPage" type="button" class="site-header__assistant"
                 aria-label="打开小云智能助手" aria-haspopup="dialog" @click="assistantToggle.emit()">
@@ -80,8 +101,9 @@
       <div class="site-header__actions">
         <DownloadEntry v-if="!inApp && !staffLogin && !isPhone" :compact="!wideDesktop" />
         <button type="button" class="site-header__bell-btn site-header__theme-control"
+                :class="{ 'cloud-appearance': theme.isCloud && route.name === 'Home' }"
                 :aria-label="themeButtonLabel" :title="themeButtonLabel" @click="togglePortalTheme">
-          <AppIcon :key="theme.theme" :name="theme.isInk ? 'moon' : 'sun'" :size="17" />
+          <AppIcon :key="theme.theme" :name="theme.isCloud ? (theme.isDark ? 'sun' : 'moon') : theme.isInk ? 'moon' : 'sun'" :size="theme.isCloud ? 20 : 17" />
         </button>
         <div v-if="auth.isLoggedIn && !authPage" class="site-header__bell-wrapper">
           <button
@@ -93,7 +115,8 @@
             :aria-controls="notifyOpen ? 'site-header-notifications' : undefined"
             @click="toggleMenu('notify')"
           >
-            <AppIcon name="bell" :size="16" />
+            <CloudGlyph v-if="theme.isCloud" name="bell" :size="23" />
+            <AppIcon v-else name="bell" :size="16" />
             <span v-if="notifyBadge" class="site-header__unread-dot site-header__notify-badge" aria-hidden="true">
               {{ notifyBadge }}
             </span>
@@ -183,7 +206,7 @@
             :aria-describedby="showProfileGuide ? 'profile-guide-menu-hint' : undefined"
             @click="toggleMenu('profile')"
           >
-            <AppAvatar :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="28" />
+            <AppAvatar :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="cloudDesktop ? 35 : 28" />
             <span class="site-header__profile-name">{{ profileLabel }}</span>
           </button>
 
@@ -238,9 +261,10 @@
           </linearGradient>
         </defs>
       </svg>
-      <router-link v-for="item in phoneTabs" :key="item.name" :to="item.path" class="site-header__dock-item" @click.capture="repeatTab(item, $event)"
+      <router-link v-for="item in dockTabs" :key="item.name" :to="item.path" class="site-header__dock-item" @click.capture="repeatTab(item, $event)"
                    :class="{ 'is-active': isActive(item) }" :aria-label="item.label || item.title" :aria-current="isActive(item) ? 'page' : undefined">
         <DockIcon v-if="inApp" :tab="item.name" :active="isActive(item)" />
+        <CloudGlyph v-else-if="theme.isCloud" :name="item.name" :size="27" />
         <AppIcon v-else :name="item.icon" :size="23" />
         <span>{{ item.title }}</span>
         <b v-if="item.name === 'PortalChat' && im.unreadTotal" class="site-header__unread-dot">{{ unreadBadge }}</b>
@@ -259,7 +283,7 @@
     <Transition v-else name="site-header-float" @before-leave="disablePanel">
     <div v-if="mobileOpen" :key="activeMenu" ref="navigationPanel" class="site-header__mobile"
          :id="navigationId" :role="themeOpen ? 'region' : undefined" :aria-label="themeOpen ? '外观设置' : undefined"
-         :class="{ 'is-above-dock': showPhoneDock, 'is-anchored': Boolean(moreMenuStyle) }"
+         :class="{ 'is-above-dock': showPhoneDock, 'is-anchored': Boolean(moreMenuStyle), 'cloud-menu': cloudDesktop }"
          :style="moreMenuStyle"
          :data-side="showPhoneDock ? 'top' : 'bottom'">
       <template v-if="themeOpen">
@@ -280,8 +304,23 @@
           </select>
         </label>
       </template>
+      <template v-else-if="cloudDesktop">
+        <nav class="cloud-menu__services" aria-label="全部服务">
+          <router-link v-for="item in cloudDirectory" :key="item.name" :to="item.path"
+                       :aria-current="isActive(item) ? 'page' : undefined" @click="closeHeaderMenus(true)">
+            <CloudGlyph :name="item.name" :size="45" />
+            {{ item.title }}
+          </router-link>
+        </nav>
+        <div class="cloud-menu__links">
+          <router-link to="/hr" @click="closeHeaderMenus(true)"><AppIcon name="users" :size="17" />招聘工作台</router-link>
+          <router-link to="/admin" @click="closeHeaderMenus(true)"><AppIcon name="dashboard" :size="17" />平台管理后台</router-link>
+          <button type="button" @click="openSystemSettings"><AppIcon name="settings" :size="17" />系统设置</button>
+          <button ref="appearanceButton" type="button" @click="openAppearance"><AppIcon name="palette" :size="17" />外观设置</button>
+        </div>
+      </template>
       <template v-else>
-      <nav class="site-header__mobile-nav" :aria-label="isWide ? '更多服务' : '移动端导航'"
+      <nav class="site-header__mobile-nav" :aria-label="isWide || (theme.isCloud && showPhoneDock) ? '更多服务' : '移动端导航'"
            v-sliding-highlight="{ items: 'a', selected: 'a[aria-current]' }">
         <router-link
           v-for="item in menuLinks"
@@ -293,7 +332,8 @@
           @click="closeHeaderMenus(true)"
         >
           <span class="site-header__mobile-title">
-            <AppIcon v-if="inApp && item.icon" :name="item.icon" :size="19" />
+            <CloudGlyph v-if="theme.isCloud" :name="item.name" :size="27" />
+            <AppIcon v-else-if="inApp && item.icon" :name="item.icon" :size="19" />
             {{ item.title }}
             <b v-if="item.name === 'PortalChat' && im.unreadTotal" class="site-header__unread-dot">
               {{ unreadBadge }}
@@ -354,6 +394,7 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { useScrollCompact } from '@/screen/shared/composables/useScrollCompact'
 import { isPortalNavigationPending } from '@/screen/shared/utils/portalRouteProgress'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import CloudGlyph from './CloudGlyph.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import ThemePreferences from '@/screen/shared/ui/ThemePreferences.vue'
 import SiteCommandPalette from './SiteCommandPalette.vue'
@@ -390,8 +431,27 @@ const secondaryNav = [
 
 const allNav = [...phoneServices, ...phoneTabs]
 const wideDesktop = useMediaQuery('(min-width: 1180px)')
-const menuLinks = computed(() => isWide.value ? secondaryNav : showPhoneDock.value ? phoneServices : allNav)
-const phoneServiceActive = computed(() => phoneServices.some(isActive))
+const cloudLinks = Object.fromEntries(allNav.map(item => [item.name, item]))
+const cloudTabs = ['Home', 'PortalChat', 'PortalForum', 'AiAssistant', 'UserCenter'].map(name => cloudLinks[name])
+const cloudDirectory = [
+  'PortalChat', 'PortalForum', 'AiAssistant',
+  'PortalMusic', 'PortalGame', 'Subscribe',
+  'PositionList', 'MyResumes', 'ProgressQuery'
+].map(name => cloudLinks[name])
+const cloudDesktop = computed(() => theme.isCloud && !isPhone.value)
+const cloudMain = computed(() => {
+  const items = cloudTabs.slice(0, 4)
+  if (isWide.value) items.push(cloudLinks.PortalMusic, cloudLinks.PortalGame)
+  if (wideDesktop.value) items.push(cloudLinks.PositionList)
+  return items
+})
+const dockTabs = computed(() => theme.isCloud ? cloudTabs : phoneTabs)
+const cloudServices = allNav.filter(item => !cloudTabs.includes(item))
+const menuLinks = computed(() => {
+  if (theme.isCloud) return showPhoneDock.value ? cloudServices : allNav
+  return isWide.value ? secondaryNav : showPhoneDock.value ? phoneServices : allNav
+})
+const phoneServiceActive = computed(() => (theme.isCloud ? cloudServices : phoneServices).some(isActive))
 const staffLogin = computed(() => props.authPage && /^\/(admin|hr)(\/|$)/.test(String(route.query.redirect || '')))
 
 const route = useRoute()
@@ -425,7 +485,9 @@ function returnFromService() {
   if (history.state?.back) router.back()
   else router.replace('/')
 }
+const cloudTitle = computed(() => allNav.find(item => item.name === route.name)?.title || route.meta.title || '云门户')
 const phoneTitle = computed(() => {
+  if (theme.isCloud) return cloudTitle.value
   if (route.name === 'Home' || props.authPage) return '云门户'
   return [...phoneTabs, ...phoneServices].find(isActive)?.title || '云门户'
 })
@@ -474,7 +536,7 @@ let serviceTrigger
 const navigationButton = ref(null)
 const moreMenuLeft = ref(null)
 const moreMenuStyle = computed(() => (
-  isWide.value && !showPhoneDock.value && moreMenuLeft.value != null
+  (isWide.value || cloudDesktop.value) && !showPhoneDock.value && moreMenuLeft.value != null
     ? { left: `${moreMenuLeft.value}px`, right: 'auto' }
     : undefined
 ))
@@ -515,10 +577,14 @@ let openingNotification = false
 
 const unreadBadge = computed(() => im.unreadTotal > 99 ? '99+' : im.unreadTotal)
 const secondaryActive = computed(() => secondaryNav.some(isActive))
-const menuActive = computed(() => isPhone.value ? phoneServiceActive.value : secondaryActive.value)
+const menuActive = computed(() => cloudDesktop.value
+  ? !cloudMain.value.some(isActive) && cloudDirectory.some(isActive)
+  : isPhone.value ? phoneServiceActive.value : secondaryActive.value)
 // 站内通知未读（与上方 IM 私信未读是两个独立角标）
 const notifyBadge = computed(() => notify.unreadCount > 99 ? '99+' : notify.unreadCount)
-const themeButtonLabel = computed(() => `切换为${theme.nextThemeLabel}主题`)
+const themeButtonLabel = computed(() => theme.isCloud
+  ? (theme.isDark ? '切换为浅色模式' : '切换为深色模式')
+  : `切换为${theme.isTech ? '轻白' : theme.nextThemeLabel}主题`)
 const loginLocation = computed(() => ({
   name: 'UserLogin',
   query: {
@@ -596,13 +662,13 @@ function handleFocusIn(event) {
 }
 
 function measureMoreMenuPosition() {
-  if (!isWide.value || showPhoneDock.value || !navigationButton.value || !headerRef.value) {
+  if ((!isWide.value && !cloudDesktop.value) || showPhoneDock.value || !navigationButton.value || !headerRef.value) {
     moreMenuLeft.value = null
     return
   }
   const btnRect = navigationButton.value.getBoundingClientRect()
   const headerRect = headerRef.value.getBoundingClientRect()
-  const panelWidth = navigationPanel.value?.offsetWidth || Math.min(272, window.innerWidth - 24)
+  const panelWidth = navigationPanel.value?.offsetWidth || Math.min(cloudDesktop.value ? 365 : 272, window.innerWidth - 24)
   // 以「更多」按钮中心为基准水平居中，并钳制在视口安全边距内
   const rawViewportLeft = btnRect.left + btnRect.width / 2 - panelWidth / 2
   const clampedViewportLeft = Math.max(12, Math.min(window.innerWidth - panelWidth - 12, rawViewportLeft))
@@ -665,7 +731,8 @@ async function markAllNotificationsRead() {
 }
 
 function togglePortalTheme(event) {
-  theme.toggleAnimated(event)
+  if (theme.isCloud) return theme.setAppearanceAnimated(theme.isDark ? 'light' : 'dark', event)
+  theme.toggleAnimated(event, { classic: true })
 }
 
 const notificationDestinations = {
@@ -794,7 +861,7 @@ watch(showPhoneDock, () => {
 watch(() => route.path, scheduleIndicator, { flush: 'post' })
 
 function onWindowResize() {
-  if (mobileOpen.value && isWide.value && !showPhoneDock.value) {
+  if (mobileOpen.value && (isWide.value || cloudDesktop.value) && !showPhoneDock.value) {
     measureMoreMenuPosition()
   }
 }

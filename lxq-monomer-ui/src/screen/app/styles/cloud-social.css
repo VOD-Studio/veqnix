@@ -1,0 +1,1000 @@
+/* Illustrated accents for the public community, chat, assistant and music pages. */
+html[data-portal-theme='cloud'] :is(.forum-page, .post-detail, .chat-page, .assistant-page, .music-page) {
+  --social-icon: url('/images/cloud/glyphs/chat.svg');
+  --social-canvas: color-mix(in srgb, var(--cloud-bg) 72%, var(--cloud-surface));
+  --social-seam: 1px dashed var(--cloud-line);
+  --social-rim: 0 2px 0 var(--cloud-edge);
+  --social-paper: color-mix(in srgb, var(--cloud-surface), var(--cloud-soft) 48%);
+}
+html[data-portal-theme='cloud'] .site-layout :is(.forum-page__publish, .composer__submit, .assistant-page__new,
+  .chat-window__send, .music-page__primary, .music-account__btn.is-primary, .music-now__play, .music-page__search button) {
+  box-shadow: var(--cloud-button-shadow);
+  border: 1px solid #244dac;
+}
+html[data-portal-theme='cloud'] .site-layout :is(.forum-page__publish, .composer__submit, .assistant-page__new,
+  .chat-window__send, .music-page__primary, .music-account__btn.is-primary, .music-now__play, .music-page__search button):active:not(:disabled) {
+  box-shadow: inset 0 2px rgb(0 50 130 / 22%);
+  translate: 0 2px;
+}
+html[data-portal-theme='cloud'] .site-layout :is(.forum-page__search, .music-page__search, .chat-sidebar__search) {
+  box-shadow: inset 0 2px 0 var(--cloud-edge);
+}
+html[data-portal-theme='cloud'] .site-layout :is(.forum-ranking h2, .forum-topics h2, .music-page__section-title,
+  .post-detail__divider, .music-now__label, .chat-sidebar__header h1, .assistant-page__title, .assistant-page__session-main)::before {
+  display: inline-block;
+  width: 1.55em;
+  aspect-ratio: 1;
+  vertical-align: -.35em;
+  margin-right: .33em;
+  background: var(--social-icon) center / contain no-repeat;
+  flex: none;
+  content: '';
+}
+html[data-portal-theme='cloud'] .site-layout .forum-ranking h2 { --social-icon: url('/images/cloud/glyphs/star.svg'); }
+html[data-portal-theme='cloud'] .site-layout .forum-topics h2 { --social-icon: url('/images/cloud/glyphs/compass.svg'); }
+html[data-portal-theme='cloud'] .site-layout .assistant-page__title { --social-icon: url('/images/cloud/glyphs/ai.svg'); }
+html[data-portal-theme='cloud'] .site-layout .music-page__section-title { --social-icon: url('/images/cloud/glyphs/heart.svg'); }
+html[data-portal-theme='cloud'] .site-layout :is(.music-page__grid + .music-page__section-title, .music-now__label) {
+  --social-icon: url('/images/cloud/glyphs/music.svg');
+}
+
+/* Forum feed */
+html[data-portal-theme='cloud'] .site-layout .forum-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(268px, 30.4%, 374px);
+  grid-template-areas: 'masthead masthead' 'feed aside';
+  align-items: start;
+  gap: 20px 22px;
+  width: min(100%, 1460px);
+  margin-inline: auto;
+  padding: 12px var(--cloud-gutter) 44px;
+  background: none;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-masthead { grid-area: masthead; background: none; border: 0; }
+html[data-portal-theme='cloud'] .forum-page .page-container:is(.forum-masthead__inner, .forum-page__featured, .forum-page__content) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-masthead__inner { flex-direction: row; align-items: center; gap: 10px; }
+html[data-portal-theme='cloud'] .forum-page :is(.forum-masthead__art, .forum-masthead__air, .forum-masthead__point, .forum-masthead__seal, .forum-masthead__heading p) {
+  display: none;
+}
+html[data-portal-theme='cloud'] .site-layout .forum-page .forum-masthead__title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--cloud-ink);
+  font: 850 30px/1.45 var(--portal-sans);
+  letter-spacing: -.02em;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-masthead__title::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: .06em;
+  left: 0;
+  width: 3.95em;
+  height: .26em;
+  background: #ffda6f;
+  border-radius: 55% 70% 36% 48%;
+  transform: rotate(-2deg);
+}
+html[data-portal-theme='cloud'][data-resolved-appearance='dark'] .forum-page .forum-masthead__title::after { opacity: .6; }
+html[data-portal-theme='cloud'] .site-layout .forum-page .forum-page__publish {
+  padding: 0 18px;
+  color: #fff;
+  background: var(--cloud-primary);
+  border-radius: 14px;
+}
+html[data-portal-theme='cloud'] .site-layout .forum-page .forum-page__publish:hover { background: var(--portal-primary-hover); }
+html[data-portal-theme='cloud'] .forum-page .forum-page__content { grid-area: feed; }
+html[data-portal-theme='cloud'] .forum-page .forum-page__featured { grid-area: aside; display: grid; gap: 18px; }
+html[data-portal-theme='cloud'] .site-layout :is(.forum-page .forum-page__tools, .forum-card, .forum-ranking, .forum-topics, .post-detail article.post-detail__body) {
+  min-width: 0;
+  background: var(--cloud-surface);
+  border: 1.5px solid var(--cloud-line);
+  border-radius: var(--cloud-radius);
+  box-shadow: var(--cloud-card-shadow);
+}
+html[data-portal-theme='cloud'] .site-layout .forum-page .forum-page__content .forum-page__tools {
+  display: flex;
+  gap: 10px;
+  padding: 0 23px;
+  min-height: 65px;
+  margin-bottom: 16px;
+  border-radius: 19px;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-page__search {
+  order: 2;
+  width: min(48%, 255px);
+  min-height: 37px;
+  background: var(--social-canvas);
+  border: 1px solid var(--cloud-border);
+  border-radius: 13px;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-page__search:focus-within { border-color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .forum-page .forum-page__search button { min-height: 36px; height: auto; width: 36px; }
+html[data-portal-theme='cloud'] .forum-page .forum-page__search input { padding: 0; font-size: 13px; }
+html[data-portal-theme='cloud'] .forum-page .forum-page__tabs .app-segmented__item { min-height: 64px; padding: 0 12px; font-size: 16px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px 23px 18px;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-card + .forum-card { margin-top: 16px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card + .forum-card::after { display: none; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__head { flex-wrap: nowrap; gap: 10px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__author {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 1;
+  gap: 12px;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-card__author strong { overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__author time { white-space: nowrap; font: 12px var(--portal-sans); color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__entry { grid-template-columns: minmax(0, 1fr); gap: 10px 19px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__entry:has(> .media-grid) { grid-template-columns: minmax(0, 1fr) min(30%, 185px); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__entry > .media-grid {
+  grid-area: 1 / 2 / 3;
+  align-self: start;
+  min-width: 0;
+  width: 100%;
+}
+html[data-portal-theme='cloud'] .forum-page .forum-card__entry :is(.media-grid__image, .media-grid__cell, .media-grid__frame) { border-radius: 13px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__entry .media-grid__images.is-single { grid-template-columns: minmax(0, 1fr); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__body { min-width: 0; align-content: start; gap: 8px; }
+html[data-portal-theme='cloud'] .forum-page .forum-card__body h2 { color: var(--cloud-ink); font: 750 20px/1.4 var(--portal-sans); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__body:hover h2 { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__body p { font-size: 15px; line-height: 1.7; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .forum-page .forum-card__foot { display: flex; gap: 12px; align-self: end; }
+html[data-portal-theme='cloud'] .forum-page :is(.forum-card__comments, .forum-card__share) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 11px;
+  border-radius: 16px;
+  background: var(--social-paper);
+  color: var(--cloud-secondary);
+  font-size: 13px;
+}
+html[data-portal-theme='cloud'] .forum-page :is(.forum-card__comments, .forum-card__share):hover { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .forum-page .forum-page__more { display: block; margin: 8px auto 22px; border-radius: 12px; }
+html[data-portal-theme='cloud'] .forum-page .forum-hot-posts { min-width: 0; }
+html[data-portal-theme='cloud'] .forum-page :is(.forum-ranking, .forum-topics) { padding: 20px; }
+html[data-portal-theme='cloud'] .forum-ranking header { display: flex; align-items: center; justify-content: space-between; }
+html[data-portal-theme='cloud'] :is(.forum-ranking, .forum-topics) h2 { color: var(--cloud-ink); font-size: 18px; font-weight: 750; }
+html[data-portal-theme='cloud'] .forum-ranking button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; font-size: 13px; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .forum-ranking ol { padding: 0; margin: 9px 0 -5px; list-style: none; }
+html[data-portal-theme='cloud'] .forum-ranking li a {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding-block: 11px;
+  color: var(--cloud-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+html[data-portal-theme='cloud'] .forum-ranking a b {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 8px;
+  color: var(--cloud-muted);
+  background: var(--cloud-bg);
+  font-size: 13px;
+}
+html[data-portal-theme='cloud'] .forum-ranking li:first-child b { color: #c12f29; background: #ffe3e1; }
+html[data-portal-theme='cloud'] .forum-ranking li:nth-child(2) b { color: #ad4b00; background: #ffe8d0; }
+html[data-portal-theme='cloud'] .forum-ranking li:nth-child(3) b { color: #855c02; background: #fff2bf; }
+html[data-portal-theme='cloud'] .forum-ranking a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-portal-theme='cloud'] .forum-ranking a small { color: var(--cloud-muted); font-size: 11px; font-weight: 450; }
+html[data-portal-theme='cloud'] .forum-ranking :is(a, button):hover { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .forum-topics h2 span { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .forum-topics > div { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
+html[data-portal-theme='cloud'] .forum-topics a {
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: var(--cloud-soft);
+  color: var(--cloud-link);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+html[data-portal-theme='cloud'] .forum-topics a:hover { text-decoration: underline; }
+
+/* Photos are taped to each post like a page in a travel journal. Leave file controls clear. */
+html[data-portal-theme='cloud'] :is(.forum-card, .post-detail__reading) { --tape: #ffdc76; --photo-tilt: -6deg; }
+html[data-portal-theme='cloud'] .forum-card:nth-child(3n + 2) { --tape: #80ddc8; --photo-tilt: 5deg; }
+html[data-portal-theme='cloud'] .forum-card:nth-child(3n) { --tape: #ffaca5; }
+html[data-portal-theme='cloud'] :is(.forum-card__head, .post-detail__head) .app-avatar {
+  outline: 2px solid var(--tape);
+  outline-offset: 1px;
+  margin-inline: 2px;
+}
+html[data-portal-theme='cloud'] :is(.forum-card__entry, .post-detail__reading) .media-grid__images.is-single {
+  position: relative;
+  padding: 4px;
+  background: var(--cloud-surface);
+  border: 1px solid var(--cloud-line);
+  border-radius: 17px;
+  box-shadow: var(--social-rim);
+}
+html[data-portal-theme='cloud'] :is(.forum-card__entry, .post-detail__reading) .media-grid__images.is-single::after {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  left: 50%;
+  width: 54px;
+  height: 14px;
+  background: repeating-linear-gradient(120deg, #fff4 0 4px, transparent 4px 8px), var(--tape);
+  opacity: .89;
+  transform: translateX(-50%) rotate(var(--photo-tilt));
+  clip-path: polygon(0 0,100% 0,96% 35%,100% 67%,96% 100%,0 100%,4% 67%,0 35%,4% 0);
+  pointer-events: none;
+  content: '';
+}
+html[data-portal-theme='cloud'] .forum-card .forum-card__comments svg { color: var(--cloud-link); fill: #8eb8ff55; }
+html[data-portal-theme='cloud'] .forum-card .forum-card__share svg { color: #168876; fill: #a4f2d7; }
+html[data-portal-theme='cloud'] .site-layout .forum-ranking {
+  background: linear-gradient(172deg, #ffd57029, transparent 48%), var(--cloud-surface);
+}
+html[data-portal-theme='cloud'] .forum-ranking header { padding-bottom: 10px; border-bottom: var(--social-seam); }
+html[data-portal-theme='cloud'] .forum-ranking li b {
+  border: 1px solid color-mix(in srgb, currentColor, transparent 73%);
+  border-radius: 38% 48% 37% 45%;
+  font-weight: 800;
+  box-shadow: 0 2px color-mix(in srgb, currentColor, transparent 77%);
+}
+html[data-portal-theme='cloud'] .forum-ranking li:nth-child(odd) b { transform: rotate(-6deg); }
+html[data-portal-theme='cloud'] .forum-ranking li:nth-child(even) b { transform: rotate(5deg); }
+
+/* Post reader and editor */
+html[data-portal-theme='cloud'] .post-detail .post-detail__content {
+  width: min(100%, 962px);
+  padding: 12px var(--cloud-gutter) 44px;
+  margin-inline: auto;
+}
+html[data-portal-theme='cloud'] .post-detail .post-detail__back { margin-bottom: 13px; border-radius: 13px; color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .post-detail article.post-detail__body { padding: clamp(18px, 3vw, 38px); }
+html[data-portal-theme='cloud'] .post-detail .post-detail__title::before {
+  display: inline-block;
+  width: 1.25em;
+  aspect-ratio: 1;
+  margin-right: .25em;
+  vertical-align: -.21em;
+  background: url('/images/cloud/glyphs/forum.svg') center / contain no-repeat;
+  content: '';
+}
+html[data-portal-theme='cloud'] .post-detail .post-detail__title { font: 800 clamp(24px, 2.4vw, 33px)/1.4 var(--portal-sans); color: var(--cloud-ink); }
+html[data-portal-theme='cloud'] .post-detail .post-detail__text { font: 400 17px/1.95 var(--portal-sans); }
+html[data-portal-theme='cloud'] .post-detail .post-detail__divider { font: 750 20px/1.45 var(--portal-sans); border-top: var(--social-seam); }
+html[data-portal-theme='cloud'] .site-layout .post-detail .post-detail__divider::before { position: static; height: auto; animation: none; }
+html[data-portal-theme='cloud'] .post-detail :is(.floor__replies, .post-detail__login-hint) { background: var(--social-canvas); border-radius: 15px; box-shadow: none; }
+html[data-portal-theme='cloud'] .post-detail .post-detail__login-hint { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .composer :is(input.composer__title, textarea.composer__content) {
+  padding: 14px;
+  background: var(--cloud-bg);
+  border: 1px solid var(--cloud-border);
+  border-radius: 14px;
+  font-family: var(--portal-sans);
+}
+html[data-portal-theme='cloud'] .composer :is(.composer__title, .composer__content):focus { border-color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .composer button.composer__submit { border-radius: 12px; color: white; background: var(--cloud-primary); }
+
+@media (min-width: 768px) and (max-width: 1000px) {
+  html[data-portal-theme='cloud'] .site-layout .forum-page { gap: 15px; grid-template-columns: minmax(0, 1fr) 238px; }
+  html[data-portal-theme='cloud'] .forum-page :is(.forum-ranking, .forum-topics) { padding: 14px; }
+  html[data-portal-theme='cloud'] .forum-ranking li a { grid-template-columns: 24px minmax(0,1fr); gap: 8px; }
+  html[data-portal-theme='cloud'] .forum-ranking li a small { display: none; }
+}
+@media (max-width: 767px) {
+  html[data-portal-theme='cloud'] .site-layout .forum-page { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'masthead' 'feed'; gap: 14px; padding-block: 12px 24px; }
+  html[data-portal-theme='cloud'] .site-layout .forum-page .forum-masthead__title { font-size: 24px; gap: 6px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-masthead__title .cloud-glyph { width: 32px; height: 32px; }
+  html[data-portal-theme='cloud'] .site-layout .forum-page .forum-page__publish { gap: 6px; min-height: 40px; padding-inline: 12px; font-size: 13px; }
+  html[data-portal-theme='cloud'] .site-layout .forum-page .forum-page__content .forum-page__tools { min-height: 57px; padding: 0 13px; gap: 6px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-page__tabs .app-segmented__item { min-width: 42px; min-height: 56px; padding-inline: 5px; font-size: 15px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-page__search { width: min(45%, 182px); }
+  html[data-portal-theme='cloud'] .forum-page .forum-page__search button { width: 31px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card { padding: 16px 16px 11px; gap: 11px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card + .forum-card { margin-top: 12px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__entry { display: flex; flex-direction: column; gap: 10px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__entry > .media-grid { order: -1; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__entry .media-grid__images.is-single .media-grid__image { height: clamp(154px, 45vw, 270px); }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__body { gap: 6px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__body h2 { font-size: 18px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__body p { font-size: 14px; }
+  html[data-portal-theme='cloud'] .forum-page .forum-card__foot { align-self: stretch; }
+  html[data-portal-theme='cloud'] .forum-page :is(.forum-card__comments, .forum-card__share) { min-height: 40px; margin-block: -3px; }
+  html[data-portal-theme='cloud'] .post-detail .post-detail__content { padding-top: calc(7px + env(safe-area-inset-top, 0px)); }
+  html[data-portal-theme='cloud'] .post-detail .post-detail__back { margin-bottom: 6px; border-radius: 0; }
+  html[data-portal-theme='cloud'] .post-detail .post-detail__text { font-size: 16px; }
+}
+
+
+/* Messaging and assistant — leave floating windows at their native size. */
+html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-page,
+html[data-portal-theme='cloud'] .site-layout .assistant-page {
+  --workspace-height: calc(min(100dvh, var(--chat-visual-vh, var(--assistant-visual-height, 100dvh))) - var(--screen-nav-height) - env(safe-area-inset-top, 0px));
+  --workspace-sidebar: clamp(274px, 24vw, 326px);
+  --assistant-workspace-height: calc(var(--workspace-height) - 27px);
+  --assistant-sidebar-width: var(--workspace-sidebar);
+  width: calc(100% - 2 * var(--cloud-gutter));
+  margin: 3px auto 22px;
+  height: calc(var(--workspace-height) - 25px);
+  background: var(--social-canvas);
+  border: 1px solid var(--cloud-line);
+  border-radius: 22px;
+  box-shadow: var(--cloud-card-shadow);
+  overflow: hidden;
+}
+html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-page:not(.is-compact) {
+  grid-template-columns: var(--workspace-sidebar) minmax(0, 1fr);
+}
+html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-sidebar {
+  background: var(--cloud-surface);
+  border-color: var(--cloud-border);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header { min-height: 64px; padding: 14px 15px 4px; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header h1 { font-size: 19px; font-weight: 750; }
+html[data-portal-theme='cloud'] .site-layout .chat-page .chat-sidebar__header h1::before { width: 1.38em; margin-right: .24em; vertical-align: -.25em; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header .chat-sidebar__total { background: var(--cloud-soft); color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header :is([aria-label='聊天外观'], [aria-label='消息收藏']) svg {
+  stroke-width: 1.9;
+  fill: #c9baff88;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header [aria-label='消息收藏'] svg { fill: #ffda71; color: #9a6219; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header [aria-label='发起群聊'] svg { fill: #88cfff55; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header [aria-label='聊天设置'] svg { color: #28977d; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__filters button[aria-pressed='true'] {
+  color: var(--cloud-link);
+  box-shadow: inset 0 0 0 1px var(--cloud-line);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__content .contact-item__avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  outline: 2px solid var(--cloud-line);
+  outline-offset: 1px;
+}
+html[data-portal-theme='cloud'] .chat-page .conversation-entry:has(.conversation-item__bottom b:not(.is-muted)) .contact-item__avatar {
+  outline-color: #ffb68a;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__content .conversation-entry.is-active {
+  border-color: var(--cloud-line);
+  box-shadow: var(--social-rim);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header-actions { gap: 2px; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tool { width: 34px; height: 36px; border-radius: 11px; background: transparent; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tool[aria-label='发起群聊'] { background: var(--cloud-soft); color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__search {
+  margin: 10px 15px 2px;
+  min-height: 40px;
+  background: var(--social-canvas);
+  border: 1px solid var(--cloud-border);
+  border-radius: 13px;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__search:focus-within { border-color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tabs {
+  --sliding-highlight-radius: 10px;
+  --sliding-highlight-background: var(--social-canvas);
+  --sliding-selected-background: transparent;
+  --sliding-selected-shadow: none;
+  margin: 0 14px 9px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--cloud-border);
+  border-radius: 0;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tabs button { min-height: 47px; font-size: 14px; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar .chat-sidebar__tabs button.is-active { position: relative; box-shadow: none; color: var(--cloud-link); font-weight: 750; }
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tabs button.is-active::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(50% - 16px) 3px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 44% 90% 30% 80%;
+  transform: rotate(-4deg);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-sidebar__content {
+  --sliding-highlight-radius: 15px;
+  --sliding-highlight-background: var(--social-canvas);
+  --sliding-selected-background: var(--cloud-soft);
+  --sliding-selected-shadow: none;
+}
+html[data-portal-theme='cloud'] .chat-sidebar__content :is(.conversation-entry, .contact-item) { border-radius: 15px; }
+html[data-portal-theme='cloud'] .chat-sidebar__content :is(.conversation-item, .contact-item) { gap: 11px; padding: 10px; min-height: 73px; }
+html[data-portal-theme='cloud'] .chat-sidebar__content :is(.conversation-item, .contact-item) strong { color: var(--cloud-ink); font-size: 15px; }
+html[data-portal-theme='cloud'] .chat-sidebar__content :is(.conversation-item, .contact-item) small { font-size: 13px; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .chat-sidebar__content .conversation-item time { font: 11px var(--portal-sans); color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .chat-sidebar__content .conversation-item__bottom { margin-top: 5px; }
+html[data-portal-theme='cloud'] .chat-sidebar__content .conversation-item__bottom b:not(.is-muted) { color: white; background: #e34254; }
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) { --conversation-width: 1040px; background: var(--social-canvas); }
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__header {
+  min-height: 77px;
+  gap: 12px;
+  padding-inline: 22px;
+  background: var(--cloud-surface);
+  border-color: var(--cloud-border);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window__identity strong { font-size: 17px; font-weight: 750; color: var(--cloud-ink); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__identity-meta { font-size: 12px; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__header :is(.chat-window__search-btn, .chat-window__music-btn, .chat-window__group-manage) {
+  background: var(--social-canvas);
+  box-shadow: none;
+  color: var(--cloud-secondary);
+  border: 0;
+  border-radius: 12px;
+}
+html[data-portal-theme='cloud'] .chat-page .group-announcement-bar { color: var(--cloud-link); background: var(--cloud-soft); border: 0; }
+html[data-portal-theme='cloud'] .chat-page .group-announcement-bar__preview { color: var(--cloud-secondary); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__welcome h2 { font-size: clamp(22px, 2vw, 29px); font-weight: 750; }
+/* The illustrated frames sit behind the replay controls, leaving them interactive. */
+html[data-portal-theme='cloud'] .chat-page .chat-window__welcome-mark,
+html[data-portal-theme='cloud'] .assistant-page .assistant-mascot {
+  position: relative;
+  isolation: isolate;
+  --social-frame: url('/images/cloud/mail-trail.svg');
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-mascot { --social-frame: url('/images/cloud/orbit.svg'); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__welcome-mark::after,
+html[data-portal-theme='cloud'] .assistant-page .assistant-mascot::after {
+  position: absolute;
+  z-index: -1;
+  top: 47%;
+  left: 50%;
+  width: min(450px, 86vw);
+  aspect-ratio: 424 / 150;
+  background: var(--social-frame) center / contain no-repeat;
+  transform: translate(-50%, -50%);
+  content: '';
+  pointer-events: none;
+}
+@media (min-width: 768px) and (max-width: 860px) {
+  html[data-portal-theme='cloud'] .chat-page .chat-window__welcome-mark::after { width: 352px; }
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__welcome,
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__workspace.is-start {
+  background:
+    radial-gradient(circle at 1px 1px, #528cdb1a 1.1px, transparent 1.45px) center / 21px 21px,
+    radial-gradient(ellipse at center, var(--cloud-surface), transparent 74%),
+    var(--social-paper);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__welcome::before { display: none; }
+html[data-portal-theme='cloud'] :is(.chat-page .chat-window__welcome h2, .assistant-page .assistant-page__welcome h1) {
+  position: relative;
+  isolation: isolate;
+}
+html[data-portal-theme='cloud'] :is(.chat-page .chat-window__welcome h2, .assistant-page .assistant-page__welcome h1)::after {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: .02em;
+  width: 4em;
+  height: .32em;
+  border-radius: 100% 65% 60% 44%;
+  background: #ffd05996;
+  transform: rotate(-2deg);
+  content: '';
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window__welcome .chat-window__welcome-mark > :is(button, span:not(.chat-window__welcome-wake)) {
+  width: 104px;
+  height: 104px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window__welcome-mark .service-icon { width: 100%; height: 100%; }
+html[data-portal-theme='cloud'] .chat-page .message-row__time { color: var(--cloud-muted); font: 12px var(--portal-sans); }
+html[data-portal-theme='cloud'] .chat-page .message-row .chat-bubble:not([data-bubble-theme], .is-big-emoji, .chat-bubble--prose) {
+  --bubble-bg: var(--cloud-surface);
+  --bubble-border: var(--cloud-line);
+  box-shadow: var(--social-rim);
+  --bubble-ink: var(--cloud-ink);
+  --bubble-radius: 17px;
+  --bubble-cut: 6px;
+}
+html[data-portal-theme='cloud'] .chat-page .message-row .message-row__bubble:not(.is-big-emoji) { font-size: 15px; padding: 10px 14px; }
+html[data-portal-theme='cloud'] .chat-page .message-row .message-row__bubble[data-chat-side='self']:not([data-bubble-theme], .is-big-emoji, .chat-bubble--prose) {
+  --bubble-bg: var(--cloud-primary);
+  --bubble-border: #244dac;
+  box-shadow: inset 0 2px rgb(255 255 255 / 18%), 0 2px #244dac;
+  --bubble-ink: white;
+}
+html[data-portal-theme='cloud'] .chat-page .message-row__bubble[data-chat-side='self']:not([data-bubble-theme], .chat-bubble--prose) :is(.message-row__link, .message-row__mention, .message-row__quoted, .message-row__quoted b) {
+  color: inherit;
+}
+html[data-portal-theme='cloud'] .chat-page .message-row__bubble[data-chat-side='self']:not([data-bubble-theme]) :is(.message-row__mention.is-me, .message-row__quoted) {
+  background: rgb(0 36 96 / 18%);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__composer {
+  padding: 8px 23px 20px;
+  border: 0;
+  background: none;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input {
+  gap: 4px;
+  padding: 8px 12px 11px;
+  border: 1.5px solid var(--cloud-line);
+  border-radius: 18px;
+  background: var(--cloud-surface);
+  box-shadow: var(--cloud-card-shadow);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input:focus-within {
+  border-color: color-mix(in srgb, var(--cloud-link) 60%, var(--cloud-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cloud-link) 9%, transparent);
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window .chat-window__tools {
+  gap: 3px;
+  padding: 0;
+  border: 0;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window__tools button { color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__tools button svg { width: 20px; height: 20px; stroke-width: 2; }
+html[data-portal-theme='cloud'] .chat-page .chat-window__tools button:nth-child(3n+1) svg { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .chat-page .chat-window__tools button:nth-child(3n+2) svg { color: #268970; }
+html[data-portal-theme='cloud'] .chat-page .chat-window__tools button:nth-child(3n) svg { color: #9a72d7; }
+html[data-portal-theme='cloud'] .chat-page .chat-window__input button[aria-label*='表情'] svg { fill: #ffe293; color: #75471b; }
+html[data-portal-theme='cloud'] .chat-page .chat-window__input .chat-window__send {
+  min-width: 90px;
+  height: 42px;
+  color: white;
+  background: var(--cloud-primary);
+  border-radius: 13px;
+  font-size: 14px;
+}
+html[data-portal-theme='cloud'] .chat-page .chat-window__input .chat-window__send:disabled { opacity: .62; }
+html[data-portal-theme='cloud'] .chat-page .chat-window__input .chat-window__send:hover:not(:disabled) { background: var(--portal-primary-hover); }
+@media (min-width: 768px) and (max-width: 1200px) {
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header { padding-inline: 11px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header h1 { font-size: 17px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tool { width: 32px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__header { gap: 6px; padding-inline: 10px; }
+}
+@media (max-width: 767px) {
+  html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-page,
+  html[data-portal-theme='cloud'] .site-layout .assistant-page {
+    --assistant-workspace-height: var(--workspace-height);
+    width: 100%;
+    height: var(--workspace-height);
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-page:not(.is-floating, .is-chat-open) {
+    height: calc(var(--workspace-height) - var(--portal-dock-space, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  html[data-portal-theme='cloud'] .im-workspace[data-mode='full'] .chat-sidebar { border: 0; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header { padding: 8px 10px 0 16px; min-height: 53px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header h1 { font-size: 22px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tool { height: 44px; width: clamp(37px, 11vw, 44px); }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__tabs button { font-size: 15px; }
+  html[data-portal-theme='cloud'] .chat-page .message-row { padding-inline: 13px; }
+  html[data-portal-theme='cloud'] .chat-page .message-row .message-row__bubble:not(.is-big-emoji) { padding: 9px 12px; font-size: 16px; }
+}
+@media (max-width: 359px) {
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header h1 { font-size: 19px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-sidebar__header { padding-inline: 10px 5px; gap: 3px; }
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 767px) {
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__header { min-height: 60px; padding: 5px; gap: 2px; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window__header :is(.chat-window__search-btn, .chat-window__music-btn, .chat-window__group-manage) { background: none; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__composer {
+    padding: 4px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input { padding: 1px 7px 6px; gap: 0; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input textarea {
+    margin-block: 0;
+    min-height: 42px;
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--social-canvas);
+    box-shadow: none;
+  }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__tools {
+    order: 0;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 1px;
+    padding: 0;
+    border: 0;
+    overflow: auto hidden;
+  }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__tools button {
+    width: 44px;
+    height: 44px;
+    gap: 0;
+    color: var(--cloud-muted);
+  }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__tools button span { display: none; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__tools button svg { padding: 0; background: none; }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__quick { color: var(--cloud-secondary); }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send {
+    height: 44px;
+    min-width: 57px;
+    padding: 0 12px;
+    border-radius: 13px;
+    background: var(--cloud-primary);
+  }
+  html[data-portal-theme='cloud'] .chat-page .chat-window:not(.is-floating) .chat-window__input-box .chat-window__send span {
+    min-width: 0;
+    padding: 0;
+    color: white;
+    background: none;
+  }
+}
+
+/* Assistant welcome, sessions, and composer */
+html[data-portal-theme='cloud'] .site-layout .assistant-page {
+  --assistant-sidebar: var(--cloud-surface);
+  --assistant-sheet: var(--social-canvas);
+  --assistant-edge: var(--cloud-border);
+  --assistant-text: var(--cloud-ink);
+  --assistant-muted: var(--cloud-muted);
+  --assistant-accent: var(--cloud-link);
+}
+html[data-portal-theme='cloud'] .site-layout .assistant-page__sidebar {
+  --sliding-highlight-radius: 13px;
+  --sliding-selected-background: var(--cloud-soft);
+  --sliding-selected-shadow: none;
+  padding-inline: 15px;
+  background: var(--cloud-surface);
+  border-color: var(--cloud-border);
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__sidebar-head h2 { font-size: 18px; font-weight: 750; }
+html[data-portal-theme='cloud'] .assistant-page :is(.assistant-page__session, .assistant-page__session-search) { border-radius: 13px; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__session.is-active { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__new {
+  border-radius: 13px;
+  background: var(--cloud-primary);
+  color: white;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__new i { color: inherit; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__new:hover:not(:disabled) { background: var(--portal-primary-hover); }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__welcome {
+  display: grid;
+  gap: 11px;
+  justify-items: center;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__welcome h1 { font: 800 clamp(24px, 2.4vw, 34px)/1.3 var(--portal-sans); }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__welcome p { line-height: 1.75; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-mascot .service-icon {
+  display: block;
+  width: clamp(78px, 12vh, 115px);
+  height: auto;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__examples button {
+  padding: 9px 11px;
+  gap: 6px;
+  border: 1px solid var(--cloud-line);
+  box-shadow: var(--social-rim);
+  color: var(--cloud-secondary);
+  background: var(--cloud-surface);
+  border-radius: 14px;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__examples button:hover { color: var(--cloud-link); border-color: currentColor; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__examples button i { color: var(--cloud-link); margin-inline-start: auto; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__examples button:nth-child(2) { background: color-mix(in srgb, #ffe783 13%, var(--cloud-surface)); }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__examples button:nth-child(3) { background: color-mix(in srgb, #86e5c1 12%, var(--cloud-surface)); }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__workspace .assistant-page__input-actions button.is-attach {
+  color: var(--cloud-link);
+  background: var(--cloud-soft);
+  border-radius: 50%;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__sidebar .assistant-page__session.is-active {
+  box-shadow: inset 0 0 0 1px var(--cloud-line);
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-message__bubble:not([data-bubble-theme]) {
+  --bubble-bg: var(--cloud-primary);
+  --bubble-border: #244dac;
+  box-shadow: var(--cloud-button-shadow);
+  --bubble-ink: white;
+  --bubble-radius: 17px;
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__workspace .assistant-page__input {
+  border: 1.5px solid var(--cloud-line);
+  border-radius: 19px;
+  background: var(--cloud-surface);
+  box-shadow: var(--cloud-card-shadow);
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__workspace .assistant-page__input:focus-within {
+  border-color: var(--cloud-link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cloud-link) 8%, transparent);
+}
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__input-actions button { border-radius: 12px; }
+html[data-portal-theme='cloud'] .assistant-page .assistant-page__input-actions button:not(.is-attach, :disabled) { color: white; background: var(--cloud-primary); }
+/* Allow space for the floating assistant on narrower desktop workspaces. */
+@media (min-width: 768px) and (max-width: 1250px) {
+  html[data-portal-theme='cloud'] .assistant-page .assistant-page__workspace.is-start .assistant-page__composer { padding-inline: 49px; }
+}
+@media (max-width: 767px) {
+  html[data-portal-theme='cloud'] .assistant-page .assistant-page__topbar { min-height: 59px; }
+  html[data-portal-theme='cloud'] .site-layout .assistant-page .assistant-page__composer { padding-inline: 12px; background: none; }
+  html[data-portal-theme='cloud'] .assistant-page .assistant-page__suggestions { max-width: 405px; }
+  html[data-portal-theme='cloud'] .assistant-page .assistant-page__welcome p { max-width: 23em; font-size: 13px; }
+}
+
+
+html[data-portal-theme='cloud'] .forum-page .forum-page__tabs .app-segmented__track[data-variant='line'] .app-segmented__indicator::after {
+  inset: auto calc(50% - 16px) 6px;
+  height: 5px;
+  background: var(--cloud-link);
+  border-radius: 44% 90% 30% 80%;
+  transform: rotate(-4deg);
+}
+html[data-portal-theme='cloud'] .floating-ai-root .floating-ai-panel {
+  border-color: var(--cloud-line);
+  box-shadow: var(--cloud-card-shadow), var(--portal-shadow);
+}
+html[data-portal-theme='cloud'] .floating-ai-panel .floating-ai-panel__head {
+  background: linear-gradient(155deg, var(--cloud-soft), var(--cloud-surface));
+  border-bottom: 1px dashed var(--cloud-line);
+}
+html[data-portal-theme='cloud'] .floating-ai-root .floating-ai-panel :is(.floating-ai-send:not(.is-stop, :disabled), .floating-ai-bubble--user) {
+  box-shadow: var(--cloud-button-shadow);
+  border-radius: 14px;
+}
+html[data-portal-theme='cloud'] .site-layout .im-workspace[data-mode='full'] { --screen-nav-height: inherit; }
+@media (max-width: 767px) {
+  html[data-portal-theme='cloud'] .site-layout .post-detail .post-detail__reading .media-grid__images.is-single { grid-template-columns: minmax(0, 1fr); }
+  html[data-portal-theme='cloud'] .site-layout .post-detail .post-detail__reading :is(.media-grid__image, .media-grid__cell) { border-radius: 15px; }
+}
+
+/* Cloud Music — orange accents and the local illustration are used when no artwork is provided. */
+html[data-portal-theme='cloud'] .site-layout .music-page.page-container {
+  --music-orange: #bc4e0b;
+  --music-peach: #fff0e3;
+  --music-cover: url('/images/cloud/music.webp');
+  width: min(100%, 1460px);
+  max-width: none;
+  margin-inline: auto;
+  padding: 12px var(--cloud-gutter) 84px;
+}
+html[data-portal-theme='cloud'] .music-page [data-music-origin] { scroll-margin-top: calc(var(--screen-nav-height) + 12px); }
+html[data-portal-theme='cloud'][data-resolved-appearance='dark'] .site-layout .music-page.page-container {
+  --music-orange: #ffb674;
+  --music-peach: #482f28;
+}
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__head {
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 20px;
+  background: none;
+  border: none;
+}
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__head h1 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  isolation: isolate;
+  color: var(--cloud-ink);
+  font: 800 30px/1.45 var(--portal-sans);
+  letter-spacing: -.02em;
+}
+html[data-portal-theme='cloud'] .music-page .music-page__head h1::before {
+  position: absolute;
+  z-index: -1;
+  bottom: .05em;
+  left: 0;
+  width: 2.95em;
+  height: .26em;
+  border-radius: 100% 65% 60% 44%;
+  background: #ffbd6b;
+  content: '';
+  transform: rotate(-2deg);
+}
+html[data-portal-theme='cloud'][data-resolved-appearance='dark'] .music-page .music-page__head h1::before { opacity: .6; }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__search { border-radius: 16px; border-color: var(--cloud-border); }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__search:focus-within { border-color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__search select { border-radius: 8px; }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__search button,
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__primary,
+html[data-portal-theme='cloud'] .site-layout .music-page .music-account__btn.is-primary {
+  border-radius: 12px;
+  background: var(--cloud-primary);
+  color: white;
+}
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__layout {
+  grid-template-columns: minmax(0, 1fr) clamp(290px, 30%, 370px);
+  grid-template-areas: 'library player';
+  align-items: start;
+  gap: var(--cloud-gap);
+  padding: 0;
+}
+html[data-portal-theme='cloud'] .music-page .music-page__playing { grid-area: player; }
+html[data-portal-theme='cloud'] .music-page .music-page__library { grid-area: library; padding: 0 23px 24px; }
+html[data-portal-theme='cloud'] .site-layout .music-page :is(.music-page__library, .music-page__account, .music-now, .music-page__notice) {
+  background: var(--cloud-surface);
+  border: 1.5px solid var(--cloud-line);
+  border-radius: var(--cloud-radius);
+  box-shadow: var(--cloud-card-shadow);
+}
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__notice {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: clamp(26px, 8vh, 78px) 20px;
+}
+html[data-portal-theme='cloud'] .music-page .music-page__notice::before {
+  display: block;
+  width: clamp(128px, 20vw, 208px);
+  aspect-ratio: 1;
+  border-radius: 20%;
+  background: center / cover var(--music-cover);
+  content: '';
+}
+html[data-portal-theme='cloud'] .music-page .music-page__account { margin-top: var(--cloud-gap); padding-inline: 16px; }
+html[data-portal-theme='cloud'] .music-page .music-page__account summary { color: var(--cloud-ink); font-size: 14px; font-weight: 650; min-height: 55px; }
+html[data-portal-theme='cloud'] .music-page .music-page__account summary svg:first-child { color: var(--music-orange); }
+html[data-portal-theme='cloud'] .music-page .music-account__avatar--empty { color: var(--music-orange); background: var(--music-peach); }
+html[data-portal-theme='cloud'] .music-page .music-account__btn { border-radius: 11px; }
+html[data-portal-theme='cloud'] .music-page .music-now { padding: 18px; gap: 14px; }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-now {
+  background: linear-gradient(160deg, var(--music-peach), transparent 72%), var(--cloud-surface);
+}
+html[data-portal-theme='cloud'] .music-page .music-now__main .music-now__cover {
+  justify-self: center;
+  outline: 2px solid #2c4268;
+  box-shadow: 0 4px 0 #293e6044;
+}
+@media (min-width: 1001px) {
+  /* Concentric grooves turn the existing album art into a vinyl label. */
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-now__main .music-now__cover {
+    width: 92%;
+    border-radius: 50%;
+    border: clamp(15px, 2vw, 28px) solid #32425d;
+    outline: 2px solid #233450;
+    box-shadow: 0 6px #283e602b, inset 0 0 0 2px #f8e9cc;
+  }
+  html[data-portal-theme='cloud'] .music-page .music-now .music-now__main {
+    position: relative;
+  }
+  html[data-portal-theme='cloud'] .music-page .music-now .music-now__main::after {
+    position: absolute;
+    top: 0;
+    width: 92%;
+    justify-self: center;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+      repeating-radial-gradient(circle closest-side, transparent 0 3px, #b2c9fe35 4px, transparent 5px 6px),
+      conic-gradient(from 35deg, transparent 36deg, #b6d5ff52 67deg, transparent 95deg 220deg, #b6d5ff52 250deg, transparent 285deg);
+    mask-image: radial-gradient(circle closest-side, transparent 83%, #000 84%);
+    content: '';
+  }
+}
+html[data-portal-theme='cloud'] .music-page .music-now .music-now__label { padding: 0; border: 0; color: var(--cloud-ink); font: 750 16px var(--portal-sans); }
+html[data-portal-theme='cloud'] .music-page .music-now .music-now__signal { color: var(--music-orange); }
+html[data-portal-theme='cloud'] .music-page .music-now__main { grid-template-columns: minmax(0, 1fr) auto; gap: 15px; }
+html[data-portal-theme='cloud'] .music-page .music-now__main .music-now__cover {
+  grid-column: 1 / -1;
+  width: 100%;
+  border: 0;
+  border-radius: 17px;
+  background: var(--cloud-soft);
+}
+html[data-portal-theme='cloud'] .music-page .music-now__main .music-now__cover.is-placeholder,
+html[data-portal-theme='cloud'] .music-page .music-card__cover .music-card__placeholder {
+  background: var(--music-peach) var(--music-cover) center 37% / cover;
+}
+html[data-portal-theme='cloud'] .music-page :is(.music-card__placeholder, .music-now__cover.is-placeholder) svg { display: none; }
+html[data-portal-theme='cloud'] .music-page .music-now__main .music-now__cover.is-playing::after { display: none; }
+html[data-portal-theme='cloud'] .music-page .music-now__play { border-radius: 50%; background: var(--cloud-primary); color: white; }
+html[data-portal-theme='cloud'] .music-page .music-now__copy h2 { color: var(--cloud-ink); font: 750 19px/1.45 var(--portal-sans); }
+html[data-portal-theme='cloud'] .music-page .music-now__details button { border-radius: 11px; }
+html[data-portal-theme='cloud'] .music-page .music-now__details button[aria-expanded='true'] { color: var(--cloud-link); background: var(--cloud-soft); }
+html[data-portal-theme='cloud'] .music-page .music-page__tabs {
+  --sliding-selected-shadow: none;
+  --sliding-selected-background: transparent;
+  --sliding-highlight-radius: 12px;
+  gap: 12px;
+}
+html[data-portal-theme='cloud'] .music-page .music-page__tabs button { min-height: 63px; font-size: 16px; }
+html[data-portal-theme='cloud'] .music-page .music-page__tabs button.is-active { color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .music-page .music-page__tabs button.is-active::after {
+  position: absolute;
+  inset: auto calc(50% - 16px) 3px;
+  height: 5px;
+  border-radius: 44% 90% 30% 80%;
+  transform: rotate(-4deg);
+  background: currentColor;
+  content: '';
+}
+html[data-portal-theme='cloud'] .music-page .music-page__chips span { color: var(--music-orange); font-size: 14px; }
+html[data-portal-theme='cloud'] .music-page .music-page__chips button { color: var(--cloud-secondary); border: 0; background: var(--cloud-bg); border-radius: 11px; font-size: 13px; }
+html[data-portal-theme='cloud'] .music-page .music-page__chips button:is(:first-of-type, :hover) { color: var(--music-orange); background: var(--music-peach); }
+html[data-portal-theme='cloud'] .music-page .music-page__section-title { font: 750 20px/1.45 var(--portal-sans); }
+html[data-portal-theme='cloud'] .music-page .music-page__grid { grid-template-columns: repeat(auto-fill, minmax(139px, 1fr)); gap: 19px 15px; }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-page__grid .music-card__cover {
+  border: 1px solid var(--cloud-line);
+  border-radius: 16px;
+  box-shadow: var(--social-rim);
+  padding: 4px;
+  background: var(--cloud-surface);
+}
+html[data-portal-theme='cloud'] .site-layout .music-page .music-card__cover :is(img, .music-card__placeholder) { border-radius: 12px; }
+html[data-portal-theme='cloud'] .site-layout .music-page .music-tracks__row { border-bottom: var(--social-seam); }
+/* Artist links remain usable even when playback is unavailable. */
+html[data-portal-theme='cloud'] .site-layout .music-page .music-tracks__row.is-disabled { opacity: 1; color: var(--cloud-muted); }
+html[data-portal-theme='cloud'] .music-page .music-tracks__play:disabled { opacity: .52; cursor: not-allowed; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__row.is-disabled .music-tracks__cover { opacity: .75; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__row.is-disabled strong { color: var(--cloud-secondary); }
+html[data-portal-theme='cloud'] .music-page .music-page__grid .music-card__play { color: white; background: rgb(21 47 88 / 75%); }
+html[data-portal-theme='cloud'] .music-page .music-page__grid .music-card__play:hover { background: var(--cloud-primary); }
+html[data-portal-theme='cloud'] .music-page .music-tracks__row { gap: 12px; padding: 11px 5px; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__cover { width: 44px; height: 44px; border-radius: 11px; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__play { background: var(--cloud-soft); color: var(--cloud-link); border: 0; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__play:hover:not(:disabled) { background: var(--cloud-primary); color: white; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__like.is-liked { color: #e4425a; }
+html[data-portal-theme='cloud'] .music-page .music-tracks__badge { color: var(--music-orange); background: var(--music-peach); border: 0; }
+html[data-portal-theme='cloud'] .music-page .music-page__detail-head h2 { color: var(--cloud-ink); font: 750 clamp(20px, 2vw, 26px)/1.45 var(--portal-sans); }
+html[data-portal-theme='cloud'] .music-page .music-page__detail-head img { border-radius: 16px; }
+html[data-portal-theme='cloud'] .music-page :is(.music-page__back, .music-page__more) { border-radius: 13px; color: var(--cloud-link); }
+html[data-portal-theme='cloud'] .screen-scope .site-music-player {
+  --kite-accent: var(--cloud-link);
+  --kite-blob: var(--cloud-primary);
+  --kite-blob-icon: white;
+  --kite-chip: var(--cloud-soft);
+  --kite-fg: var(--cloud-ink);
+  --kite-muted: var(--cloud-muted);
+  --kite-sheet: var(--cloud-surface);
+  --kite-line: var(--cloud-border);
+  --kite-ph-bg: var(--cloud-soft);
+  --kite-ph-fg: var(--cloud-link);
+}
+html[data-portal-theme='cloud'] .screen-scope .site-music-player::part(bar) {
+  border-radius: 19px;
+  background-color: var(--cloud-surface);
+  border: 1px solid var(--cloud-border);
+  box-shadow: var(--portal-shadow);
+}
+html[data-portal-theme='cloud'] .screen-scope .site-music-dock { color: var(--cloud-link); background: var(--cloud-surface); border-radius: 0 16px 16px 0; }
+
+@media (max-width: 1000px) {
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-page__layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'player' 'library'; }
+  html[data-portal-theme='cloud'] .music-page .music-now__main { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-now__main .music-now__cover {
+    grid-column: auto;
+    width: 75px;
+    border: 5px solid #32425d;
+    border-radius: 50%;
+  }
+  html[data-portal-theme='cloud'] .music-page .music-page__playing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cloud-gap); align-items: start; }
+  html[data-portal-theme='cloud'] .music-page .music-page__account { margin: 0; }
+}
+@media (max-width: 767px) {
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-page__head { align-items: flex-start; gap: 12px; padding-bottom: 14px; }
+  /* The mobile toolbar already names this page. Keep its document heading available to screen readers. */
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-page__head > div {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html[data-portal-theme='cloud'] .site-layout .music-page .music-page__search { width: 100%; gap: 4px; padding: 3px 3px 3px 10px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__search button { padding-inline: 12px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__playing { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  html[data-portal-theme='cloud'] .music-page .music-now { padding: 14px; gap: 10px; }
+  html[data-portal-theme='cloud'] .music-page .music-now__copy h2 { font-size: 17px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__account summary { min-height: 46px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__library { padding: 0 14px 18px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__tabs button { min-height: 52px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__panel { padding-top: 13px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__section-title { font-size: 18px; margin: 16px 0 11px; }
+  html[data-portal-theme='cloud'] .music-page .music-page__grid { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 15px 12px; }
+  html[data-portal-theme='cloud'] .music-page .music-tracks__row { gap: 6px; padding: 10px 0; }
+  html[data-portal-theme='cloud'] .music-page .music-tracks__cover { width: 38px; height: 38px; }
+}

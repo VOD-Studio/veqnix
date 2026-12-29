@@ -30,6 +30,9 @@ async function decode(page) {
 
 for (const target of ['page', 'apk']) {
   test('匿名下载 · 二维码 ' + target + ' 和两个独立复制目标', { timeout: 90000 }, async () => {
+    // 清单中的下载域名必须与测试站点相同，避免使用开发服务器的随机端口。
+    const previousSite = process.env.VITE_SITE_ORIGIN
+    process.env.VITE_SITE_ORIGIN = new URL(pageLink).origin
     process.env.VITE_APP_QR_TARGET = target
     const { browser, server, baseUrl } = await startBrowserTestServer('download-' + target)
     try {
@@ -69,6 +72,8 @@ for (const target of ['page', 'apk']) {
         if (width >= 768) assert.ok(await page.locator('.site-header .download-entry').isVisible())
       }
     } finally {
+      if (previousSite === undefined) delete process.env.VITE_SITE_ORIGIN
+      else process.env.VITE_SITE_ORIGIN = previousSite
       delete process.env.VITE_APP_QR_TARGET
       await browser.close()
       await server.close()

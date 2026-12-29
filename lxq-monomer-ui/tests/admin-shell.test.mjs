@@ -463,6 +463,47 @@ for (const { theme, reduced } of [
   })
 }
 
+test('cloud user management keeps batch selection, permission checks and a mobile directory', async (t) => {
+  const start = { width: 390, height: 844, theme: 'cloud', path: '/admin/system/user', reduced: true }
+  const { page } = await fixture(t, start)
+  const cards = page.locator('.cloud-user')
+  await cards.nth(1).waitFor()
+  assert.equal(await cards.count(), rows.length)
+  assert.equal(await cards.first().getByRole('button', { name: '修改' }).count(), 0)
+  assert.equal(await cards.nth(1).getByRole('button', { name: '修改' }).count(), 1)
+  await cards.nth(1).getByRole('checkbox').check()
+  await page.locator('.admin-table-state__batch').getByText('已选 1 项').waitFor()
+  await page.locator('.cloud-users__heading').getByRole('checkbox').check()
+  await page.locator('.admin-table-state__batch').getByText(`已选 ${rows.length} 项`).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), start.width)
+  await page.locator('.workspace-rail').getByRole('button', { name: '系统管理' }).click()
+  const directory = page.getByRole('navigation', { name: '系统管理栏目' })
+  await directory.waitFor()
+  const rect = await directory.boundingBox()
+  assert.ok(rect.y > 0 && rect.y + rect.height <= start.height)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('.cloud-users .el-table').waitFor()
+  assert.equal(await cards.count(), 0)
+  assert.equal(await page.locator('.admin-table-state__batch').count(), 0)
+  const { page: viewer } = await fixture(t, { ...start, limited: true })
+  const card = viewer.locator('.cloud-user').nth(1)
+  await card.waitFor()
+  assert.equal(await card.locator('.cloud-user__actions button').count(), 0)
+  assert.ok(await card.getByRole('switch').isDisabled())
+})
+
+test('the command palette can select cloud directly and the toolbar continues to porcelain', async (t) => {
+  const { page } = await fixture(t, { theme: 'ink', reduced: true, path: '/admin/system/user' })
+  const { search, options } = await commandPalette(page, 'Control+k')
+  await search.fill('云朵')
+  await options.getByRole('option', { name: /切换主题/ }).waitFor()
+  await search.press('Enter')
+  await page.locator('html[data-portal-theme="cloud"] .cloud-users').waitFor()
+  await page.getByRole('button', { name: '切换为轻白主题' }).click()
+  await page.locator('html[data-portal-theme="porcelain"] .page-shell').waitFor()
+  assert.equal(await page.locator('.cloud-users').count(), 0)
+})
+
 test('the porcelain workbench uses light surfaces, a dark rail and a keyboard-accessible theme command', async (t) => {
   const { page } = await fixture(t, { theme: 'porcelain', path: '/admin/system/user', reduced: true })
   const css = (selector, property) => page.locator(selector).first().evaluate((node, name) =>
@@ -584,7 +625,11 @@ test('the mobile horizontal rail and settings drawer work with the keyboard and 
     await layout.settings.getByRole('button', { name: mode, exact: true }).click()
     await closeSettings(page, layout.settings, layout.account)
     await page.locator(container).getByText('更多菜单', { exact: true }).hover()
-    await page.getByText('系统管理', { exact: true }).waitFor()
+    const system = page.getByText('系统管理', { exact: true })
+    await system.waitFor()
+    // The open popover covers the heading at this width. Leave the menu before targeting it.
+    await page.mouse.move(4, 830)
+    await system.waitFor({ state: 'hidden' })
     await page.locator('.app-main').getByRole('heading', { name: '用户管理', exact: true }).hover()
     await noHorizontalOverflow(page, `390, ${mode}`)
   }

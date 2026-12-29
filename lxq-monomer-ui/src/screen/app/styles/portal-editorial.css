@@ -36,7 +36,7 @@
   --screen-route-progress: var(--portal-accent);
 }
 
-:root:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])):not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'])) {
+:root:is([data-resolved-appearance='dark'], .dark:not([data-resolved-appearance])):not([data-portal-theme='tech']):not(:where([data-portal-theme='porcelain'], [data-portal-theme='cloud'])) {
   --portal-color-scheme: dark;
   --portal-bg: #1b1814;
   --portal-surface: #242019;
@@ -100,8 +100,8 @@ html[data-portal-theme='tech'] :is(.site-layout, .hr-layout).screen-scope {
   background: var(--portal-bg);
 }
 
-:is(html.portal-shell, html.hr-editorial, html[data-portal-theme='porcelain']) :is(.screen-scope, .portal-overlay, .im-overlay),
-html[data-portal-theme='porcelain'] :is(.floating-ai-root, .im-toast-stack, .nms-room__skill-pop) {
+:is(html.portal-shell, html.hr-editorial, html[data-portal-theme='porcelain'], html[data-portal-theme='cloud']) :is(.screen-scope, .portal-overlay, .im-overlay),
+html:is([data-portal-theme='porcelain'], [data-portal-theme='cloud']) :is(.floating-ai-root, .im-toast-stack, .nms-room__skill-pop) {
   color-scheme: var(--portal-color-scheme);
   --screen-font-sans: var(--portal-sans);
   --screen-font-serif: var(--portal-serif);

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 424 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Leave the centre clear for the interactive assistant. -->
+  <g stroke-width="2">
+    <path d="M153 52C42 94 46 144 168 118M270 91c107-38 105-82-8-60" stroke="#a099dc" stroke-dasharray="5 8"/>
+    <path d="M257 132c73 5 74-39 24-72M163 18c-71 1-71 36-17 65" stroke="#7ebee5" stroke-dasharray="3 9"/>
+  </g>
+  <g transform="rotate(-24 331 44)" stroke="#7059b3" stroke-width="2.5">
+    <circle cx="331" cy="44" r="23" fill="#d4b9ff"/>
+    <path d="M312 51c22 8 36-11 37-18a21 21 0 0 1-37 18" fill="#b298f1" stroke="none"/>
+    <path d="M308 39C275 48 313 52 332 52s56-5 22-13v5c34 4-82 4-46 0Z" fill="#ffe896"/>
+    <path d="M318 33q5-6 12-6" stroke="#fff" stroke-width="4"/>
+  </g>
+  <g transform="rotate(13 85 86)" stroke="#5579c0" stroke-width="2.5">
+    <path d="M88 62c4 15 8 22 22 24-15 5-18 9-22 24-6-14-8-18-23-24 13-3 18-8 23-24Z" fill="#ffdd75"/>
+    <path d="M85 84v2m6-2v2" stroke="#3d568e"/>
+    <path d="m56 47 2.5 6.5 6 2.5-6 2.5L56 65l-2.5-6.5-6-2.5 6-2.5Z" fill="#fff" stroke-width="2"/>
+  </g>
+  <path d="M358 90l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#ffdd75" stroke="#cb8e2d" stroke-width="2"/>
+  <circle cx="124" cy="30" r="5.5" fill="#fca6bb"/>
+  <circle cx="138" cy="123" r="4" fill="#74badc"/>
+  <circle cx="289" cy="127" r="7" fill="#87dfcd" stroke="#499d9f" stroke-width="2.5"/>
+  <circle cx="34" cy="105" r="4" fill="#b799ea"/>
+  <circle cx="391" cy="57" r="4" fill="#ffca62"/>
+</svg>

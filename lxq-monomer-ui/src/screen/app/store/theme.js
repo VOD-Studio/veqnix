@@ -32,6 +32,7 @@ export const useThemeStore = defineStore('portal-theme', () => {
   const decoration = ref(normalizeDecoration(readStorage(DECORATION_STORAGE_KEY)))
   const isTech = computed(() => theme.value === 'tech')
   const isInk = computed(() => theme.value === 'ink')
+  const isCloud = computed(() => theme.value === 'cloud')
   const isPorcelain = computed(() => theme.value === 'porcelain')
   const isDark = computed(() => resolvedAppearance.value === 'dark')
   const nextThemeLabel = computed(() => nextPortalTheme(theme.value).label)
@@ -70,8 +71,10 @@ export const useThemeStore = defineStore('portal-theme', () => {
     setTheme(nextPortalTheme(desiredPreferences().theme).value)
   }
 
-  function toggleAnimated(event) {
-    setThemeAnimated(nextPortalTheme(desiredPreferences().theme).value, event)
+  function toggleAnimated(event, { classic = false } = {}) {
+    const current = desiredPreferences().theme
+    // 旧版门户顶栏仍按轻白、水墨、科技循环。四种主题都可以在外观设置中选择。
+    setThemeAnimated(classic && current === 'tech' ? 'porcelain' : nextPortalTheme(current).value, event)
   }
 
   function changeAppearance(value, animated, event) {
@@ -112,7 +115,7 @@ export const useThemeStore = defineStore('portal-theme', () => {
   }
 
   return {
-    theme, appearance, resolvedAppearance, ambientPaused, decoration, isTech, isInk, isPorcelain, isDark, nextThemeLabel,
+    theme, appearance, resolvedAppearance, ambientPaused, decoration, isTech, isInk, isCloud, isPorcelain, isDark, nextThemeLabel,
     setTheme, setThemeAnimated, toggle, toggleAnimated, setAppearance, setAppearanceAnimated, setDecoration, toggleAmbient
   }
 })

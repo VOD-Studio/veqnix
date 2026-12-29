@@ -19,7 +19,16 @@
             <!-- 外观与页面风格 -->
             <section class="site-settings__section" aria-label="外观与页面风格">
               <h3 class="site-settings__heading">页面风格</h3>
-              <div class="site-settings__swatches" role="radiogroup" aria-label="选择页面风格">
+              <div class="site-settings__swatches" :class="{ 'has-cloud': !inApp }" role="radiogroup" aria-label="选择页面风格">
+                <button v-if="!inApp" type="button" role="radio" :aria-checked="theme.isCloud"
+                        class="site-settings__swatch site-settings__swatch--cloud"
+                        :class="{ 'is-active': theme.isCloud }" @click="selectTheme('cloud', $event)">
+                  <span class="site-settings__swatch-stage" aria-hidden="true"></span>
+                  <span class="site-settings__swatch-meta">
+                    <strong>云朵物语</strong>
+                    <small>天空蓝 · 微卡通</small>
+                  </span>
+                </button>
                 <button type="button" role="radio" :aria-checked="theme.isPorcelain"
                         class="site-settings__swatch site-settings__swatch--porcelain"
                         :class="{ 'is-active': theme.isPorcelain }"
@@ -65,7 +74,7 @@
                 <span class="site-settings__sublabel">明暗模式</span>
                 <AppSegmented label="明暗模式" :items="appearanceModes" :model-value="theme.isTech ? 'dark' : theme.appearance"
                               equal :variant="theme.isTech ? 'line' : 'ink'" @update:model-value="selectAppearance" />
-                <p v-if="theme.isTech" class="site-settings__note">科技终端固定为深色视图，切换回轻白或水墨后可自由调整明暗。</p>
+                <p v-if="theme.isTech" class="site-settings__note">科技终端固定为深色视图，切换到其他风格后可自由调整明暗。</p>
               </div>
 
               <div v-if="motionPreference !== 'reduce'" class="site-settings__row">
@@ -120,6 +129,7 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AppSegmented from '@/screen/shared/ui/AppSegmented.vue'
 import MicrophoneSettings from '@/screen/features/im/MicrophoneSettings.vue'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { useSitePreferencesStore } from '@/screen/app/store/sitePreferences'
 import DesktopNotifications from '@/screen/features/im/DesktopNotifications.vue'
 import { desktopAlerts } from '@/screen/features/im/notify'
@@ -300,6 +310,12 @@ onBeforeUnmount(() => {
   border-radius: var(--screen-radius-md, 10px);
   cursor: pointer;
   transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.site-settings__swatches.has-cloud {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.site-settings__swatch--cloud .site-settings__swatch-stage {
+  background: #b8deff url('/images/cloud/hero.webp') center right / cover;
 }
 
 .site-settings__swatch:hover {

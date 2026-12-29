@@ -20,10 +20,11 @@ function isPostSearch(url) {
   return url.pathname.endsWith('/forum/browse/posts') && url.searchParams.has('kw')
 }
 
-async function fixture(t, { authenticated = false, onSearch, clock = false, ...options } = {}) {
+async function fixture(t, { authenticated = false, onSearch, clock = false, theme, ...options } = {}) {
   const page = await run.browser.newPage({ reducedMotion: 'reduce', ...options })
   t.after(() => page.close())
   if (clock) await page.clock.install()
+  if (theme) await page.addInitScript(value => localStorage.setItem('lxq-portal-theme', value), theme)
   await page.routeWebSocket('**/ws/**', (socket) => socket.close())
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route(/\/(?:screen-api|dev-api)\//, async (route) => {
@@ -64,7 +65,7 @@ async function selectOption(input, dialog, option) {
 
 test('the keyboard shortcut opens and focuses the dialog, preserves keyboard selection, and restores the caller', async (t) => {
   const { page, dialog, input } = await fixture(t)
-  const origin = page.getByRole('button', { name: '切换工作空间' })
+  const origin = page.getByRole('button', { name: '更多服务', exact: true })
   await origin.focus()
   await page.keyboard.press('Control+k')
   await dialog.waitFor()
@@ -170,7 +171,7 @@ test('inside clicks leave the palette open, a backdrop click clears the query, a
 })
 
 test('a palette opened by shortcut while the header is compact stays clickable', async (t) => {
-  const { page, dialog } = await fixture(t)
+  const { page, dialog } = await fixture(t, { theme: 'porcelain' })
   await page.evaluate(() => window.scrollTo({ top: 250, behavior: 'instant' }))
   await page.locator('.site-header[data-compact="true"]').waitFor()
   await page.keyboard.press('Control+k')

@@ -10,6 +10,7 @@
           <AppIcon :name="currentId === track.id && playing ? 'pause' : 'play'" :size="14" />
         </button>
         <img v-if="track.album?.cover" class="music-tracks__cover" :src="imageVariant(track.album.cover, 's')" alt="" loading="lazy" referrerpolicy="no-referrer" />
+        <img v-else-if="!inApp && theme.isCloud" class="music-tracks__cover" src="/images/cloud/music.webp" alt="" loading="lazy" />
         <span class="music-tracks__main">
           <strong>
             {{ track.title }}
@@ -39,6 +40,8 @@
 
 <script setup>
 import { imageVariant } from '@/utils/imageVariant'
+import { inApp } from '@/screen/shared/native'
+import { useThemeStore } from '@/screen/app/store/theme'
 import { onBeforeUnmount, ref } from 'vue'
 import feedback from '@/utils/feedback'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -46,6 +49,7 @@ import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import { getLxqMusicPlayer, playTrack } from '@/screen/features/music-player/musicSource'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 
+const theme = useThemeStore()
 defineProps({
   tracks: { type: Array, default: () => [] },
   emptyText: { type: String, default: '暂无歌曲' },

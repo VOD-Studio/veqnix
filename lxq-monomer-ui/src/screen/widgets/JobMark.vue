@@ -1,15 +1,19 @@
 <template>
   <span v-shared="{ name: JOB_LOGO_NAME, id: jobId, instance }"
         class="job-mark" :class="{ 'job-mark--detail': detail }" aria-hidden="true">
-    <AppIcon name="briefcase" :size="detail ? 29 : 19" />
+    <CloudGlyph v-if="theme.isCloud" name="jobs" :size="detail ? 53 : 35" />
+    <AppIcon v-else name="briefcase" :size="detail ? 29 : 19" />
   </span>
 </template>
 
 <script setup>
 import { vShared } from '@/screen/shared/motion/viewTransition/sharedElement'
 import { JOB_LOGO_NAME } from '@/screen/shared/motion/viewTransition/scopes'
+import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
+import { useThemeStore } from '@/screen/app/store/theme'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 
+const theme = useThemeStore()
 defineProps({
   jobId: { type: [Number, String], required: true },
   instance: { type: String, default: undefined },

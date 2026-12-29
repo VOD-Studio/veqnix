@@ -1,6 +1,6 @@
 <template>
   <div v-swipe-tabs="'.forum-page__tabs'" class="forum-page">
-    <ForumMasthead v-if="!phone">
+    <ForumMasthead v-if="!phone || cloud">
       <template #action>
         <button v-if="auth.isLoggedIn" type="button" class="forum-page__publish" @click="composerOpen = true">
           <AppIcon name="edit" :size="14" />
@@ -15,12 +15,20 @@
     </ForumMasthead>
 
     <div v-if="!phone" class="page-container forum-page__featured">
-      <ForumHotPosts ref="hotPosts" :post-location="detailLocation" @open="remember(null, $event)" />
+      <ForumHotPosts ref="hotPosts" :post-location="detailLocation" :ranked-list="cloud" @open="remember(null, $event)" />
+      <aside v-if="cloud && topics.length" class="forum-topics" aria-label="大家在聊">
+        <h2><span aria-hidden="true">#</span> 大家在聊</h2>
+        <div>
+          <router-link v-for="topic in topics" :key="topic" :to="{ name: 'PortalForum', query: { kw: topic } }">
+            {{ topic }}
+          </router-link>
+        </div>
+      </aside>
     </div>
 
     <section class="page-container forum-page__content" aria-label="帖子列表">
       <div class="forum-page__tools">
-        <component :is="auth.isLoggedIn ? 'button' : 'router-link'" v-if="phone" class="forum-page__publish"
+        <component :is="auth.isLoggedIn ? 'button' : 'router-link'" v-if="phone && !cloud" class="forum-page__publish"
                    :to="auth.isLoggedIn ? undefined : publishLogin" :aria-label="auth.isLoggedIn ? '发布新帖' : '登录后发帖'"
                    @click="auth.isLoggedIn && (composerOpen = true)">
           <AppIcon name="edit" :size="17" />发帖
@@ -30,7 +38,7 @@
           <input
             v-model.trim="keyword"
             type="search"
-            placeholder="搜索帖子标题或正文"
+            :placeholder="cloud ? '搜索帖子' : '搜索帖子标题或正文'"
             aria-label="搜索帖子"
           />
           <button v-if="keyword" type="button" aria-label="清除搜索" @click="clearKeyword">
@@ -39,7 +47,7 @@
         </form>
 
         <AppSegmented class="forum-page__tabs" label="帖子范围" :equal="inApp && phone"
-                      :variant="inApp && phone ? 'soft' : phone || theme.isTech ? 'line' : 'ink'"
+                      :variant="inApp && phone ? 'soft' : phone || theme.isTech || cloud ? 'line' : 'ink'"
                       :items="scopes" :model-value="tab" @update:model-value="switchTab" />
       </div>
 
@@ -89,6 +97,9 @@
                   <AppIcon name="message" :size="inApp && phone ? 17 : 14" />
                   <span>{{ post.commentCount || 0 }} 条评论</span>
                 </router-link>
+                <button v-if="cloud" type="button" class="forum-card__share" aria-label="复制帖子链接" @click="sharePost(post)">
+                  <AppIcon name="share" :size="16" /> 分享
+                </button>
               </div>
             </div>
           </article>
@@ -117,6 +128,7 @@
 import { inApp } from '@/screen/shared/native'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
 import feedback from '@/utils/feedback'
+import { copyText } from '@/utils/clipboard'
 // 门户论坛帖子列表：游客可浏览，登录后发帖/删自己的帖
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -152,6 +164,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const remarks = useRemarkStore()
 const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud)
 const { confirmState, confirm, settle } = useConfirm()
 
 const hotPosts = ref(null)
@@ -163,13 +176,24 @@ const error = ref('')
 const moreError = ref('')
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '')
 const phone = useMediaQuery('(max-width: 767px)')
+const topics = computed(() => {
+  // 只展示当前结果中作者主动标注的话题，不推断分类，也不制造演示标签。
+  const tags = new Set()
+  for (const post of posts.value) {
+    for (const match of `${post.title || ''}\n${post.content || ''}`.matchAll(/(?:^|\s)(#[\p{L}\p{N}_-]{1,18})(?![\p{L}\p{N}_-])/gu)) {
+      tags.add(match[1])
+      if (tags.size >= 8) return [...tags]
+    }
+  }
+  return [...tags]
+})
 const tab = computed(() => {
-  if (phone.value && route.query.scope === 'hot' && !route.query.kw) return 'hot'
+  if ((phone.value || cloud.value) && route.query.scope === 'hot' && !route.query.kw) return 'hot'
   return auth.isLoggedIn && route.query.scope === 'mine' ? 'mine' : 'latest'
 })
 const scopes = computed(() => [
   { value: 'latest', label: '最新' },
-  ...(phone.value ? [{ value: 'hot', label: '热帖' }] : []),
+  ...(phone.value || cloud.value ? [{ value: 'hot', label: '热帖' }] : []),
   ...(auth.isLoggedIn ? [{ value: 'mine', label: '我的' }] : [])
 ])
 const pageNum = ref(1)
@@ -188,6 +212,13 @@ const publishLogin = computed(() => ({
 
 function detailLocation(post) {
   return { name: 'PortalForumDetail', params: { id: post.postId }, query: { fromForum: route.fullPath } }
+}
+
+async function sharePost(post) {
+  // 分享公开地址时不要带上浏览者的搜索词和来源页。
+  const { href } = router.resolve({ name: 'PortalForumDetail', params: { id: post.postId } })
+  if (await copyText(new URL(href, window.location.href).href)) feedback.success('帖子链接已复制')
+  else feedback.error('无法复制，请打开帖子后复制地址栏中的链接。')
 }
 
 function sharedCover(post) {

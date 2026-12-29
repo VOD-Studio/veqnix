@@ -145,8 +145,8 @@ test('群聊和移动端单聊可以从搜索分享歌曲，历史卡片按原 I
     await draftInput.fill(draft)
     if (phone) {
       assert.equal(await page.getByRole('button', { name: '更多聊天功能' }).count(), 0)
-      await page.getByRole('button', { name: '选择表情' }).tap()
-      await page.getByRole('button', { name: '工具', exact: true }).tap()
+      await page.getByRole('group', { name: '聊天工具' }).waitFor()
+      assert.equal(await draftInput.inputValue(), draft)
     }
     const trigger = page.getByRole('button', { name: '分享音乐', exact: true })
     await trigger.click()

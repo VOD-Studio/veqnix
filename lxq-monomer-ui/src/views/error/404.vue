@@ -1,5 +1,6 @@
 <template>
-  <div class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech, 'vx-legacy-vars vx-http404-app': inApp }">
+  <CloudError v-if="portalTheme.isCloud" :code="404" />
+  <div v-else class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech, 'vx-legacy-vars vx-http404-app': inApp }">
     <div class="wscn-http404">
       <div class="pic-404">
         <img class="pic-404__parent" src="@/assets/404_images/404.png" alt="404">
@@ -26,6 +27,7 @@
 </template>
 
 <script setup>
+import CloudError from './CloudError.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { inApp, nativeRequest } from '@/screen/shared/native'

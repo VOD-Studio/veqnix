@@ -51,10 +51,10 @@
         return;
       }
       function isTheme(value) {
-        return value === 'porcelain' || value === 'ink' || value === 'tech';
+        return value === 'cloud' || value === 'porcelain' || value === 'ink' || value === 'tech';
       }
       var stored;
-      var theme = 'porcelain';
+      var theme = 'cloud';
       var mode = 'light';
       try {
         stored = JSON.parse(localStorage.getItem('lxq-portal-appearance:v1'));
@@ -83,12 +83,15 @@
     html { --lxq-boot-bg:#f7f7fa; --lxq-boot-fg:#16151d; color-scheme:light; }
     html[data-appearance]:not([data-portal-theme]) { --lxq-boot-bg:#f7f3e8; --lxq-boot-fg:#625a4c; }
     html[data-resolved-appearance=dark] { color-scheme:dark; }
+    html[data-portal-theme=cloud] { --lxq-boot-bg:#f3f7ff; --lxq-boot-fg:#20314e; }
+    html[data-portal-theme=cloud][data-resolved-appearance=dark] { --lxq-boot-bg:#101a2b; --lxq-boot-fg:#edf4ff; }
     html[data-resolved-appearance=dark]:not([data-portal-theme]) { --lxq-boot-bg:#1b1814; --lxq-boot-fg:#cec0a9; }
     html[data-portal-theme=porcelain][data-resolved-appearance=dark] { --lxq-boot-bg:#0d0d11; --lxq-boot-fg:#f3f2f8; }
     html[data-portal-theme=tech] { --lxq-boot-bg:#08131e; --lxq-boot-fg:#a4bccb; color-scheme:dark; }
     body { background:var(--lxq-boot-bg); }
     #lxq-boot { position:fixed; inset:0; z-index:2147483000; display:grid; place-items:center; color:var(--lxq-boot-fg); background:var(--lxq-boot-bg); text-align:center; font:14px/1.65 system-ui,sans-serif; }
     #lxq-boot img { display:block; margin:0 auto 12px; border-radius:23%; }
+    html[data-portal-theme=cloud] #lxq-boot img { content:url('/images/cloud/mark.svg'); }
     #lxq-boot b { display:block; margin-bottom:14px; color:inherit; font:600 14px/1 monospace; letter-spacing:.24em; }
     #lxq-boot button { margin-top:14px; padding:6px 14px; color:inherit; background:transparent; border:1px solid currentColor; border-radius:999px; cursor:pointer; }
     @media (prefers-reduced-motion:no-preference) {

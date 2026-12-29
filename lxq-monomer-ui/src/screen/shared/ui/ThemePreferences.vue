@@ -9,7 +9,7 @@
       <p class="theme-preferences__label">明暗</p>
       <AppSegmented label="明暗" :items="modes" :model-value="theme.isTech ? 'dark' : theme.appearance" equal
                     :variant="theme.isTech ? 'line' : 'ink'" @update:model-value="setAppearance" />
-      <p v-if="theme.isTech" class="theme-preferences__hint">科技终端固定为深色视图，切换回轻白或水墨后可自由调整明暗。</p>
+      <p v-if="theme.isTech" class="theme-preferences__hint">科技终端固定为深色视图，切换到其他风格后可自由调整明暗。</p>
     </div>
   </div>
 </template>

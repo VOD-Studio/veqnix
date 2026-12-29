@@ -11,7 +11,7 @@
     @click="openPalette($event.currentTarget)"
   >
     <AppIcon name="search" :size="17" />
-    <span>搜索</span>
+    <span>{{ theme.isCloud ? '全站搜索' : '搜索' }}</span>
     <kbd aria-hidden="true">{{ shortcut }}</kbd>
   </AppButton>
 
@@ -202,7 +202,7 @@ const commands = computed(() => {
   const items = [
     {
       id: 'toggle-theme', title: '切换主题', description: `切换为${theme.nextThemeLabel}主题`,
-      icon: theme.isInk ? 'moon' : 'sun', aliases: 'theme 轻白 白瓷 水墨 科技 porcelain violet ink tech 外观',
+      icon: theme.isInk ? 'moon' : 'sun', aliases: 'theme 轻白 白瓷 水墨 科技 云朵物语 porcelain violet ink tech cloud 外观',
       action: (origin) => theme.toggleAnimated({ currentTarget: origin }),
     },
     {

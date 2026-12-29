@@ -30,6 +30,9 @@
          :class="{ 'is-floating': !docked }">
       <section v-for="group in groups" v-show="visibleGroup === group" :key="group.id" class="workspace-directory__section"
                :data-active="visibleGroup === group">
+        <RouterLink v-if="theme.isCloud && !inApp" class="cloud-admin-brand" to="/">
+          <img src="/images/cloud/mark.svg" alt="" width="38" height="38" />云门户
+        </RouterLink>
         <header class="workspace-directory__heading">
           <div>
             <h2>{{ group.title }}</h2>
@@ -71,6 +74,8 @@ import { ArrowRight, ChatDotRound, DArrowLeft, FolderOpened, Grid, Monitor, Oper
 import { onClickOutside } from '@vueuse/core'
 import useAppStore from '@/store/modules/app'
 import usePermissionStore from '@/store/modules/permission'
+import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { isExternal } from '@/utils/validate'
 import AdminAccount from './AdminAccount.vue'
@@ -78,6 +83,7 @@ import AppLink from './Sidebar/Link.vue'
 
 const emit = defineEmits(['setLayout'])
 const permission = usePermissionStore()
+const theme = useThemeStore()
 const app = useAppStore()
 const route = useRoute()
 const directory = inject('admin-workspace-directory')
@@ -229,7 +235,8 @@ function navigateToOverview(event) {
 <style scoped>
 .workspace-nav {
   position: fixed;
-  z-index: 10;
+  /* 须高于 PageShell 的吸顶标题 (10)，以便收起后的浮动目录可以点击。 */
+  z-index: 11;
   inset: var(--admin-nav-inset) auto var(--admin-nav-inset) var(--admin-nav-inset);
   display: flex;
   gap: var(--admin-nav-gap);

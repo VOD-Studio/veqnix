@@ -6,9 +6,10 @@
     站点歌单为空时仍可点播；从会话点播的直链不依赖音乐平台配置。
   -->
   <kite-player v-if="ready && showPlayer" :key="identityRevision" ref="playerEl"
-               class="site-music-player" :data-porcelain="theme.isPorcelain ? '' : undefined"
+               class="site-music-player" :data-portal-surface="theme.isPorcelain || cloud ? '' : undefined"
                :playlists="playlists" position="left" collapse="none"
-               :theme="theme.isTech ? 'dark' : 'light'" :initial="compact && !restoredFromDock ? 'orb' : 'bar'"></kite-player>
+               :theme="theme.isTech || (cloud && theme.isDark) ? 'dark' : 'light'"
+               :initial="compact && !restoredFromDock ? 'orb' : 'bar'"></kite-player>
   <MusicPanelTools v-if="ready && playerEl" :key="`tools-${identityRevision}`" :player-el="playerEl"
                    @dock="setDocked(true)" />
   <button v-if="ready && showFloating && docked" ref="dockEl" type="button" class="site-music-dock"
@@ -22,6 +23,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import '@violetjs/kite-player/element'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import { createLxqMusicSource, getLxqMusicPlayer, guardIdentity, MUSIC_IDENTITY_KEY, resetMusicSource, setQualityCap } from './musicSource'
 import { usePlayerDrag } from './playerDrag'
@@ -31,6 +33,7 @@ const emit = defineEmits(['expanded'])
 const props = defineProps({ config: { type: Object, default: null }, suppressed: Boolean })
 const auth = useAuthStore()
 const theme = useThemeStore()
+const cloud = computed(() => !inApp && theme.isCloud)
 const ready = ref(false)
 const hasTrack = ref(false)
 const playlists = ref('')

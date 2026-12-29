@@ -1,6 +1,30 @@
 <template>
   <div class="forum-hot-posts">
+    <aside v-if="rankedList" id="forum-hot-posts" class="forum-ranking" aria-label="论坛热帖">
+      <header>
+        <h2>论坛热帖</h2>
+        <button v-if="items.length > 5" type="button" @click="secondPage = !secondPage">
+          <AppIcon name="refresh" :size="15" />换一批
+        </button>
+      </header>
+      <ol v-if="items.length">
+        <li v-for="(item, index) in visibleItems" :key="item.id">
+          <router-link :to="item.to" @click.capture="$emit('open', $event)">
+            <b>{{ firstIndex + index + 1 }}</b>
+            <span :title="item.title">{{ item.title }}</span>
+            <small :aria-label="item.eyebrow">{{ item.eyebrow }}</small>
+          </router-link>
+        </li>
+      </ol>
+      <div v-else class="forum-hot-posts__status">
+        <p v-if="loading" role="status">正在加载热帖…</p>
+        <p v-else-if="failed" role="status">热帖暂时无法加载。</p>
+        <p v-else>目前还没有公开帖子。</p>
+        <AppButton v-if="failed" type="plain" @click="reload()">重试热帖</AppButton>
+      </div>
+    </aside>
     <FeaturedCarousel
+      v-else
       id="forum-hot-posts"
       title="论坛热帖"
       description="按公开帖子的评论数排序。"
@@ -35,10 +59,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchHotForumPosts } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
+import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import FeaturedCarousel from '@/screen/shared/ui/FeaturedCarousel.vue'
 
 const props = defineProps({
   postLocation: { type: Function, required: true },
+  rankedList: Boolean,
 })
 defineEmits(['open'])
 
@@ -46,6 +72,7 @@ const palettes = ['cinnabar', 'jade', 'amber', 'indigo']
 const posts = ref(cachedPosts ?? [])
 const loading = ref(!cachedPosts)
 const failed = ref(false)
+const secondPage = ref(false)
 let inFlight
 
 const items = computed(() => posts.value.map((post, index) => ({
@@ -58,6 +85,8 @@ const items = computed(() => posts.value.map((post, index) => ({
   art: 'forum',
   palette: palettes[index % palettes.length],
 })))
+const firstIndex = computed(() => secondPage.value && items.value.length > 5 ? 5 : 0)
+const visibleItems = computed(() => items.value.slice(firstIndex.value, firstIndex.value + 5))
 
 async function reload(removedId) {
   if (removedId != null) {

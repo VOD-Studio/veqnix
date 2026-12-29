@@ -1,6 +1,9 @@
 <template>
   <header class="navbar" :class="[`nav${settings.navType}`, { 'workspace-toolbar': workspaceMode }]">
     <div class="navbar__context">
+      <RouterLink v-if="workspaceMode && theme.isCloud && !inApp && app.device === 'mobile'" to="/" aria-label="云门户首页">
+        <img src="/images/cloud/mark.svg" alt="" width="35" height="35" />
+      </RouterLink>
       <button v-if="workspaceMode && !directoryOpen && app.device !== 'mobile'" id="admin-show-directory"
               class="navbar__button navbar__expand" type="button" title="展开侧边导航" aria-label="展开侧边导航"
               aria-controls="admin-workspace-directory" @click="expandDirectory">
@@ -40,13 +43,14 @@
 </template>
 
 <script setup>
-import { Brush, Cpu, DArrowRight, Monitor, Moon, Sunny } from '@element-plus/icons-vue'
+import { Brush, Cloudy, Cpu, DArrowRight, Monitor, Moon, Sunny } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb'
 import Hamburger from '@/components/Hamburger'
 import HeaderSearch from '@/components/HeaderSearch'
 import useAppStore from '@/store/modules/app'
 import useSettingsStore from '@/store/modules/settings'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { inApp } from '@/screen/shared/native'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AdminAccount from './AdminAccount.vue'
 import AdminQuickCreate from './AdminQuickCreate.vue'
@@ -64,7 +68,7 @@ const directory = inject('admin-workspace-directory')
 const directoryOpen = directory.open
 const workspaceMode = computed(() => Number(settings.navType) === 1)
 const themeLabel = computed(() => `切换为${theme.nextThemeLabel}主题`)
-const themeButtonIcon = computed(() => ({ porcelain: Sunny, ink: Cpu, tech: Brush })[theme.theme])
+const themeButtonIcon = computed(() => ({ cloud: Cloudy, porcelain: Sunny, ink: Cpu, tech: Brush })[theme.theme])
 const appearanceModes = [
   { id: 'light', label: '浅色外观', icon: Sunny },
   { id: 'dark', label: '深色外观', icon: Moon },

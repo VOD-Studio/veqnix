@@ -19,6 +19,10 @@ after(async () => {
 async function fixture(t, { authenticated = false, ...options } = {}) {
   const page = await run.browser.newPage({ viewport: { width: 1440, height: 900 }, ...options })
   t.after(() => page.close())
+  // 此套件验证旧主题的折叠顶栏和滑动指示器。云朵固定顶栏另有宽度矩阵测试。
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('lxq-portal-theme')) localStorage.setItem('lxq-portal-theme', 'porcelain')
+  })
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.routeWebSocket('**/ws/**', (socket) => socket.close())
   await page.route(/\/(?:screen-api|dev-api)\//, (route) => {

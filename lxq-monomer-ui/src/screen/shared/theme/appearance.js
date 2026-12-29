@@ -2,7 +2,10 @@ export const APPEARANCE_STORAGE_KEY = 'lxq-portal-appearance:v1'
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 const THEME_STORAGE_KEY = 'lxq-portal-theme'
 
+// The Android shell still uses its existing palette, including on its legacy routes.
+const appShell = /\bYunmenhuApp\b/.test(globalThis.navigator?.userAgent || '')
 export const PORTAL_THEMES = [
+  ...(appShell ? [] : [{ value: 'cloud', label: '云朵' }]),
   { value: 'porcelain', label: '轻白' },
   { value: 'ink', label: '水墨' },
   { value: 'tech', label: '科技' }

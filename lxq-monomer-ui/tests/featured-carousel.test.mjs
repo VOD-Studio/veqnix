@@ -20,14 +20,14 @@ after(async () => {
   await run?.server.close()
 })
 
-async function openForum(page, theme, featuredPosts = posts) {
+async function openForum(page, theme, featuredPosts = posts, feed = []) {
   await page.addInitScript((mode) => localStorage.setItem('lxq-portal-theme', mode), theme)
   await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
   await page.route('**/screen-api/**', (route) => {
     const path = new URL(route.request().url()).pathname
     const postId = Number(path.match(/\/posts\/(\d+)$/)?.[1])
     const data = path.endsWith('/hot-posts') ? featuredPosts
-      : path.endsWith('/posts') ? { records: [], hasMore: false }
+      : path.endsWith('/posts') ? { records: feed, hasMore: false }
         : posts.find((post) => post.postId === postId) ?? {}
     return route.fulfill({ json: { code: 200, data } })
   })
@@ -39,6 +39,31 @@ async function openForum(page, theme, featuredPosts = posts) {
 }
 
 const activeCover = (carousel, id) => carousel.locator(`[data-active="true"][href^="/forum/${id}?"]`)
+
+test('cloud forum shows five live rankings at a time and keeps feed actions on narrow screens', async (t) => {
+  const page = await run.browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' })
+  t.after(() => page.close())
+  const feed = [{ ...posts[1], content: '聊一聊 #出行计划' }]
+  const ranking = await openForum(page, 'cloud', posts, feed)
+  await ranking.getByText('论坛热帖 1', { exact: true }).waitFor()
+  assert.equal(await ranking.getByRole('link').count(), 5)
+  const update = ranking.getByRole('button', { name: '换一批' })
+  await update.click()
+  await ranking.getByText('论坛热帖 10', { exact: true }).waitFor()
+  assert.equal(await ranking.getByText('论坛热帖 1', { exact: true }).count(), 0)
+  await update.click()
+  await ranking.getByText('论坛热帖 1', { exact: true }).waitFor()
+  const topic = page.getByRole('link', { name: '#出行计划', exact: true })
+  await topic.waitFor()
+  await topic.click()
+  await page.waitForURL((url) => url.searchParams.get('kw') === '#出行计划')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await ranking.waitFor({ state: 'hidden' })
+  await page.getByRole('searchbox', { name: '搜索帖子' }).waitFor()
+  await page.getByRole('button', { name: '复制帖子链接' }).waitFor()
+  await page.getByRole('link', { name: '登录后发帖' }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+})
 
 function isCoverCentered(element) {
   const card = element.getBoundingClientRect()
