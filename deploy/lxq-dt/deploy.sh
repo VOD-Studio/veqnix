@@ -17,6 +17,8 @@ commit=
 mode=deploy
 target=
 stage=
+notice_sql=
+notice_file=
 
 usage() {
     cat <<'EOF'
@@ -43,13 +45,14 @@ write_pointer() {
 
 while (($#)); do
     case "$1" in
-        --backend-dir|--frontend-pkg|--sql-dir|--version|--commit|--message|--activate)
+        --backend-dir|--frontend-pkg|--sql-dir|--version|--commit|--release-notice|--message|--activate)
             (($# >= 2)) || fail "$1 缺少参数"
             case "$1" in
                 --backend-dir) backend_dir=$2 ;;
                 --frontend-pkg) frontend_pkg=$2 ;;
                 --sql-dir) sql_dir=$2 ;;
                 --version) version=$2 ;;
+                --release-notice) notice_file=$2 ;;
                 --commit) commit=$2 ;;
                 --activate) mode=activate; target=$2 ;;
             esac
@@ -65,6 +68,11 @@ while (($#)); do
         *) fail "未知参数 $1" ;;
     esac
 done
+
+if [[ -n $notice_file ]]; then
+    [[ $mode == deploy && -s $notice_file ]] || fail '仅正式发布可携带系统公告，且公告不得为空'
+    notice_sql=$(bash "$SCRIPT_DIR/release-notice.sh" "$version" "$notice_file") || fail '发布公告预检失败'
+fi
 
 # 不使用调用者的远程 Docker context，发布始终面向本机 Linux Docker。
 [[ $(uname -s) == Linux && $EUID == 0 ]] || fail '请以 root 在 Linux Docker 主机执行部署'
@@ -193,6 +201,17 @@ deploy_frontend_only() {
     log "仅前端 / App 热更新发布已通过验收 ($commit)"
 }
 
+publish_notice() {
+    local release=$1 count
+    [[ -n $notice_sql ]] || return 0
+    count=$(compose "$release" exec -T mysql mysql --defaults-file=/run/secrets/migration.cnf \
+        --no-login-paths --protocol=TCP --get-server-public-key --connect-timeout=10 \
+        --default-character-set=utf8mb4 --skip-force --skip-reconnect --batch --skip-column-names \
+        --database=monomer-lxq-cloud <<< "$notice_sql") || return 1
+    [[ $count == 1 ]] || { log "v$version 系统公告数量校验失败"; return 1; }
+    log "v$version 系统公告已确认，仅一条"
+}
+
 verify_service() {
     local release=$1
     compose "$release" exec -T -e "LXQ_EXPECTED_VERSION=$(cat "$release/version")" web sh -ec '
@@ -268,7 +287,7 @@ activate() {
     fi
 
     write_pointer pending-release "$id"
-    if start_runtime "$release" && verify_service "$release"; then
+    if start_runtime "$release" && verify_service "$release" && publish_notice "$release"; then
         if [[ -n $current && $id != "$current" ]]; then write_pointer previous-release "$current"; fi
         date -Is > "$release/activated"
         write_pointer current-release "$id"

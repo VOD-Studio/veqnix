@@ -47,9 +47,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const created = publishReleases(changelog, {
     hasRelease: (tag) => published.has(tag),
     hasTag: (tag) => Boolean(run('git', ['tag', '--list', tag])),
-    releaseCommit: (version) => run('git', ['log', '--format=%H%x09%s']).split('\n')
-      .map((line) => line.split('\t'))
-      .find(([, subject]) => subject.split(' ').slice(0, 2).join(' ') === `chore(release): v${version}`)?.[0],
+    // 当前发布直接对应已通过线上验收的提交，不依赖合并标题格式。
+    releaseCommit: (version) => version === changelog.currentVersion
+      ? run('git', ['rev-parse', 'HEAD'])
+      : run('git', ['log', '--first-parent', '--format=%H', '--reverse',
+        `-G"currentVersion"[[:space:]]*:[[:space:]]*"${version.replaceAll('.', '[.]')}"`,
+        '--', 'release/changelog.json']).split('\n')[0],
     create: ({ tag, target, title, notes, latest }) => run('gh', ['release', 'create', tag,
       ...(target ? ['--target', target] : ['--verify-tag']), '--title', title, '--notes-file', '-', `--latest=${latest}`], { input: notes }),
     warn: (message) => console.log(`::warning::${message}`)
