@@ -89,7 +89,7 @@ function change({ detail }, operation) {
 
 <style scoped>
 .federation-card-host {
-  max-width: min(320px, 100%);
+  max-width: min(380px, 100%);
   -webkit-user-select: text;
   user-select: text;
 }
@@ -100,7 +100,7 @@ function change({ detail }, operation) {
   --kizuna-ink: var(--portal-text, var(--ink, #151a22));
   --kizuna-muted: var(--portal-muted, var(--sub, #525b69));
   display: block;
-  max-width: min(320px, 100%);
+  max-width: min(380px, 100%);
   -webkit-user-select: text;
   user-select: text;
 }

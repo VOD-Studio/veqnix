@@ -25,7 +25,7 @@
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@vant/area-data": "^2.2.0",
     "@violetjs/kite-player": "^0.4.2",
-    "@violetjs/kizuna": "file:vendor/violetjs-kizuna-0.1.4.tgz",
+    "@violetjs/kizuna": "file:vendor/violetjs-kizuna-0.1.5.tgz",
     "@vueup/vue-quill": "1.2.0",
     "@vueuse/core": "14.1.0",
     "axios": "1.13.2",
