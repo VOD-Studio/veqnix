@@ -19,13 +19,15 @@ target=
 stage=
 notice_sql=
 notice_file=
+hotfix=0
 
 usage() {
     cat <<'EOF'
 用法:
   deploy.sh --backend-dir <目录> --frontend-pkg <tar.gz> --version <版本> --commit <SHA> [--sql-dir <目录>] [--prepare-only]
-  deploy.sh --frontend-only --frontend-pkg <tar.gz> --commit <SHA>
+  deploy.sh --frontend-only --frontend-pkg <tar.gz> --version <版本> --commit <SHA>
   deploy.sh --backend-only --backend-dir <目录> --version <版本> --commit <SHA> [--sql-dir <目录>]
+  以上站点发布须附带 --release-notice <文件> 或 --hotfix（预备除外）
   deploy.sh --activate <SHA>
   deploy.sh --rollback [<SHA>]
   deploy.sh --status
@@ -58,6 +60,7 @@ while (($#)); do
             esac
             shift 2 ;;
         --prepare-only) mode=prepare; shift ;;
+        --hotfix) hotfix=1; shift ;;
         --frontend-only) mode=frontend-only; shift ;;
         --backend-only) mode=backend-only; shift ;;
         --rollback)
@@ -69,10 +72,17 @@ while (($#)); do
     esac
 done
 
-if [[ -n $notice_file ]]; then
-    [[ $mode == deploy && -s $notice_file ]] || fail '仅正式发布可携带系统公告，且公告不得为空'
-    notice_sql=$(bash "$SCRIPT_DIR/release-notice.sh" "$version" "$notice_file") || fail '发布公告预检失败'
-fi
+case "$mode" in
+    deploy|frontend-only|backend-only)
+        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail '版本号格式无效'
+        if ((hotfix)); then
+            [[ -z $notice_file ]] || fail '热修复不得携带公告'
+        else
+            [[ -s $notice_file ]] || fail '正式发布缺少公告'
+            notice_sql=$(bash "$SCRIPT_DIR/release-notice.sh" "$version" "$notice_file") || fail '发布公告预检失败'
+        fi ;;
+    *) [[ -z $notice_file && $hotfix == 0 ]] || fail '当前操作不能指定站点发布策略' ;;
+esac
 
 # 不使用调用者的远程 Docker context，发布始终面向本机 Linux Docker。
 [[ $(uname -s) == Linux && $EUID == 0 ]] || fail '请以 root 在 Linux Docker 主机执行部署'
@@ -119,6 +129,13 @@ check_frontend() {
     tar -xOzf "$pkg" dist/index.html | wc -c | grep -Eq '^[[:space:]]*[1-9][0-9]*[[:space:]]*$'
 }
 
+# 版本和前端制品共用同一指针。每个后端快照独立保留其最后一次前端发布。
+site_snapshot() {
+    if [[ -d $1/site/current ]]; then printf '%s/site/current\n' "$1"; else printf '%s\n' "$1"; fi
+}
+site_version() { cat "$(site_snapshot "$1")/version"; }
+site_package() { printf '%s/frontend.tar.gz\n' "$(site_snapshot "$1")"; }
+
 prepare_release() {
     local destination=$releases/$commit jar=$backend_dir/monomer.jar recorded actual reuse_frontend=0 existing_current
     local -a build_options=()
@@ -131,8 +148,8 @@ prepare_release() {
     [[ ${actual%% *} == "$recorded" ]] || fail '后端制品校验失败'
     if [[ $mode == backend-only && -z $frontend_pkg ]]; then
         existing_current=$(read_pointer current-release)
-        if [[ -n $existing_current && -s $releases/$existing_current/frontend.tar.gz ]]; then
-            frontend_pkg=$releases/$existing_current/frontend.tar.gz
+        if [[ -n $existing_current && -s $(site_package "$releases/$existing_current") ]]; then
+            frontend_pkg=$(site_package "$releases/$existing_current")
             reuse_frontend=1
         fi
     else
@@ -150,6 +167,7 @@ prepare_release() {
         return
     fi
     stage=$(mktemp -d "$releases/.prepare.XXXXXXXX")
+    mkdir "$stage/site"
     cp -- "$SCRIPT_DIR"/{compose.yml,nginx-default.conf,nginx-kizuna.locations,migrate-db.sh,publish-frontend.sh,kizuna.sh,kizuna-config.yml.template} "$stage/"
     cp -R -- "$sql_dir"/{baseline,migrations} "$stage/"
     if [[ -n $frontend_pkg ]]; then
@@ -177,20 +195,37 @@ prepare_release() {
 }
 
 deploy_frontend_only() {
-    local current temp
+    local current release site previous= changelog=$SCRIPT_DIR/../../release/changelog.json
     release_id "$commit" || fail '提交号格式无效'
     check_frontend "$frontend_pkg" || fail '前端制品缺失、损坏或目录结构无效'
-    temp=$(mktemp -d "$LXQ_ROOT/.frontend.XXXXXXXX") || fail '无法创建前端暂存目录'
-    if ! tar --no-same-owner -xzf "$frontend_pkg" -C "$temp" ||
-       ! bash "$SCRIPT_DIR/publish-frontend.sh" "$temp/dist" "$LXQ_ROOT/nginx"; then
-        rm -rf -- "$temp"
-        fail '前端静态资源原子发布失败'
-    fi
-    rm -rf -- "$temp"
     current=$(read_pointer current-release)
-    if [[ -n $current && -f $releases/$current/compose.yml && -f $releases/$current/kizuna-image ]]; then
-        compose "$releases/$current" exec -T web sh -ec 'wget -qO /dev/null http://127.0.0.1/' ||
-            fail '前端发布后站点首页验收失败'
+    release_id "$current" && [[ -z $(read_pointer pending-release) ]] || fail '缺少稳定的当前后端版本'
+    release=$releases/$current
+    site=$release/site
+    [[ -d $site && -s $changelog && -s $(site_package "$release") ]] || fail '需要先升级后端以支持独立前端发布'
+    if [[ -L $site/current ]]; then previous=$(readlink "$site/current"); fi
+    if [[ -d $site/$commit ]]; then
+        cmp -s "$changelog" "$site/$commit/changelog.json" && [[ $(cat "$site/$commit/version") == "$version" ]] ||
+            fail '同一提交的更新日志不一致'
+    else
+        stage=$(mktemp -d "$site/.prepare.XXXXXXXX")
+        cp -- "$frontend_pkg" "$stage/frontend.tar.gz"
+        cp -- "$changelog" "$stage/changelog.json"
+        printf '%s\n' "$version" > "$stage/version"
+        mv -T -- "$stage" "$site/$commit"
+        stage=
+    fi
+    ln -sfnT -- "$commit" "$site/.next"
+    mv -fT -- "$site/.next" "$site/current"
+    if ! publish "$release" || ! verify_service "$release" || ! publish_notice "$release"; then
+        if [[ -n $previous ]]; then
+            ln -sfnT -- "$previous" "$site/.next"
+            mv -fT -- "$site/.next" "$site/current"
+        else
+            rm -f -- "$site/current"
+        fi
+        publish "$release" && verify_service "$release" || fail '前端恢复失败，请检查当前站点'
+        fail '前端发布验收失败，已恢复上一版页面和更新日志'
     fi
     write_pointer current-frontend "$commit"
     install -d -m 0750 -- "$LXQ_ROOT/bin"
@@ -198,7 +233,7 @@ deploy_frontend_only() {
         install -m 0750 -- "$SCRIPT_DIR/deploy.sh" "$LXQ_ROOT/bin/.deploy.sh.new"
         mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
     fi
-    log "仅前端 / App 热更新发布已通过验收 ($commit)"
+    log "仅前端发布已通过验收 $version ($commit)"
 }
 
 publish_notice() {
@@ -214,7 +249,7 @@ publish_notice() {
 
 verify_service() {
     local release=$1
-    compose "$release" exec -T -e "LXQ_EXPECTED_VERSION=$(cat "$release/version")" web sh -ec '
+    compose "$release" exec -T -e "LXQ_EXPECTED_VERSION=$(site_version "$release")" web sh -ec '
         url=http://127.0.0.1
         wget -qO /dev/null "$url/"
         wget -qO- "$url/screen-api/system/release/version" |
@@ -294,7 +329,7 @@ start_candidate() {
         test ! -f /tmp/lxq-active
         curl -fsS --max-time 5 http://127.0.0.1:9299/system/release/version |
             grep -F "\"version\":\"$1\"" >/dev/null
-    ' sh "$(cat "$release/version")"
+    ' sh "$(site_version "$release")"
 }
 
 promote_tasks() {
@@ -319,7 +354,7 @@ check_route() {
                 grep -Eq "\"code\"[[:space:]]*:[[:space:]]*200"
             sleep 1
         done
-    ' sh "$(cat "$release/version")"
+    ' sh "$(site_version "$release")"
 }
 
 switch_runtime() {
@@ -344,7 +379,7 @@ switch_runtime() {
     bash "$runtime/kizuna.sh" adapter || return
     compose "$runtime" up -d --no-deps --wait --wait-timeout 90 kizuna || return
     verify_service "$release" || return
-    if [[ -n $current && ! -f $release/skip-frontend-publish && -s $release/frontend.tar.gz ]]; then
+    if [[ -n $current && ( $action == rollback || ! -f $release/skip-frontend-publish ) && -s $(site_package "$release") ]]; then
         published=1
         publish "$release" || return
         verify_service "$release" || return
@@ -391,7 +426,7 @@ recover_pending() {
 publish() {
     local release=$1 temp
     temp=$(mktemp -d "$LXQ_ROOT/.frontend.XXXXXXXX") || return 1
-    if ! tar --no-same-owner -xzf "$release/frontend.tar.gz" -C "$temp" ||
+    if ! tar --no-same-owner -xzf "$(site_package "$release")" -C "$temp" ||
        ! bash "$release/publish-frontend.sh" "$temp/dist" "$LXQ_ROOT/nginx"; then
         rm -rf -- "$temp"
         return 1
@@ -518,7 +553,7 @@ activate() {
         mv -fT -- "$LXQ_ROOT/bin/.deploy.sh.new" "$LXQ_ROOT/bin/deploy.sh"
     fi
     rm -f -- "$LXQ_ROOT/pending-release"
-    log "发布已通过验收 $(cat "$release/version") ($id) 槽位=$next"
+    log "发布已通过验收 $(site_version "$release") ($id) 槽位=$next"
 }
 
 case "$mode" in

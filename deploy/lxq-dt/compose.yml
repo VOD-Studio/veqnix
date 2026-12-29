@@ -129,6 +129,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       FILE_PATH: /opt/lxq-dt/data/uploadPath
+      LXQ_RELEASE_DIRECTORY: /opt/lxq-dt/site/current
       FILE_DOMAIN: "${LXQ_PUBLIC_ORIGIN:-https://example.com}"
       GATEWAY_URL: "${LXQ_PUBLIC_ORIGIN:-https://example.com}"
       WECHAT_REDIRECT_BASE: "${LXQ_PUBLIC_ORIGIN:-https://example.com}/prod-api"
@@ -140,6 +141,12 @@ services:
     security_opt:
       - no-new-privileges:true
     volumes:
+      - type: bind
+        source: ./site
+        target: /opt/lxq-dt/site
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${LXQ_ROOT:-/opt/lxq-dt}/data
         target: /opt/lxq-dt/data

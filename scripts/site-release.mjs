@@ -24,14 +24,14 @@ export function checkPlan({ currentVersion, releases }, previous, { mode, hotfix
   if (previous) {
     const history = releases.slice(-previous.releases.length)
     if (!isDeepStrictEqual(history, previous.releases)) throw new Error('已发布公告不可改写或删除，请新增版本')
-    if (mode === 'full' && !retry && releases.length !== previous.releases.length + 1) {
-      throw new Error('正式发布需递增版本并新增一条更新日志，请运行 node scripts/release.mjs prepare --minor 或 --patch')
-    }
   }
-  if (mode === 'frontend-only' || mode === 'backend-only') {
-    if (!hotfix) throw new Error('单端部署会跳过版本公告。正式上线请升级版本并使用 [deploy:fullstack]，紧急修复请显式声明 [hotfix]')
-    if (!previous || currentVersion !== previous.currentVersion || !isDeepStrictEqual(previous.releases, releases)) {
-      throw new Error('热修复必须沿用最近发布的版本和公告，版本变更请走全栈发布')
+  if (['full', 'frontend-only', 'backend-only'].includes(mode)) {
+    if (hotfix || retry) {
+      if (!previous || currentVersion !== previous.currentVersion || !isDeepStrictEqual(previous.releases, releases)) {
+        throw new Error('热修复或同一提交重试必须沿用已发布的版本和公告')
+      }
+    } else if (previous && releases.length !== previous.releases.length + 1) {
+      throw new Error('正式发布需递增版本并新增一条更新日志，请运行 node scripts/release.mjs prepare --minor 或 --patch')
     }
   }
   return noticePayload(releases[0])
