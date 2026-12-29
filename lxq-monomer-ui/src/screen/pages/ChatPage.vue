@@ -463,6 +463,16 @@ async function selectConversation(conversationId) {
   }
 }
 
+// 等待聊天容器挂载，避免路由和容器的监听器重复消费邀请。
+let pendingInvite
+function openInvite(userId) {
+  if (props.windowMode === 'hidden') return
+  if (pendingInvite?.id === userId && pendingInvite.revision === linkRequest) return pendingInvite.promise
+  const promise = startConversation(userId)
+  pendingInvite = { id: userId, promise, revision: linkRequest }
+  return promise.finally(() => { if (pendingInvite?.promise === promise) pendingInvite = null })
+}
+
 async function startConversation(userId) {
   const request = ++linkRequest
   deepLinkError.value = ''
@@ -1110,7 +1120,7 @@ function syncRouteConversation(retainSelection = false) {
     }
   } else if (deepLinkUser.value) {
     closeCompactPanel()
-    return startConversation(deepLinkUser.value)
+    return openInvite(deepLinkUser.value)
   } else if (!retainSelection) {
     linkRequest += 1
     deepLinkError.value = ''
@@ -1126,7 +1136,7 @@ if (inApp) {
   // App 从新壳层切入旧聊天页时，SiteLayout 异步加载期间 windowMode 曾短暂为 hidden，挂载完成切回 full 后补一次深链同步
   watch(() => props.windowMode, (mode, previousMode) => {
     if (mode === 'full' && previousMode === 'hidden' && routeReady && route.name === 'PortalChat'
-      && (deepLinkUser.value || deepLinkConversation.value) && !im.currentConversationId) {
+      && (deepLinkUser.value || (deepLinkConversation.value && !im.currentConversationId))) {
       syncRouteConversation()
     }
   })
@@ -1363,6 +1373,17 @@ defineExpose({ preserveLayout: () => chatWindowEl.value?.preserveLayout() })
 @media (max-width:767px) and (prefers-reduced-motion: no-preference) {
   .chat-page.is-chat-open .chat-page__window { animation: chat-view-in var(--portal-motion-fast, 160ms) ease-out both; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-veqnix-legacy] .chat-page.is-compact.is-chat-open .chat-page__window {
+    animation: vx-chat-enter var(--vx-page-motion) both;
+  }
+  html[data-veqnix-legacy] .chat-page.is-compact:not(.is-chat-open) .chat-page__sidebar {
+    animation: vx-chat-return var(--vx-page-motion) both;
+  }
+}
+@keyframes vx-chat-enter { from { transform: translate3d(100%,0,0); opacity: .88; } }
+@keyframes vx-chat-return { from { transform: translate3d(-24%,0,0); opacity: .52; } }
 
 @keyframes chat-view-in {
   from { opacity: .75; }

@@ -541,14 +541,13 @@ html[data-veqnix-app] .feedback-stack .feedback-copy {
   -webkit-overflow-scrolling: touch;
 }
 
-/* 底部标签页与二级页灵动滑页转场：新旧页面同帧左右并排跟手滑移（无文字透叠），带轻盈微缩与柔和弹性回弹，底栏常驻静止 */
+/* 页签、详情、聊天和底栏共享同一节奏，只合成位移与透明度。 */
+:root { --vx-page-motion: 260ms cubic-bezier(.22, 1, .36, 1); }
 .vx-route-forward-enter-active,
 .vx-route-forward-leave-active,
 .vx-route-back-enter-active,
 .vx-route-back-leave-active {
-  transition:
-    transform .36s cubic-bezier(.22, 1.035, .36, 1),
-    opacity .26s cubic-bezier(.22, 1, .36, 1);
+  transition: transform var(--vx-page-motion), opacity var(--vx-page-motion);
   will-change: transform, opacity;
 }
 
@@ -565,38 +564,34 @@ html[data-veqnix-app] .feedback-stack .feedback-copy {
 
 .vx-route-forward-enter-from {
   opacity: .72;
-  transform: translate3d(100%, 0, 0) scale(.982);
+  transform: translate3d(100%, 0, 0);
 }
 
 .vx-route-forward-leave-to {
   opacity: .42;
-  transform: translate3d(-100%, 0, 0) scale(.972);
+  transform: translate3d(-100%, 0, 0);
 }
 
 .vx-route-back-enter-from {
   opacity: .72;
-  transform: translate3d(-100%, 0, 0) scale(.982);
+  transform: translate3d(-100%, 0, 0);
 }
 
 .vx-route-back-leave-to {
   opacity: .42;
-  transform: translate3d(100%, 0, 0) scale(.972);
+  transform: translate3d(100%, 0, 0);
 }
 
 .vx-route-push-enter-active,
 .vx-route-pop-enter-active {
-  transition:
-    transform .34s cubic-bezier(.22, 1.03, .36, 1),
-    opacity .22s ease-out;
+  transition: transform var(--vx-page-motion), opacity var(--vx-page-motion);
   will-change: transform, opacity;
 }
 
 .vx-route-push-leave-active,
 .vx-route-pop-leave-active {
   pointer-events: none;
-  transition:
-    transform .3s cubic-bezier(.32, .72, 0, 1),
-    opacity .24s ease-out;
+  transition: transform var(--vx-page-motion), opacity var(--vx-page-motion);
   will-change: transform, opacity;
 }
 
@@ -620,12 +615,12 @@ html[data-veqnix-app] .feedback-stack .feedback-copy {
 
 .vx-route-push-leave-to {
   opacity: .52;
-  transform: translate3d(-24%, 0, 0) scale(.97);
+  transform: translate3d(-24%, 0, 0);
 }
 
 .vx-route-pop-enter-from {
   opacity: .52;
-  transform: translate3d(-24%, 0, 0) scale(.975);
+  transform: translate3d(-24%, 0, 0);
 }
 
 .vx-route-pop-leave-to {

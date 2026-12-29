@@ -63,7 +63,7 @@
 </template>
 
 <script setup>
-import { imageVariant } from '@/utils/imageVariant'
+import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { fetchImStickers } from '@/screen/entities/im/api'

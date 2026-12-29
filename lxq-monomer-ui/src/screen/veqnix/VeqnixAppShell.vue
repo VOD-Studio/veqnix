@@ -106,6 +106,7 @@
 <script setup>
 import AppModal from '@/screen/shared/ui/AppModal.vue'
 import { computed, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { usePageMotion } from './usePageMotion'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import './design/veqnix.css'
@@ -371,30 +372,7 @@ watch(isAuthPage, (authNow) => {
   if (authNow) vxPlayer.pause()
 }, { immediate: true })
 
-// 壳层灵动滑页转场方向（只用 transform/opacity，不触发 document.startViewTransition，同步求值确保 Transition 首帧命中）
-const transitionName = ref('')
-let prevTab = activeTabIndex.value
-
-watch([pageInstanceKey, activeTabIndex], ([nextKey, nextTab], [oldKey]) => {
-  if (!oldKey || nextKey === oldKey) {
-    transitionName.value = ''
-    prevTab = nextTab
-    return
-  }
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  if (reduced) {
-    transitionName.value = ''
-  } else if (prevTab >= 0 && nextTab >= 0) {
-    transitionName.value = nextTab > prevTab ? 'vx-route-forward' : 'vx-route-back'
-  } else if (prevTab >= 0 && nextTab < 0) {
-    transitionName.value = 'vx-route-push'
-  } else if (prevTab < 0 && nextTab >= 0) {
-    transitionName.value = 'vx-route-pop'
-  } else {
-    transitionName.value = 'vx-route-push'
-  }
-  prevTab = nextTab
-}, { flush: 'sync' })
+const transitionName = usePageMotion(pageInstanceKey, activeTabIndex)
 
 // 同步 Toast 底部偏移（有底栏避让底栏，无底栏贴近底边；牌桌避让手牌）
 watch([showTabBar, isGameTable], ([dock, table]) => {

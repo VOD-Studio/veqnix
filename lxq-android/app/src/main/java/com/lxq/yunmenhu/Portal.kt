@@ -23,7 +23,15 @@ class Portal(val origin: String) {
         val prefix = "$packageName://invite/chat?user="
         return if (url != null && url.startsWith(prefix))
             inviteUser(origin + "/app/qq-invite?user=" + url.removePrefix(prefix))
-        else inviteUser(url)
+        else {
+            val base = origin + "/app/qq-invite?"
+            if (url == null || !url.startsWith(base) || url.length > 1024) return null
+            val parts = url.removePrefix(base).split('&')
+            val user = parts.singleOrNull { it.startsWith("user=") } ?: return null
+            // Only ignore inert source markers at the external HTTPS entry point.
+            if (parts.any { it != user && !Regex("(?:from|share_source|isappinstalled|_wv|_wwv|_t|source|share_from)=[a-zA-Z0-9_.-]{1,80}").matches(it) }) return null
+            inviteUser(base + user)
+        }
     }
 
     fun inviteUser(url: String?): String? =

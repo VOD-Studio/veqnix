@@ -539,9 +539,11 @@ watch(userId, () => load(true))
 }
 
 .vx-tl-item {
+  box-sizing: border-box;
+  padding: 16px;
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
+  gap: clamp(10px, 3.5vw, 16px);
   align-items: start;
 }
 
@@ -565,6 +567,8 @@ watch(userId, () => load(true))
 }
 
 .vx-tl-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

@@ -116,7 +116,7 @@
 
 <script setup>
 import { inApp } from '@/screen/shared/native'
-import { imageVariant } from '@/utils/imageVariant'
+import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { useImStore } from '@/screen/app/store/im'

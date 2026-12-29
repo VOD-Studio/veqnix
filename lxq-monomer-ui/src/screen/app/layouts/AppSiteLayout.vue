@@ -4,7 +4,9 @@
 
   <div class="vx-shell-stage">
     <Transition :name="shellTransitionName">
-      <LegacySiteLayout v-if="isLegacy" key="legacy" :app-managed="true" class="vx-shell-pane vx-legacy-host" />
+      <div v-if="isLegacy" key="legacy" class="vx-shell-pane">
+        <LegacySiteLayout :app-managed="true" class="vx-shell-pane vx-legacy-host" />
+      </div>
       <VeqnixAppShell v-else key="veqnix" :app-managed="true" class="vx-shell-pane" />
     </Transition>
   </div>
@@ -47,6 +49,7 @@ import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { nativeRequest } from '@/screen/shared/native'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
+import { usePageMotion } from '@/screen/veqnix/usePageMotion'
 import { useLegacyLayout } from '@/screen/veqnix/legacyRoutes'
 import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import { useVeqnixPlayerStore } from '@/screen/veqnix/store/veqnixPlayer'
@@ -56,7 +59,11 @@ import VxTabBar from '@/screen/veqnix/components/VxTabBar.vue'
 import VxMiniPlayer from '@/screen/veqnix/components/VxMiniPlayer.vue'
 
 // 仅当路由命中交还给旧实现的分流表时才按需加载旧门户布局及其样式/顶栏依赖
-const LegacySiteLayout = defineAsyncComponent(() => import('./SiteLayout.vue'))
+const loadLegacy = () => import('./SiteLayout.vue')
+const LegacySiteLayout = defineAsyncComponent(loadLegacy)
+onMounted(() => {
+  if (!isLegacy.value) window.requestIdleCallback?.(() => loadLegacy().catch(() => {}))
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -123,28 +130,7 @@ const suppressMiniPlayer = computed(() => (
 ))
 
 // 跨新旧壳层（如 此刻/论坛 <-> 消息）同步按页签方向滑动，与 VeqnixAppShell 内部转场无缝衔接
-const shellTransitionName = ref('')
-let prevShellTab = activeTabIndex.value
-
-watch([isLegacy, activeTabIndex], ([nextLegacy, nextTab], [oldLegacy]) => {
-  if (nextLegacy === oldLegacy) {
-    prevShellTab = nextTab
-    return
-  }
-  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  if (reduced) {
-    shellTransitionName.value = ''
-  } else if (prevShellTab >= 0 && nextTab >= 0 && prevShellTab !== nextTab) {
-    shellTransitionName.value = nextTab > prevShellTab ? 'vx-route-forward' : 'vx-route-back'
-  } else if (prevShellTab >= 0 && nextTab < 0) {
-    shellTransitionName.value = 'vx-route-push'
-  } else if (prevShellTab < 0 && nextTab >= 0) {
-    shellTransitionName.value = 'vx-route-pop'
-  } else {
-    shellTransitionName.value = 'vx-route-push'
-  }
-  prevShellTab = nextTab
-}, { flush: 'sync' })
+const shellTransitionName = usePageMotion(isLegacy, activeTabIndex)
 
 // 进入登录/注册/找回页时强制暂停音乐播放
 watch(isAuthPage, (authNow) => {

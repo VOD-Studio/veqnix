@@ -163,7 +163,7 @@
               <button v-else type="button" class="message-row__image"
                       :aria-label="item.alt || `查看第 ${index + 1} 项图片`"
                       @click="openImageLightbox(lightboxIndexOf(item.url))">
-                <img v-resource-image :src="imageVariant(item.url)" :alt="item.alt || '图片消息'" loading="lazy" />
+                <img v-resource-image :src="chatPreview(item.url)" :alt="item.alt || '图片消息'" loading="lazy" />
               </button>
             </div>
           </div>
@@ -499,6 +499,7 @@ function emojiClusterCount(text) {
 <script setup>
 import BotApproval from './BotApproval.vue'
 import { imageVariant } from '@/utils/imageVariant'
+import { copyOriginal } from './originalClipboard'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -519,7 +520,7 @@ import ChatVideo from '@/screen/features/im/ChatVideo.vue'
 import ChatMusicCard from '@/screen/features/im/ChatMusicCard.vue'
 import { saveCustomSticker } from '@/screen/entities/im/customStickers'
 import { isKnownBubbleTheme, isKnownTitle } from '@/screen/entities/im/appearance'
-import { mediaPreviewText, emojiPreview, FILE_MESSAGE_TYPE, galleryItems, galleryQuoteIndex, isInlineEmojiGallery, isInlineEmojiMedia, isSmallEmojiDimensions, parseAttachmentContent, parseInlineEmojiCaption, parseMediaContent } from '@/screen/entities/im/media'
+import { mediaPreviewText, chatPreview, emojiPreview, FILE_MESSAGE_TYPE, galleryItems, galleryQuoteIndex, isInlineEmojiGallery, isInlineEmojiMedia, isSmallEmojiDimensions, parseAttachmentContent, parseInlineEmojiCaption, parseMediaContent } from '@/screen/entities/im/media'
 import { GROUP_NOTICE_MESSAGE_TYPE, formatGroupNotice } from '@/screen/entities/im/groupNotice'
 import { extractUrls, fallbackLinkPreview, getCachedLinkPreview, loadLinkPreview, splitUrlSegments } from '@/screen/entities/im/linkPreview'
 import { isStandaloneMusicShare, readCatalogMusicShare, resolveMusicShare } from '@/screen/entities/im/musicShare'
@@ -640,7 +641,7 @@ const stackItems = computed(() => {
       width: parsed?.width,
       height: parsed?.height,
       video: Number(msg.msgType) === 6,
-      thumb: msg.localPreview || Number(msg.msgType) === 6 ? src : imageVariant(src),
+      thumb: msg.localPreview || Number(msg.msgType) === 6 ? src : chatPreview(src),
       status: msg.failed ? 'failed' : (msg.pending && msg.uploading ? 'uploading' : 'ok'),
       error: msg.retryError || '',
       clientMsgId: msg.clientMsgId,
@@ -1157,7 +1158,7 @@ const quotedMedia = computed(() => quoteData.value?.media)
 /** 引用卡缩略图：引用的多半是聊天图片，同样走小图（内置表情包/非 statics 原样） */
 const quotedThumbSrc = computed(() => {
   const url = quotedMedia.value?.url || ''
-  return imageVariant(url, 's')
+  return chatPreview(url, 's')
 })
 
 function parseTime(value) {
@@ -1307,7 +1308,7 @@ const galleryExpanded = ref(false)
 const galleryStack = computed(() => displayGalleryImages.value.map((item, index) => {
   const position = menuItems.value.indexOf(item)
   return {
-    key: `${index}:${item.url}`, src: item.url, thumb: imageVariant(item.url), alt: item.alt,
+    key: `${index}:${item.url}`, src: item.url, thumb: chatPreview(item.url), alt: item.alt,
     width: item.width, height: item.height, status: 'ok', mediaIndex: position < 0 ? index : position
   }
 }))
@@ -1378,7 +1379,7 @@ watch(imageSrc, () => { photoSize.value = null })
 watch(() => subject.value.msgId, () => { imageFailed.value = false; loadedGalleryDims.value = {}; galleryActive.value = 0; galleryExpanded.value = false })
 
 // 预览失败只显示占位，保留点击查看原图的入口。
-const imageThumbSrc = computed(() => isSticker.value ? emojiPreview(imageSrc.value) : imageVariant(imageSrc.value))
+const imageThumbSrc = computed(() => isSticker.value ? emojiPreview(imageSrc.value) : chatPreview(imageSrc.value))
 function onImageError() {
   imageFailed.value = true
 }
@@ -1721,28 +1722,12 @@ async function collectFromMenu() {
     : { message: '收藏失败，请稍后重试' })
 }
 
-/** 复制图片本体到剪贴板（转 PNG；剪贴板不支持时退化为复制图片地址） */
 async function copyImageToClipboard() {
-  const url = menuMedia.value?.url
-  const raw = collectableUrl.value || url
-  if (!url || !navigator.clipboard?.write) return
   try {
-    const blob = await (await fetch(url)).blob()
-    let pngBlob = blob
-    if (blob.type !== 'image/png') {
-      const bitmap = await createImageBitmap(blob)
-      const canvas = document.createElement('canvas')
-      canvas.width = bitmap.width
-      canvas.height = bitmap.height
-      canvas.getContext('2d').drawImage(bitmap, 0, 0)
-      pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
-      bitmap.close?.()
-    }
-    if (!pngBlob) throw new Error('convert failed')
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
+    const message = await copyOriginal(menuMedia.value.url)
+    emit('notice', { message, tone: 'success' })
   } catch {
-    // 浏览器限制（如非安全上下文）：退化为复制可直接打开的地址
-    navigator.clipboard?.writeText(raw).catch(() => {})
+    emit('notice', { message: '原图获取失败，请稍后重试' })
   }
 }
 

@@ -55,17 +55,8 @@
       </button>
     </VxGlass>
 
-    <div v-if="emojiOpen" class="vx-emoji-tray">
-      <button
-        v-for="e in quickEmojis"
-        :key="e"
-        type="button"
-        class="vx-emoji-item vx-tap"
-        @click="insertEmoji(e)"
-      >
-        {{ e }}
-      </button>
-    </div>
+    <VxForumEmoji v-if="emojiOpen" class="vx-emoji-tray" :disabled="uploading"
+                  @select="insertEmoji" @files="media.addFiles($event)" />
 
     <input ref="fileInputRef" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden @change="onFilesPicked" />
 
@@ -82,6 +73,8 @@
 </template>
 
 <script setup>
+import VxForumEmoji from '../components/VxForumEmoji.vue'
+import { openAlbum } from '@/screen/shared/openAlbum'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { createForumComment, uploadForumFile } from '@/screen/entities/forum/api'
 import { useStagedMedia } from '@/screen/features/forum/useStagedMedia'
@@ -108,7 +101,6 @@ const inputRef = ref(null)
 const fileInputRef = ref(null)
 const previewState = reactive({ open: false, urls: [], index: 0 })
 
-const quickEmojis = ['😀', '😂', '🥹', '👍', '🔥', '❤️', '🎉', '👏', '🤔', '🙏', '✨', '💯']
 
 const media = useStagedMedia({
   maxImages: 3,
@@ -156,7 +148,7 @@ function insertEmoji(emoji) {
     text.value = text.value.slice(0, start) + emoji + text.value.slice(end)
     nextTick(() => {
       const pos = start + emoji.length
-      el.focus()
+      if (!emojiOpen.value) el.focus()
       el.setSelectionRange(pos, pos)
       autoGrow()
     })
@@ -168,7 +160,7 @@ function insertEmoji(emoji) {
 
 function pickImage() {
   if (!props.isLoggedIn) return emit('require-login')
-  fileInputRef.value?.click()
+  openAlbum(fileInputRef.value, 3 - media.staged.value.length)
 }
 
 function onFilesPicked(e) {
@@ -372,22 +364,5 @@ onBeforeUnmount(() => {
   opacity: .5;
 }
 
-.vx-emoji-tray {
-  margin-top: 8px;
-  padding: 10px;
-  border-radius: 22px;
-  background: var(--card);
-  box-shadow: var(--vx-sh-raised);
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-
-.vx-emoji-item {
-  height: 44px;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+.vx-emoji-tray { margin-top: 8px; }
 </style>

@@ -36,6 +36,7 @@ class ImUserControllerTest
         mvc.perform(post(url).header("X-Invite-From", "502").header("X-QQ-App-Id", "12345"))
                 .andExpect(status().isForbidden());
         mvc.perform(post(url).header("X-Invite-From", "501").header("X-QQ-App-Id", "99999"))
+                .andExpect(header().string("X-Invite-Status", "unavailable"))
                 .andExpect(jsonPath("$.data").doesNotExist());
         mvc.perform(post(url).header("X-Invite-From", "501").header("X-QQ-App-Id", "12345")
                         .header("Sec-Fetch-Mode", "cors"))
@@ -46,9 +47,11 @@ class ImUserControllerTest
                 .thenReturn(new ImUserService.QqRecipient("12345", "recipient", "sender"));
         mvc.perform(post(url).header("X-Invite-From", "501").header("X-QQ-App-Id", "12345"))
                 .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Invite-Status", "directed"))
                 .andExpect(jsonPath("$.data.targetOpenid").value("recipient"))
                 .andExpect(jsonPath("$.data.userOpenid").value("sender"));
         mvc.perform(post(url).header("X-Invite-From", "501").header("X-QQ-App-Id", "12345"))
+                .andExpect(header().string("X-Invite-Status", "limited"))
                 .andExpect(jsonPath("$.data").doesNotExist());
         verify(users).qqRecipient(501L, 701L, "12345");
     }

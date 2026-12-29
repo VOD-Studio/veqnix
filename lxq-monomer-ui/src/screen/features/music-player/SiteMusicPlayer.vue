@@ -12,9 +12,13 @@
                :initial="compact && !restoredFromDock ? 'orb' : 'bar'"></kite-player>
   <MusicPanelTools v-if="ready && playerEl" :key="`tools-${identityRevision}`" :player-el="playerEl"
                    @dock="setDocked(true)" />
-  <button v-if="ready && showFloating && docked" ref="dockEl" type="button" class="site-music-dock"
-          aria-label="恢复音乐播放器" title="恢复音乐播放器" @click="setDocked(false)">
-    <AppIcon name="music" :size="18" />
+  <button v-if="ready && showFloating && !showPlayer" ref="dockEl" type="button" class="site-music-dock"
+          :class="{ 'is-shortcut': shortcut }" :style="discStyle"
+          :aria-label="hasTrack ? '恢复音乐播放器' : '打开云音乐'" :title="title || '云音乐'"
+          @pointerdown="grab" @pointermove="drag" @pointerup="drop" @pointercancel="drop" @click="openDisc">
+    <span class="site-music-disc" :class="{ 'is-playing': playing }">
+      <img v-if="cover && !broken" :src="cover" referrerpolicy="no-referrer" draggable="false" alt="" @error="broken = true" />
+    </span>
   </button>
 </template>
 
@@ -24,13 +28,13 @@ import '@violetjs/kite-player/element'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { inApp } from '@/screen/shared/native'
-import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import { useRouter } from 'vue-router'
 import { createLxqMusicSource, getLxqMusicPlayer, guardIdentity, MUSIC_IDENTITY_KEY, resetMusicSource, setQualityCap } from './musicSource'
 import { usePlayerDrag } from './playerDrag'
 import MusicPanelTools from './MusicPanelTools.vue'
 
 const emit = defineEmits(['expanded'])
-const props = defineProps({ config: { type: Object, default: null }, suppressed: Boolean })
+const props = defineProps({ config: { type: Object, default: null }, suppressed: Boolean, shortcut: Boolean })
 const auth = useAuthStore()
 const theme = useThemeStore()
 const cloud = computed(() => !inApp && theme.isCloud)
@@ -43,7 +47,7 @@ const identityRevision = ref(0)
 const compactQuery = window.matchMedia('(max-width: 820px)')
 const compact = ref(compactQuery.matches)
 const restoredFromDock = ref(false)
-const showFloating = computed(() => (props.config || hasTrack.value) && !props.suppressed)
+const showFloating = computed(() => (props.shortcut || props.config || hasTrack.value) && !props.suppressed)
 const DOCK_KEY = 'lxq:music-player-docked'
 const docked = ref(false)
 try {
@@ -51,7 +55,75 @@ try {
 } catch {
   /* 存储不可用时仍可在当前页面收起。 */
 }
-const showPlayer = computed(() => showFloating.value && !docked.value)
+const router = useRouter()
+const shortcutOpen = ref(false)
+const showPlayer = computed(() => showFloating.value && (props.shortcut ? shortcutOpen.value : !docked.value))
+watch(() => props.shortcut, () => { shortcutOpen.value = false })
+const cover = ref('')
+const broken = ref(false)
+const playing = ref(false)
+const title = ref('')
+const progress = ref(0)
+const position = ref(null)
+let pointer
+let moved = false
+const discStyle = computed(() => ({
+  '--played': progress.value + '%',
+  ...(position.value && props.shortcut ? { left: position.value.x + 'px', top: position.value.y + 'px', bottom: 'auto' } : {})
+}))
+function syncDisc(state) {
+  hasTrack.value = Boolean(state.current)
+  const src = state.current?.album?.cover || ''
+  if (src !== cover.value) broken.value = false
+  cover.value = src
+  title.value = state.current?.title || ''
+  playing.value = state.playing
+  progress.value = state.duration ? Math.min(100, Math.round(100 * state.time / state.duration)) : 0
+}
+function place(x, y) {
+  position.value = {
+    x: Math.max(8, Math.min(innerWidth - 64, x)),
+    y: Math.max(72, Math.min(innerHeight - 110, y))
+  }
+}
+function clamp() {
+  if (position.value) place(position.value.x, position.value.y)
+}
+function grab(e) {
+  moved = false
+  if (!props.shortcut || e.button !== 0) return
+  const rect = e.currentTarget.getBoundingClientRect()
+  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rect.left, top: rect.top }
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+function drag(e) {
+  if (pointer?.id !== e.pointerId) return
+  const dx = e.clientX - pointer.x
+  const dy = e.clientY - pointer.y
+  if (!moved && Math.hypot(dx, dy) < 5) return
+  moved = true
+  place(pointer.left + dx, pointer.top + dy)
+}
+function drop(e) {
+  if (pointer?.id !== e.pointerId) return
+  pointer = null
+  if (moved) {
+    try { localStorage.setItem('lxq:disc-position', JSON.stringify(position.value)) } catch { /* 仅当前页面 */ }
+  }
+}
+function openDisc(e) {
+  if (moved && e.detail) return
+  if (!hasTrack.value) return router.push({ name: 'PortalMusic' })
+  setDocked(false)
+}
+onMounted(() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('lxq:disc-position'))
+    if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) place(saved.x, saved.y)
+  } catch { /* 使用默认位置 */ }
+  window.addEventListener('resize', clamp)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', clamp))
 // 播放器在独立 Shadow DOM 内。展开与队列共用上层空间，收起即归还给导航。
 watch([playerEl, compact], ([host, mobile], _, onCleanup) => {
   const root = host?.shadowRoot
@@ -78,8 +150,8 @@ onMounted(() => {
     guardIdentity()
     const player = getLxqMusicPlayer()
     if (!player.hasSource()) player.setSource(createLxqMusicSource())
-    hasTrack.value = Boolean(player.state.current)
-    unsubscribePlayer = player.subscribe((state) => { hasTrack.value = Boolean(state.current) })
+    syncDisc(player.state)
+    unsubscribePlayer = player.subscribe(syncDisc)
     ready.value = true
     syncMusicConfig(props.config)
   } catch (error) {
@@ -141,8 +213,9 @@ function syncCompact(event) {
 
 async function setDocked(value) {
   if (!value) restoredFromDock.value = true
-  docked.value = value
-  try {
+  if (props.shortcut) shortcutOpen.value = !value
+  else docked.value = value
+  if (!props.shortcut) try {
     if (value) localStorage.setItem(DOCK_KEY, '1')
     else localStorage.removeItem(DOCK_KEY)
   } catch {
@@ -267,4 +340,39 @@ html[data-portal-theme='tech'] .site-music-player {
   .site-music-player::part(panel),
   .site-music-player::part(queue) { animation: none; transition: none; }
 }
+.site-music-dock, .site-music-dock:hover {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(var(--portal-accent, #596df5) var(--played), var(--portal-surface, white) 0);
+  box-shadow: 0 4px 18px #16285a26;
+}
+.site-music-dock.is-shortcut {
+  z-index: 90;
+  left: 16px;
+  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  width: 54px;
+  height: 54px;
+  touch-action: none;
+  user-select: none;
+}
+.site-music-disc, .site-music-disc img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.site-music-disc {
+  overflow: hidden;
+  background: radial-gradient(circle, #fff 0 5%, #9885df 6% 24%, transparent 25%),
+              repeating-radial-gradient(circle, #34344b 0 2px, #222234 2px 4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-music-disc.is-playing { animation: spin-disc 16s linear infinite; }
+}
+@keyframes spin-disc { to { transform: rotate(360deg); } }
 </style>

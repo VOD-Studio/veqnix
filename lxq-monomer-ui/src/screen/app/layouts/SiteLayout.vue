@@ -7,8 +7,8 @@
       <router-view :route="activeRoute" />
     </main>
     <SiteFooter v-if="!hideFooter" />
-    <SiteMusicPlayer v-if="!appManaged && (musicConfig || sharedPlaybackRequested)" :config="musicConfig"
-                     :suppressed="authPage || workspacePage || keyboard" @expanded="playerExpanded = $event" />
+    <SiteMusicPlayer v-if="!appManaged && (musicConfig || sharedPlaybackRequested || musicShortcut)" :config="musicConfig"
+                     :shortcut="musicShortcut" :suppressed="authPage || (workspacePage && !musicShortcut) || keyboard" @expanded="playerExpanded = $event" />
     <ProfileCardHost v-if="profileRequested" />
     <NotificationConflict v-if="alerts.showConflict" />
   </div>
@@ -98,6 +98,7 @@ const authPage = computed(() => [
   'UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'
 ].includes(activeRoute.value.name))
 const cloudNav = computed(() => !inApp && theme.isCloud && !authPage.value && !activeRoute.value.meta.immersiveGame)
+const musicShortcut = computed(() => ['PortalForum', 'PortalForumDetail', 'PortalChat'].includes(activeRoute.value.name))
 const workspacePage = computed(() => activeRoute.value.meta.immersiveGame || [
   'PortalChat', 'AiAssistant', 'PortalGameRoom', 'PortalDdzRoom', 'PortalNmsRoom', 'PortalMahjongRoom', 'PortalWerewolfRoom'
 ].includes(activeRoute.value.name))

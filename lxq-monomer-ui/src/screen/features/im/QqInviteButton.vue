@@ -31,7 +31,7 @@ async function send(event) {
   const peer = props.peer
   const trigger = event.currentTarget
   if (inApp) {
-    const accepted = await confirm({ title: label.value + '？', message: '打开 QQ 后选择分享对象，邀请对方回到云门户聊天。', confirmText: '前往 QQ 分享' })
+    const accepted = await confirm({ title: label.value + '？', message: '符合条件时 QQ 会直接打开好友预览。如出现联系人列表，请手动选择这位好友。', confirmText: '前往 QQ 分享' })
     if (!accepted || peer !== props.peer || busy.value) return
   }
   inviteViaQq(peer, { currentTarget: trigger })

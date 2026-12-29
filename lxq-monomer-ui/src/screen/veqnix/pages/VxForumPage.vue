@@ -269,7 +269,7 @@ import { useAuthStore } from '@/screen/app/store/auth'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { deleteForumPost, fetchForumPosts, fetchHotForumPosts, fetchMyForumPosts } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
-import { readForumVisit, rememberForumVisit } from '@/screen/features/forum/forumReturn'
+import { readForumVisit, rememberForumVisit, cacheForumList, takeForumList } from '@/screen/features/forum/forumReturn'
 import { openProfileCard } from '@/screen/features/im/profileCard'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
@@ -440,7 +440,7 @@ async function fetchPage(targetScope, targetKw, page, signal) {
   return { rows, total, hasMore: rows.length > 0 && page * 12 < total }
 }
 
-async function load(reset = true, targetPages = 1, restoreScrollY = null) {
+async function load(reset = true, targetPages = 1, restoreScrollY = null, background = false) {
   listController?.abort()
   listController = new AbortController()
   const { signal } = listController
@@ -448,7 +448,7 @@ async function load(reset = true, targetPages = 1, restoreScrollY = null) {
   const nextPage = reset ? 1 : pageNum.value + 1
 
   if (reset) {
-    loading.value = true
+    loading.value = !background
     loadError.value = ''
   } else {
     loadingMore.value = true
@@ -492,6 +492,7 @@ async function load(reset = true, targetPages = 1, restoreScrollY = null) {
     }
   } catch (err) {
     if (err?.code === 'ERR_CANCELED' || err?.name === 'AbortError' || seq !== listSeq) return
+    if (background) return
     if (reset) {
       loadError.value = err?.message || '请检查网络后重试'
     } else {
@@ -546,14 +547,16 @@ function openCompose() {
 
 function openPost(post) {
   const scrollTop = scrollerRef?.value?.scrollTop || 0
-  rememberForumVisit({
+  const visit = {
     path: route.fullPath,
     account: String(auth.userInfo?.userId || ''),
     scope: scope.value,
     kw: activeKw.value,
     pageNum: pageNum.value,
     scrollTop
-  })
+  }
+  cacheForumList(visit, posts.value, hasMore.value)
+  rememberForumVisit(visit)
   router.push({
     name: 'PortalForumDetail',
     params: { id: post.postId },
@@ -640,7 +643,20 @@ onMounted(() => {
       activeKw.value = visit.kw || ''
       nextTick(() => { syncingUrl = false })
     }
-    load(true, Math.max(1, Number(visit.pageNum || 1)), Number(visit.scrollTop || 0))
+    const cached = takeForumList(visit)
+    const pages = Math.max(1, Number(visit.pageNum || 1))
+    if (cached && cached.posts.length && scope.value === visit.scope) {
+      posts.value = cached.posts
+      pageNum.value = pages
+      hasMore.value = cached.hasMore
+      loading.value = false
+      nextTick(() => {
+        if (scrollerRef?.value) scrollerRef.value.scrollTop = visit.scrollTop
+      })
+      load(true, pages, null, true)
+    } else {
+      load(true, pages, Number(visit.scrollTop || 0))
+    }
   } else {
     load(true)
   }

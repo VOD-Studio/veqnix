@@ -13,7 +13,7 @@ const operations = {
   chatGuide: 'chatGuide', chatMessageSettings: 'chatGuide', chatPreview: 'chatPreview',
   oauthStart: 'oauth', oauthOpen: 'oauth', oauthCancel: 'oauth',
   micStatus: 'microphone', micRequest: 'microphone', micSettings: 'microphone',
-  qqShare: 'qqShare', albumResult: 'chatAlbum',
+  qqShare: 'qqShare', albumResult: 'chatAlbum', albumLimit: 'albumLimit', clipBegin: 'copyImage',
   saveBegin: 'saveFile', saveChunk: 'saveFile', saveEnd: 'saveFile', saveCancel: 'saveFile'
 }
 let nextId = 0

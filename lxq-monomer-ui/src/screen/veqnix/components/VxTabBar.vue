@@ -14,7 +14,6 @@
       <div class="vx-tabbar-full">
         <div
           class="vx-tabbar-lens mv"
-          :class="{ 'is-moving': moving }"
           :style="lensStyle"
           aria-hidden="true"
         ></div>
@@ -64,7 +63,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
 import VxGlass from './VxGlass.vue'
 import VxGlassIcon from './VxGlassIcon.vue'
 import VxTabIcon from './VxTabIcon.vue'
@@ -78,28 +77,14 @@ const props = defineProps({
 
 const emit = defineEmits(['select', 'reselect', 'expand'])
 
-const moving = ref(false)
-let moveTimer = 0
-
-watch(() => props.activeIndex, (next, prev) => {
-  if (typeof prev !== 'number' || prev < 0 || next < 0 || next === prev) return
-  moving.value = true
-  clearTimeout(moveTimer)
-  moveTimer = window.setTimeout(() => { moving.value = false }, 210)
-})
-
-onBeforeUnmount(() => clearTimeout(moveTimer))
-
 const currentItem = computed(() => props.items[props.activeIndex] || props.items[0])
 
 const lensStyle = computed(() => {
   const n = props.items.length || 5
   const idx = Math.max(0, Math.min(n - 1, props.activeIndex))
-  const scaleX = moving.value ? (idx > 0 && idx < n - 1 ? 1.16 : 1.06) : 1
-  const scaleY = moving.value ? 0.86 : 1
   return {
     width: `calc((100% - 10px) / ${n})`,
-    transform: `translate3d(${idx * 100}%, 0, 0) scale(${scaleX}, ${scaleY})`
+    transform: `translate3d(${idx * 100}%, 0, 0)`
   }
 })
 
@@ -146,7 +131,7 @@ function onExpand() {
 
 .vx-tabbar-glass {
   grid-area: 1 / 1;
-  transition: transform .42s var(--vx-ease-morph, cubic-bezier(.3, 1.25, .4, 1)), opacity .22s ease;
+  transition: transform var(--vx-page-motion), opacity var(--vx-page-motion);
 }
 
 .vx-tabbar-glass.is-full {
@@ -197,7 +182,7 @@ function onExpand() {
   box-shadow: var(--lsh);
   pointer-events: none;
   will-change: transform;
-  transition: transform .42s var(--vx-ease-lens, cubic-bezier(.3, 1.35, .45, 1));
+  transition: transform var(--vx-page-motion), opacity var(--vx-page-motion);
 }
 
 .vx-tab-btn {
@@ -235,7 +220,7 @@ function onExpand() {
   justify-content: center;
   opacity: 0;
   transform: scale(.8);
-  transition: opacity .22s ease, transform .38s var(--vx-ease-pop);
+  transition: opacity var(--vx-page-motion), transform var(--vx-page-motion);
 }
 
 .vx-tab-icon-glass.is-on {
@@ -250,7 +235,7 @@ function onExpand() {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity .22s ease;
+  transition: opacity var(--vx-page-motion);
 }
 
 .vx-tab-icon-flat.is-on {
@@ -283,5 +268,8 @@ function onExpand() {
   line-height: 22px;
   font-weight: 600;
   color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-tabbar, .vx-tabbar * { transition: none !important; }
 }
 </style>

@@ -24,14 +24,17 @@
       </p>
       <ul v-if="songs.length" class="music-share-dialog__results" aria-label="歌曲搜索结果" :aria-busy="searching">
         <li v-for="song in songs" :key="song.id" class="music-share-dialog__result">
-          <span class="music-share-dialog__cover">
+          <button type="button" class="music-share-dialog__cover" @click="listen(song)"
+                  :disabled="!!pending || !!sendingId" :aria-label="(playingId === song.id ? '暂停试听 ' : '试听 ') + song.title">
             <img v-if="song.album?.cover && !failedCovers.has(song.id)" :src="imageVariant(song.album.cover, 's')" alt=""
                  loading="lazy" referrerpolicy="no-referrer" @error="failedCovers.add(song.id)" />
-            <AppIcon v-else name="music" :size="17" />
-          </span>
+            <span class="music-share-dialog__control">
+              <AppIcon :name="playingId === song.id ? 'pause' : 'play'" :size="16" />
+            </span>
+          </button>
           <span class="music-share-dialog__song">
             <strong :title="song.title">{{ song.title || '未命名歌曲' }}</strong>
-            <small :title="songDetails(song)">{{ songDetails(song) }}</small>
+            <small :title="songDetails(song)">{{ pending === song.id ? '正在加载…' : playingId === song.id ? '正在试听 · ' + songDetails(song) : songDetails(song) }}</small>
           </span>
           <AppButton type="plain" class="music-share-dialog__send" :aria-label="`分享 ${song.title || '未命名歌曲'}`"
                      :disabled="!canShare || Boolean(sendingId)" :loading="sendingId === song.id" @click="share(song)">
@@ -52,6 +55,7 @@ import { inApp } from '@/screen/shared/native'
 import { imageVariant } from '@/utils/imageVariant'
 import { feedbackFor } from '@/utils/feedback'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { createSharePreview, subscribeSharedPlayback } from '@/screen/features/music-player/musicSource'
 import { searchMusic } from '@/screen/entities/music/api'
 import { formatCatalogMusicShare, neteaseSongUrl } from '@/screen/entities/im/musicShare'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
@@ -83,8 +87,38 @@ let request
 let searchTimer
 let offset = 0
 let openVersion = 0
+let preview
+const pending = ref('')
+const playingId = ref('')
+let selectedId = ''
+const unsubscribe = subscribeSharedPlayback(state => {
+  playingId.value = state.playing && state.key === selectedId ? selectedId : ''
+})
+onBeforeUnmount(unsubscribe)
+
+async function listen(song) {
+  if (pending.value) return
+  preview ??= createSharePreview()
+  const session = preview
+  selectedId = pending.value = song.id
+  error.value = ''
+  try {
+    const track = await session.toggle(song.id)
+    if (session === preview && track?.album?.cover) {
+      song.album = { ...song.album, cover: track.album.cover }
+      failedCovers.delete(song.id)
+    }
+  } catch (failure) {
+    if (session === preview) error.value = failure?.message || '暂时无法试听'
+  } finally {
+    if (session === preview) pending.value = ''
+  }
+}
 
 function resetSearch() {
+  preview?.close()
+  preview = null
+  playingId.value = selectedId = pending.value = ''
   clearTimeout(searchTimer)
   request?.abort()
   request = null
@@ -248,9 +282,20 @@ function songDetails(song) {
   height: 40px;
   place-items: center;
   overflow: hidden;
-  border-radius: 7px;
-  color: var(--share-accent);
-  background: var(--portal-soft, var(--screen-bg-soft));
+  border: 0;
+  padding: 0;
+  position: relative;
+  cursor: pointer;
+  border-radius: 50%;
+  color: white;
+  background: repeating-radial-gradient(circle, #37374a 0 2px, #222236 2px 4px);
+}
+.music-share-dialog__control {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 32%);
 }
 .music-share-dialog__cover img { width: 100%; height: 100%; object-fit: cover; }
 .music-share-dialog__song { display: grid; gap: 3px; }

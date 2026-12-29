@@ -10,7 +10,7 @@ const resumeTypes = new Map([
 const chunkSize = 96 * 1024
 let busy = false
 
-function encodeChunk(blob) {
+export function encodeChunk(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result.split(',')[1])
@@ -35,6 +35,16 @@ export async function savePrivateFile(blob, name, size, account = getToken()) {
     || size !== blob.size || (!resumeTypes.has(blob.type) && blob.type !== 'application/octet-stream')) {
     throw new Error('附件名称、大小或格式异常，请重新获取')
   }
+  return transferFile(blob, account, 'saveBegin', { name, size, mime: 'application/octet-stream' })
+}
+
+export function copyNativeImage(file, account) {
+  return transferFile(file, account, 'clipBegin', { ext: file.name.split('.').pop(), size: file.size })
+}
+
+async function transferFile(blob, account, method, params) {
+  if (busy) throw new Error('请等待上一个文件保存完成')
+  const size = blob.size
   busy = true
   let started = false
   try {
@@ -48,8 +58,8 @@ export async function savePrivateFile(blob, name, size, account = getToken()) {
       if (account !== getToken()) throw new Error('登录状态已改变，已停止保存')
     }
     checkAccount()
+    await nativeRequest(method, params, 120000)
     started = true
-    await nativeRequest('saveBegin', { name, size, mime: 'application/octet-stream' }, 120000)
     for (let offset = 0; offset < size; offset += chunkSize) {
       checkAccount()
       const base64 = await encodeChunk(blob.slice(offset, offset + chunkSize))

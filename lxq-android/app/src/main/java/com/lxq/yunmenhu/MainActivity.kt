@@ -461,7 +461,7 @@ class MainActivity : ComponentActivity() {
             channel = reply
             response.put("protocol", 1).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("versionName", BuildConfig.VERSION_NAME)
-                .put("capabilities", JSONArray(listOf("ready", "theme", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
+                .put("capabilities", JSONArray(listOf("ready", "theme", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
             if (BuildConfig.QQ_ID.isNotEmpty() && QqSharing.supported(this)) response.getJSONArray("capabilities").put("qqShare")
             if (BuildConfig.QQ_ID.isNotEmpty() && runCatching {
                     packageManager.getApplicationInfo("com.tencent.mobileqq", 0).enabled
@@ -469,6 +469,7 @@ class MainActivity : ComponentActivity() {
         } else if (channel != null) {
             when (type) {
                 "ready" -> ready()
+                "albumLimit" -> files.albumLimit(data.optInt("count", 9))
                 "albumResult" -> files.takeAlbumChoice()?.let {
                     response.put("original", it.original).put("merge", it.merge).put("byType", it.byType)
                 }
@@ -598,7 +599,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 "checkUpdate" -> updates.check(true)
-                "saveBegin", "saveChunk", "saveEnd", "saveCancel" -> {
+                "clipBegin", "saveBegin", "saveChunk", "saveEnd", "saveCancel" -> {
                     val owner = channel
                     files.save(type, data) { ok, reason ->
                         if (owner === channel && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -841,6 +842,15 @@ class MainActivity : ComponentActivity() {
         updates.onForeground()
         ChatNotifications.foreground = true
         if (inbox.enabled && !inbox.allowed) clearInbox()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Prefer the fastest mode at the current resolution. The OS still controls power policy.
+            display?.let { screen ->
+                val current = screen.mode
+                val hz = screen.supportedModes.filter { it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight }.maxOfOrNull { it.refreshRate }
+                if (hz != null && hz > 60f) window.attributes = window.attributes.apply { preferredRefreshRate = hz }
+            }
+        }
         page?.onResume()
         pageResumed = true
         if (micGranted && micPrefs.getBoolean("blocked", false)) micPrefs.edit { remove("blocked") }
