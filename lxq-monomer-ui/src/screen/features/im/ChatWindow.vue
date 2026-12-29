@@ -471,7 +471,8 @@
                           :can-share="canDeliverMusic" :deliver="deliverMusicShare" />
     <!-- 点击顶部、气泡或联系人列表头像弹出的资料卡：可看动态、修改好友备注；本人可改 IM 资料；
          群聊时按角色矩阵追加禁言/设管理员/移出等群管理操作（与群管理抽屉同口径） -->
-    <ProfileCard v-if="windowMode === 'full'" :visible="profileVisible" :loading="profileLoading" :profile="profileData"
+    <ProfileCard v-if="windowMode === 'full'" can-search
+                 @search-history="id => { profileVisible = false; emit('search-history', id) }" :visible="profileVisible" :loading="profileLoading" :profile="profileData"
                  :group-id="isGroup && !isFederatedDirect ? conversation?.groupId : null"
                  :self-id="accountId" :x="profileX" :y="profileY"
                  :moment-trigger="profileTrigger"

@@ -183,7 +183,7 @@
       <GroupProfileCard :visible="groupProfileVisible" :conversation="groupProfileConversation"
                       :current-user-id="auth.userInfo?.userId" :x="groupProfileX" :y="groupProfileY"
                       @close="groupProfileVisible = false" @message="openGroupConversation"
-                      @manage="openGroupManagement" @announcement="openAnnouncementFromProfile" />
+                      @search-history="searchGroupHistory" @manage="openGroupManagement" @announcement="openAnnouncementFromProfile" />
       <!-- 群协作：发起任务/投票 + 任务确认名单 / 投票结果统计 -->
       <GroupTaskCreateDialog :visible="taskCreateVisible && !isCurrentGroupArchived"
                              :group-id="im.currentConversation?.groupId ?? null"
@@ -746,7 +746,16 @@ function onAppearanceClosed() {
   appearanceOpener = null
 }
 
-function openHistorySearch() {
+async function searchGroupHistory(groupId) {
+  groupProfileVisible.value = false
+  await openHistorySearch(`g${groupId}`)
+}
+
+async function openHistorySearch(target) {
+  if (typeof target === 'number' || typeof target === 'string') {
+    await selectConversation(target)
+    if (String(im.currentConversation?.conversationId) !== String(target)) return
+  }
   if (!im.currentConversation) return
   historySearchVisible.value = true
 }

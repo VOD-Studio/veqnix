@@ -371,3 +371,95 @@ html[data-liquid] .app-modal__dialog .app-button.confirm-action.app-button--dang
 html[data-liquid][data-veqnix-solid-glass] .app-modal__dialog[open]::backdrop {
   backdrop-filter: none;
 }
+
+/* The app's photo headers share the same foreground contrast in both modes. */
+html[data-liquid] .im-overlay.group-profile-card {
+  display: flex;
+  flex-direction: column;
+  max-height: min(100dvh - 24px, 480px);
+}
+@media (max-width: 560px) {
+  html[data-liquid] .im-overlay.group-profile-card { height: 100dvh; max-height: 100dvh }
+}
+html[data-liquid] .im-overlay.group-profile-card > * { flex-shrink: 0 }
+html[data-liquid] .im-overlay.group-profile-card > .app-page-bar { order: -3 }
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__head {
+  order: -2;
+  margin: 8px 16px;
+  border-radius: 26px;
+  box-shadow: var(--lg-depth);
+  background: var(--lg-surface);
+}
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__actions { order: -1; padding: 6px 16px 0 }
+html[data-liquid] .im-overlay.group-profile-card > .group-profile-card__head.has-cover,
+html[data-liquid] .im-overlay.profile-card .profile-card__head {
+  min-height: 163px;
+  align-items: end;
+  color: white;
+  padding: 18px;
+  background: linear-gradient(0deg,#061531d9,transparent 88%),url('/images/liquid/mountain.jpg') center/cover;
+}
+html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card .profile-card__head {
+  min-height: clamp(154px,26dvh,222px);
+  margin: 8px 16px 14px;
+  border-radius: 26px;
+  background: linear-gradient(0deg,#061531de,transparent 88%),url('/images/liquid/sea.jpg') center/cover;
+  color: white;
+}
+html[data-liquid] .im-overlay :is(.has-cover .group-profile-card__title, .profile-card__title) :is(strong,small,.profile-card__presence) {
+  color: white;
+  text-shadow: 0 1px 4px #06153166;
+}
+html[data-liquid] .im-overlay .group-profile-card__title small { font-size: 13px }
+
+html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card {
+  display: flex;
+  flex-direction: column;
+
+  & > * { flex-shrink: 0 }
+  & > .app-page-bar { order: -4 }
+  & .profile-card__head { order: -3 }
+  & .profile-card__head .profile-card__presence { color: white }
+  & .profile-card__meta { order: -2; padding: 0 22px; background: transparent }
+  & .profile-card__primary-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 16px 0 }
+  & .profile-card__primary-actions button:not(.profile-card__invite) {
+    flex: 1 1 115px;
+    background: var(--lg-action);
+    min-height: 46px;
+    border-radius: 24px;
+    font-size: 15px;
+    color: white;
+  }
+  & .profile-card__primary-actions button.profile-card__remark-link {
+    background: var(--lg-surface);
+    color: var(--ink);
+    border: 1px solid var(--lg-stroke, #ffffff80);
+  }
+  & .profile-card__primary-actions { order: -1 }
+  & .profile-card__tools { margin: 10px 16px; background: var(--lg-surface); border-radius: 22px }
+  & .profile-card__tools button {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 50px;
+    padding: 0 18px;
+    color: var(--ink);
+    font-size: 15px;
+    border: 0;
+    background: transparent;
+  }
+  & [role=switch] i { background: #80899e66; padding: 3px; width: 44px; border-radius: 24px }
+  & [role=switch] i::after { content: ''; display: block; background: white; width: 20px; height: 20px; border-radius: 50% }
+  & [aria-checked=true] i { background: var(--lg-action) }
+  & [aria-checked=true] i::after { margin-left: auto }
+}
+html[data-liquid] .im-overlay.group-profile-card .group-profile-card__search {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: inherit;
+  font-size: 15px;
+  min-height: 48px;
+}

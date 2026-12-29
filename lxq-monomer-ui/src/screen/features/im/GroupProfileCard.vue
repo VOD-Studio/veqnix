@@ -9,7 +9,11 @@
       aria-label="群资料"
       @click.stop
     >
-      <header class="group-profile-card__head">
+      <div v-if="inApp" class="app-page-bar">
+        <button type="button" aria-label="关闭群资料" @click="emit('close')"><AppIcon name="arrow-left" :size="22" /></button>
+        群资料
+      </div>
+      <header class="group-profile-card__head" :class="{ 'has-cover': inApp && canManage }">
         <GroupAvatar
           :name="groupName"
           :src="groupAvatar"
@@ -18,9 +22,10 @@
         />
         <div class="group-profile-card__title">
           <strong>{{ groupName }}</strong>
+          <small v-if="inApp">{{ memberCount }} 人 · 我是{{ roleText }}</small>
           <small>群号 {{ groupId || '—' }}</small>
         </div>
-        <button type="button" class="group-profile-card__close" aria-label="关闭群资料" @click="$emit('close')">
+        <button v-if="!inApp" type="button" class="group-profile-card__close" aria-label="关闭群资料" @click="$emit('close')">
           <AppIcon name="close" :size="15" />
         </button>
       </header>
@@ -28,7 +33,7 @@
       <div class="group-profile-card__body">
         <p v-if="loading" class="group-profile-card__sync tech-loading" role="status">群资料同步中…</p>
 
-        <div class="group-profile-card__summary">
+        <div v-if="!inApp" class="group-profile-card__summary">
           <span><b>{{ memberCount }}</b><small>群成员</small></span>
           <span><b>{{ roleText }}</b><small>我的角色</small></span>
         </div>
@@ -72,6 +77,8 @@
         </dl>
         <GroupCollaboration v-if="inApp && groupId" :can-federate="conversation?.federation?.role === 'owner' && !conversation?.federation?.archived" :key="groupId" :group-id="groupId"
           :account-id="currentUserId" :read-only="isArchivedFederationMirror(conversation?.federation)" />
+        <button v-if="inApp && groupId" type="button" class="group-profile-card__section group-profile-card__search"
+                @click="emit('search-history', groupId)">查找聊天记录 <AppIcon name="arrow-right" :size="16" /></button>
       </div>
 
       <footer class="group-profile-card__actions">
@@ -79,9 +86,9 @@
           <AppIcon name="message" :size="14" />
           发消息
         </button>
-        <button v-if="canManage" type="button" @click="$emit('manage', groupId)">
+        <button v-if="canManage || inApp" type="button" @click="$emit('manage', groupId)">
           <AppIcon name="users" :size="14" />
-          群管理
+          {{ canManage ? '群管理' : '群设置' }}
         </button>
       </footer>
     </section>
@@ -113,7 +120,7 @@ const props = defineProps({
   y: { type: Number, default: 0 }
 })
 
-const emit = defineEmits(['close', 'message', 'manage', 'announcement'])
+const emit = defineEmits(['close', 'message', 'manage', 'announcement', 'search-history'])
 
 const im = useImStore()
 const imAppearance = useImAppearanceStore()

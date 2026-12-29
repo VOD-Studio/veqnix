@@ -100,6 +100,23 @@
         </button>
       </nav>
 
+      <!-- 音乐平台账号状态卡 -->
+      <section v-if="auth.isLoggedIn && account && (activeTab === 'discover' || (activeTab === 'mine' && account.bound))" class="vx-music-sec">
+        <button type="button" class="vx-card vx-acct-card vx-tap" @click="accountSheet = true">
+          <VxAvatar v-if="account.bound && account.avatarUrl" :src="account.avatarUrl" :name="account.nickname || '音乐'" :size="42" />
+          <VxGlassIcon v-else name="music" :size="42" />
+          <div class="vx-track-copy">
+            <strong class="vx-row-title">
+              {{ account.bound ? (account.nickname || `已绑定${account.providerName || '音乐账号'}`) : `绑定${account.providerName || '音乐平台'}账号` }}
+            </strong>
+            <span class="vx-caption">
+              {{ account.bound ? (loginExpired ? '登录已失效，点此重新扫码' : '已同步歌单与每日推荐') : '扫码解锁每日推荐、我的歌单与会员曲目' }}
+            </span>
+          </div>
+          <VxIcon name="chevron-right" :size="18" class="vx-sub-ic" />
+        </button>
+      </section>
+
       <!-- ==================== 搜索结果 ==================== -->
       <div v-if="activeTab === 'mine' || (!auth.isLoggedIn && activeTab === 'discover')" class="library-tabs">
         <button class="vx-btn-soft" @click="library = '最近播放'">最近播放</button>
@@ -411,22 +428,6 @@
             </div>
           </section>
 
-          <!-- 音乐平台账号状态卡 -->
-          <section v-if="auth.isLoggedIn && account" class="vx-music-sec">
-            <button type="button" class="vx-card vx-acct-card vx-tap" @click="accountSheet = true">
-              <VxAvatar v-if="account.bound && account.avatarUrl" :src="account.avatarUrl" :name="account.nickname || '音乐'" :size="42" />
-              <VxGlassIcon v-else name="music" :size="42" />
-              <div class="vx-track-copy">
-                <strong class="vx-row-title">
-                  {{ account.bound ? (account.nickname || `已绑定${account.providerName || '音乐账号'}`) : `绑定${account.providerName || '音乐平台'}账号` }}
-                </strong>
-                <span class="vx-caption">
-                  {{ account.bound ? (account.status === '2' ? '登录已失效，点此重新扫码' : '已同步歌单与每日推荐') : '扫码解锁每日推荐、我的歌单与会员曲目' }}
-                </span>
-              </div>
-              <VxIcon name="chevron-right" :size="18" class="vx-sub-ic" />
-            </button>
-          </section>
         </template>
       </template>
     </template>
@@ -512,7 +513,7 @@
     </VxSheet>
 
     <!-- 音乐账号扫码绑定面板 -->
-    <VxSheet fullscreen :open="accountSheet" :title="`${account?.providerName || '音乐平台'}账号`" @close="closeAccountSheet">
+    <VxSheet fullscreen :open="accountSheet" :title="loginExpired ? '重新连接音乐账号' : `${account?.providerName || '音乐平台'}账号`" @close="closeAccountSheet">
       <div v-if="qrData" class="vx-qr-box">
         <img v-if="qrSrc" :src="qrSrc" alt="扫码登录二维码" class="vx-qr-img" />
         <p class="vx-callout" style="color: var(--ink);">{{ qrMsg }}</p>
@@ -520,20 +521,21 @@
         <button v-if="qrStatus === 'EXPIRED'" type="button" class="vx-btn-soft sm" @click="startQrBind">刷新二维码</button>
       </div>
       <div v-else class="vx-acct-actions">
-        <p class="vx-callout" style="color: var(--sub); margin: 0 0 16px;">
+        <p v-if="loginExpired" class="vx-callout">登录已失效。重新扫码后，你可以继续同步喜欢的歌曲和每日推荐。</p>
+        <p v-else class="vx-callout" style="color: var(--sub); margin: 0 0 16px;">
           {{ account?.bound ? `当前已绑定：${account.nickname || '音乐用户'}` : '绑定后可收听个人每日推荐与歌单，凭据仅加密保存在服务端。' }}
         </p>
         <button
-          v-if="!account?.bound || account?.status === '2'"
+          v-if="!account?.bound || loginExpired"
           type="button"
           class="vx-btn-solid"
           style="width: 100%;"
           :disabled="acctBusy || !account?.bindable"
           @click="startQrBind"
         >
-          {{ acctBusy ? '正在生成二维码…' : '扫码绑定账号' }}
+          {{ acctBusy ? '正在生成二维码…' : loginExpired ? '重新扫码' : '扫码绑定账号' }}
         </button>
-        <template v-else>
+        <template v-if="account?.bound">
           <button type="button" class="vx-btn-soft lg" style="width: 100%;" :disabled="acctBusy" @click="doRefreshAccount">刷新登录状态</button>
           <button type="button" class="vx-btn-soft lg" style="width: 100%; color: var(--err);" :disabled="acctBusy" @click="confirmUnbind = true">解除绑定</button>
         </template>
@@ -639,6 +641,7 @@ const musicTabs = computed(() => {
 const now = new Date()
 const todayLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日，星期${['日', '一', '二', '三', '四', '五', '六'][now.getDay()]}`
 
+const loginExpired = computed(() => account.value?.bound && String(account.value.status) === '2')
 const isDailyMode = computed(() => Boolean(account.value?.bound && dailySongs.value.length))
 const heroPool = computed(() => isDailyMode.value ? dailySongs.value : newSongs.value)
 const heroCover = computed(() => heroPool.value.find(song => song.cover)?.cover || recommend.value.find(pl => pl.cover)?.cover)

@@ -2208,3 +2208,40 @@ test('APP 回应名单按表情筛选，仅本人可撤销自己的回应', asyn
   await dialog.waitFor({state:'hidden'})
   assert.deepEqual(calls,[{emoji:'👍',active:false}])
 })
+
+test('好友资料的封面、备注、免打扰和聊天记录使用当前会话', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  const updates = []
+  await context.route('**/screen-api/api/im/conversations/101/notify', route => {
+    updates.push(route.request().postDataJSON())
+    return ok(route, { notifyMuted:true })
+  })
+  await visit('/chat?conversationId=101')
+  await button('查看对方资料').first().tap()
+  const card = page.locator('.im-overlay.profile-card')
+  await card.getByText('好友资料', { exact:true }).waitFor()
+  assert.match(await card.locator('.profile-card__head').evaluate(e => getComputedStyle(e).backgroundImage), /sea\.jpg/)
+  await button('修改备注').tap()
+  assert.ok(await card.locator('.profile-card__remark-row input').evaluate(e => e.matches(':focus')))
+  await card.getByRole('switch', { name:'消息免打扰' }).tap()
+  await card.locator('[role=switch][aria-checked=true]').waitFor()
+  assert.deepEqual(updates, [{ muted:true }])
+  await card.getByText('查找聊天记录').tap()
+  await page.getByText(/与.*林清.*的聊天记录/).first().waitFor()
+})
+
+test('音乐登录过期时可以重新扫码、刷新状态或取消解绑', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  await context.route('**/screen-api/api/music/account', route => ok(route, {
+    providerName:'音乐平台', nickname:'林屿', bound:true, status:'2', bindable:true, serviceEnabled:true
+  }))
+  await visit('/music')
+  await page.getByRole('tab', { name:'我的', exact:true }).tap()
+  await page.locator('.vx-acct-card', { hasText:'登录已失效' }).tap()
+  assert.ok(await button('重新扫码').isEnabled())
+  assert.ok(await button('刷新登录状态').isEnabled())
+  await button('解除绑定').tap()
+  await page.getByText('解除音乐账号绑定？', { exact:true }).waitFor()
+  await button('取消').last().tap()
+  await button('重新扫码').waitFor()
+})
