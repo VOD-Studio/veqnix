@@ -6,6 +6,12 @@ import com.lxq.cloud.module.ai.knowledge.service.KnowledgeSearchService;
 import com.lxq.cloud.module.ai.knowledge.vo.KbChunkHit;
 import com.lxq.cloud.module.ai.service.AiAttachmentService;
 import com.lxq.cloud.module.ai.service.AiModelManager;
+import com.lxq.cloud.module.ai.service.AiBillingClient;
+import com.lxq.cloud.module.im.group.bot.GroupBotBalanceQuery;
+import com.lxq.common.core.constant.UserConstants;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import com.lxq.cloud.module.forum.service.ForumPostService;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
@@ -58,6 +64,7 @@ public class LocalImGroupBotAiGateway implements ImGroupBotAiGateway
     private final ChatClient textChatClient;
     private final ChatClient visionChatClient;
     private final AiModelManager aiModelManager;
+    private final AiBillingClient billing;
     private final ObjectMapper objectMapper;
     private final AiAttachmentService attachmentService;
 
@@ -85,20 +92,63 @@ public class LocalImGroupBotAiGateway implements ImGroupBotAiGateway
 
     public LocalImGroupBotAiGateway(@Qualifier("kimiChatClient") ChatClient textChatClient,
                                     @Qualifier("visionChatClient") ChatClient visionChatClient,
-                                    AiModelManager aiModelManager,
+                                    AiModelManager aiModelManager, AiBillingClient billing,
                                     ObjectMapper objectMapper, AiAttachmentService attachmentService)
     {
         this.textChatClient = textChatClient;
         this.visionChatClient = visionChatClient;
         this.aiModelManager = aiModelManager;
+        this.billing = billing;
         this.objectMapper = objectMapper;
         this.attachmentService = attachmentService;
+    }
+
+    private String balanceReply(GroupBotBalanceQuery query)
+    {
+        var lines = new ArrayList<String>();
+        if (query != GroupBotBalanceQuery.OPENAI)
+        {
+            try
+            {
+                var balances = billing.liveDeepSeek();
+                if (balances.isEmpty()) lines.add("本站未配置可查询的 DeepSeek 账户。");
+                for (var balance : balances)
+                {
+                    String label = balances.size() == 1 ? "本站 DeepSeek" : "本站 " + balance.account();
+                    if (balance.error() != null)
+                    {
+                        lines.add(label + " 余额暂时查不到，请稍后重试。");
+                        continue;
+                    }
+                    String unit = "CNY".equals(balance.currency()) ? "元" : "美元";
+                    lines.add(label + " 剩余 " + balance.total().toPlainString() + " " + unit
+                            + (balance.available() ? "。" : "，当前不可用。"));
+                }
+            }
+            catch (RuntimeException e)
+            {
+                lines.add("DeepSeek 余额暂时查不到，请稍后重试。");
+            }
+        }
+        if (query != GroupBotBalanceQuery.DEEPSEEK)
+            lines.add("GPT 预付余额需在 OpenAI 官方账单页查看。");
+        String time = ZonedDateTime.now(ZoneId.of("Asia/Shanghai")).format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"));
+        return GroupBotBalanceQuery.HEADER + String.join("\n", lines) + "\n查询时间 " + time + "（北京时间）";
     }
 
     @Override
     public String generateReply(BotRequest request, GroupScopeTools tools)
     {
         tools.checkCaller();
+        GroupBotBalanceQuery query = GroupBotBalanceQuery.parse(request.userPrompt());
+        if (query != GroupBotBalanceQuery.NONE)
+        {
+            // 群主、群管理员和联邦昵称均不能代替本站身份。模型和工具回调不接触账单。
+            if (!UserConstants.isAdmin(request.triggerUserId()) || request.actionContext() == null
+                    || !Objects.equals(request.triggerUserId(), request.actionContext().triggerUserId()))
+                return "仅本站管理员可以查询平台模型余额。";
+            return balanceReply(query);
+        }
         var transaction = actions.turn(request, tools);
         String confirmation = transaction.confirm();
         if (confirmation != null) return confirmation;
