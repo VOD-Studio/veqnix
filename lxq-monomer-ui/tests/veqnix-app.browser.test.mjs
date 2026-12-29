@@ -1978,3 +1978,31 @@ test('音乐分享在确认后通过当前账号发送到所选好友，快捷�
   await page.keyboard.press('Escape')
   await page.getByRole('dialog',{name:'跨站私聊'}).waitFor({state:'hidden'})
 })
+
+test('邮箱换绑须经服务端确认，验证结果隐藏完整地址且原生返回恢复账户安全', async t => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    userAgent: 'Android YunmenhuApp/1.7.0', reducedMotion: 'reduce'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  let request
+  await context.route('**/system/user/profile/email', r => {
+    request = r.request().postDataJSON()
+    return r.fulfill({ json: { code: 200 } })
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.goto(run.baseUrl + '/me?tab=security', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '更换邮箱' }).tap()
+  await page.getByLabel('邮箱地址').fill('testuser@example.com')
+  await page.getByLabel('邮箱验证码').fill('345671')
+  await page.getByRole('button', { name: '验证并换绑' }).tap()
+  await page.getByText('邮箱已验证', { exact: true }).waitFor()
+  assert.deepEqual(request, { email: 'testuser@example.com', emailCode: '345671' })
+  assert.ok(!(await page.locator('.vx-email-receipt').innerText()).includes('testuser@'))
+  await maybeShot(page, 'done-email')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await page.locator('.vx-security-page').waitFor()
+})

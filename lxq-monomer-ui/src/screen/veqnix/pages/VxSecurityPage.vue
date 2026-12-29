@@ -1,5 +1,18 @@
 <template>
-  <div class="vx-page vx-security-page">
+  <div v-if="verifiedAddress" class="vx-page vx-email-confirmed">
+    <VxTopBar mode="detail" title="邮箱验证" back-label="返回账户安全" @back="verifiedAddress = ''" />
+    <div class="vx-email-receipt" role="status">
+      <span class="vx-receipt-icon"><VxIcon name="mail" :size="38" /></span>
+      <h1 class="vx-headline">邮箱已验证</h1>
+      <p class="vx-callout">你的登录邮箱已更新为 {{ verifiedAddress }}，下次登录时请使用新邮箱。</p>
+      <button type="button" class="vx-card vx-tap" @click="verifiedAddress = ''">
+        <VxIcon name="shield" :size="21" />账户安全
+        <span class="vx-caption">已验证</span><VxIcon name="chevron-right" :size="18" />
+      </button>
+    </div>
+    <button type="button" class="vx-btn-solid vx-tap" @click="router.replace('/')">返回云门户</button>
+  </div>
+  <div v-else class="vx-page vx-security-page">
     <VxTopBar mode="detail" title="账户安全" back-label="返回我的" :edge-fade="edgeFade" />
 
     <div v-if="loading" class="vx-skel-col" role="status" aria-label="正在加载登录方式">
@@ -278,6 +291,7 @@ import { inApp, supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import googleLogo from '@/assets/logo/google-connect.svg'
 import qqLogo from '@/assets/logo/qq-login-small.png'
+import { useBackLayer } from '../composables/useBackLayer'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxAvatar from '../components/VxAvatar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -302,6 +316,8 @@ const devices = ref([])
 const devicesError = ref('')
 const devBusy = ref(false)
 
+const verifiedAddress = ref('')
+useBackLayer(verifiedAddress, () => { verifiedAddress.value = '' })
 const sheet = ref('')
 const busy = ref('')
 const sheetNotice = ref('')
@@ -461,14 +477,18 @@ async function submitEmail() {
   sheetNotice.value = ''
   const resume = resumePasswordSetup.value
   try {
-    await updateProfileEmail({ email: form.email, emailCode: form.emailCode })
-    feedback.success(methods.value?.emailVerified ? '绑定邮箱已更新' : '邮箱已验证并绑定')
+    const email = form.email
+    await updateProfileEmail({ email, emailCode: form.emailCode })
     auth.fetchUser().catch(() => {})
     await loadMethodsOnly()
+    if (sheet.value !== 'email' || form.email !== email) return
     if (resume && methods.value?.emailVerified) {
+      feedback.success('邮箱已验证并绑定')
       openSheet('password')
     } else {
       closeSheet()
+      const [local, domain] = email.split('@')
+      verifiedAddress.value = local.slice(0, 2) + '••••@' + domain
     }
   } catch (err) {
     sheetNotice.value = err?.message || '邮箱验证失败'
@@ -698,6 +718,39 @@ onBeforeUnmount(stopCodeTimer)
 </script>
 
 <style scoped>
+.vx-email-confirmed {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--vx-safe-top) - var(--vx-safe-bottom) - 48px);
+}
+.vx-email-receipt {
+  margin: auto 0;
+  text-align: center;
+  padding: 32px 0;
+  overflow-wrap: anywhere;
+}
+.vx-receipt-icon {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: auto;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}
+.vx-email-receipt h1 { margin: 16px 0 8px; }
+.vx-email-receipt p { margin: 0 12px 32px; color: var(--sub); }
+.vx-email-receipt button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 20px;
+  gap: 10px;
+  font-weight: 600;
+}
+.vx-email-receipt button .vx-caption { margin-left: auto; }
 .vx-skel-col { display: flex; flex-direction: column; }
 
 .vx-sec-hero {
