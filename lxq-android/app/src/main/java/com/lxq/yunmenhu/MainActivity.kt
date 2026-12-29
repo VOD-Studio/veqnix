@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
             "极光和已接入的手机厂商会处理设备标识、应用和网络信息，用于传递新消息提示和会话跳转编号。不会发送聊天正文。可在消息通知中随时关闭。",
             "同意并开启", "取消", answer)
 
-    internal fun currentVersionPrompt() = portalSheet(dark, R.drawable.glass_mascot, "已是最新版本",
+    internal fun currentVersionPrompt() = portalSheet(dark, R.drawable.glass_checked, "已是最新版本",
         "云门户 ${BuildConfig.VERSION_NAME}", "查看版本札记", "完成") { openNotes ->
         if (openNotes && !isFinishing && !isDestroyed) page?.loadUrl(portal.origin + "/me?tab=updates")
     }
@@ -407,7 +407,7 @@ class MainActivity : ComponentActivity() {
         panel.show(reason.tip, background, dark, {
             startup.apply { ready = false; document = false }
             start("/")
-        }, if (portal.origin.isEmpty()) null else ({ external(portal.origin + "/") }))
+        }, if (portal.origin.isEmpty()) null else ({ external(portal.origin + "/") }), reason)
     }
 
     private fun failLater(view: WebView, reason: Failure) {

@@ -11,7 +11,7 @@ const rooms = {
     myHand: ['1m', '3m', '5m', '8m', '9m', '9m', '9m', '6p', '7p', '1s', '4s', '4s', '5s', 'zhong'],
     seats: [0, 1, 2, 3].map(seatNo => ({ seatNo, userId: 501 + seatNo, nickName: `牌友${seatNo + 1}`, handCount: 13,
       discards: [{tile:'1m'}, {tile:'3s',claimed:true}, {tile:'5p'}, {tile:'9m'}] })),
-    myOptions: { canPass: true }
+    phase: 'CLAIM', lastDiscard: { tile: '7m' }, myOptions: { canPass: true, canPeng: true, canMingGang: true, chiStarts: ['5m','6m'] }
   },
   ddz: {
     roomId: 18, status: 'PLAYING', mySeat: 0, currentSeat: 0, myTurn: true,
@@ -52,12 +52,14 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
   t.after(() => context.close())
   await installPortalMotionFixtures(context, { baseUrl })
 
+  const mahjongCommands = []
   const wolfCommands = []
   let socket
   await context.routeWebSocket('**/ws/game', ws => {
     socket = ws
     ws.onMessage(raw => {
       const frame = JSON.parse(String(raw))
+      if (frame.type === 'mahjong_action') mahjongCommands.push(frame.data)
       if (frame.type === 'werewolf_action') wolfCommands.push(frame.data)
     })
     ws.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
@@ -85,6 +87,26 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
     await page.locator('.vx-table-root').waitFor({ timeout: 15_000 })
     if (game === 'mahjong') {
       await page.locator('.vx-turn-ring').waitFor()
+      assert.equal(await page.locator('.vx-mj-hand button').first().isDisabled(), true)
+      const checkAction = async (name, payload, state) => {
+        const count = mahjongCommands.length
+        await page.getByRole('button', { name, exact: true }).tap()
+        for (let i = 0; i < 40 && mahjongCommands.length === count; i++) await page.waitForTimeout(25)
+        assert.deepEqual(mahjongCommands[count], { roomId: 17, ...payload })
+        socket.send(JSON.stringify({ type: 'mahjong.state', data: { ...state, serverTime: Date.now() } }))
+      }
+      for (const [name, payload] of [
+        ['吃 567万', { action: 'CHI', tile: '5m' }],
+        ['吃 678万', { action: 'CHI', tile: '6m' }],
+        ['杠', { action: 'GANG', tile: '7m', gangKind: 'MING_GANG' }],
+        ['碰', { action: 'PENG', tile: '7m' }],
+        ['过', { action: 'PASS' }]
+      ]) await checkAction(name, payload, room)
+      const draw = { ...room, phase: 'DISCARD', myOptions: { anGang: ['9m'], buGang: ['4s'], mustDiscard: true } }
+      socket.send(JSON.stringify({ type: 'mahjong.state', data: draw }))
+      await checkAction('暗杠9万', { action: 'GANG', tile: '9m', gangKind: 'AN_GANG' }, draw)
+      await checkAction('补杠4条', { action: 'GANG', tile: '4s', gangKind: 'BU_GANG' }, room)
+      await page.getByRole('button', { name: '碰', exact: true }).waitFor()
       assert.ok(await page.locator('.vx-mj-hand').evaluate(el => el.scrollWidth <= el.clientWidth + 1), '常规手机宽度应可完整看到 14 张手牌')
       assert.equal(await page.locator('.vx-river-tile').count(), 12, '四家弃牌应排除已被取走的牌')
     }

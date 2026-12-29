@@ -80,7 +80,14 @@
             <QqInviteButton v-if="canInvite(conversation)" class="chat-window__invite" :peer="conversation" variant="compact" />
           </template>
         </div>
-        <div class="chat-window__header-actions">
+        <div ref="headerActions" class="chat-window__header-actions" :class="{ 'is-compact': compactHeader }"
+             @keydown.esc="closeHeaderMenu">
+          <button v-if="compactHeader" ref="headerToggle" class="chat-window__more-actions" type="button"
+                  aria-label="更多会话操作" :aria-expanded="headerMenuOpen" @click="toggleHeaderMenu">
+            <AppIcon name="more" :size="23" />
+          </button>
+          <div class="chat-window__action-list" :hidden="compactHeader && !headerMenuOpen"
+               @click="onHeaderAction">
           <button v-if="sharedPlaybackRequested && canControlMusic" class="chat-window__music-btn"
                   :class="{ 'is-playing': musicCanPause }" type="button"
                   :title="musicControlLabel" :aria-label="musicControlLabel" @click="toggleChatMusic">
@@ -94,10 +101,11 @@
                   @click="$emit('group-manage', $event.currentTarget)">
             <AppIcon name="users" :size="17" />
           </button>
+          <slot name="header-actions" />
+          </div>
           <span class="chat-window__connection" :class="`is-${connectionState}`" :title="connectionLabel" role="status">
             <span>{{ connectionLabel }}</span>
           </span>
-          <slot name="header-actions" />
         </div>
       </header>
 
@@ -248,7 +256,7 @@
         <p v-if="composerStatus" id="chat-composer-status" class="chat-window__composer-status" role="status">{{ composerStatus }}</p>
         <div class="chat-window__input" :class="{ 'is-disabled': isMuted || isArchived }">
           <div v-if="!isArchived" v-show="!phoneComposer || cloud || toolsOpen" ref="toolsPanel"
-               role="group" aria-label="聊天工具" @click="onToolChosen" v-sliding-highlight="{ items: 'button' }" class="chat-window__tools">
+               role="group" aria-label="聊天工具" @click="onToolChosen" v-sliding-highlight="{ items: 'button' }" class="chat-window__tools" :class="{ 'is-group-grid': compactHeader && isGroup && !isFederatedDirect }">
             <button v-if="!phoneComposer" ref="emojiToggle" type="button" data-emoji-toggle :disabled="!chatEnabled" title="表情" aria-label="选择表情"
                     :aria-expanded="emojiVisible" :class="{ 'is-active': emojiVisible }" @click="toggleEmoji">
               <AppIcon name="smile" :size="17" />
@@ -283,7 +291,15 @@
               <AppIcon name="music" :size="phoneComposer ? 24 : 17" /><span v-if="phoneComposer">音乐</span>
             </button>
             <!-- 群协作入口（仅群聊）：发起群任务 / 群投票 -->
-            <button v-if="isGroup && !isFederatedDirect" ref="collabToggle" type="button" :disabled="!chatEnabled"
+            <template v-if="compactHeader && isGroup && !isFederatedDirect">
+              <button type="button" :disabled="!chatEnabled || !canUseGroupTools" aria-label="发起群任务" @click="startCollab('task')">
+                <AppIcon name="check-circle" :size="24" /><span>群任务</span>
+              </button>
+              <button type="button" :disabled="!chatEnabled || !canUseGroupTools" aria-label="发起群投票" @click="startCollab('vote')">
+                <AppIcon name="chart" :size="24" /><span>群投票</span>
+              </button>
+            </template>
+            <button v-else-if="isGroup && !isFederatedDirect" ref="collabToggle" type="button" :disabled="!chatEnabled"
                     title="群协作：任务 / 投票" aria-label="群协作菜单" :aria-expanded="collabMenuVisible"
                     :class="{ 'is-active': collabMenuVisible }" @click="toggleCollabMenu">
               <AppIcon name="sparkles" :size="phoneComposer ? 24 : 17" /><span v-if="phoneComposer">群协作</span>
@@ -497,6 +513,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 const botProfile = ref(null)
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { inApp } from '@/screen/shared/native'
+import { useBackLayer } from '@/screen/veqnix/composables/useBackLayer'
 import { useThemeStore } from '@/screen/app/store/theme'
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -602,6 +619,37 @@ const chatWindowElement = ref(null)
 const overlayOutlet = ref(null)
 const narrowScreen = useMediaQuery('(max-width: 767px), (pointer: coarse) and (max-height: 767px)')
 const phoneComposer = computed(() => narrowScreen.value && props.windowMode === 'full')
+const compactHeader = computed(() => inApp && phoneComposer.value)
+const headerActions = ref(null)
+const headerToggle = ref(null)
+const headerMenuOpen = ref(false)
+function closeHeaderMenu() {
+  if (!headerMenuOpen.value) return
+  headerMenuOpen.value = false
+  headerToggle.value?.focus({ preventScroll: true })
+}
+function toggleHeaderMenu() {
+  headerMenuOpen.value = !headerMenuOpen.value
+  if (headerMenuOpen.value) nextTick(() => headerActions.value?.querySelector('.chat-window__action-list button')?.focus({ preventScroll: true }))
+}
+function onHeaderAction(event) {
+  if (event.target.closest('button')) headerMenuOpen.value = false
+}
+watch(headerMenuOpen, (open, _, cleanup) => {
+  if (!open) return
+  const doc = headerActions.value.ownerDocument
+  const outside = event => {
+    if (!headerActions.value?.contains(event.target)) headerMenuOpen.value = false
+  }
+  doc.addEventListener('pointerdown', outside, true)
+  doc.addEventListener('focusin', outside, true)
+  cleanup(() => {
+    doc.removeEventListener('pointerdown', outside, true)
+    doc.removeEventListener('focusin', outside, true)
+  })
+})
+watch([compactHeader, () => props.conversation?.conversationId], () => { headerMenuOpen.value = false })
+useBackLayer(headerMenuOpen, closeHeaderMenu)
 const theme = useThemeStore()
 const cloud = computed(() => !inApp && theme.isCloud && props.windowMode === 'full')
 const useAlbum = computed(() => phoneComposer.value || (inApp && props.windowMode === 'full'))
@@ -2274,7 +2322,7 @@ defineExpose({
 .chat-window { --conversation-width: 900px; display:flex;min-width:0;min-height:0;flex-direction:column;background:var(--portal-bg,var(--screen-bg-page)); }
 .chat-window__header { position:relative;display:flex;min-height:65px;padding:8px clamp(12px,2.1vw,28px);align-items:center;gap:10px;border-bottom:1px solid var(--screen-border-hairline); }
 .chat-window__title-pill,
-.chat-window__header-actions { display:contents; }
+.chat-window__header-actions, .chat-window__action-list:not([hidden]) { display:contents; }
 .chat-window__channel-trace {
   position: absolute;
   inset: auto 0 -1px;

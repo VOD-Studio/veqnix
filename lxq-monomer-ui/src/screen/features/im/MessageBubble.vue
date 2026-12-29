@@ -473,12 +473,15 @@
                      :savable="inApp" :save-error="saveError" @dismiss-error="saveError = ''"
                      @close="fileDialog = ''; saveError = ''" @confirm="downloadAttachment" />
   <Teleport v-if="menuKind" :to="overlayTarget || 'body'">
-    <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" role="group"
+    <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" :class="{ 'is-app-grid': inApp && menuKind !== 'avatar' }" role="group"
          :aria-label="menuKind === 'avatar' ? '头像操作' : '消息操作'"
          :data-contained="overlayTarget ? '' : undefined" :style="menuPosition" @keydown="onMenuNavigation">
       <button v-for="action in menuActions" :key="action.key" type="button"
               :class="{ 'message-menu__danger': action.key === 'delete' }"
-              @click="onMenuAction(action.key)">{{ action.label }}</button>
+              @click="onMenuAction(action.key)">
+        <AppIcon v-if="inApp && menuKind !== 'avatar'" :name="actionIcons[action.key] || 'more'" :size="21" />
+        <span>{{ action.label }}</span>
+      </button>
     </div>
   </Teleport>
 </template>
@@ -1481,6 +1484,12 @@ const messageMenuActions = computed(() => {
   if (canDelete.value) actions.push(deleteAction.value)
   return actions
 })
+const actionIcons = {
+  quote: 'message', react: 'smile', edit: 'edit', copy: 'copy', select: 'check-circle',
+  'open-music-source': 'link', 'copy-image': 'image', favorite: 'bookmark', pin: 'pin',
+  unpin: 'pin', collect: 'heart', earpiece: 'voice-circle', revoke: 'arrow-left',
+  'revoke-all': 'arrow-left', delete: 'trash'
+}
 const menuActions = computed(() => menuKind.value === 'avatar' ? avatarMenuActions.value : messageMenuActions.value)
 
 function openMenu(kind, x, y, trigger, target = trigger) {

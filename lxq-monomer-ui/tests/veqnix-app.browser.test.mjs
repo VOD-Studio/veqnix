@@ -2314,6 +2314,14 @@ test('普通成员从群资料直接查看置顶、编辑昵称和取消退出�
     if (path.endsWith('/messages')) return ok(route, { records:[], pageNum:1, hasMore:false })
     return ok(route, path.endsWith('/18') ? group : [])
   })
+  for (const action of ['发起群任务', '发起群投票']) {
+    await visit('/chat?groupId=18')
+    await button('更多聊天功能').tap()
+    const tools = page.getByRole('group', { name: '聊天工具' })
+    assert.equal(await tools.getByRole('button').count(), 6)
+    await button(action).tap()
+    await page.getByRole('dialog').getByText(action, { exact: true }).first().waitFor()
+  }
   for (const action of ['群置顶', '我的群昵称', '我的回复偏好', '退出群聊']) {
     await visit('/chat?groupId=18')
     await button('查看群资料').first().tap()
@@ -2329,4 +2337,79 @@ test('普通成员从群资料直接查看置顶、编辑昵称和取消退出�
     }
   }
   assert.equal(writes, 0)
+})
+
+test('窄屏会话菜单能关闭并进入聊天记录，私聊工具不包含群操作', async t => {
+  const { page, visit, button } = await glassScenario(t, 320)
+  await visit('/chat?conversationId=101')
+  const toggle = button('更多会话操作')
+  await toggle.tap()
+  const search = button('查找聊天记录')
+  await search.waitFor()
+  await page.keyboard.press('Escape')
+  await search.waitFor({ state: 'hidden' })
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  await button('更多聊天功能').tap()
+  const tools = page.getByRole('group', { name: '聊天工具' })
+  await tools.waitFor()
+  assert.equal(await tools.getByRole('button').count(), 4)
+  await toggle.tap()
+  await search.tap()
+  await page.getByText(/与.*林清.*的聊天记录/).first().waitFor()
+})
+
+test('窄屏开房规则支持放弃和保存，切换游戏后显示对应规则', async t => {
+  const { page, visit, button } = await glassScenario(t, 320)
+  await visit('/game/mahjong')
+  const details = page.locator('.vx-rule-details')
+  await details.tap()
+  const rules = page.getByRole('dialog', { name: '牌局规则' })
+  const score = rules.getByLabel('底分', { exact: true })
+  await score.fill('5')
+  await rules.getByRole('button', { name: '关闭' }).tap()
+  await rules.waitFor({ state: 'hidden' })
+  await details.tap()
+  assert.equal(await score.inputValue(), '1')
+  await score.fill('5')
+  await button('保存规则').tap()
+  await rules.waitFor({ state: 'hidden' })
+  assert.match(await details.innerText(), /底分\s*5/)
+  await page.getByRole('tab', { name: '狼人杀' }).tap()
+  await details.filter({ hasText: '角色与时限' }).waitFor()
+  await details.tap()
+  await page.getByRole('dialog', { name: '角色与时限' }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+})
+
+test('五子棋等待页保留房主座位，选人后只邀请所选好友，满员后隐藏入口', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t, 320)
+  const room = { status: 'WAITING', roomId: 19, roomNo: 'AB123', ownerId: 501, blackPlayerId: 501, blackNickName: '林屿' }
+  const sent = []
+  await context.route('**/screen-api/api/game/rooms/19**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/invite')) {
+      sent.push(route.request().postDataJSON())
+      return ok(route, { id: 91 })
+    }
+    return ok(route, path.endsWith('/19') ? room : [])
+  })
+  await context.route('**/screen-api/api/im/users?**', route =>
+    ok(route, { records: [{ userId: 702, nickName: '小乔', userName: 'qiao' }], pageNum: 1, hasMore: false }))
+  await visit('/game/gomoku/room/19')
+  await page.getByText('1 / 2 人').waitFor()
+  await button('解散房间').tap()
+  const confirm = page.getByRole('dialog', { name: '确定解散房间？' })
+  await confirm.getByText(/AB123/).waitFor()
+  await confirm.getByRole('button', { name: '保留房间' }).tap()
+  await confirm.waitFor({ state: 'hidden' })
+  await button('邀请好友入座').tap()
+  await page.locator('.opponent-picker__user').filter({ hasText: '小乔' }).tap()
+  const invited = page.waitForResponse(r => r.url().endsWith('/game/rooms/19/invite'))
+  await button('发送邀请').tap()
+  await invited
+  assert.deepEqual(sent, [{ inviteeId: 702 }])
+  Object.assign(room, { whitePlayerId: 702, whiteNickName: '小乔' })
+  await page.reload()
+  await page.getByText('2 / 2 人').waitFor()
+  assert.equal(await page.getByRole('button', { name: /邀请好友/ }).count(), 0)
 })

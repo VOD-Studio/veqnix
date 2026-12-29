@@ -243,21 +243,21 @@ class UpdateCheck(private val host: MainActivity) {
 }
 
 internal fun MainActivity.updatePrompt(version: String, message: String, download: () -> Unit): Dialog =
-    portalSheet(dark, R.drawable.glass_mascot, "发现新版本 $version", message, "立即更新", "稍后") {
+    portalSheet(dark, R.drawable.glass_update, "发现新版本 $version", message, "立即更新", "稍后") {
         if (it) download()
     }
 
 internal fun MainActivity.installPrompt(answer: (Boolean) -> Unit): Dialog =
-    portalSheet(dark, R.drawable.glass_mascot, "允许云门户安装更新",
+    portalSheet(dark, R.drawable.glass_verified, "允许云门户安装更新",
         "请在系统设置中允许安装来自云门户的应用。返回后继续安装，更新完成后可关闭此权限。", "去设置", "取消", answer)
 
 internal fun MainActivity.updateFailure(invalid: Boolean, retry: () -> Unit): Dialog =
-    portalSheet(dark, R.drawable.glass_mascot, if (invalid) "安装包校验失败" else "下载失败",
+    portalSheet(dark, R.drawable.glass_alert, if (invalid) "安装包校验失败" else "下载失败",
         if (invalid) "已停止更新，未安装此文件。请重新检查版本。" else "请检查网络和存储空间后重试。",
-        "重新检查", "稍后") { if (it) retry() }
+        "重新检查更新", "稍后再试") { if (it) retry() }
 
 internal fun MainActivity.downloadPanel(version: String, cancel: () -> Unit): Dialog =
-    portalSheet(dark, R.drawable.glass_mascot, "正在下载 $version", "0%", "取消下载", "取消") {
+    portalSheet(dark, R.drawable.glass_download, "正在下载更新 · $version", "0%", "取消下载", "取消") {
         cancel()
     }.apply {
         findViewById<Button>(R.id.guide_later).visibility = View.GONE
@@ -267,12 +267,13 @@ internal fun MainActivity.downloadPanel(version: String, cancel: () -> Unit): Di
             progressTintList = android.content.res.ColorStateList.valueOf(GlassPalette.accent(context))
         }
         val parent = message.parent as ViewGroup
-        parent.addView(bar, parent.indexOfChild(message) + 1)
+        parent.addView(bar, parent.indexOfChild(message))
+        showPercent(0)
         setCancelable(false)
         findViewById<View>(R.id.guide_mask).setOnClickListener(null)
     }
 
 internal fun Dialog.showPercent(percent: Int) {
     findViewById<ProgressBar>(android.R.id.progress).progress = percent
-    findViewById<TextView>(R.id.guide_message).text = if (percent == 100) "正在校验安装包…" else "$percent%"
+    findViewById<TextView>(R.id.guide_message).text = if (percent == 100) "正在校验安装包…" else "云门户 Android 安装包  ·  $percent%"
 }

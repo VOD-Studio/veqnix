@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import androidx.core.graphics.ColorUtils
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** Only the visual preferences needed before WebView is ready. */
 internal object GlassPalette {
@@ -27,7 +28,18 @@ internal object GlassPalette {
 
     fun surface(context: Context, fallback: Int) = prefs(context).getInt("surface", fallback)
     fun accent(context: Context) = prefs(context).getInt("accent", DEFAULT)
-    fun actionColors(accent: Int) = intArrayOf(ColorUtils.blendARGB(accent, Color.WHITE, .12f), accent)
+    fun actionColors(accent: Int) = if (accent == DEFAULT) {
+        intArrayOf(0xff286af0.toInt(), DEFAULT, 0xff6936e9.toInt())
+    } else intArrayOf(ColorUtils.blendARGB(accent, Color.WHITE, .10f), accent)
+
+    fun lens(dark: Boolean, density: Float) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        if (dark) intArrayOf(0x66ffffff, 0x22485b94, 0x55bccdff)
+        else intArrayOf(Color.WHITE, 0x88e2eeff.toInt(), 0xeeffffff.toInt())
+    ).apply {
+        shape = GradientDrawable.OVAL
+        setStroke(density.roundToInt().coerceAtLeast(1), if (dark) 0x80ffffff.toInt() else Color.WHITE)
+    }
 
     fun backdrop(context: Context, base: Int, dark: Boolean): LayerDrawable {
         val preferences = prefs(context)

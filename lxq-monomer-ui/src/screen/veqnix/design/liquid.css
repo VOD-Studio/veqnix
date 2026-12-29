@@ -463,3 +463,36 @@ html[data-liquid] .im-overlay.group-profile-card .group-profile-card__search {
   font-size: 15px;
   min-height: 48px;
 }
+
+/* 牌桌操作保留当前房间为默认选项，单独列出不可撤销操作。 */
+html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.vx-table-confirm-symbol) {
+  & .app-modal__sheet { position: relative; padding: 74px 6px 8px; }
+  & .app-modal__header { justify-content: center; padding-block: 4px; }
+  & .app-modal__title { width: 100%; text-align: center; font-size: 20px; }
+  & .app-modal__close { position: absolute; top: 12px; right: 12px; }
+  & .app-modal__body { position: static; text-align: center; padding-block: 6px; }
+  & .vx-table-confirm-symbol {
+    position: absolute;
+    top: 14px;
+    left: calc(50% - 28px);
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    box-shadow: var(--lg-depth);
+    background: var(--lg-surface);
+    color: var(--ink);
+  }
+  & .app-modal__footer { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  & .app-button.confirm-action { width: 100%; border-radius: 28px; min-height: 48px; }
+  & .app-button.confirm-action.app-button--plain { background: var(--solid); color: var(--solidT); }
+  & .app-button.confirm-action.app-button--danger { background: var(--lg-surface); color: var(--err); box-shadow: var(--lg-depth); }
+}
+@media (max-height: 440px) {
+  html[data-liquid] .app-modal__dialog[data-placement=sheet]:has(.vx-table-confirm-symbol) {
+    & .app-modal__sheet { padding-top: 10px; }
+    & .vx-table-confirm-symbol { display: none; }
+    & .app-modal__footer { grid-template-columns: 1fr 1fr; }
+  }
+}
