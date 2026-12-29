@@ -1,20 +1,19 @@
-import { shallowRef } from 'vue'
 import { getToken } from '@/screen/shared/api/token'
 import { supports } from '@/screen/shared/native'
 import { copyNativeImage } from '@/screen/shared/nativeFiles'
 
 // 浏览器和输入法可能把剪贴板图片转为静态 PNG。仅对当前账号最近一次复制保留原件。
-export const copiedPicture = shallowRef(null)
+let copiedPicture = null
 let expiry
 let sequence = 0
 
 export function pastedOriginal(data) {
-  const item = copiedPicture.value
+  const item = copiedPicture
   if (!item || item.account !== getToken() || Date.now() >= item.until) {
-    copiedPicture.value = null
+    copiedPicture = null
     return null
   }
-  if (data && !data.getData?.('text/html')?.includes(item.marker)) return null
+  if (!data?.getData?.('text/html')?.includes(item.marker)) return null
   return item.file
 }
 
@@ -35,24 +34,19 @@ export async function copyOriginal(src) {
   if (!ext || blob.size > 20 * 1024 * 1024 || request !== sequence || account !== getToken()) throw new Error()
   const type = ext === 'jpg' ? 'image/jpeg' : 'image/' + ext
   const file = new File([blob], 'image.' + ext, { type })
-  const marker = 'veqnix-' + crypto.getRandomValues(new Uint32Array(4)).join('-')
-  clearTimeout(expiry)
-  copiedPicture.value = { file, marker, account, until: Date.now() + 300000 }
-  expiry = setTimeout(() => { copiedPicture.value = null }, 300000)
-  try {
-    if (await supports('copyImage')) {
-      await copyNativeImage(file, account)
-    } else {
-      const image = document.createElement('img')
-      image.title = marker
-      image.src = url.href
-      const html = new Blob([image.outerHTML], { type: 'text/html' })
-      const formats = { ['web ' + type]: file, 'text/html': html }
-      if (type === 'image/png') formats[type] = file
-      await navigator.clipboard.write([new ClipboardItem(formats)])
-    }
-    return '已复制原图'
-  } catch {
-    return '原图已暂存，请在聊天输入框点「粘贴原图」'
+  if (await supports('copyImage')) {
+    await copyNativeImage(file, account)
+    return
   }
+  const marker = 'veqnix-' + crypto.getRandomValues(new Uint32Array(4)).join('-')
+  const image = document.createElement('img')
+  image.title = marker
+  image.src = url.href
+  const html = new Blob([image.outerHTML], { type: 'text/html' })
+  const formats = { ['web ' + type]: file, 'text/html': html }
+  if (type === 'image/png') formats[type] = file
+  await navigator.clipboard.write([new ClipboardItem(formats)])
+  clearTimeout(expiry)
+  copiedPicture = { file, marker, account, until: Date.now() + 300000 }
+  expiry = setTimeout(() => { copiedPicture = null }, 300000)
 }

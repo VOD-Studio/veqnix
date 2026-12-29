@@ -103,6 +103,7 @@ test('聊天复制原文件、收藏与粘贴重发保留动画', async (t) => {
     await action('复制图片')
 
     await p.waitForFunction(() => window.marker)
+    assert.equal(await p.getByRole('button', { name: '粘贴原图', exact: true }).count(), 0)
     assert.ok(
       src.equals(
         Buffer.from(await p.evaluate(async () => Array.from(new Uint8Array(await window.saved.arrayBuffer())))),
