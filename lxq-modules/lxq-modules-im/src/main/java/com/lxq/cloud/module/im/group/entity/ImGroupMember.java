@@ -66,6 +66,9 @@ public class ImGroupMember implements Serializable
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime federationMutedUntil;
 
+    @TableField(updateStrategy = FieldStrategy.NEVER)
+    private String muteReason;
+
     public Boolean getMuted()
     {
         return Boolean.TRUE.equals(muted) && (federationMutedUntil == null || federationMutedUntil.isAfter(LocalDateTime.now()));

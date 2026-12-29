@@ -46,6 +46,7 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
                 announcement_read_at = NULL,
                 muted = 0,
                 federation_muted_until = NULL,
+                mute_reason = NULL,
                 join_time = VALUES(join_time),
                 status = '0',
                 update_time = CURRENT_TIMESTAMP(3)
@@ -171,6 +172,16 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
                    m.role,
                    m.status,
                    (m.muted AND (m.federation_muted_until IS NULL OR m.federation_muted_until > CURRENT_TIMESTAMP(3))) AS muted,
+                   CASE
+                       WHEN m.muted AND (m.federation_muted_until IS NULL OR m.federation_muted_until > CURRENT_TIMESTAMP(3))
+                       THEN m.federation_muted_until
+                       ELSE NULL
+                   END AS muted_until,
+                   CASE
+                       WHEN m.muted AND (m.federation_muted_until IS NULL OR m.federation_muted_until > CURRENT_TIMESTAMP(3))
+                       THEN NULLIF(m.mute_reason, '')
+                       ELSE NULL
+                   END AS mute_reason,
                    m.join_time
               FROM im_group_member m
               LEFT JOIN `sys_user` u ON u.user_id = m.user_id
@@ -200,6 +211,7 @@ public interface ImGroupMemberMapper extends BaseMapper<ImGroupMember>
             UPDATE im_group_member
                SET muted = #{muted},
                    federation_muted_until = NULL,
+                   mute_reason = NULL,
                    update_time = CURRENT_TIMESTAMP(3)
              WHERE group_id = #{groupId}
                AND user_id = #{userId}

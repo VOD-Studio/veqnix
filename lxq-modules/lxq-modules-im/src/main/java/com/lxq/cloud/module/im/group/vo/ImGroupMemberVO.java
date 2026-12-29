@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 群成员展示对象（含已退出成员，供历史消息昵称映射与管理抽屉共用）。
@@ -47,6 +48,19 @@ public class ImGroupMemberVO
 
     /** 是否被禁言（禁言期间不能发群消息） */
     private Boolean muted;
+
+    /** 定时禁言截止时间（永久禁言或未禁言时为 null）。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss.SSS")
+    private LocalDateTime mutedUntil;
+
+    /** 禁言原因（本地或跨站同步）。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String muteReason;
+
+    /** 来源站点自定义身份徽标（本站或跨站成员，如超管、论坛管理员、站长等）。 */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<ImSiteBadge> siteBadges;
 
     private boolean online;
 
