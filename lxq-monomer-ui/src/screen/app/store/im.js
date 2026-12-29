@@ -1663,11 +1663,10 @@ export const useImStore = defineStore('im', {
         ? { groupId: conversation.groupId }
         : { receiverId: conversation.peerUserId }
     },
-    async sendText(content, mentions = []) {
+    async sendText(content, mentions = [], conversation = this.currentConversation) {
       const normalized = String(content || '').trim()
       if (!normalized) throw new Error('消息内容不能为空')
       if (normalized.length > 2000) throw new Error('消息内容不能超过 2000 个字符')
-      const conversation = this.currentConversation
       if (!conversation) throw new Error('请先选择聊天对象')
       // 乐观消息与发送帧使用同一份公开正文，私有备注由当前查看者渲染。
       const isGroupChat = conversation.chatType === 'group'

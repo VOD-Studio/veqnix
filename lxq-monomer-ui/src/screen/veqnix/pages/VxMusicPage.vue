@@ -101,6 +101,11 @@
       </nav>
 
       <!-- ==================== 搜索结果 ==================== -->
+      <div v-if="activeTab === 'mine' || (!auth.isLoggedIn && activeTab === 'discover')" class="library-tabs">
+        <button class="vx-btn-soft" @click="library = '最近播放'">最近播放</button>
+        <button class="vx-btn-soft" @click="library = '收藏歌单'">收藏歌单</button>
+        <button v-if="auth.isLoggedIn" class="vx-btn-soft" @click="openLikes">我喜欢</button>
+      </div>
       <section v-if="activeTab === 'search'" class="vx-music-sec">
         <div v-if="searching && searchOffset === 0" class="vx-skel-col">
           <div v-for="i in 5" :key="i" class="vx-skel" style="height: 58px; border-radius: 18px;"></div>
@@ -173,6 +178,7 @@
               >
                 <VxIcon name="heart" :size="17" />
               </button>
+                <button type="button" class="vx-track-sub-btn" :aria-label="s.title + '更多操作'" @click="actionTrack = s">•••</button>
             </div>
           </div>
         </template>
@@ -259,6 +265,7 @@
                 >
                   <VxIcon name="heart" :size="17" />
                 </button>
+                <button type="button" class="vx-track-sub-btn" :aria-label="s.title + '更多操作'" @click="actionTrack = s">•••</button>
               </div>
             </div>
             <p v-else class="vx-callout vx-empty-hint">今日推荐暂不可用</p>
@@ -370,6 +377,7 @@
                 >
                   <VxIcon name="heart" :size="17" />
                 </button>
+                <button type="button" class="vx-track-sub-btn" :aria-label="s.title + '更多操作'" @click="actionTrack = s">•••</button>
               </div>
             </div>
           </section>
@@ -436,8 +444,35 @@
       </template>
     </template>
 
+    <VxSheet :open="!!library" :title="library" @close="library = ''">
+      <div class="library-list">
+        <template v-if="library === '收藏歌单'">
+          <p v-if="!saved.items.value.length">暂无收藏歌单</p>
+          <button v-for="pl in saved.items.value" :key="pl.id" class="vx-btn-soft" @click="library = ''; openPlaylistSheet({id:pl.id, name:pl.title})">{{ pl.title }} ›</button>
+        </template>
+        <template v-else-if="library === '清空最近播放'">
+          <p>将清空本机最近播放记录，播放队列和收藏不受影响。</p>
+          <button class="vx-btn-solid" @click="player.clearRecent() && (library = '最近播放')">确认清空</button>
+          <button class="vx-btn-soft" @click="library = '最近播放'">取消</button>
+        </template>
+        <template v-else>
+          <button v-if="library === '最近播放' && player.recentTracks.length" class="vx-btn-soft" @click="library = '清空最近播放'">清空记录</button>
+          <p v-if="!libraryTracks.length && !likeLoading">{{ library === '我喜欢' ? '暂无喜欢的歌曲' : '暂无最近播放记录' }}</p>
+          <div v-for="song in libraryTracks" :key="song.id" class="vx-track-row">
+            <button class="vx-track-main" @click="playSongAndOpen(song, libraryTracks); library = ''">
+              <div class="vx-track-copy"><strong>{{ song.title }}</strong><br>{{ song.artist }}</div>
+            </button>
+            <button class="vx-track-sub-btn" :aria-label="song.title + '更多操作'" @click="actionTrack = song">•••</button>
+          </div>
+          <button v-if="library === '我喜欢' && (likeLoading || remaining.length)" class="vx-btn-soft" :disabled="likeLoading" @click="moreLikes">{{ likeLoading ? '加载中…' : '加载更多' }}</button>
+        </template>
+      </div>
+    </VxSheet>
     <!-- 歌单 / 歌手曲目抽屉 -->
     <VxSheet :open="Boolean(detailSheet)" :title="detailSheet?.title || '曲目列表'" @close="detailSheet = null">
+      <button v-if="detailSheet?.kind === 'playlist'" class="vx-btn-soft" style="margin-bottom:12px" :aria-pressed="saved.has(detailSheet.id)" @click="togglePlaylist">
+        {{ saved.has(detailSheet.id) ? '已收藏' : '收藏歌单' }}
+      </button>
       <div v-if="detailLoading" class="vx-skel-col">
         <div v-for="i in 4" :key="i" class="vx-skel" style="height: 52px; border-radius: 16px;"></div>
       </div>
@@ -502,8 +537,16 @@
         </button>
         <template v-else>
           <button type="button" class="vx-btn-soft lg" style="width: 100%;" :disabled="acctBusy" @click="doRefreshAccount">刷新登录状态</button>
-          <button type="button" class="vx-btn-soft lg" style="width: 100%; color: var(--err);" :disabled="acctBusy" @click="doUnbindAccount">解除绑定</button>
+          <button type="button" class="vx-btn-soft lg" style="width: 100%; color: var(--err);" :disabled="acctBusy" @click="confirmUnbind = true">解除绑定</button>
         </template>
+      </div>
+    </VxSheet>
+    <VxTrackActions :track="actionTrack" show-artist @close="actionTrack = null" @artist="library = ''; openArtistSheet($event)" />
+    <VxSheet :open="confirmUnbind" title="解除音乐账号绑定？" @close="confirmUnbind = false">
+      <div class="library-list">
+        <p>解除后将停止同步歌单、红心与每日推荐。平台账号内的数据会保留。</p>
+        <button class="vx-btn-solid" :disabled="acctBusy" @click="doUnbindAccount">确认解绑</button>
+        <button class="vx-btn-soft" @click="confirmUnbind = false">取消</button>
       </div>
     </VxSheet>
   </div>
@@ -525,6 +568,7 @@ import {
   fetchMyPlaylists,
   fetchNewSongs,
   fetchPlayerPlaylist,
+  fetchPlayerTrack,
   fetchRecommendPlaylists,
   refreshMusicAccount,
   searchMusic,
@@ -533,6 +577,8 @@ import {
 import { fetchRecentImMusicShares } from '../api'
 import { normalizeTrack, useVeqnixPlayerStore } from '../store/veqnixPlayer'
 import feedback from '@/utils/feedback'
+import VxTrackActions from '../components/VxTrackActions.vue'
+import { useCollection } from '../composables/useCollection'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -693,6 +739,49 @@ function playSharedTrack(item) {
   playSongAndOpen(song, queue)
 }
 
+const actionTrack = ref(null)
+const library = ref('')
+const confirmUnbind = ref(false)
+const saved = useCollection('playlists')
+const likes = ref([])
+const remaining = ref([])
+const likeLoading = ref(false)
+const libraryTracks = computed(() => library.value === '我喜欢'
+  ? likes.value.filter(song => player.likedSet.has(String(song.id)))
+  : player.recentTracks.map(normalizeTrack))
+function togglePlaylist() {
+  const { id, title } = detailSheet.value
+  if (saved.has(id)) saved.remove(id)
+  else saved.add({ id, title })
+}
+async function openLikes() {
+  library.value = '我喜欢'
+  if (likeLoading.value) return
+  likes.value = []
+  remaining.value = [...player.likedSet]
+  await moreLikes()
+}
+async function moreLikes() {
+  if (likeLoading.value) return
+  likeLoading.value = true
+  const known = new Map([...player.recentTracks, ...player.queue, ...dailySongs.value, ...newSongs.value, ...searchSongs.value].map(t => [String(t.id), t]))
+  const batch = remaining.value.splice(0, 12)
+  const failed = []
+  for (let i = 0; i < batch.length; i += 3) {
+    const group = batch.slice(i, i + 3)
+    const results = await Promise.allSettled(group.map(async id => known.get(id) || await fetchPlayerTrack(id)))
+    results.forEach((r, j) => {
+      if (r.status === 'fulfilled' && r.value?.id) likes.value.push(normalizeTrack(r.value))
+      else failed.push(group[j])
+    })
+  }
+  if (failed.length) {
+    remaining.value.push(...failed)
+    feedback.warning('部分歌曲加载失败，可重试')
+  }
+  likeLoading.value = false
+}
+
 async function openPlaylistSheet(pl) {
   detailSheet.value = { kind: 'playlist', id: pl.id, title: pl.name || '歌单' }
   await loadDetail()
@@ -714,12 +803,13 @@ async function loadDetail() {
     const res = target.kind === 'artist'
       ? await fetchArtistTop(target.id)
       : await fetchPlayerPlaylist(target.id)
+    if (target !== detailSheet.value) return
     const raw = Array.isArray(res) ? res : (res?.tracks || res?.songs || [])
     detailTracks.value = raw.map(normalizeTrack).filter(Boolean)
   } catch (err) {
-    detailError.value = err?.message || '曲目加载失败'
+    if (target === detailSheet.value) detailError.value = err?.message || '曲目加载失败'
   } finally {
-    detailLoading.value = false
+    if (target === detailSheet.value) detailLoading.value = false
   }
 }
 
@@ -794,6 +884,8 @@ async function doUnbindAccount() {
   acctBusy.value = true
   try {
     await unbindMusicAccount()
+    confirmUnbind.value = false
+    player.likedSet = new Set()
     feedback.success('已解除绑定')
     closeAccountSheet()
     await loadPage()
@@ -1157,6 +1249,9 @@ onBeforeUnmount(stopQrPoll)
   gap: 6px;
 }
 
+.library-tabs { display:flex; flex-wrap:wrap; gap:8px; padding-block:12px }
+.library-tabs button { flex:1; padding-inline:6px; white-space:nowrap }
+.library-list { display:grid; gap:10px; overflow-wrap:anywhere }
 .vx-track-row {
   display: flex;
   align-items: center;

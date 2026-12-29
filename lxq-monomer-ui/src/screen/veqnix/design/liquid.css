@@ -1,0 +1,116 @@
+/* The data attribute is applied by the app theme store. Web and HR remain untouched. */
+html[data-liquid] {
+  --lg-reflect: #ffffffa8;
+  --lg-rim: #ffffffed;
+  --lg-glow: #f0fcffb0;
+  --lg-shadow: #253f891b;
+  --lg-surface: linear-gradient(144deg,var(--lg-reflect) -36%,transparent 54%,#a9c9ff08),var(--lg-sheet);
+  --lg-depth: 0 10px 26px -6px var(--lg-shadow),0 2px 5px -2px var(--lg-shadow),
+    inset 0 1px 1px var(--lg-rim),inset 1px 0 1px var(--lg-glow),
+    inset -1px -1.4px 1.1px var(--lg-glow),inset 0 -3px 7px -4px var(--lg-rim),
+    inset -3px -2px 3px -2px #699af765,inset 4px 3px 3px -3px #a6f4ff8f;
+  --vx-sh-card: var(--lg-depth);
+  --vx-sh-raised: var(--lg-depth);
+  --vx-font: "Segoe UI","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;
+}
+html[data-liquid][data-veqnix-mode=dark] {
+  --lg-reflect:#e9fbff2e;
+  --lg-rim:#f1fbffaf;
+  --lg-glow:#c3d9ff38;
+  --lg-shadow:#03092050;
+}
+html[data-liquid][data-veqnix-solid-glass] { --lg-surface:var(--card); --lg-reflect:var(--card) }
+html[data-liquid] .vx-shell.is-managed { background: transparent; }
+html[data-liquid] .vx-shell .vx-title { font-size:clamp(25px,7.7vw,30px); font-weight:700; letter-spacing:-.6px }
+html[data-liquid] .vx-sec-head h2 { font-size:19px; font-weight:700 }
+html[data-liquid] .vx-row-title { font-weight:600 }
+html[data-liquid] :is(.vx-card,.vx-group-card,.vx-card-hero,.vx-hex-card,.vx-theme-preview,.vx-hs-grid,.vx-feed-thumbs,
+  .vx-wf-card,.vx-post-sheet,.vx-tl-item,.vx-search-bar,.vx-forum-search,.vx-music-search,.vx-job-search,
+  .vx-field,.vx-seg,.vx-room-card,.vx-open-room,.vx-lb-card,.vx-game-switcher,.vx-rec-item,
+  .vx-queue-list,.vx-music-card,.vx-gb-card,.vx-gb-hero,.vx-gi-card,.vx-weather-hero,.vx-login-card,
+  .vx-ed-slots,.vx-mini-bar,.vx-mini-orb,.vx-attach-panel,.vx-menu-list,.vx-done-card,.vx-sec-hero,
+  .vx-flow-item,.vx-session-item,.vx-track-list,.vx-job-card,.vx-pl-card,.vx-notes-card,.vx-sub-card,
+  .vx-job-list,.vx-job-actions,.vx-resume-actions,.vx-fg-foot,.vx-apply-form,.vx-upload-box,
+  .vx-gb-kw-box,.vx-emoji-panel,.vx-quote-box,.vx-reply-box,.vx-rank-sort-btn,.vx-join-form,
+  .vx-done-link-box,.vx-invite-actions,.vx-resume-form,.vx-wolf-panel,.vx-talk-foot,.vx-quality-btn,
+  .vx-error-card,.vx-apply-card,.vx-doc-card,.vx-lock-banner,.vx-todo-list,.glass-panel) {
+  background:var(--lg-surface);
+  box-shadow:var(--lg-depth);
+  border-radius:26px;
+  -webkit-backdrop-filter:var(--lg-blur);
+  backdrop-filter:var(--lg-blur);
+}
+html[data-liquid] :is(.vx-seg,.vx-field,.vx-job-search,.vx-music-search,.vx-forum-search,.vx-search-bar) { border-radius:23px }
+html[data-liquid] .vx-seg__thumb,html[data-liquid] .vx-tabbar-lens {
+  background:radial-gradient(ellipse at 9% 0,var(--lg-reflect),transparent 75%),linear-gradient(135deg,#fff2,#fff1 60%,#d4ecff4d);
+  box-shadow:inset 1px 1.6px 1px var(--lg-rim),inset -.8px -1.3px 1px var(--lg-rim),inset 0 -3px 4px #7294ec30,inset 0 0 8px var(--lg-glow),0 4px 9px #3045941b;
+}
+html[data-liquid] .vx-glass .vx-gS:not(.tint) { background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur) }
+html[data-liquid] .vx-btn-solid {
+  color:white; background:var(--lg-action); border-radius:26px;
+  box-shadow:inset 1px 1px 2px #ffffff8c,inset -1px -2px 3px #1c318e52,inset 0 -3px 8px #a8ceffa1,0 5px 13px #4050e840;
+}
+html[data-liquid] .vx-btn-soft { background:var(--lg-surface);box-shadow:var(--lg-depth);border-radius:26px;color:var(--on) }
+html[data-liquid] :is(.vx-btn-soft.lg,.vx-btn-solid:not(.sm)) {min-height:50px;font-weight:650}
+html[data-liquid] .vx-tabbar-wrap {width:min(480px,calc(100vw - 40px));bottom:calc(22px + var(--vx-safe-bottom))}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-btn {color:var(--sub)}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-btn.is-active {color:var(--on)}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-label {font-size:11px;line-height:14px;font-weight:650}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-glass {display:none}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-flat {opacity:1;transform:none}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-icon-slot {height:25px}
+html[data-liquid] .vx-tabbar-wrap .vx-tab-badge {top:0;right:9%}
+html[data-liquid] .vx-page .vx-top-pill .vx-top-pill__title {font-weight:700;font-size:19px}
+html[data-liquid] .vx-page .vx-inner-top .vx-top-pill {box-shadow:none}
+html[data-liquid] .vx-page .vx-inner-top .vx-top-pill :is(.vx-gE,.vx-gS,.vx-gC){opacity:0}
+html[data-liquid] .vx-page:has(.vx-inner-top) {padding-top:calc(86px + var(--vx-safe-top))}
+html[data-liquid] .vx-inner-top {top:calc(16px + var(--vx-safe-top))}
+html[data-liquid] .vx-search-overlay {background:color-mix(in srgb,var(--bg) 79%,transparent);backdrop-filter:var(--lg-blur)}
+html[data-liquid] :is(.vx-sheet-panel,.app-modal__dialog.screen-scope,.vx-sheet .vx-glass-body) {
+  --lg-sheet:color-mix(in srgb,var(--card) 89%,transparent);
+}
+html[data-liquid] .vx-page .vx-card .vx-track-list {background:transparent;box-shadow:none;backdrop-filter:none}
+html[data-liquid] .vx-feed-thumbs {padding:15px;gap:9px}
+html[data-liquid] .vx-feed-thumbs .vx-feed-thumb {border-radius:15px;aspect-ratio:1.2}
+html[data-liquid] .vx-me-page .vx-me-header {min-height:112px;margin:3px 0;background:none;box-shadow:none}
+html[data-liquid] .vx-me-page .vx-me-name {font-size:26px;font-weight:700}
+html[data-liquid] .vx-me-page .vx-services-card {padding:0;margin:15px 0;background:none;box-shadow:none;backdrop-filter:none}
+html[data-liquid] .vx-me-page .vx-services-grid {
+  background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur);
+  border-radius:26px;grid-template-columns:repeat(5,minmax(0,1fr));padding:14px 8px;gap:6px
+}
+html[data-liquid] .vx-me-page .vx-service-cell {min-width:0;gap:5px}
+html[data-liquid] .vx-me-page .vx-service-label {font-size:12px;line-height:16px}
+html[data-liquid] .vx-me-page .vx-pref-list .vx-pref-row {min-height:52px;padding-block:6px}
+html[data-liquid] .vx-me-page .vx-pref-row .vx-glass-icon {width:24px;height:24px}
+html[data-liquid] .vx-me-page .vx-sec-head {margin:0 0 6px}
+html[data-liquid] .vx-forum-page .vx-forum-hero:has(.vx-forum-hero-img) {
+  position:relative;isolation:isolate;overflow:hidden;min-height:222px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;border-radius:26px;
+}
+html[data-liquid] .vx-forum-hero .vx-forum-hero-img {position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:0;margin:0}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img)::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 15%,#0a18377a 63%,#071435dc)}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img) :is(.vx-forum-hero-title,.vx-hero-snippet,.vx-caption,.vx-meta-like:not(.is-liked)){color:white}
+html[data-liquid] .vx-forum-hero:has(.vx-forum-hero-img) .vx-hero-snippet {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+html[data-liquid] .vx-wf-grid .vx-wf-card {padding:10px;border-radius:21px;overflow:hidden}
+html[data-liquid] .vx-game-grid .vx-game-card {overflow:hidden;min-width:0}
+html[data-liquid] .vx-game-grid .vx-game-card .vx-gc-title {font-weight:700}
+html[data-liquid] .vx-shell :is(.vx-forum-hero,.vx-game-hero,.vx-lobby-hero,.vx-play-hero,.vx-daily-hero) {border-radius:26px}
+html[data-liquid] .vx-legacy-host {--portal-bg:transparent;--screen-bg-page:transparent;--page:transparent}
+html[data-liquid][data-veqnix-legacy] #portal-main :is(.chat-page,.chat-sidebar,.chat-window,.chat-window__messages,.chat-sidebar__content,.chat-page__main,.chat-window__body,.chat-window__header,.chat-window__composer,.assistant-page,.assistant-page__main,.resumes-page,.screening-flow),
+html[data-liquid][data-veqnix-legacy] :is(.vx-legacy-host,.site-layout,.portal-main,#portal-main,.site-body,.portal-content) {background:transparent!important}
+html[data-liquid][data-veqnix-legacy] #portal-main :is(.chat-sidebar__search,.chat-sidebar__filters,.chat-sidebar__tabs,.chat-window__input-row,.chat-sidebar__content .conversation-entry,.assistant-page__input,.assistant-page__examples button,.assistant-page__topbar,.resumes-page__item,.resume-card,.flow-card,.exam-card,.screen-card) {
+  border-radius:22px!important;background:var(--lg-surface)!important;box-shadow:var(--lg-depth)!important;backdrop-filter:var(--lg-blur);
+}
+html[data-liquid][data-veqnix-legacy] #portal-main .conversation-entry {margin-bottom:8px}
+html[data-liquid][data-veqnix-legacy] #portal-main .chat-window {--bubble-mine-bg:var(--lg-action);--bubble-mine-ink:white;--bubble-other-bg:var(--lg-surface)}
+html[data-liquid] .share-page.vx-legacy-vars {background:color-mix(in srgb,var(--bg) 14%,transparent);position:relative}
+html[data-liquid] .share-page.vx-legacy-vars :is(.share-gate,.share-page__bar) {background:var(--lg-surface);box-shadow:var(--lg-depth);backdrop-filter:var(--lg-blur)}
+@media(max-width:359px) {
+  html[data-liquid] .vx-page:not(.is-photo-hero) {padding-inline:13px}
+  html[data-liquid] .vx-tabbar-wrap {width:calc(100vw - 22px)}
+  html[data-liquid] .vx-page .vx-service-label {font-size:11px}
+  html[data-liquid] .vx-page .vx-hs-item {min-width:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-liquid] .vx-shell .mv {transition:none!important}
+}

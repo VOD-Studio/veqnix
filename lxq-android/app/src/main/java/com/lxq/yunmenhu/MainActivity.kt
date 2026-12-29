@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 if (connecting) updateCover()
             }
         })
-        themeColor(getColor(R.color.window_surface))
+        themeColor(GlassPalette.surface(this, getColor(R.color.window_surface)))
         ViewCompat.setOnApplyWindowInsetsListener(frame) { root, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
@@ -622,7 +622,10 @@ class MainActivity : ComponentActivity() {
                 "oauthCancel" -> authorization.clear()
                 "theme" -> {
                     val color = data.optString("color")
-                    if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) themeColor(color.toColorInt())
+                    if (color.matches(Regex("#[0-9a-fA-F]{6}")) && data.opt("dark") is Boolean) {
+                        GlassPalette.save(this, data, color.toColorInt())
+                        themeColor(color.toColorInt())
+                    }
                     else response.put("ok", false)
                 }
                 else -> response.put("ok", false)

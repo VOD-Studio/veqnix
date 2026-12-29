@@ -15,6 +15,7 @@
     <div class="vx-app-brand"><img src="/images/app-cloud-mark.svg" width="28" height="28" alt="">云门户</div>
     <!-- 欢迎区 + 未读消息入口 -->
     <header class="vx-welcome">
+      <img class="cloud-friend" src="/img/cloud-cat.webp" alt="" />
       <span class="vx-caption vx-greeting">{{ now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</span>
       <h1 id="home-title" class="vx-title vx-tab-title">
         {{ auth.isLoggedIn ? (greeting + '，' + (auth.displayName || '朋友')) : '欢迎来到云门户' }}
@@ -111,7 +112,7 @@
     </section>
 
     <!-- 常用服务（游客与登录态均可用，支持 4 格自定义编辑与「全部服务」检索） -->
-    <section class="vx-card vx-home-services" aria-labelledby="home-services-title">
+    <section class="vx-home-services" aria-labelledby="home-services-title">
       <div class="vx-hs-head">
         <h2 id="home-services-title" class="vx-row-title">常用服务</h2>
         <button type="button" class="vx-hs-edit vx-tap" aria-label="编辑常用服务" aria-haspopup="dialog" @click="openShortcutEditor">
@@ -136,7 +137,7 @@
       </nav>
     </section>
 
-    <!-- 头条热帖主角卡 / 错误重试 -->
+    <div v-if="heroPost || loadingHot" class="vx-sec-head feature-heading"><h2>论坛精选</h2><router-link to="/forum">更多 <VxIcon name="chevron-right" :size="15" /></router-link></div>
     <div v-if="loadingHot" class="vx-now-hero-skel">
       <div class="vx-skel" style="height: 214px; border-radius: 28px;"></div>
       <div class="vx-skel" style="height: 26px; width: 72%; margin-top: 14px;"></div>
@@ -154,7 +155,7 @@
       class="vx-hero-post thread vx-tap"
       @click="router.push(`/forum/${heroPost.postId}`)"
     >
-      <span class="vx-hot-section">论坛精选 <small>查看帖子 〉</small></span>
+      <span class="vx-hot-section">今日推荐</span>
       <div class="vx-hero-media">
         <img v-if="heroCover" :src="heroCover" alt="" loading="lazy" decoding="async" />
         <div v-else class="vx-hero-fallback">
@@ -163,7 +164,7 @@
       </div>
       <h2 class="vx-headline vx-hero-title">{{ heroPost.title }}</h2>
       <p class="vx-callout vx-hero-meta">
-        {{ postAuthorName(heroPost) }}发在论坛，{{ heroPost.commentCount || 0 }} 条回复
+        <VxAvatar :name="postAuthorName(heroPost)" :src="heroPost.avatar || ''" :size="23" /> {{ postAuthorName(heroPost) }}　♡ {{ heroPost.likeCount || 0 }}　{{ heroPost.commentCount || 0 }} 条回复
       </p>
     </button>
 
@@ -230,17 +231,21 @@
 
     <!-- 首页 4 格常用服务编辑器 -->
     <VxSheet :open="editorOpen" title="编辑常用服务" @close="editorOpen = false">
-      <p class="vx-caption" style="margin: 0 0 12px;">先选位置，再点下方服务替换或交换位置</p>
+      <p class="vx-caption" style="margin: 0 0 12px;">点选位置替换服务，长按拖动交换位置。</p>
       <div class="vx-ed-slots" role="group" aria-label="首页位置">
         <button
           v-for="(item, i) in draftShortcuts"
           :key="i"
           type="button"
           class="vx-ed-slot vx-tap"
+          :data-slot="i"
+          @pointerdown="startDrag($event, i)" @pointermove="dragOver"
+          @pointerup="endDrag" @pointercancel="cancelDrag" @lostpointercapture="cancelDrag"
+          @contextmenu.prevent
           :aria-pressed="i === slotIndex"
           :aria-label="`第 ${i + 1} 位，${item.title}`"
-          :class="{ 'is-active': i === slotIndex }"
-          @click="slotIndex = i"
+          :class="{ 'is-active': i === slotIndex, lifted: moving === i, target: hover === i }"
+          @click="chooseSlot(i)"
         >
           <VxGlassIcon :name="SERVICE_ICON_MAP[item.name] || 'grid'" :size="40" />
           <span class="vx-ed-title">{{ item.title }}</span>
@@ -284,7 +289,7 @@ export function invalidateVxNowCache() {
 </script>
 
 <script setup>
-import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useEventListener, useNow } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -353,6 +358,43 @@ const shortcuts = shallowRef(readInitialShortcuts())
 const draftShortcuts = shallowRef([])
 const slotIndex = ref(0)
 const editorOpen = ref(false)
+const moving = ref(-1)
+const hover = ref(-1)
+let hold, pointer, dropped = false
+function startDrag(event, index) {
+  if (!event.isPrimary || event.button !== 0) return
+  dropped = false
+  pointer = event.pointerId
+  event.currentTarget.setPointerCapture(pointer)
+  hold = setTimeout(() => { moving.value = index }, 300)
+}
+function dragOver(event) {
+  if (pointer !== event.pointerId || moving.value < 0) return
+  const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-slot]')
+  hover.value = slot && event.currentTarget.parentElement.contains(slot) ? Number(slot.dataset.slot) : -1
+}
+function chooseSlot(index) {
+  if (!dropped) slotIndex.value = index
+  dropped = false
+}
+function endDrag(event) {
+  if (pointer !== event.pointerId) return
+  dragOver(event)
+  if (moving.value >= 0 && hover.value >= 0 && hover.value !== moving.value) {
+    slotIndex.value = moving.value
+    replaceSlot(draftShortcuts.value[hover.value])
+    slotIndex.value = hover.value
+    dropped = true
+  }
+  cancelDrag()
+}
+function cancelDrag() {
+  clearTimeout(hold)
+  pointer = null
+  moving.value = hover.value = -1
+}
+watch(editorOpen, cancelDrag)
+onBeforeUnmount(cancelDrag)
 
 function openShortcutEditor() {
   draftShortcuts.value = shortcuts.value.slice()
@@ -977,30 +1019,32 @@ onMounted(() => {
   gap: 10px;
 }
 
-.vx-now-page .vx-welcome{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:6px;min-height:142px;text-align:left;padding:16px;margin:6px 0 13px;border-radius:22px;color:#202039;background:linear-gradient(90deg,#eee9ff 4%,#f2edffda 39%,transparent 68%),url('/images/portal-sky.webp') 78% 35% / auto 125%}
-.vx-welcome .vx-tab-title{max-width:60%;font-size:clamp(18px,5.25vw,24px);margin:0;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vx-welcome .vx-greeting{color:#55526b}
-.vx-welcome .vx-inbox-pill{position:static;align-self:flex-start;margin:0;color:#543ab2;background:#ffffffad}
-.vx-now-page .vx-pending,.vx-now-page .vx-home-services{padding:15px;margin:0 0 14px;border-radius:19px}
-.vx-pending .vx-sec-head{margin:0 0 6px}
-.vx-pending .vx-sec-head h2{font-size:17px}
-.vx-pending small{color:var(--on);font-size:13px}
-.vx-pending .vx-todo-list{gap:0}
-.vx-pending .vx-todo-row{min-height:68px;background:none;padding:10px 0;border-radius:0;box-shadow:none}
-.vx-pending .vx-todo-row+.vx-todo-row{border-top:1px solid var(--line)}
-.vx-pending .vx-todo-row:first-child button{background:#6546ec;color:white}
-.vx-pending .vx-todo-row button{min-height:44px}
-.vx-now-page .vx-hero-title{font-size:18px}
 
-
-
-.vx-app-brand { min-height: 50px; display:flex; align-items:center; gap:8px; font-size:18px; font-weight:750; }
-.vx-now-page .vx-welcome { margin-top: 0; min-height:132px; background-position:center,82% 34%; background-repeat:no-repeat; background-color:#eee9ff; }
-.vx-now-page .vx-hero-post { display:grid; grid-template-columns:minmax(0,1fr) 86px; align-items:center; gap:6px 14px; background:var(--card); border-radius:19px; padding:16px; box-shadow:var(--vx-sh-card); }
-.vx-hot-section { grid-column:1/-1; font-weight:700; font-size:17px; display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-.vx-hot-section small { font-size:13px; color:var(--sub); font-weight:500; }
-.vx-hero-post .vx-hero-media { grid-area:2/2/4/3; width:86px; height:76px; margin:0; border-radius:12px; box-shadow:none; }
-.vx-hero-post .vx-hero-title { font-size:16px; margin:0; line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.vx-hero-post .vx-hero-meta { margin:0; font-size:12px; }
-
+.vx-app-brand {height:51px;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}
+.vx-now-page .vx-welcome {position:relative;display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:7px;min-height:177px;margin:0;padding:0 3px;text-align:left}
+.cloud-friend {position:absolute;right:-13px;width:45%;aspect-ratio:1;object-fit:cover;object-position:50% 54.5%;mask:url("/img/cloud-cat-mask.svg") center/100% 100% no-repeat;pointer-events:none}
+.vx-welcome .vx-greeting {color:var(--sub);font-weight:500}
+.vx-now-page .vx-welcome .vx-tab-title {max-width:62%;margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:clamp(21px,6.4vw,28px)}
+.vx-welcome .vx-inbox-pill {position:static;align-self:flex-start;min-height:39px;margin:3px 0 0;color:var(--ink);background:var(--lg-surface);box-shadow:var(--lg-depth)}
+.vx-now-page .vx-pending {padding:0;margin:0;box-shadow:none;background:transparent;backdrop-filter:none}
+.vx-pending .vx-sec-head {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vx-pending .vx-todo-list {gap:0;padding:0 15px}
+.vx-pending .vx-todo-row {min-height:80px;background:none;padding:10px 0;border-radius:0;box-shadow:none}
+.vx-pending .vx-todo-row+.vx-todo-row {border-top:1px solid var(--line)}
+.vx-pending .vx-todo-row .vx-btn-soft {background:var(--ink);color:var(--bg);min-height:38px;white-space:nowrap}
+.vx-now-page .vx-hs-head,.vx-now-page .feature-heading {height:54px;display:flex;align-items:center;margin:0}
+.vx-hs-head h2 {font-weight:700;font-size:19px}
+.vx-now-page .vx-home-services {margin:0;padding:0}
+.vx-hs-grid {padding:14px 9px;gap:2px}
+.vx-hs-item {gap:7px;min-height:70px}
+.vx-hs-label {font-size:clamp(10px,3.1vw,13px);font-weight:600}
+.vx-ed-slot {touch-action:none;user-select:none}
+.vx-ed-slot.lifted {transform:translateY(-6px) rotate(-6deg);box-shadow:var(--lg-depth)}
+.vx-ed-slot.target {outline:2px solid var(--on)}
+.vx-now-page .vx-hero-post {isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;min-height:208px;overflow:hidden;padding:17px;margin:0;border-radius:26px;background:var(--solid);color:white}
+.vx-hot-section {position:absolute;top:15px;left:15px;background:#16284541;box-shadow:inset 0 0 1px 1px #ffffffaa;backdrop-filter:blur(10px);padding:6px 12px;border-radius:22px;font-size:13px}
+.vx-hero-post .vx-hero-media {position:absolute;inset:0;z-index:-2;width:100%;height:100%;margin:0;border-radius:0}
+.vx-hero-post::before {position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(transparent 15%,#09193218 40%,#071931db)}
+.vx-hero-post .vx-hero-title {color:white;font-size:22px;margin:43px 0 5px}
+.vx-hero-post .vx-hero-meta {color:white;font-size:13px;display:flex;align-items:center;gap:6px;margin:0}
 </style>

@@ -13,6 +13,8 @@
         <path :d="icon.g" />
       </clipPath>
     </defs>
+    <image v-if="art" :href="art" width="64" height="64" />
+    <g v-else>
     <path
       :d="icon.b"
       transform="translate(0 3)"
@@ -27,6 +29,7 @@
     </g>
     <path :d="icon.r" fill="url(#vxgi-r)" style="opacity: var(--rim, 1)" />
     <path v-if="icon.d" :d="icon.d" style="fill: var(--det, #FFFFFF)" />
+    </g>
   </svg>
 </template>
 
@@ -91,6 +94,11 @@ const props = defineProps({
   size: { type: [Number, String], default: 30 }
 })
 
+const serviceArt = { job:'jobs', mail:'subscribe', bot:'assistant', grid:'all', progress:'progress', resume:'resume', music:'music' }
+const art = computed(() => {
+  const file = serviceArt[props.name]
+  return file ? '/img/service-icons/' + file + '.webp' : ''
+})
 const clipId = `vxgi-c-${useId()}`
 
 onMounted(ensureSharedDefs)

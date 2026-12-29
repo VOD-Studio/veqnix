@@ -2,31 +2,28 @@
   <div class="vx-page is-inner vx-theme-page">
     <VxTopBar title="外观设置" back-label="返回我的" :edge-fade="edgeFade" @back="goBack('/me')" />
 
-    <!-- 实时外观小预览（1:1 复刻 AppTheme.html） -->
     <div class="vx-theme-preview">
       <div class="vx-preview-in">
-        <VxAvatar :name="auth.displayName || '友'" :src="auth.userInfo?.avatar || ''" :size="30" />
-        <div class="vx-preview-bubble is-other">今晚在群里聊吗？</div>
+        <VxAvatar name="友" :size="34" />
+        <div class="vx-preview-bubble is-other">明天一起去看海吗？</div>
       </div>
       <div class="vx-preview-out">
-        <div class="vx-preview-bubble is-own">好，九点见</div>
+        <div class="vx-preview-bubble is-own">好，早上八点见！</div>
+        <VxAvatar :name="auth.displayName || '我'" :src="auth.userInfo?.avatar || ''" :size="34" />
       </div>
       <div class="vx-preview-bottom">
-        <div class="vx-preview-icons">
-          <VxGlassIcon name="chat" :size="40" />
-          <VxGlassIcon name="music" :size="40" />
-          <VxGlassIcon name="game" :size="40" />
-        </div>
-        <div class="vx-preview-btns">
-          <span class="vx-btn-soft sm">加入</span>
-          <span class="vx-btn-solid sm">发送</span>
-        </div>
+        <div class="vx-preview-icons"><VxIcon name="home" :size="18" /> 此刻 <VxIcon name="message-circle" :size="18" /><VxIcon name="user" :size="18" /></div>
+        <span class="vx-btn-solid sm">发送</span>
       </div>
     </div>
-
+    <div class="vx-modes vx-card">
+      <button v-for="m in modes" :key="m.value" type="button" class="vx-mode-btn"
+              :aria-pressed="vxTheme.mode === m.value" @click="vxTheme.setMode(m.value)">{{ m.label }}</button>
+    </div>
     <!-- 六个主题色预设 -->
     <section class="vx-theme-sec">
-      <h2 class="vx-section">主题色</h2>
+      <h2 class="vx-section">主题颜色 <small>{{ vxTheme.presetName }}</small></h2>
+      <div class="vx-card palette">
       <div class="vx-presets">
         <button
           v-for="p in VEQNIX_PRESETS"
@@ -53,11 +50,12 @@
           <span class="vx-caption">{{ p.name }}</span>
         </button>
       </div>
-    </section>
-
-    <!-- 自己选一个颜色（2D 取色盘 + 十六进制输入 + 对比度护栏提示） -->
-    <section class="vx-theme-sec">
-      <h2 class="vx-section">自己选一个颜色</h2>
+      <div class="vx-hex-card entry">
+        <button type="button" @click="showPad = !showPad" :aria-expanded="showPad"><VxIcon name="edit" :size="19" /> 自选颜色</button>
+        <input v-model="hexInput" maxlength="7" aria-label="颜色值" :aria-invalid="invalidHex" @input="onHexInput" />
+      </div>
+      <div v-if="invalidHex" role="alert">请输入 6 位色号，例如 #147A94。<button type="button" @click="syncHexInput">恢复</button></div>
+      <div v-if="showPad">
       <div
         ref="padRef"
         class="vx-color-pad"
@@ -78,61 +76,17 @@
         </span>
       </div>
 
-      <div class="vx-hex-card">
-        <input
-          v-model="hexInput"
-          type="text"
-          maxlength="7"
-          placeholder="#1E6FE8"
-          aria-label="颜色值"
-          @input="onHexInput"
-          @blur="syncHexInput"
-        />
-        <span class="vx-caption vx-hex-hint">{{ guardrailText }}</span>
+        <p class="vx-caption">{{ guardrailText }}</p>
       </div>
-    </section>
-
-    <!-- 明暗：跟随系统 / 浅色 / 深色（严格复刻三张实时预览卡片） -->
-    <section class="vx-theme-sec">
-      <h2 class="vx-section">明暗</h2>
-      <div class="vx-modes">
-        <button
-          v-for="m in modes"
-          :key="m.value"
-          type="button"
-          class="vx-mode-btn"
-          :aria-pressed="String(vxTheme.mode === m.value)"
-          @click="vxTheme.setMode(m.value)"
-        >
-          <span class="vx-mode-card">
-            <span class="vx-mode-canvas" :style="m.value === 'dark' ? darkPreviewStyle : lightPreviewStyle">
-              <span class="vx-mc-bar" :style="{ background: m.value === 'dark' ? dTok.ink : lTok.ink }"></span>
-              <span class="vx-mc-in" :style="{ background: m.value === 'dark' ? dTok.card : lTok.card }"></span>
-              <span class="vx-mc-out" :style="{ background: m.value === 'dark' ? dTok.own : lTok.own }"></span>
-              <span class="vx-mc-dock" :style="{ background: m.value === 'dark' ? dTok.card : lTok.card }">
-                <span class="vx-mc-pill" :style="{ background: m.value === 'dark' ? dTok.seed : lTok.seed }"></span>
-              </span>
-            </span>
-            <span v-if="m.value === 'system'" class="vx-mode-half">
-              <span class="vx-mode-canvas vx-mode-canvas-shift" :style="darkPreviewStyle">
-                <span class="vx-mc-bar" :style="{ background: dTok.ink }"></span>
-                <span class="vx-mc-in" :style="{ background: dTok.card }"></span>
-                <span class="vx-mc-out" :style="{ background: dTok.own }"></span>
-                <span class="vx-mc-dock" :style="{ background: dTok.card }">
-                  <span class="vx-mc-pill" :style="{ background: dTok.seed }"></span>
-                </span>
-              </span>
-            </span>
-          </span>
-          <span class="vx-mode-label" :class="{ 'is-active': vxTheme.mode === m.value }">{{ m.label }}</span>
-        </button>
       </div>
     </section>
 
     <!-- 减少透明度与背景动效开关（ANDROID.md §2） -->
     <section class="vx-theme-sec">
       <div class="vx-group-card">
-        <div class="vx-solid-row">
+        <button class="vx-solid-row" type="button" @click="sheet='应用范围'">应用范围 <span>{{ vxTheme.scope === 'wall' ? '仅背景' : '整套主题' }}　〉</span></button>
+        <button class="vx-solid-row is-sep" type="button" @click="sheet='背景光纹'">背景光纹 <span>{{ vxTheme.texture }}%　〉</span></button>
+        <div class="vx-solid-row is-sep">
           <div>
             <div class="vx-row-title">减少透明效果</div>
             <div class="vx-caption">把悬浮玻璃换成实色，低配机型更省电</div>
@@ -146,7 +100,7 @@
         <div class="vx-solid-row is-sep">
           <div>
             <div class="vx-row-title">暂停背景动效</div>
-            <div class="vx-caption">关闭顶部晕染慢漂移，画面保持静止</div>
+            <div class="vx-caption">保持背景静止</div>
           </div>
           <VxSwitch
             :model-value="vxTheme.ambientPaused"
@@ -156,6 +110,27 @@
         </div>
       </div>
     </section>
+    <button class="vx-btn-soft lg reset" type="button" @click="sheet='恢复默认外观？'">恢复默认设置</button>
+    <VxSheet :open="!!sheet" :title="sheet" @close="sheet=''">
+      <template v-if="sheet === '应用范围'">
+        <button v-for="item in scopes" :key="item.id" type="button" class="scope" :aria-pressed="vxTheme.scope === item.id" @click="vxTheme.setScope(item.id)">
+          <strong>{{ item.title }}</strong><span>{{ item.hint }}</span>
+        </button>
+        <button type="button" class="vx-btn-solid reset" @click="sheet=''">应用到所有页面</button>
+      </template>
+      <template v-else-if="sheet === '背景光纹'">
+        <label>光纹强度　{{ vxTheme.texture }}%
+          <input type="range" min="0" max="100" :value="vxTheme.texture" @input="vxTheme.setTexture($event.target.valueAsNumber, false)" @change="vxTheme.setTexture($event.target.valueAsNumber)" />
+        </label>
+        <p class="vx-caption">调低光纹强度不会改变玻璃卡片的透明度。</p>
+        <button class="vx-btn-soft lg reset" type="button" @click="vxTheme.setTexture(100)">恢复到 100%</button>
+      </template>
+      <template v-else>
+        <p>恢复第一版蓝紫配色和完整光纹。保留明暗模式、减少透明效果和动效偏好。</p>
+        <button class="vx-btn-solid reset" type="button" @click="vxTheme.resetGlass(); syncHexInput(); sheet = ''">恢复默认</button>
+        <button class="vx-btn-soft lg reset" type="button" @click="sheet=''">取消</button>
+      </template>
+    </VxSheet>
   </div>
 </template>
 
@@ -166,7 +141,7 @@ import { useVeqnixThemeStore } from '../store/veqnixTheme'
 import { hexToHsl, hslToHex, VEQNIX_PRESETS } from '../design/theme'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxAvatar from '../components/VxAvatar.vue'
-import VxGlassIcon from '../components/VxGlassIcon.vue'
+import VxSheet from '../components/VxSheet.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxSwitch from '../components/VxSwitch.vue'
 
@@ -187,11 +162,13 @@ watch(() => vxTheme.seed, (v) => {
   if (!dragging) hexInput.value = v
 })
 
-const lTok = computed(() => vxTheme.lightTokens)
-const dTok = computed(() => vxTheme.darkTokens)
-const lightPreviewStyle = computed(() => ({ background: lTok.value.bg }))
-const darkPreviewStyle = computed(() => ({ background: dTok.value.bg }))
-
+const showPad = ref(false)
+const sheet = ref('')
+const invalidHex = computed(() => !/^#?[0-9a-f]{6}$/i.test(hexInput.value.trim()))
+const scopes = [
+  { id: 'all', title: '整套主题', hint: '背景、玻璃卡片、按钮、导航和默认聊天气泡一起换色。' },
+  { id: 'wall', title: '仅背景', hint: '控件保留蓝紫配色。单独设置的聊天装扮不会改变。' }
+]
 const guardrailText = computed(() => vxTheme.tokens.adj || '浅色和深色都会跟着它算出来')
 
 const hslNow = computed(() => hexToHsl(vxTheme.seed))
@@ -457,111 +434,6 @@ function syncHexInput() {
   text-overflow: ellipsis;
 }
 
-.vx-modes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.vx-mode-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.vx-mode-card {
-  position: relative;
-  display: block;
-  width: 100%;
-  max-width: 112px;
-  height: 82px;
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 8px 20px rgba(var(--sh), .1);
-}
-
-.vx-mode-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.vx-mode-half {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.vx-mode-canvas-shift {
-  left: -100%;
-  width: 200%;
-}
-
-.vx-mc-bar {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  width: 34px;
-  height: 7px;
-  border-radius: 4px;
-}
-
-.vx-mc-in {
-  position: absolute;
-  left: 10px;
-  top: 24px;
-  width: 52px;
-  height: 13px;
-  border-radius: 7px;
-}
-
-.vx-mc-out {
-  position: absolute;
-  right: 10px;
-  top: 42px;
-  width: 44px;
-  height: 13px;
-  border-radius: 7px;
-}
-
-.vx-mc-dock {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 8px;
-  height: 15px;
-  border-radius: 8px;
-}
-
-.vx-mc-pill {
-  position: absolute;
-  left: 3px;
-  top: 3px;
-  width: 20px;
-  height: 9px;
-  border-radius: 5px;
-}
-
-.vx-mode-label {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 14px;
-  font-size: 13px;
-  line-height: 28px;
-  font-weight: 600;
-  color: var(--sub);
-  transition: background .2s ease, color .2s ease;
-}
-
-.vx-mode-label.is-active {
-  background: var(--btn);
-  color: var(--btnT);
-}
-
 .vx-solid-row {
   padding: 16px 18px;
   display: flex;
@@ -573,4 +445,31 @@ function syncHexInput() {
 .vx-solid-row.is-sep {
   border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 }
+
+.vx-theme-page .vx-theme-sec {margin-top:13px}
+.vx-theme-page h2 {display:flex;justify-content:space-between;align-items:center}
+.vx-theme-page small,.vx-solid-row span,.vx-preview-icons {color:var(--on);font-size:13px}
+.vx-theme-page .vx-solid-row {width:100%;text-align:left;min-height:52px;padding:11px 16px;font-size:15px;font-weight:600}
+.vx-theme-page .vx-caption {font-weight:400}
+.vx-theme-page .vx-hex-card.entry {display:flex;justify-content:space-between;align-items:center;gap:6px;border-radius:0;box-shadow:none;background:none;backdrop-filter:none;margin:10px 0 0;padding:0 4px;border-top:1px solid var(--line);min-height:47px;height:auto}
+.entry button {display:flex;gap:10px;align-items:center;font-weight:600;min-height:44px}
+.entry input {max-width:94px;text-align:right;font-size:16px;color:var(--sub);padding:0}
+[role=alert],input[aria-invalid=true]{color:var(--err)}
+.palette {padding:14px 10px 3px}
+.palette .vx-presets {grid-template-columns:repeat(6,minmax(0,1fr))}
+.palette .vx-caption {font-size:clamp(10px,3vw,12px)}
+.palette .vx-preset-slot {width:100%;height:40px}
+.palette .vx-preset-dot {width:clamp(29px,8.7vw,34px);height:auto;aspect-ratio:1}
+.palette .is-active {outline:2px solid var(--on);outline-offset:2px}
+.vx-theme-page .vx-preview-out {align-items:center;gap:10px}
+.vx-theme-page .vx-preview-bubble {font-size:14px;padding:9px 13px}
+.vx-theme-page .vx-preview-bubble.is-own {background:var(--lg-action);color:white}
+.vx-theme-page .vx-modes {display:flex;padding:4px;margin-top:12px}
+.vx-mode-btn {flex:1;border-radius:20px;min-height:35px;font-weight:600;font-size:14px}
+.vx-mode-btn[aria-pressed=true] {background:var(--lg-reflect);box-shadow:var(--lg-depth);color:var(--on)}
+.scope,.reset,input[type=range] {display:block;width:100%;margin-top:14px}
+input[type=range] {appearance:auto;accent-color:var(--solid);height:34px}
+.scope {padding:17px;text-align:left;border-radius:20px;background:var(--lg-surface)}
+.scope[aria-pressed=true] {outline:2px solid var(--on)}
+.scope span {display:block;font-size:14px;line-height:1.65;margin-top:8px}
 </style>

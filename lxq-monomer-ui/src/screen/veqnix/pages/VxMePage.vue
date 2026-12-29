@@ -22,7 +22,7 @@
         :aria-label="auth.isLoggedIn ? '查看头像' : '登录'"
         @click="onAvatarClick"
       >
-        <VxAvatar :src="profileAvatar" :name="displayName" :size="62" floating />
+        <VxAvatar :src="profileAvatar" :name="displayName" :size="80" floating />
       </button>
       <button
         type="button"
@@ -38,28 +38,6 @@
         <VxIcon name="chevron-right" :size="20" class="vx-me-arrow" />
       </button>
     </div>
-
-    <!-- 全部服务：60px 玻璃图标 3×2 网格 + 搜索筛选入口 -->
-    <section class="vx-card vx-services-card">
-      <div class="vx-services-head">
-        <h2 class="vx-section vx-services-title">全部服务</h2>
-        <button type="button" class="vx-btn-text vx-services-more" @click="openServices">
-          筛选 <VxIcon name="chevron-right" :size="15" />
-        </button>
-      </div>
-      <div class="vx-services-grid">
-        <button
-          v-for="s in services"
-          :key="s.path"
-          type="button"
-          class="vx-service-cell vx-tap"
-          @click="router.push(s.path)"
-        >
-          <VxGlassIcon :name="s.icon" :size="60" />
-          <span class="vx-callout vx-service-label">{{ s.label }}</span>
-        </button>
-      </div>
-    </section>
 
     <!-- 我的动态 -->
     <section v-if="auth.isLoggedIn">
@@ -91,11 +69,32 @@
       </button>
     </section>
 
+    <!-- 全部服务：60px 玻璃图标 3×2 网格 + 搜索筛选入口 -->
+    <section class="vx-card vx-services-card">
+      <div class="vx-services-head">
+        <h2 class="vx-section vx-services-title">我的服务</h2>
+        <button type="button" class="vx-btn-text vx-services-more" @click="openServices">
+          全部 <VxIcon name="chevron-right" :size="15" />
+        </button>
+      </div>
+      <div class="vx-services-grid">
+        <button
+          v-for="s in services.filter(item => item.path !== '/progress')"
+          :key="s.path"
+          type="button"
+          class="vx-service-cell vx-tap"
+          @click="router.push(s.path)"
+        >
+          <VxGlassIcon :name="s.icon" :size="46" />
+          <span class="vx-callout vx-service-label">{{ s.label }}</span>
+        </button>
+      </div>
+      <router-link class="vx-btn-text vx-progress-link" to="/progress">进度查询 <VxIcon name="chevron-right" :size="15" /></router-link>
+    </section>
+
     <!-- 偏好设置与关于 -->
     <section>
-      <div class="vx-sec-head">
-        <h2>偏好设置</h2>
-      </div>
+
       <nav class="vx-group-card vx-pref-list profile-tabs" aria-label="个人中心导航">
         <button type="button" class="vx-pref-row vx-tap" data-profile-tab="theme" @click="router.push({ path: '/me', query: { tab: 'theme' } })">
           <VxGlassIcon name="moon" :size="36" />

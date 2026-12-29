@@ -141,6 +141,7 @@
     </div>
 
     <!-- 播放队列抽屉 -->
+    <VxTrackActions :track="actionTrack" @close="actionTrack = null" />
     <VxSheet :open="queueOpen" :title="`播放列表（${player.queue.length}）`" @close="queueOpen = false">
       <div class="vx-queue-list">
         <button
@@ -200,9 +201,9 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
-import { copyText } from '@/utils/clipboard'
+import VxTrackActions from '../components/VxTrackActions.vue'
 import { QUALITY_LABELS, QUALITY_LEVELS, useVeqnixPlayerStore } from '../store/veqnixPlayer'
-import feedback from '@/utils/feedback'
+const actionTrack = ref(null)
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -317,13 +318,7 @@ function isQualityDisabled(lvl) {
   return QUALITY_LEVELS.indexOf(lvl) > QUALITY_LEVELS.indexOf(player.qualityCap)
 }
 
-async function shareTrack() {
-  const t = player.currentTrack
-  if (!t) return
-  const text = `${t.title}${t.artist ? ` - ${t.artist}` : ''}`
-  if (await copyText(text)) feedback.success('已复制歌名，可去聊天里分享')
-  else feedback.info(text)
-}
+function shareTrack() { actionTrack.value = player.currentTrack }
 </script>
 
 <style scoped>

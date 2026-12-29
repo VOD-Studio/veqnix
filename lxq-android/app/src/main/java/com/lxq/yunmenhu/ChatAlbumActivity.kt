@@ -58,9 +58,9 @@ class ChatAlbumActivity : ComponentActivity() {
         intent.getBooleanExtra("dark", resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
     }
     private val ink get() = if (dark) 0xe6ffffff.toInt() else 0xe6000000.toInt()
-    private val surface get() = if (dark) 0xff1b1d21.toInt() else 0xfff1f3f7.toInt()
-    private val accent get() = if (dark) 0xff73adff.toInt() else 0xff015ec8.toInt()
-    private val onAccent get() = if (dark) Color.BLACK else Color.WHITE
+    private val surface by lazy { GlassPalette.surface(this, if (dark) 0xff1b1d21.toInt() else 0xfff1f3f7.toInt()) }
+    private val accent by lazy { GlassPalette.accent(this) }
+    private val onAccent get() = Color.WHITE
     private val scrim get() = if (dark) 0x85000000.toInt() else 0x47000000
     private fun dp(n: Int) = (n * resources.displayMetrics.density).roundToInt()
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply {

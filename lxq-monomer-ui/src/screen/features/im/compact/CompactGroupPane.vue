@@ -90,6 +90,7 @@
       <p v-else-if="!loading && !loadFailed" class="compact-chat-panel__hint">暂无成员信息</p>
     </section>
 
+    <GroupCollaboration v-if="groupId" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
     <GroupHeaderSettings v-if="manage && groupId" :key="groupId" :conversation="conversation" />
     <details v-if="manage && groupId && (federation?.role || federation?.canManage)">
       <summary>跨站群聊</summary>
@@ -131,6 +132,7 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AvatarPendant from '../AvatarPendant.vue'
 import GroupAvatar from '../GroupAvatar.vue'
 import GroupFederationPanel from '../GroupFederationPanel.vue'
+import GroupCollaboration from '../GroupCollaboration.vue'
 import GroupHeaderSettings from '../GroupHeaderSettings.vue'
 import { buildGroupMemberActions } from '../groupMemberActions.js'
 import { activeGroupMember, compactFeedback, groupRoleText, operationError, uploadGroupAvatar } from './compactChat.js'

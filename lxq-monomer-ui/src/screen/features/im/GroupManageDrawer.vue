@@ -124,7 +124,8 @@
                 {{ identitySaving ? '保存中…' : '保存昵称' }}
               </button>
             </form>
-            <GroupHeaderSettings v-if="groupId" :key="groupId" :conversation="conversation" inline />
+            <GroupCollaboration v-if="inApp && groupId" :key="groupId" :group-id="groupId" :account-id="currentUserId" :read-only="isArchived" />
+    <GroupHeaderSettings v-if="groupId" :key="groupId" :conversation="conversation" inline />
           </section>
         </div>
 
@@ -252,6 +253,8 @@ import GroupBotSubView from './GroupBotSubView.vue'
 import { useLiveImProfiles } from '@/screen/features/im/useLiveImProfiles'
 import GroupPinList from './GroupPinList.vue'
 import GroupFederationPanel from './GroupFederationPanel.vue'
+import { inApp } from '@/screen/shared/native'
+import GroupCollaboration from './GroupCollaboration.vue'
 import GroupHeaderSettings from './GroupHeaderSettings.vue'
 import { isArchivedFederationMirror, usesFederatedGroupRules } from '@/screen/entities/im/federation'
 import {

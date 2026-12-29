@@ -543,6 +543,8 @@ public class ImGroupMessageService
                             ImMessageContentValidator.TEXT_MESSAGE_TYPE,
                             ImMessageContentValidator.QUOTED_MESSAGE_TYPE)
                     .and(link -> link.like("content", "http://").or().like("content", "https://"));
+            case "collaboration" -> query.in("msg_type", ImMessageContentValidator.TASK_MESSAGE_TYPE,
+                    ImMessageContentValidator.VOTE_MESSAGE_TYPE);
             case "notice" -> query.eq("msg_type", ImMessageContentValidator.GROUP_NOTICE_MESSAGE_TYPE);
             default -> {
                 // 全部分类

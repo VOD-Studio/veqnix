@@ -737,30 +737,3 @@ html[data-veqnix-mode="dark"] .vx-shell img.vx-brand-logo {
   align-items: center;
   gap: 2px;
 }
-
-/* 应用页面配色。会话、论坛与对局保留各自的主题。 */
-.vx-shell:is([data-view="now"], [data-view="inbox"], [data-view="jobs"], [data-view="job"],
-  [data-view="apply"], [data-view="resume"], [data-view="progress"], [data-view="games"],
-  [data-view="lobby"], [data-view="record"], [data-view="subscribe"], [data-view="helper"],
-  [data-view="me"], [data-view="music"], [data-view="player"], [data-view="profile"],
-  [data-view="security"], [data-view="settings"], [data-view="global-bot"], [data-view="login"],
-  [data-view="signup"], [data-view="reset"], [data-view="privacy"], [data-view="terms"]):not(.is-dark) {
-  --solid: #6445ed;
-  --solidT: white;
-  --on: #5737d7;
-  --ink: #202340;
-  --sub: #595f7a;
-  --card: #fff;
-  --fill: #f0f1f9;
-  --line: #e8ebf5;
-  --lens: #eeebff;
-  --vx-sh-card: 0 0 0 1px #e9ebf6, 0 4px 12px #24266304;
-  background: linear-gradient(#f1eeff, #f6f7fc 260px);
-}
-.vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) :is(.vx-card,.vx-group-card) { border-radius: 19px; }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) .vx-sec-head h2 { font-size: 17px; font-weight: 700; }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) :is(.vx-btn-solid, .vx-btn-soft):not(.sm) { min-height: 46px; border-radius: 13px; }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) :is(.vx-job-search,.vx-music-search,.vx-field) { border-radius: 13px; box-shadow: 0 0 0 1px #dfe2f0; }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) .vx-chip.is-active { color: var(--on); background: var(--lens); }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) .vx-tab-btn.is-active { color: var(--on); }
-  .vx-shell:where([data-view]):not(.is-dark, [data-view="forum"], [data-view="post"], [data-view="compose"], [data-view="chat-room"], [data-view="game-room"], [data-view="pelican"]) .vx-tabbar-lens { box-shadow: none; }

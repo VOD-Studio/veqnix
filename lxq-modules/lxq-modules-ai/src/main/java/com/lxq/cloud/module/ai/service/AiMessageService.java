@@ -29,6 +29,12 @@ public class AiMessageService
     private static final Logger log = LoggerFactory.getLogger(AiMessageService.class);
 
     private final AiMessageMapper messageMapper;
+
+    public boolean saveFeedback(Long userId, Long messageId, String reason, String detail)
+    {
+        return messageMapper.saveFeedback(userId, messageId, reason, detail) > 0;
+    }
+
     private final Map<String, ? extends DataSource> businessDataSources;
 
     public AiMessageService(AiMessageMapper messageMapper,

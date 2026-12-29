@@ -1,3 +1,4 @@
+import { useCollection } from '../composables/useCollection'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
@@ -101,6 +102,12 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   const currentIndex = ref(-1)
   const currentTrack = ref(null)
   const playing = ref(false)
+  const recent = useCollection('recentTracks')
+  watch(() => playing.value && currentTrack.value?.id, id => {
+    if (!id || String(recent.items.value[0]?.id) === String(id)) return
+    const { title, artist, artists, durationMs } = currentTrack.value
+    recent.add({ id, title, artist, durationMs, artists: artists?.map(({ id, name }) => ({ id, name })) })
+  })
   const loading = ref(false)
   const currentTime = ref(0)
   const duration = ref(0)
@@ -448,6 +455,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   }
 
   return {
+    recentTracks: recent.items, clearRecent: recent.clear,
     queue, currentIndex, currentTrack, playing, loading, currentTime, duration,
     repeatMode, lyrics, instrumental, activeLyricIndex, likedSet, isCurrentLiked,
     error, volume, quality, qualityCap, publicEnabled, userActivated,

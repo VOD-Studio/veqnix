@@ -2,6 +2,10 @@
   <div class="vx-post-page">
     <VxTopBar mode="detail" :back-label="backLabel" :edge-fade="edgeFade" @back="handleBack">
       <template #actions>
+        <VxGlass v-if="post && auth.isLoggedIn" tag="button" type="button" class="vx-top-icon-btn" :radius="22"
+          :aria-pressed="saved.has(postId)" :aria-label="saved.has(postId) ? '取消收藏' : '收藏帖子'" @click="toggleSaved">
+          <VxIcon :name="saved.has(postId) ? 'check' : 'bookmark'" :size="20" />
+        </VxGlass>
         <VxGlass
           v-if="post"
           tag="button"
@@ -403,6 +407,15 @@ const postCommentTotal = ref(0)
 const expandedFloors = ref(new Set())
 
 const replyTarget = ref(null)
+import { useCollection } from '../composables/useCollection'
+const saved = useCollection('posts',500)
+function toggleSaved() {
+  if (!post.value || !auth.isLoggedIn) return
+  const id=String(postId.value)
+  if(saved.has(id)) {
+    if(saved.remove(id)) feedback.info('已取消收藏')
+  } else if(saved.add({id,title:post.value.title || '帖子'})) feedback.success('已收藏，可在论坛顶部查看')
+}
 const menuOpen = ref(false)
 const deletePostConfirmOpen = ref(false)
 const deleteCommentTarget = ref(null) // { target, parentFloor }

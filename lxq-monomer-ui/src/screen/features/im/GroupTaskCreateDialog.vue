@@ -30,8 +30,21 @@
       </div>
     </div>
 
+    <section v-if="!federated" class="items">
+      <div><strong>物品清单</strong><button type="button" :disabled="items.length >= 20 || submitting" @click="addItem">＋ 添加</button></div>
+      <div v-for="(item,index) in items" :key="item.key">
+        <input v-model="item.content" maxlength="60" :aria-label="'清单项 ' + (index+1)" placeholder="准备事项" />
+        <select v-model="item.assigneeId" :aria-label="'负责人 ' + (index+1)">
+          <option :value="null">暂不指定</option>
+          <option v-for="member in members" :key="member.userId" :value="member.userId">{{ member.groupNickname || member.nickName || member.userName || member.userId }}</option>
+        </select>
+        <button v-if="index" type="button" aria-label="上移" @click="items.splice(index-1,0,...items.splice(index,1))">↑</button>
+        <button type="button" aria-label="移除清单项" @click="items.splice(index,1)">×</button>
+      </div>
+      <p v-if="items.length && canFederate">有清单的任务仅限本站群成员。</p>
+    </section>
     <label v-if="canFederate" class="collab-dialog__federation">
-      <input v-model="federated" type="checkbox" class="collab-dialog__checkbox" :disabled="submitting" />
+      <input v-model="federated" type="checkbox" class="collab-dialog__checkbox" :disabled="submitting || !!items.length" />
       <span>同步到跨站群</span>
     </label>
     <p v-if="canFederate" class="collab-dialog__scope">
@@ -72,6 +85,14 @@ const dialogId = 'group-task-create-' + useId()
 
 const im = useImStore()
 const federated = ref(false)
+const items = ref([])
+let serial = 0
+const members = computed(() => (im.groupMembers[props.groupId] || []).filter(m => String(m.status) === '0' && m.userId && !m.bot))
+function addItem() {
+  if (items.value.length >= 20) return
+  items.value.push({ key: ++serial, content: '', assigneeId: null })
+  im.loadGroupMembers(props.groupId).catch(() => feedback.warning('成员读取失败，可稍后指定负责人'))
+}
 const title = ref('')
 const description = ref('')
 const remindEnabled = ref(false)
@@ -89,6 +110,7 @@ const canSubmit = computed(() => title.value.trim().length > 0
 
 watch(() => props.visible, (value) => {
   if (!value) return
+  items.value = []
   federated.value = false
   title.value = ''
   description.value = ''
@@ -117,6 +139,13 @@ async function submit() {
     return
   }
   const payload = { title: normalized, description: description.value.trim() }
+  if (items.value.some(item => !item.content.trim())) {
+    feedback.warning('请填写清单内容或移除空白项')
+    return
+  }
+  if (items.value.length && !federated.value) {
+    payload.items = items.value.map(({content, assigneeId}) => ({content: content.trim(), assigneeId}))
+  }
   if (props.canFederate && federated.value) payload.federated = true
   if (remindEnabled.value) payload.remindTime = remindTime.value
   submitting.value = true
@@ -133,6 +162,13 @@ async function submit() {
 </script>
 
 <style scoped>
+.items {margin-block:14px}
+.items div {display:flex;align-items:center;gap:5px;margin-bottom:8px}
+.items strong {flex:1}
+.items button {min-width:30px;min-height:38px;color:var(--portal-accent)}
+.items input,.items select {min-width:0;flex:1;height:41px;border-radius:14px;background:var(--portal-soft);color:inherit;padding-inline:7px}
+.items select {max-width:110px}
+
 /* 弹窗外壳（遮罩/面板/标题栏/关闭钮）由共享 AppModal 提供，主题贴合随其全局适配；
    此处仅保留内容层：字段、日期时间选择、页脚按钮 */
 .collab-dialog__field { display:flex;flex-direction:column;gap:6px; }

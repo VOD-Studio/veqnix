@@ -54,6 +54,25 @@ public class AiAssistantController
     private final AiGenerationService generations;
     private final AiGenerationWorker worker;
 
+    public record AnswerFeedback(String reason, String detail) {}
+
+    @PutMapping("/messages/{messageId}/feedback")
+    @Operation(summary = "评价本人的助手回答")
+    public R<Void> feedback(@PathVariable Long messageId, @RequestBody AnswerFeedback input)
+    {
+        String note = input.detail() == null ? "" : input.detail().trim();
+        if (input.reason() == null || !java.util.Set.of("信息不准确", "遗漏了内容", "没回答问题", "其他").contains(input.reason())
+                || note.length() > 500)
+        {
+            return R.fail("请选择反馈原因，说明限500字");
+        }
+        if (!messageService.saveFeedback(SecurityUtils.getUserId(), messageId, input.reason(), note))
+        {
+            return R.fail("这条回答已不可用");
+        }
+        return R.ok();
+    }
+
     @PostMapping("/generations")
     @Operation(summary = "提交可恢复的 AI 生成任务")
     public R<AiGenerationView> generate(@RequestBody ChatRequest request)

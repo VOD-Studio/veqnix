@@ -56,8 +56,14 @@
 
       <div v-else-if="policyParagraphs.length" class="vx-card vx-policy-card">
         <a v-if="publicSiteConfig.contactEmail && publicSiteConfig.contactEmail !== 'contact@example.com'" :href="'mailto:' + publicSiteConfig.contactEmail">{{ publicSiteConfig.contactEmail }}</a>
+        <details class="chapters">
+          <summary>章节目录</summary>
+          <template v-for="(block,index) in policyParagraphs" :key="index">
+            <button v-if="block.heading" type="button" @click="gotoChapter(index)">{{ block.text }}</button>
+          </template>
+        </details>
         <template v-for="(blk, i) in policyParagraphs" :key="i">
-          <h2 v-if="blk.heading" class="vx-policy-h">{{ blk.text }}</h2>
+          <h2 v-if="blk.heading" :id="'policy-part-' + i" tabindex="-1" class="vx-policy-h">{{ blk.text }}</h2>
           <p v-else class="vx-body vx-policy-p">{{ blk.text }}</p>
         </template>
       </div>
@@ -111,6 +117,11 @@ function releaseDateTime(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw} 00:00:00` : raw
 }
 
+function gotoChapter(index) {
+  const target=document.getElementById('policy-part-'+index)
+  target?.focus({preventScroll:true})
+  target?.scrollIntoView({block:'start'})
+}
 const policyLoading = ref(false)
 const policyParagraphs = ref([])
 
@@ -167,6 +178,10 @@ watch(tab, init)
 </script>
 
 <style scoped>
+.chapters {padding-block:14px;border-bottom:1px solid var(--line)}
+.chapters button {display:block;text-align:left;color:var(--on);min-height:45px}
+.vx-policy-h {scroll-margin-top:calc(86px + var(--vx-safe-top))}
+
 .vx-skel-col {
   display: flex;
   flex-direction: column;

@@ -142,6 +142,11 @@ async function submit() {
     feedback.warning('请填写完整的 2~10 个选项')
     return
   }
+  const duplicate = filledOptions.value.findIndex((option,i,list) => list.indexOf(option) !== i)
+  if (duplicate >= 0) {
+    feedback.warning('第 ' + (duplicate+1) + ' 项与其他选项重复，请修改或删除。')
+    return
+  }
   if (endEnabled.value && !endTime.value) {
     feedback.warning('请选择截止时间，或关闭截止时间')
     return

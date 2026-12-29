@@ -42,7 +42,7 @@
     <div v-if="!trimmed" class="vx-recent">
       <div v-if="recents.length" class="vx-sec-head">
         <h2>最近搜过</h2>
-        <button type="button" @click="clearRecents">清空</button>
+        <button type="button" @click="clearOpen = true">清空</button>
       </div>
       <div v-if="recents.length" class="vx-recent-tags">
         <button
@@ -216,6 +216,11 @@
         </div>
       </section>
     </div>
+    <VxSheet :open="clearOpen" title="清空最近搜索？" @close="clearOpen = false">
+      <p>将移除当前账号在此设备上的全部搜索记录。</p>
+      <button class="vx-btn-solid" type="button" @click="clearRecents(); clearOpen = false">确认清空</button>
+      <button class="vx-btn-soft" type="button" @click="clearOpen = false">取消</button>
+    </VxSheet>
   </div>
 </template>
 
@@ -237,6 +242,7 @@ import { searchMusic } from '@/screen/entities/music/api'
 import { fetchEnabledPositions } from '@/screen/entities/position/api'
 import { imageVariant } from '@/utils/imageVariant'
 import { searchGlobalImMessages } from '../api'
+import VxSheet from '../components/VxSheet.vue'
 import VxGlass from '../components/VxGlass.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
@@ -264,6 +270,7 @@ const keyword = ref('')
 const scope = ref('all')
 const loading = ref(false)
 const searchError = ref('')
+const clearOpen = ref(false)
 const recents = ref([])
 const results = reactive({ people: [], posts: [], chats: [], music: [], jobs: [] })
 

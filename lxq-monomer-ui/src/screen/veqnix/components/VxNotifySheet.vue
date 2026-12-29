@@ -17,14 +17,13 @@
         <div v-for="i in 3" :key="i" class="vx-skel" style="height: 68px; border-radius: 18px;"></div>
       </div>
 
+      <div v-for="item in notify.items" :key="item.id">
       <button
-        v-for="item in notify.items"
-        :key="item.id"
         type="button"
         class="vx-notify-item vx-tap"
         :class="{ 'is-unread': !item.read, 'is-expanded': expandedId === item.id }"
-        :aria-expanded="destinationOf(item) ? undefined : expandedId === item.id"
-        @click="onItemClick(item)"
+        :aria-expanded="expandedId === item.id"
+        @click="onItemClick(item, false)"
       >
         <div class="vx-ni-top">
           <strong class="vx-row-title vx-ni-title">{{ item.title }}</strong>
@@ -33,7 +32,7 @@
         <p v-if="item.content" class="vx-callout vx-ni-content">{{ item.content }}</p>
         <div class="vx-ni-meta">
           <time class="vx-caption">{{ formatTime(item.createTime) }}</time>
-          <span class="vx-ni-hint">{{ destinationOf(item)?.label || (expandedId === item.id ? '收起明细' : '查看明细') }}</span>
+          <span class="vx-ni-hint">{{ expandedId === item.id ? '收起明细' : '查看明细' }}</span>
         </div>
 
         <div v-if="expandedId === item.id" class="vx-ni-changes">
@@ -45,9 +44,11 @@
               <span class="vx-ni-new">{{ chg.newValue }}</span>
             </span>
           </div>
-          <p v-if="!item.changes?.length" class="vx-caption" style="margin: 0;">该操作无字段级明细</p>
+          <p v-if="!destinationOf(item) && !item.changes?.length && !item.content" class="vx-caption" style="margin: 0;">该操作无字段级明细</p>
         </div>
       </button>
+      <button v-if="expandedId === item.id && destinationOf(item)" type="button" class="vx-btn-solid" style="width:100%;margin-block:8px" @click="onItemClick(item, true)">{{ destinationOf(item).label }}</button>
+      </div>
 
       <div v-if="notify.listError" class="vx-notify-empty" role="status">
         <p class="vx-callout" style="margin: 0 0 10px; color: var(--sub);">{{ notify.listError }}</p>
@@ -140,10 +141,10 @@ async function markAllRead() {
   }
 }
 
-async function onItemClick(item) {
+async function onItemClick(item, navigate) {
   if (opening || updatingReadAll.value) return
   const dest = destinationOf(item)
-  if (dest) {
+  if (navigate && dest) {
     opening = true
     const to = dest.queryKey
       ? { path: dest.path, query: { [dest.queryKey]: item.relatedId } }

@@ -70,8 +70,14 @@
           v-for="(item, idx) in media.staged.value"
           :key="item.id"
           class="vx-media-card"
-          :class="{ 'is-video': item.kind === 'video' }"
-          @click="item.kind === 'image' && openImagePreview(idx)"
+          :class="{ 'is-video': item.kind === 'video', dragging: dragIndex === idx, destination: dragOver === idx }"
+          :data-media-index="idx"
+          @pointerdown="startMove($event, idx)"
+          @pointermove="moveOver"
+          @pointerup="finishMove"
+          @pointercancel="cancelMove"
+          @contextmenu.prevent
+          @click="!moved && item.kind === 'image' && openImagePreview(idx)"
         >
           <div v-if="item.kind === 'video'" class="vx-video-tile">
             <VxIcon name="video" :size="28" />
@@ -105,6 +111,7 @@
             <span class="vx-ring-pct">{{ item.progress }}%</span>
           </div>
 
+          <button v-if="idx" type="button" class="move-media" :disabled="submitting" @click.stop="moveMedia(idx)">← 前移</button>
           <button
             type="button"
             class="vx-media-rm vx-tap"
@@ -118,6 +125,10 @@
       </div>
     </div>
 
+    <VxSheet :open="mentionOpen" title="提到好友" @close="mentionOpen=false">
+      <button type="button" class="vx-btn-text" @click="mentionOpen=false;insertAtCursor('@')">只插入 @</button>
+      <VxPeople @select="mention" />
+    </VxSheet>
     <!-- 底部悬浮工具条 -->
     <div class="vx-compose-dock">
       <div v-if="emojiOpen" class="vx-compose-emojis">
@@ -137,7 +148,7 @@
             <VxIcon name="smile" :size="19" class="vx-tool-ic" />
             <span>表情</span>
           </button>
-          <button type="button" class="vx-tool-item vx-tap" @click="insertAtCursor('@')">
+          <button type="button" class="vx-tool-item vx-tap" @click="mentionOpen=true">
             <VxIcon name="at-sign" :size="19" class="vx-tool-ic" />
             <span>提到</span>
           </button>
@@ -189,7 +200,53 @@ const initialSnapshot = ref({ title: '', content: '', urls: '' })
 const submitting = ref(false)
 const uploading = ref(false)
 const savedSuccessfully = ref(false)
+import VxSheet from '../components/VxSheet.vue'
+import VxPeople from '../components/VxPeople.vue'
 const emojiOpen = ref(false)
+const mentionOpen=ref(false)
+function mention(user){
+  mentionOpen.value=false
+  insertAtCursor('@'+(user.nickName||user.userName)+' ')
+}
+const dragIndex = ref(-1)
+const dragOver = ref(-1)
+let moveTimer, activePointer, moved = false
+function startMove(event, index) {
+  moved = false
+  if (!event.isPrimary || event.target.closest('button') || submitting.value || media.staged.value.length < 2) return
+  const card = event.currentTarget
+  activePointer = event.pointerId
+  card.setPointerCapture(activePointer)
+  moveTimer = setTimeout(() => {
+    if (!card.isConnected || !card.hasPointerCapture(activePointer)) return
+    dragIndex.value = index
+    moved = true
+  }, 320)
+}
+function moveOver(event) {
+  if (event.pointerId !== activePointer || dragIndex.value < 0) return
+  const dest = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-media-index]')
+  dragOver.value = dest ? Number(dest.dataset.mediaIndex) : -1
+}
+function finishMove(event) {
+  if (event.pointerId !== activePointer) return
+  const source = dragIndex.value
+  const target = dragOver.value
+  if (!submitting.value && source >= 0 && target >= 0 && source !== target) {
+    const list = media.staged.value
+    list.splice(target, 0, ...list.splice(source, 1))
+  }
+  cancelMove()
+}
+function cancelMove() {
+  clearTimeout(moveTimer)
+  dragIndex.value = dragOver.value = -1
+}
+onBeforeUnmount(cancelMove)
+function moveMedia(i){
+  const list=media.staged.value
+  list.splice(i-1,0,...list.splice(i,1))
+}
 const bodyRef = ref(null)
 const imageInputRef = ref(null)
 const videoInputRef = ref(null)
@@ -364,6 +421,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.move-media {position:absolute;right:3px;bottom:3px;z-index:2;min-height:28px;border-radius:14px;padding:4px 7px;background:#112345ba;color:white;font-size:12px}
+
 .vx-compose-page {
   padding-bottom: calc(var(--vx-safe-bottom) + 110px);
 }
@@ -455,7 +514,11 @@ onBeforeUnmount(() => {
 }
 .vx-media-strip::-webkit-scrollbar { display: none; }
 
+.vx-media-card.dragging { opacity:.55 }
+.vx-media-card.destination { outline:3px solid var(--on);outline-offset:2px }
+.vx-media-card img { -webkit-user-drag:none }
 .vx-media-card {
+  touch-action:none;user-select:none;
   position: relative;
   flex: none;
   width: 156px;

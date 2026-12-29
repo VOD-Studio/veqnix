@@ -25,10 +25,10 @@ class BrandPanel(context: Context) : ScrollView(context) {
     }
 
     fun show(message: String, background: Int, dark: Boolean, retry: (() -> Unit)?, browser: (() -> Unit)?) {
-        setBackgroundColor(background)
+        this.background = GlassPalette.wash(context, background)
         val ink = if (dark) 0xe6ffffff.toInt() else 0xe6000000.toInt()
         val muted = if (dark) 0x99ffffff.toInt() else 0x99000000.toInt()
-        val accent = if (dark) 0xff73adff.toInt() else 0xff015ec8.toInt()
+        val accent = GlassPalette.accent(context)
         column.removeAllViews()
         column.addView(ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) }, dp(76), dp(76))
         column.addView(TextView(context).apply {
@@ -58,10 +58,12 @@ class BrandPanel(context: Context) : ScrollView(context) {
                 maxWidth = dp(300)
                 elevation = 0f
                 stateListAnimator = null
-                setTextColor(if (!primary) muted else if (dark) Color.BLACK else Color.WHITE)
+                setTextColor(if (!primary) muted else Color.WHITE)
                 val shape = GradientDrawable().apply {
                     cornerRadius = dp(999).toFloat()
-                    setColor(if (primary) accent else Color.TRANSPARENT)
+                    if (primary) colors = GlassPalette.actionColors(accent)
+                    else setColor(if (dark) 0x22ffffff else 0x66ffffff)
+                    setStroke(dp(1), 0x66ffffff)
                 }
                 this.background = RippleDrawable(ColorStateList.valueOf(if (primary) 0x33ffffff else 0x22015ec8), shape, null)
                 setOnClickListener { click() }
