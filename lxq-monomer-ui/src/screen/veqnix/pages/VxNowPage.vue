@@ -126,11 +126,11 @@
           :to="item.path"
           class="vx-hs-item vx-tap"
         >
-          <span class="service-mark" :class="SERVICE_ICON_MAP[item.name]"><AppIcon :name="item.icon" :size="22" /></span>
+          <VxGlassIcon :name="SERVICE_ICON_MAP[item.name] || 'grid'" :size="42" />
           <span class="vx-hs-label">{{ item.title }}</span>
         </router-link>
         <button type="button" class="vx-hs-item vx-tap" aria-label="更多服务" @click="openServices">
-          <span class="service-mark"><AppIcon name="grid" :size="22" /></span>
+          <VxGlassIcon name="grid" :size="42" />
           <span class="vx-hs-label">全部</span>
         </button>
       </nav>
@@ -310,7 +310,7 @@ import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlass from '../components/VxGlass.vue'
 import GameEmblem from '@/screen/features/game/GameEmblem.vue'
-import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import { SERVICE_ICON_MAP } from '../design/serviceIcons'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxIcon from '../components/VxIcon.vue'
 import VxAvatar from '../components/VxAvatar.vue'
@@ -336,14 +336,7 @@ const greeting = computed(() => {
 
 // ---- 首页 4 个可编辑快捷入口（与旧 HomeServices 共用键 lxq-home-services:v1） ----
 const SHORTCUT_KEY = 'lxq-home-services:v1'
-const SERVICE_ICON_MAP = {
-  PositionList: 'job',
-  ProgressQuery: 'progress',
-  MyResumes: 'resume',
-  Subscribe: 'mail',
-  PortalMusic: 'music',
-  AiAssistant: 'bot'
-}
+
 const findService = (name) => phoneServices.find((item) => item.name === name)
 const DEFAULT_SHORTCUTS = ['PositionList', 'ProgressQuery', 'AiAssistant', 'PortalMusic'].map(findService).filter(Boolean)
 
@@ -999,12 +992,6 @@ onMounted(() => {
 .vx-pending .vx-todo-row button{min-height:44px}
 .vx-now-page .vx-hero-title{font-size:18px}
 
-.service-mark { display:grid; place-items:center; width:40px; height:40px; border-radius:14px; color:#515976; background:#edf0f7; }
-.service-mark.job { color:#c45615; background:#fff0de; }
-.service-mark.progress { color:#09786c; background:#ddf8ef; }
-.service-mark.bot { color:#673cea; background:#efe9ff; }
-.service-mark.music { color:#cd3060; background:#ffe7ef; }
-.service-mark.mail,.service-mark.resume { color:#2267d7; background:#e7f1ff; }
 
 
 .vx-app-brand { min-height: 50px; display:flex; align-items:center; gap:8px; font-size:18px; font-weight:750; }

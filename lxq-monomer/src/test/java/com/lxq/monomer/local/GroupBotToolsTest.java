@@ -163,9 +163,19 @@ class GroupBotToolsTest
         when(groups.requireActiveMember(8L,7L)).thenReturn(target);
         when(scope.active(7)).thenReturn(true);
         when(scope.mentioned()).thenReturn(Set.of(7L));
+        var person = new com.lxq.cloud.module.im.group.vo.ImGroupMemberVO();
+        person.setUserId(7L);
+        person.setNickName("小北");
+        person.setGroupNickname("群名片");
+        person.setRemark("私有备注");
+        person.setAvatar("/avatar.png");
+        when(groups.members(6L,8L)).thenReturn(List.of(person));
         String preview = actions.turn(request(1,100,"请把 @小北 禁言"),scope).moderationPreview();
         assertTrue(preview.startsWith("@@IM_BOT_CONFIRM_CARD@@"),preview);
         assertTrue(preview.contains("initiatorId"));
+        assertTrue(preview.contains("\"targetId\":\"7\""));
+        assertTrue(preview.contains("群名片") && preview.contains("/avatar.png"));
+        assertFalse(preview.contains("私有备注"));
         verify(groups,never()).mute(any(),any(),any(),anyBoolean());
         String key = saved.keySet().iterator().next();
         String command = "确认 " + key.substring(key.lastIndexOf(':')+1);
@@ -184,6 +194,13 @@ class GroupBotToolsTest
         assertTrue(actions.turn(request(1,106,confirmRemove),scope).confirm().contains("已完成"));
         assertTrue(actions.turn(request(1,107,confirmRemove),scope).confirm().contains("已执行"));
         verify(groups,times(1)).removeMember(6L,8L,7L);
+        when(scope.mentioned()).thenReturn(Set.of(7L));
+        actions.turn(request(1,108,"解除禁言 @小北"),scope).moderationPreview();
+        String cancelKey = saved.keySet().iterator().next();
+        String token = cancelKey.substring(cancelKey.lastIndexOf(':') + 1);
+        assertTrue(actions.turn(request(1,109,"取消 " + token),scope).confirm().contains("已取消"));
+        assertTrue(actions.turn(request(1,110,"确认 " + token),scope).confirm().contains("过期"));
+        verify(groups,never()).mute(6L,8L,7L,false);
     }
 
     @Test void approvalIsScopedConsumedOnceAndRechecksRole()

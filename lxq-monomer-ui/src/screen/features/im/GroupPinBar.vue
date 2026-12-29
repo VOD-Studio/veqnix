@@ -5,8 +5,8 @@
       <AppIcon name="pin" :size="16" />
       <strong>群置顶</strong>
       <template v-if="pins.length === 1">
-        <AppAvatar :name="latest.senderNickName" :src="latest.senderAvatar" :size="20" />
-        <span class="group-pin-bar__summary">{{ latest.senderNickName }}：<GroupPinPreview :pin="latest" inline /></span>
+        <AppAvatar :name="pinSender(latest)" :src="latest.senderAvatar" :size="20" />
+        <span class="group-pin-bar__summary">{{ pinSender(latest) }}：<GroupPinPreview :pin="latest" inline /></span>
       </template>
       <span class="group-pin-bar__count" :aria-label="`${pins.length} 条置顶消息`">{{ pins.length }} 条</span>
       <span class="group-pin-bar__action">
@@ -21,6 +21,9 @@
 </template>
 
 <script setup>
+import { useImStore } from '@/screen/app/store/im'
+const im = useImStore()
+const pinSender = pin => im.groupDisplayName(pin.groupId, pin.senderId, pin.senderNickName)
 import { computed, ref, useId } from 'vue'
 import GroupPinPreview from './GroupPinPreview.vue'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'

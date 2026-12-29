@@ -40,6 +40,14 @@ class PortalTest {
 
     @Test fun onlyExactInvitationLinksSelectAChatAndTheBridgeNeverAcceptsOpenids() {
         val link = "$origin/app/qq-invite?user=12"
+        val pkg = "com.lxq.yunmenhu"
+        val custom = "$pkg://invite/chat?user=12"
+        assertEquals("12", portal.incomingInvite(link, pkg))
+        assertEquals("12", portal.incomingInvite(custom, pkg))
+        assertEquals(Destination.BLOCK, portal.classify(custom))
+        assertNull(portal.incomingInvite(custom, "$pkg.debug"))
+        for (bad in listOf("$custom&user=1", "$custom#token", "$custom&redirect=evil", "$pkg://other/chat?user=12"))
+            assertNull(portal.incomingInvite(bad, pkg))
         assertEquals("12", portal.inviteUser(link))
         assertEquals(Destination.PAGE, portal.classify(link))
         assertEquals(Destination.BLOCK, portal.classify("$link&redirect=evil"))

@@ -96,7 +96,7 @@
             :key="m.userId"
             type="button"
             class="vx-member-cell vx-tap"
-            @click="router.push(`/moments/${m.userId}`)"
+            @click="isBotMember(m) ? botProfile.show(m) : router.push(`/moments/${m.userId}`)"
           >
             <VxAvatar :src="m.avatar" :name="memberLabel(m)" :size="52" :online="Boolean(m.online)" />
             <span class="vx-caption vx-member-name">{{ memberLabel(m) }}</span>
@@ -198,8 +198,8 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto;">
         <button v-for="u in inviteCandidates" :key="u.userId" type="button" class="vx-gi-row" @click="inviteOne(u.userId)">
-          <VxAvatar :src="u.avatar" :name="u.nickName || u.userName" :size="40" />
-          <span class="vx-row-title" style="flex: 1;">{{ u.nickName || u.userName }}</span>
+          <VxAvatar :src="u.avatar" :name="memberLabel(u)" :size="40" />
+          <span class="vx-row-title" style="flex: 1;">{{ memberLabel(u) }}</span>
           <span class="vx-btn-soft sm">邀请</span>
         </button>
       </div>
@@ -212,10 +212,13 @@
         <button type="button" class="vx-btn-solid" @click="saveGroupName">保存群名称</button>
       </div>
     </VxSheet>
+    <BotProfile ref="botProfile" />
   </div>
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
+import { groupMemberName, isBotMember } from '@/screen/entities/im/mentions'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useImStore } from '@/screen/app/store/im'
@@ -246,6 +249,7 @@ defineProps({ edgeFade: { type: Number, default: 0 } })
 const goBack = inject('vx-go-back', () => {})
 const route = useRoute()
 const router = useRouter()
+const botProfile = ref(null)
 const im = useImStore()
 const remarks = useRemarkStore()
 
@@ -303,7 +307,7 @@ function openGlobalBotChat() {
 }
 
 function memberLabel(m) {
-  return m.groupNickname || remarks.displayNameOf(m.userId, m.nickName || m.userName) || '成员'
+  return groupMemberName(m, remarks) || '成员'
 }
 
 function pollPercent(vote, opt) {

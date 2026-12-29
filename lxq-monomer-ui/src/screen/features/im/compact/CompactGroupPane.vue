@@ -56,7 +56,7 @@
         <li v-for="member in members" :key="member.userId" class="compact-chat-panel__member-row">
           <component :is="canOpenMember(member) ? 'button' : 'span'" class="compact-chat-panel__person"
                      :type="canOpenMember(member) ? 'button' : undefined"
-                     :aria-label="member.federationId && canOpenMember(member) ? `跨站私聊 ${personName(member)}` : undefined"
+                     :aria-label="isBotMember(member) ? '查看 AI 资料' : member.federationId && canOpenMember(member) ? `跨站私聊 ${personName(member)}` : undefined"
                      :disabled="canOpenMember(member) ? (member.federationId ? !!federatedDirectPending : working) : undefined"
                      @click="activateMember(member)">
             <AvatarPendant :name="personName(member)" :src="member.avatar" :size="34"
@@ -114,11 +114,14 @@
                 :disabled="working" @click="confirmation = 'dissolve'">解散群聊</button>
       </div>
     </footer>
+    <BotProfile ref="botProfile" />
   </div>
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+const botProfile = ref(null)
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { dissolveImGroup, fetchImGroup, leaveImGroup, updateImGroup } from '@/screen/entities/im/api'
 import { isArchivedFederationMirror, usesFederatedGroupRules } from '@/screen/entities/im/federation'
@@ -175,7 +178,7 @@ const role = computed(() => Number(
 ))
 const federation = computed(() => conversation.value?.federation ?? detail.value?.federation)
 const canMessageFederatedMembers = computed(() => federation.value?.available && !federation.value.archived)
-const canOpenMember = (member) => !isBotMember(member) && (!member.federationId || canMessageFederatedMembers.value)
+const canOpenMember = (member) => isBotMember(member) || (!member.federationId || canMessageFederatedMembers.value)
 const isFederated = computed(() => usesFederatedGroupRules(federation.value))
 const isArchived = computed(() => isArchivedFederationMirror(federation.value))
 const canEditGroupInfo = computed(() => !isArchived.value && (role.value === 1 || role.value === 2))
@@ -226,6 +229,7 @@ function openGroupView(kind) {
 }
 
 function activateMember(member) {
+  if (isBotMember(member)) return botProfile.value.show(member)
   if (!canOpenMember(member)) return
   if (member.federationId) {
     if (canMessageFederatedMembers.value) emit('message-federated', member.federationId)

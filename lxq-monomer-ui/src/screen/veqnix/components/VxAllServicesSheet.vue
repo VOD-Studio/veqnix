@@ -98,14 +98,7 @@ const CATEGORIES = [
   { id: 'prefs', label: '偏好与隐私' }
 ]
 
-const ICON_MAP = {
-  PositionList: 'job',
-  ProgressQuery: 'progress',
-  MyResumes: 'resume',
-  Subscribe: 'mail',
-  PortalMusic: 'music',
-  AiAssistant: 'bot'
-}
+import { SERVICE_ICON_MAP as ICON_MAP } from '../design/serviceIcons'
 
 const ALIASES = {
   PositionList: '职位 找工作 求职 招聘 岗位 工作机会 机会刊',

@@ -89,7 +89,7 @@
             </span>
             <span v-else class="contact-item__avatar is-profile" title="查看资料"
                   v-shared="{ name: MOMENT_AVATAR_NAME, id: item.peerUserId, instance: `chat-row:${item.conversationId}` }"
-                  @click.stop="$emit('profile', item.peerUserId, $event)">
+                  @click.stop="item.peerBot ? botProfile.show(item) : $emit('profile', item.peerUserId, $event)">
               <BotPortrait v-if="item.peerBot && !item.peerAvatar" :name="conversationName(item)" :size="45" />
               <AvatarPendant v-else :name="conversationName(item)" :src="item.peerAvatar" :size="45" :grayscale="!item.online"
                              :frame="imAppearance.appearanceFor(item.peerUserId)?.avatarFrameId" />
@@ -166,7 +166,7 @@
                   @click="$emit('start', user.userId)">
             <span class="contact-item__avatar is-profile" title="查看资料"
                   v-shared="{ name: MOMENT_AVATAR_NAME, id: user.userId, instance: `chat-contact:${user.userId}` }"
-                  @click.stop="$emit('profile', user.userId, $event)">
+                  @click.stop="user.bot ? botProfile.show(user) : $emit('profile', user.userId, $event)">
               <BotPortrait v-if="user.bot && !user.avatar" :name="contactName(user)" :size="43" />
               <AvatarPendant v-else :name="contactName(user)" :src="user.avatar" :size="43" :grayscale="!user.online"
                              :frame="imAppearance.appearanceFor(user.userId)?.avatarFrameId" />
@@ -208,10 +208,12 @@
         </button>
       </div>
     </Teleport>
+    <BotProfile ref="botProfile" />
   </aside>
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { canInvite } from './qqInvite'
 import QqInviteButton from './QqInviteButton.vue'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
@@ -224,6 +226,7 @@ import BotPortrait from '@/screen/features/im/BotPortrait.vue'
 import GroupAvatar from '@/screen/features/im/GroupAvatar.vue'
 import ImPresence from '@/screen/features/im/ImPresence.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+const botProfile = ref(null)
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'
 import { mediaPreviewText } from '@/screen/entities/im/media'
 import { groupPreviewText } from '@/screen/entities/im/mentions'
@@ -480,7 +483,7 @@ const previewText = (item) => {
   if (item.chatType === 'group' && !isFederatedDirectConversation(item)) {
     const members = im.groupMembers[item.groupId]
     const preview = mediaPreviewText(item.lastMessageType, item.lastMessageContent || '群聊已创建，打个招呼吧',
-      (id, fallback) => im.groupDisplayName(item.groupId, id, fallback))
+      (id, fallback, address) => im.groupDisplayName(item.groupId, id, fallback, address))
     const body = groupPreviewText(preview, item.lastMessageType, item.lastMessageMentionList, members, remarkStore)
     if (!item.lastMessageContent || [4, 8, 12].includes(Number(item.lastMessageType))) return body
     const name = im.groupDisplayName(item.groupId, item.lastSenderId, item.lastSenderNickName)

@@ -363,7 +363,7 @@ export function notifyIncomingMessage(store, message, options = {}) {
     const groupId = conversation?.groupId ?? message.groupId
     const members = store.groupMembers?.[groupId]
     const remarks = useRemarkStore()
-    const resolveName = (id, fallback) => groupNameById(members, remarks, id, fallback)
+    const resolveName = (id, fallback, address) => address ? store.groupDisplayName(groupId, id, fallback, address) : groupNameById(members, remarks, id, fallback)
     const senderName = resolveName(message.senderId, message.senderDisplayName)
     const body = mediaPreviewText(message.msgType, message.content, resolveName) || '发来一条消息'
     preview = groupPreviewText(body, message.msgType, message.mentionList, members, remarks).slice(0, 80)

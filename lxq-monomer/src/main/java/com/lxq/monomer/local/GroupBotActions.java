@@ -182,6 +182,19 @@ public class GroupBotActions
                         case "remove" -> "确认移出群聊";
                         default -> name;
                     });
+                    if (args.get("target") instanceof Number target && Set.of("mute","unmute","remove").contains(name))
+                    {
+                        card.put("targetId", Long.toString(target.longValue()));
+                        // Never put the initiator's private remark into a broadcast message.
+                        groups.members(user, group).stream()
+                                .filter(m -> Objects.equals(m.getUserId(), target.longValue())).findFirst().ifPresent(m -> {
+                                    card.put("targetName", m.getGroupNickname() == null || m.getGroupNickname().isBlank()
+                                            ? m.getNickName() : m.getGroupNickname());
+                                    card.put("targetAvatar", m.getAvatar());
+                                    card.put("targetFederationId", m.getFederationId());
+                                });
+                        if ("mute".equals(name)) card.put("duration", "直到解除禁言");
+                    }
                     card.put("preview", preview);
                     card.put("expiresAt", java.time.LocalDateTime.now().plusMinutes(3).toString());
                     card.put("botName", request.botName());
@@ -196,12 +209,13 @@ public class GroupBotActions
         String confirm()
         {
             String input = request.userPrompt().strip();
-            if (!input.matches("确认 [0-9a-f]{8}")) return null;
+            if (!input.matches("(?:确认|取消) [0-9a-f]{8}")) return null;
             if (ImFederationStore.isShadowId(user)) return "跨站成员不能确认本站操作。";
             String raw = redis.opsForValue().getAndDelete(key(input.substring(3)));
             if (raw == null) return "没有匹配的待确认操作，可能已过期或已执行。";
             try
             {
+                if (input.startsWith("取消 ")) return "已取消本次操作。";
                 Plan plan = json.readValue(raw,Plan.class);
                 if (plan.shared() != scope.shared() || !Objects.equals(plan.role(),role)
                         || plan.origin() >= request.actionContext().triggerMsgId())
@@ -274,9 +288,7 @@ public class GroupBotActions
             var member = groups.requireActiveMember(group,target);
             if (member.getRole() <= role || ("remove".equals(action) && role != 1)) return "无权操作此成员。";
             String label = switch(action) { case "remove" -> "移出"; case "mute" -> "禁言"; default -> "解除禁言"; };
-            return propose(action,Map.of("target",target),label + " " + groups.members(user,group).stream()
-                    .filter(m -> m.getUserId() == target).map(m -> m.getGroupNickname() == null || m.getGroupNickname().isBlank()
-                            ? m.getNickName() : m.getGroupNickname()).filter(java.util.Objects::nonNull).findFirst().orElse("成员") + "（ID " + target + "）");
+            return propose(action,Map.of("target",target),label + "指定成员");
         }
 
         @Tool(name="invite_group_member", description="邀请新成员。必须由提问者明确提供本站用户数字ID，不能凭昵称猜测。")

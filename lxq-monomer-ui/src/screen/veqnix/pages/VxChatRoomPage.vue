@@ -103,19 +103,7 @@
               />
 
               <!-- 群机器人高风险操作确认卡片（msgType=13） -->
-              <div v-else-if="botConfirmOf(msg)" class="vx-bot-confirm" @click.stop>
-                <div class="vx-bot-confirm__head">
-                  <strong>{{ botConfirmOf(msg).title || '操作确认' }}</strong>
-                  <span>待确认</span>
-                </div>
-                <p v-if="botConfirmOf(msg).preview" class="vx-bot-confirm__desc">{{ botConfirmOf(msg).preview }}</p>
-                <div class="vx-bot-confirm__foot">
-                  <button v-if="botConfirmOf(msg).allowed" type="button" class="vx-btn-solid sm vx-tap" @click="confirmBotActionMsg(botConfirmOf(msg))">
-                    确认执行
-                  </button>
-                  <span class="vx-caption">3 分钟内有效 · 忽略即取消</span>
-                </div>
-              </div>
+              <BotApproval v-else-if="Number(msg.msgType) === 13" :message="msg" :archived="Boolean(currentConv?.federation?.archived)" />
 
               <!-- 歌曲分享卡片（AppDirect 1:1 复刻：可直接播放和暂停） -->
               <div v-else-if="musicCard(msg)" class="vx-music-card" :class="{ 'is-own': isMine(msg) }">
@@ -384,13 +372,16 @@
     <div v-if="lightboxUrl" class="vx-lightbox" @click="lightboxUrl = ''">
       <img :src="lightboxUrl" alt="" />
     </div>
+    <BotProfile ref="botProfile" />
   </div>
-  <BotApproval />
 </template>
 
 <script setup>
+import { groupMemberName, isBotMember } from '@/screen/entities/im/mentions'
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+const botProfile = ref(null)
 import { useRoute, useRouter } from 'vue-router'
 import { useOnline } from '@vueuse/core'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -513,7 +504,7 @@ const typingNames = computed(() => {
   const mems = im.groupMembers?.[groupId.value] || []
   return ids.map((id) => {
     const m = mems.find((x) => String(x.userId) === String(id))
-    return m ? (m.groupNickname || m.nickName || m.userName) : roomTitle.value
+    return m ? groupMemberName(m, remarks) : roomTitle.value
   })
 })
 
@@ -547,9 +538,9 @@ function formatSystemText(msg) {
 }
 
 function senderName(msg) {
-  if (isMine(msg)) return auth.displayName || '我'
+  if (!isGroup.value && isMine(msg)) return auth.displayName || '我'
   const mem = (im.groupMembers?.[groupId.value] || []).find((m) => String(m.userId) === String(msg.senderId))
-  return mem?.groupNickname || remarks.displayNameOf(msg.senderId, msg.senderNickName || mem?.nickName || msg.senderName) || '成员'
+  return mem ? groupMemberName(mem, remarks) : remarks.displayNameOf(msg.senderId, msg.senderNickName || msg.senderName) || '成员'
 }
 
 function senderAvatar(msg) {
@@ -597,7 +588,7 @@ function quoteOf(msg) {
     const obj = JSON.parse(String(msg.content || ''))
     if (obj.quote || obj.replyTo) {
       const q = obj.quote || obj.replyTo
-      return { sender: q.senderNickName || q.senderName || '引用', text: q.preview || q.content || '' }
+      return { sender: im.groupDisplayName(groupId.value, q.senderId || msg.quoteSenderId, q.senderNickName || q.senderName || '引用'), text: q.preview || q.content || '' }
     }
   } catch { /* ignore */ }
   return null
@@ -702,35 +693,6 @@ async function openGameInvite(invite) {
     }
   }
   router.push(path)
-}
-
-function botConfirmOf(msg) {
-  if (Number(msg.msgType) !== 13) return null
-  try {
-    const data = JSON.parse(String(msg.content || ''))
-    if (!data || !data.token) return null
-    return {
-      allowed: (!data.initiatorId || String(data.initiatorId) === String(auth.userInfo?.userId))
-        && (!data.expiresAtMs || data.expiresAtMs > Date.now()),
-      token: String(data.token),
-      title: String(data.title || '操作确认'),
-      preview: String(data.preview || ''),
-      botName: String(data.botName || '')
-    }
-  } catch {
-    return null
-  }
-}
-
-async function confirmBotActionMsg(item) {
-  if (!item?.token) return
-  try {
-    const text = item.botName ? `@${item.botName} 确认 ${item.token}` : `确认 ${item.token}`
-    await im.sendText(text)
-    scrollToBottom()
-  } catch (err) {
-    feedback.error(err?.message || '发送确认指令失败')
-  }
 }
 
 function isMusicPlaying(card) {
@@ -1043,6 +1005,7 @@ async function deleteMsg(msg) {
 }
 
 function openHeaderTarget() {
+  if (!isGroup.value && currentConv.value?.peerBot) return botProfile.value.show(currentConv.value)
   if (isGroup.value) {
     router.push({ path: '/chat', query: { groupId: String(groupId.value), panel: 'info' } })
   } else if (currentConv.value?.peerUserId) {
@@ -1051,6 +1014,10 @@ function openHeaderTarget() {
 }
 
 function openSender(msg) {
+  const member = im.groupMembers[groupId.value]?.find(m => String(m.userId) === String(msg.senderId))
+  if (msg.senderBot || isBotMember(member) || (!isGroup.value && currentConv.value?.peerBot)) {
+    return botProfile.value.show(isGroup.value ? { ...msg, ...member } : currentConv.value)
+  }
   if (msg.senderId) router.push(`/moments/${msg.senderId}`)
 }
 
@@ -1327,55 +1294,6 @@ onBeforeUnmount(() => {
 .vx-bubble.is-markdown {
   white-space: normal;
   max-width: 100%;
-}
-
-.vx-bot-confirm {
-  width: min(286px, 100%);
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--card);
-  box-shadow: var(--vx-sh-card);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.vx-bot-confirm__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.vx-bot-confirm__head strong {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.vx-bot-confirm__head span {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--btn);
-  color: var(--btnT);
-}
-
-.vx-bot-confirm__desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--sub);
-  white-space: pre-wrap;
-}
-
-.vx-bot-confirm__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .vx-quote-box {

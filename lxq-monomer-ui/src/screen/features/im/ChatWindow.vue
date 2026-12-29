@@ -172,6 +172,7 @@
           @retry="$emit('retry-message', $event)"
           @group-readers="readersMessageId = $event"
           @peer="openProfile"
+          @bot-profile="openBotProfile"
           @quote="startQuote"
           @mention="onMentionFromBubble"
           @pat="$emit('pat', $event)"
@@ -186,7 +187,6 @@
           @jump="(id, options) => emit('jump', id, options)"
           @open-task="$emit('open-task', $event)"
           @open-vote="$emit('open-vote', $event)"
-          @confirm-bot-action="$emit('confirm-bot-action', $event)"
         />
         </div>
         <div v-if="!isGroup && conversation.peerBot && messageRows.length <= 1 && chatEnabled" class="chat-window__bot-starters" role="group" aria-label="快捷开聊">
@@ -480,14 +480,17 @@
                  @message="startPrivateChat" @context-action="runGroupMemberAction"
                  @appearance="emit('appearance', $event)"
                  @error="error => emit('notice', error)" />
+    <BotProfile ref="botProfile" @mention="insertMention" />
   </section>
 </template>
 
 <script setup>
+import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { canInvite } from './qqInvite'
 import QqInviteButton from './QqInviteButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+const botProfile = ref(null)
 import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { inApp } from '@/screen/shared/native'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -563,7 +566,7 @@ const props = defineProps({
 
 const emit = defineEmits(['send-video', 'send-voice', 'send-sticker', 'send-attachment', 'revoke', 'delete-message',
   'retry-message', 'notice', 'jump', 'load-more', 'load-newer', 'latest', 'back', 'read', 'group-profile', 'group-manage', 'pat', 'typing',
-  'profile-request', 'profile-saved', 'start-private', 'message-federated', 'create-task', 'create-vote', 'open-task', 'open-vote', 'confirm-bot-action',
+  'profile-request', 'profile-saved', 'start-private', 'message-federated', 'create-task', 'create-vote', 'open-task', 'open-vote',
   'open-announcement', 'jump-pin', 'favorite', 'pin', 'unpin', 'unpin-pin', 'appearance', 'search-history'])
 
 const canControlMusic = ref(false)
@@ -1246,7 +1249,16 @@ function applyBotStarter(prompt) {
   })
 }
 
+function openBotProfile(message) {
+  const member = memberMap.value.get(String(message.senderId))
+  const person = isGroup.value ? { ...message, ...member } : props.conversation
+  botProfile.value.show(person, canUseGroupTools.value && isMentionableMember(member))
+}
+
 async function openProfile(userId, event) {
+  if (!isGroup.value && props.conversation?.peerBot && String(userId) === String(props.conversation.peerUserId)) {
+    return botProfile.value.show(props.conversation)
+  }
   if (!userId) return
   const cachedMember = memberMap.value.get(String(userId))
   const resolvedId = Number(userId) === -2 && cachedMember?.globalBotUserId
@@ -1453,14 +1465,14 @@ function resolveQuote(id, sender, snippet, senderId) {
   const source = quoteSources.value.get(String(id))
   if (!source) {
     if (isGroup.value && senderId != null) {
-      sender = isMine({ senderId }) ? '我' : im.groupDisplayName(props.conversation.groupId, senderId, sender)
+      sender = im.groupDisplayName(props.conversation.groupId, senderId, sender)
     }
     return { sender, snippet }
   }
   // 原消息编辑后，新的提及区间不能套用到旧快照。
   const sameText = source.mentionList?.length && snippet === quoteSnippetOf(source)
   return {
-    sender: isGroup.value ? (isMine(source) ? '我' : senderOf(source).name) : sender,
+    sender: isGroup.value ? senderOf(source).name : sender,
     snippet: sameText ? groupPreviewText(snippet, source.msgType, source.mentionList, props.members, remarkStore) : snippet,
     media: quoteMediaOf(source, snippet)
   }
