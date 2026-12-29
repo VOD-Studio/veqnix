@@ -98,19 +98,24 @@ class ImFederationAdapterSecurityTest
     void advertisesOnlyEnabledStandardPoliciesAndKeepsAnnouncementLocal() throws Exception
     {
         try (var context = context(true, Map.of(
-                "LXQ_IM_FEDERATION_BOT_FUNCTIONS_BUILTINS", "member.mute, message.redact",
+                "LXQ_IM_FEDERATION_BOT_FUNCTIONS_BUILTINS", "member.mute, member.invite, message.redact",
                 "LXQ_IM_FEDERATION_BOT_FUNCTIONS_APPROVAL", "member.kick,member.mute",
-                "LXQ_IM_FEDERATION_BOT_FUNCTIONS_DELEGATION", "")))
+                "LXQ_IM_FEDERATION_BOT_FUNCTIONS_DELEGATION", "",
+                "LXQ_IM_FEDERATION_BOT_FUNCTIONS_AUTOMATION", "member.mute,member.invite,member.kick")))
         {
             MockMvcBuilders.webAppContextSetup(context).build()
                     .perform(get(BOT_FUNCTIONS).header(HttpHeaders.AUTHORIZATION, "Bearer adapter-test-key"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.builtins[0]").value("member.mute"))
-                    .andExpect(jsonPath("$.builtins[1]").value("message.redact"))
-                    .andExpect(jsonPath("$.builtins.length()").value(2))
+                    .andExpect(jsonPath("$.builtins[1]").value("member.invite"))
+                    .andExpect(jsonPath("$.builtins[2]").value("message.redact"))
+                    .andExpect(jsonPath("$.builtins.length()").value(3))
                     .andExpect(jsonPath("$.approval[0]").value("member.mute"))
                     .andExpect(jsonPath("$.approval.length()").value(1))
                     .andExpect(jsonPath("$.delegation").isEmpty())
+                    .andExpect(jsonPath("$.automation[0]").value("member.mute"))
+                    .andExpect(jsonPath("$.automation[1]").value("member.invite"))
+                    .andExpect(jsonPath("$.automation.length()").value(2))
                     .andExpect(jsonPath("$.items[0].name").value("lxq.announcement.update"))
                     .andExpect(jsonPath("$.items[0].ask").value("local_admin"))
                     .andExpect(jsonPath("$.items[0].risk").value("confirm"));
@@ -128,7 +133,7 @@ class ImFederationAdapterSecurityTest
             mvc.perform(get(BOT_FUNCTIONS)).andExpect(status().isUnauthorized());
             mvc.perform(get(BOT_FUNCTIONS).header(HttpHeaders.AUTHORIZATION, "Bearer adapter-test-key"))
                     .andExpect(status().isOk())
-                    .andExpect(content().json("{\"builtins\":[],\"approval\":[],\"delegation\":[],\"items\":[]}"));
+                    .andExpect(content().json("{\"builtins\":[],\"approval\":[],\"delegation\":[],\"automation\":[],\"items\":[]}"));
             for (String action : new String[] { "preview", "execute" })
             {
                 String route = BOT_FUNCTIONS + "/lxq.announcement.update/" + action;

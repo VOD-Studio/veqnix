@@ -129,6 +129,89 @@ class ImFederationRoomMembersTest
         assertFalse(Boolean.TRUE.equals(anonymizedResponse.get("is_bot")));
     }
 
+    @Test
+    void applyMemberChangeSyncsLocalVirtualBotEnabledOnKickAndJoin() throws Exception
+    {
+        ObjectMapper json = new ObjectMapper();
+        ImGroupMapper groups = mock(ImGroupMapper.class);
+        when(groups.lockGroup(GROUP_ID)).thenReturn(GROUP_ID);
+        when(groups.selectById(GROUP_ID)).thenReturn(activeGroup());
+        List<String> executedUpdates = new ArrayList<>();
+
+        DataSource dataSource = mock(DataSource.class);
+        when(dataSource.getConnection()).thenAnswer(inv -> {
+            Connection connection = mock(Connection.class);
+            when(connection.prepareStatement(anyString())).thenAnswer(psInv -> {
+                String sql = psInv.getArgument(0, String.class);
+                PreparedStatement ps = mock(PreparedStatement.class);
+                when(ps.executeQuery()).thenAnswer(qInv -> {
+                    if (sql.contains("FROM im_group WHERE id=? FOR UPDATE")) return oneRow();
+                    if (sql.contains("FROM im_federation_room")) return ownerRoomResultSet();
+                    if (sql.contains("FROM im_federation_member_seq")) return emptyResultSet();
+                    if (sql.contains("FROM im_federation_shadow_user")) return emptyResultSet();
+                    if (sql.contains("FROM im_group g") && sql.contains("im_group_bot")) return botResultSet("小爱同学");
+                    throw new AssertionError("unexpected query SQL: " + sql);
+                });
+                when(ps.executeUpdate()).thenAnswer(uInv -> {
+                    executedUpdates.add(sql);
+                    return 1;
+                });
+                return ps;
+            });
+            return connection;
+        });
+
+        ImFederationStore store = newStore(dataSource, groups, mock(ImGroupMemberMapper.class));
+        String botAddress = "lxq-bot-01M9HSHGCF6ZEWYEQBBVKKXP5W@lxq.test";
+
+        Map<String, Object> kicked = store.applyMemberChange(GROUP_ID, botAddress, json.createObjectNode()
+                .put("action", "kick")
+                .put("actor_federation_id", "mofu@peer.test")
+                .put("seq", 11L));
+        assertEquals("lxq-bot-01M9HSHGCF6ZEWYEQBBVKKXP5W", kicked.get("local_user_id"));
+        assertEquals(true, kicked.get("is_bot"));
+        assertEquals(false, kicked.get("active"));
+        assertTrue(executedUpdates.stream().anyMatch(s -> s.contains("im_group_bot") && s.contains("enabled=0")));
+
+        executedUpdates.clear();
+        Map<String, Object> rejoined = store.applyMemberChange(GROUP_ID, botAddress, json.createObjectNode()
+                .put("action", "join")
+                .put("role", "member")
+                .put("actor_federation_id", "mofu@peer.test")
+                .put("seq", 12L));
+        assertEquals(true, rejoined.get("active"));
+        assertTrue(executedUpdates.stream().anyMatch(s -> s.contains("im_group_bot") && s.contains("enabled=1")));
+    }
+
+    private static ResultSet ownerRoomResultSet() throws SQLException
+    {
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getLong("group_id")).thenReturn(GROUP_ID);
+        when(rs.getString("federation_room_id")).thenReturn("01M9HSHGCF6ZEWYEQBBVKKXP5W@lxq.test");
+        when(rs.getString("owner_domain")).thenReturn("lxq.test");
+        when(rs.getString("role")).thenReturn("owner");
+        when(rs.getBoolean("archived")).thenReturn(false);
+        when(rs.getString("kind")).thenReturn("group");
+        return rs;
+    }
+
+    private static ResultSet emptyResultSet() throws SQLException
+    {
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.next()).thenReturn(false);
+        return rs;
+    }
+
+    private static ResultSet botResultSet(String name) throws SQLException
+    {
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.next()).thenReturn(true, false);
+        when(rs.getString("bot_name")).thenReturn(name);
+        when(rs.getString("bot_avatar")).thenReturn("");
+        return rs;
+    }
+
     @FunctionalInterface
     private interface SqlStub
     {

@@ -22,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = "lxq.im.federation.enabled", havingValue = "true")
 class ImFederationBotFunctions
 {
-    private static final String SUPPORTED_BUILTINS = "member.kick,member.mute,message.redact";
+    private static final String SUPPORTED_BUILTINS = "member.kick,member.mute,member.invite,message.redact";
+    private static final String DEFAULT_AUTOMATION = "member.mute,member.invite";
     private static final List<String> BUILTIN_NAMES = List.of(SUPPORTED_BUILTINS.split(","));
     private static final String ANNOUNCEMENT = "lxq.announcement.update";
     private static final int MAX_ANNOUNCEMENT_LENGTH = 2000;
@@ -45,6 +46,7 @@ class ImFederationBotFunctions
                              @Value("${lxq.im.federation.bot.functions.builtins:" + SUPPORTED_BUILTINS + "}") String builtins,
                              @Value("${lxq.im.federation.bot.functions.approval:" + SUPPORTED_BUILTINS + "}") String approval,
                              @Value("${lxq.im.federation.bot.functions.delegation:" + SUPPORTED_BUILTINS + "}") String delegation,
+                             @Value("${lxq.im.federation.bot.functions.automation:" + DEFAULT_AUTOMATION + "}") String automation,
                              @Value("${lxq.im.federation.bot.functions.announcement:true}") boolean announcementEnabled)
     {
         this.jdbc = new JdbcTemplate(dataSource);
@@ -55,6 +57,7 @@ class ImFederationBotFunctions
         catalog = Map.of("builtins", enabled,
                 "approval", configuredNames("approval", approval).stream().filter(enabled::contains).toList(),
                 "delegation", configuredNames("delegation", delegation).stream().filter(enabled::contains).toList(),
+                "automation", configuredNames("automation", automation).stream().filter(enabled::contains).toList(),
                 "items", announcementEnabled ? List.of(ANNOUNCEMENT_DEFINITION) : List.of());
     }
 
