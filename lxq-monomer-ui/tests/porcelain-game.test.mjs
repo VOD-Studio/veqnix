@@ -34,7 +34,8 @@ async function openFixture(t, appearance, options = {}, theme = 'porcelain') {
   await installPortalMotionFixtures(context, { baseUrl: server.baseUrl })
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   await context.addInitScript(({ theme, appearance }) => {
-    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme, appearance }))
+    const key = navigator.userAgent.includes('YunmenhuApp') ? 'lxq-portal-appearance:v1' : 'lxq-portal-appearance:v2'
+    localStorage.setItem(key, JSON.stringify({ theme, appearance }))
   }, { theme, appearance })
   return context
 }
@@ -42,6 +43,7 @@ async function openFixture(t, appearance, options = {}, theme = 'porcelain') {
 test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色，不改变门户外观偏好', async t => {
   const context = await openFixture(t, 'light', { userAgent: 'Android YunmenhuApp/1.4', viewport: { width: 390, height: 844 } })
   await context.addInitScript(() => {
+    localStorage.setItem('lxq-portal-appearance:v2', JSON.stringify({ theme: 'cloud', appearance: 'dark' }))
     window.Yunmenhu = { postMessage(raw) {
       const { id, type, color, dark } = JSON.parse(raw)
       if (type === 'theme') window.systemBars = { color, dark }
@@ -79,8 +81,8 @@ test('游戏战绩、中心和门户之间切换同步网页与 Android 栏色�
   await page.waitForURL(server.baseUrl + '/')
   assert.deepEqual(await colors(), portal)
   assert.deepEqual(
-    JSON.parse(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v2'))),
-    { theme: 'porcelain', appearance: 'light' },
+    await page.evaluate(() => ['v1', 'v2'].map(version => JSON.parse(localStorage.getItem('lxq-portal-appearance:' + version)))),
+    [{ theme: 'porcelain', appearance: 'light' }, { theme: 'cloud', appearance: 'dark' }],
   )
 })
 
