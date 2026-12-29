@@ -75,3 +75,54 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
     await context.close()
   }
 })
+test('APP 邀请冷启动和唤回各打开一次会话，QQ 预选好友与落地邀请人分开传递', async t => {
+  const { browser, server, baseUrl } = await startBrowserTestServer('qq-app')
+  t.after(async () => { await browser.close(); await server.close() })
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    userAgent: 'Android YunmenhuApp/1.8.0', reducedMotion: 'reduce'
+  })
+  await installPortalMotionFixtures(context, { baseUrl })
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { id, type } = JSON.parse(raw)
+        const reply = { id, type, ok: true }
+        if (type === 'qqShare') {
+          window.qqCall = JSON.parse(raw)
+          reply.status = 'cancelled'
+        }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['ready', 'qqShare'] })
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
+  const calls = []
+  const ok = (route, data) => route.fulfill({ json: { code: 200, data } })
+  const targetUrl = baseUrl + '/app/qq-invite?user=501'
+  await context.route('**/api/im/conversation', route => {
+    calls.push(String(route.request().postDataJSON().userId))
+    return ok(route, { conversationId: 101, peerUserId: 701, peerNickName: '林清' })
+  })
+  await context.route('**/api/im/users?*', route => ok(route, { records: [users[0]], total: 1, hasMore: false }))
+  await context.route('**/api/im/users/701/qq-invite', route => ok(route, {
+    title: '邀请', summary: '一起聊天', targetUrl, imageUrl: baseUrl + '/apple-touch-icon.png', appName: '云门户'
+  }))
+  const page = await context.newPage()
+  await page.goto(baseUrl + '/chat?user=701', { waitUntil: 'domcontentloaded' })
+  const composer = page.locator('.chat-window__composer').first()
+  await composer.waitFor()
+  assert.deepEqual(calls, ['701'])
+  await page.goto(baseUrl + '/chat', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '联系人', exact: true }).first().click()
+  await page.locator('.contact-row__invite').first().click()
+  await page.getByRole('button', { name: '前往 QQ 分享' }).click()
+  await page.waitForFunction(() => window.qqCall)
+  assert.deepEqual(await page.evaluate(() => [window.qqCall.inviteeId, window.qqCall.targetUrl]), ['701', targetUrl])
+  await page.locator('.vx-tab-btn[href="/forum"]').click()
+  await page.locator('.vx-forum-page').waitFor()
+  await page.evaluate(() => window.Yunmenhu.onmessage({ data: JSON.stringify({ type: 'qqInviteOpen', user: '701' }) }))
+  await composer.waitFor()
+  await page.waitForURL(url => url.searchParams.get('conversationId') === '101')
+  assert.deepEqual(calls, ['701', '701'])
+})

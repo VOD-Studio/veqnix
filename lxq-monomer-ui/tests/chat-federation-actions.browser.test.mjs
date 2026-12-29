@@ -491,6 +491,8 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   await mediaList.last().locator('video').waitFor()
   assert.equal(await mixedMedia.locator('.message-row__image-caption img').count(), 1)
   await page.setViewportSize({ width: 390, height: 844 })
+  // 视口刚缩小时桌面双栏也可能小于 220px，等紧凑布局生效再量取媒体。
+  await page.locator('.chat-page.is-compact.is-chat-open [data-msg-id="41"] video').waitFor()
   await page.waitForFunction(() => document.querySelector('[data-msg-id="41"] video')?.clientWidth < 220)
   if (process.env.LXQ_MOBILE_SCREENSHOTS) {
     await videoRow.scrollIntoViewIfNeeded()
