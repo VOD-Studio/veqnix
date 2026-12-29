@@ -104,6 +104,9 @@ test('App 五款游戏房间与战绩统一使用 Veqnix 新页面', async t => 
       ]) await checkAction(name, payload, room)
       const draw = { ...room, phase: 'DISCARD', myOptions: { anGang: ['9m'], buGang: ['4s'], mustDiscard: true } }
       socket.send(JSON.stringify({ type: 'mahjong.state', data: draw }))
+      await page.getByRole('button', { name: '暗杠9万' }).waitFor()
+      assert.equal(await page.locator('.vx-mj-hand button').last().isDisabled(), true, '红中不可打')
+      assert.equal(await page.locator('.vx-mj-hand button').first().isEnabled(), true)
       await checkAction('暗杠9万', { action: 'GANG', tile: '9m', gangKind: 'AN_GANG' }, draw)
       await checkAction('补杠4条', { action: 'GANG', tile: '4s', gangKind: 'BU_GANG' }, room)
       await page.getByRole('button', { name: '碰', exact: true }).waitFor()

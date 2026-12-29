@@ -240,11 +240,21 @@
     </section>
 
     <!-- 详细规则仅在保存后生效 -->
-    <VxSheet fullscreen :open="ruleDraft?.game === 'mahjong'" title="牌局规则" @close="discardRules">
-      <div class="vx-card vx-rule-card">
-        <strong>{{ activeGame.name }} · {{ rounds }} 局</strong>
+    <VxSheet fullscreen :open="ruleDraft?.game === 'mahjong' && !fansOpen" title="牌局规则" @close="discardRules">
+      <div class="vx-mj-config">
+        <div class="vx-config-head">
+          <GameEmblem game="mahjong" :size="56" />
+          <div><strong>{{ activeGame.name }}</strong><small>4 人 · {{ rounds }} 局</small></div>
+        </div>
+        <div class="vx-rule-row">
+          <span class="vx-row-title">牌库</span>
+          <div class="vx-seg-pills">
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': !mjRule.includeHonors }" @click="mjRule.includeHonors = false">112 张</button>
+            <button type="button" class="vx-seg-pill" :class="{ 'is-active': mjRule.includeHonors }" @click="mjRule.includeHonors = true">136 张</button>
+          </div>
+        </div>
 
-        <div class="vx-sub-rules">
+        <div class="vx-card vx-rule-card">
           <div class="vx-rule-row">
             <span>允许吃牌</span>
             <VxSwitch v-model="mjRule.enableChi" label="允许吃牌" />
@@ -257,6 +267,9 @@
             <span>手里有红中也能点炮胡</span>
             <VxSwitch v-model="mjRule.allowDiscardHuWithZhong" label="手里有红中也能点炮胡" />
           </div>
+        </div>
+        <h3>计分与番数</h3>
+        <div class="vx-card vx-rule-card">
           <div class="vx-rule-row">
             <span>底分</span>
             <input v-model.number="mjRule.baseScore" type="number" min="1" max="100" class="vx-num-input" aria-label="底分" />
@@ -269,15 +282,29 @@
             <span>每副杠分</span>
             <input v-model.number="mjRule.kongScore" type="number" min="0" max="100" class="vx-num-input" aria-label="每副杠分" />
           </div>
-          <div class="vx-fan-list">
-            <div v-for="fan in FAN_ROWS" :key="fan.code" class="vx-fan-row vx-caption">
-              <span>{{ fan.label }} · {{ fan.desc }}</span>
-              <strong>{{ mjRule.fanTable[fan.code] }} 番</strong>
-            </div>
-          </div>
+          <button type="button" class="vx-rule-details" @click="fansOpen = true">
+            番数表 <span>查看详情 <VxIcon name="chevron-right" :size="16" /></span>
+          </button>
         </div>
       </div>
       <button type="button" class="vx-btn-solid vx-create-btn" @click="ruleDraft = null">保存规则</button>
+    </VxSheet>
+    <VxSheet fullscreen :open="fansOpen" title="番数表" @close="fansOpen = false">
+      <div class="vx-card vx-fan-summary vx-config-head">
+        <GameEmblem game="mahjong" :size="46" />
+        <div><strong>本局底分 {{ mjRule.baseScore }} 分</strong>
+        <p>每份得分为底分乘以总番数。</p></div>
+      </div>
+      <section v-for="group in FAN_GROUPS" :key="group.name" class="vx-fan-group">
+        <h3>{{ group.name }} <small>{{ group.note }}</small></h3>
+        <div class="vx-card vx-fan-list">
+          <div v-for="fan in group.rows" :key="fan.code" class="vx-fan-row">
+            <div>{{ fan.label }}<small>{{ fan.desc }}</small></div>
+            <strong>{{ mjRule.fanTable[fan.code] }} 番</strong>
+          </div>
+        </div>
+      </section>
+      <button type="button" class="vx-btn-soft vx-create-btn" @click="fansOpen = false">返回牌局规则</button>
     </VxSheet>
     <VxSheet fullscreen :open="ruleDraft?.game === 'werewolf'" title="角色与时限" @close="discardRules">
       <div class="vx-card vx-rule-card">
@@ -425,13 +452,19 @@ const GAMES = [
 ]
 
 const FAN_ROWS = [
-  { code: 'PING_HU', label: '平胡', desc: '4 面子 + 1 将' },
-  { code: 'PENG_PENG', label: '碰碰胡', desc: '全刻子 + 将' },
-  { code: 'QI_DUI', label: '七对', desc: '7 对子' },
-  { code: 'QING_YI_SE', label: '清一色', desc: '同花色叠加' },
+  { code: 'PING_HU', label: '平胡', desc: '四组面子和一对将牌' },
+  { code: 'PENG_PENG', label: '碰碰胡', desc: '四组刻子和一对将牌' },
+  { code: 'QI_DUI', label: '七对', desc: '七组对子，无副露' },
+  { code: 'QING_YI_SE', label: '清一色', desc: '同一花色，红中不破色' },
   { code: 'GANG_SHANG_KAI', label: '杠上开花', desc: '杠后补牌胡' },
   { code: 'HAI_DI_LAO_YUE', label: '海底捞月', desc: '最后一张胡' }
 ]
+
+const FAN_GROUPS = [
+  { name: '基础牌型', note: '取其中最高一项', rows: FAN_ROWS.slice(0, 3) },
+  { name: '附加番型', note: '符合条件时叠加', rows: FAN_ROWS.slice(3) }
+]
+const fansOpen = ref(false)
 
 const BOT_LEVELS = [
   { value: 'SIMPLE', label: '简单' },
@@ -465,6 +498,7 @@ function editRules() {
   ruleDraft.value = { game: selectedType.value, values: JSON.parse(JSON.stringify(rules)) }
 }
 function discardRules() {
+  fansOpen.value = false
   const draft = ruleDraft.value
   if (!draft) return
   Object.assign(draft.game === 'mahjong' ? mjRule : wfRule, draft.values)
@@ -1095,20 +1129,26 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
-.vx-fan-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--fill);
-}
-
-.vx-fan-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
+.vx-config-head { display: flex; gap: 12px; align-items: center; }
+.vx-config-head small { display: block; margin-top: 4px; color: var(--sub); }
+.vx-mj-config { display: grid; gap: 18px; min-height: calc(100dvh - var(--vx-safe-top) - var(--vx-safe-bottom) - 190px); align-content: start; }
+.vx-mj-config h3 { font-size: 17px; margin: 6px 4px -6px; }
+.vx-mj-config > .vx-rule-row { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.vx-mj-config .vx-seg-pills { background: var(--lg-surface); border-radius: 24px; box-shadow: var(--lg-depth); }
+.vx-mj-config .vx-seg-pill { flex: 1; min-height: 44px; border-radius: 24px; }
+.vx-mj-config .vx-seg-pill.is-active { color: var(--on); background: var(--lg-surface); box-shadow: var(--lg-depth); }
+.vx-mj-config .vx-rule-card { gap: 0; padding-block: 4px; }
+.vx-mj-config .vx-rule-card > * { min-height: 54px; }
+.vx-mj-config .vx-rule-card > * + * { border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.vx-fan-summary { padding: 16px; }
+.vx-fan-summary p, .vx-fan-group small { font-weight: 400; color: var(--sub); font-size: 14px; margin: 4px 0 0; display: block; }
+.vx-fan-group { margin: 22px 0; }
+.vx-fan-group h3, .vx-fan-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vx-fan-group h3 { font-size: 17px; margin: 0 6px 10px; }
+.vx-fan-list { padding: 0 18px; }
+.vx-fan-row { padding: 14px 0; font-size: 16px; font-weight: 600; }
+.vx-fan-row + .vx-fan-row { border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.vx-fan-row strong { white-space: nowrap; color: var(--on); padding: 6px 10px; background: var(--lg-surface); border-radius: 16px; }
 
 .vx-rule-desc {
   margin: 0;

@@ -306,7 +306,7 @@
           type="button"
           class="vx-mj-tile vx-tap"
           :class="{ 'is-raised': selectedMjIdx === idx, 'is-busy': actionBusy }"
-          :disabled="actionBusy || room.phase === 'CLAIM' || room.myOptions?.mustDiscard === false"
+          :disabled="actionBusy || !canDiscard(tile)"
           @click="tapMjTile(idx, tile)"
         >
           <TileFace :tile="tile" />
@@ -1198,8 +1198,15 @@ async function dispatchMj(payload) {
   }
 }
 
+function canDiscard(tile) {
+  const state = room.value
+  if (!state?.myTurn || state.phase === 'CLAIM' || state.myOptions?.mustDiscard === false) return false
+  const legal = state.myOptions?.legalDiscards
+  return legal?.length ? legal.includes(tile) : tile !== 'zhong'
+}
+
 function tapMjTile(idx, tile) {
-  if (!room.value?.myTurn || interactionLocked.value || room.value.phase === 'CLAIM' || room.value.myOptions?.mustDiscard === false) return
+  if (!canDiscard(tile) || interactionLocked.value) return
   if (selectedMjIdx.value === idx) {
     dispatchMj({ action: 'DISCARD', tile })
   } else {
