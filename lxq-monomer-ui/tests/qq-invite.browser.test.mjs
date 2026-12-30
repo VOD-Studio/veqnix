@@ -47,55 +47,54 @@ test('QQ 邀请在网页优先调用系统分享，取消时静默，不支持�
   assert.equal(url.href.includes('unexpected'), false)
 })
 
-test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，未响应时保留手动打开指引', async t => {
+test('手机 QQ 点击时直达 App，留在邀请页才提示复制到浏览器，剪贴板受限可长按复制', async t => {
   const { browser, server, baseUrl } = await startBrowserTestServer('qq-external')
   t.after(async () => { await browser.close(); await server.close() })
   const context = await browser.newContext({
-    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Mobile V1_AND_SQ_9.3.9_111 QQ/9.3.90 Mobile Safari/537.36',
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Mobile V1_AND_SQ_9.5.0_44475 QQ/9.5.0.44475 Mobile Safari/537.36',
     viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true
   })
   await installPortalMotionFixtures(context, { baseUrl, guest: true })
   const page = await context.newPage()
   const url = baseUrl + '/app/qq-invite?user=701'
-  const open = page.getByRole('button', { name: '通过浏览器打开 App' })
-  const guide = page.getByText(/点 QQ 右上角/)
+  const open = page.getByRole('link', { name: '打开云门户APP' })
+  const guide = page.getByText(/请复制邀请链接，粘贴到手机浏览器/)
   const copy = page.getByRole('button', { name: '复制邀请链接' })
   const launches = []
   const cdp = await context.newCDPSession(page)
   await cdp.send('Page.enable')
   cdp.on('Page.frameRequestedNavigation', ({ url }) => {
-    if (/^(intent|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push(url)
+    if (/^(jsbridge|intent|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push(url)
   })
   await page.goto(url + '&from=qq&next=https://example.org/#manual', { waitUntil: 'domcontentloaded' })
   await open.waitFor()
   await page.evaluate(() => {
-    // 运行实际的 qqapi.js，只替换交给手机 QQ 的最后一步。
-    window.calls = []
-    window.mqq.invokeClient = (...args) => window.calls.push([navigator.userActivation.isActive, ...args])
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
   })
   await page.waitForTimeout(500)
-  assert.deepEqual(await page.evaluate(() => window.calls), [])
+  assert.deepEqual(launches, [])
+  assert.equal(await guide.count(), 0)
+  assert.equal(await page.locator('script[src*="qqapi-"]').count(), 0)
+  const href = await open.getAttribute('href')
+  assert.match(href, /^com\.lxq\.yunmenhu(?:\.debug)?:\/\/invite\/chat\?user=701$/)
   await open.tap()
-  await page.getByText('正在打开浏览器…').waitFor()
-  assert.deepEqual(await page.evaluate(() => window.calls), [[true, 'publicAccount', 'openInExternalBrowser', url]])
-  await page.getByText('浏览器没有打开？').waitFor()
+  await page.getByText('正在打开云门户…').waitFor()
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await page.waitForTimeout(1700)
+  assert.equal(await guide.count(), 0)
+  await open.tap()
   await guide.waitFor()
+  assert.deepEqual(launches, [href, href])
   await copy.tap()
   assert.equal(await page.evaluate(() => window.copied), url)
-  await page.evaluate(() => { window.mqq.ui.openUrl = () => { throw Error('denied') } })
-  await open.tap()
-  await open.waitFor({ state: 'hidden' })
-  await guide.waitFor()
-  assert.deepEqual(launches, [])
-  await page.route('**/static/qqapi-*.js', route => route.abort())
-  await page.goto('about:blank')
-  const blocked = page.waitForEvent('requestfailed', request => request.url().includes('/static/qqapi-'))
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await blocked
-  await guide.waitFor()
-  assert.equal(await open.count(), 0)
-  await copy.waitFor()
+  await page.getByText(/请打开手机浏览器/).waitFor()
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw Error('denied') }
+    document.execCommand = () => false
+  })
+  await page.getByRole('button', { name: '已复制邀请链接' }).tap()
+  await page.getByText(/请长按下方链接复制/).waitFor()
+  assert.equal(await page.getByLabel('长按复制邀请链接').inputValue(), url)
   await page.getByRole('link', { name: '继续使用网页版' }).click()
   await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
   assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')

@@ -3,16 +3,17 @@
     <img src="/apple-touch-icon.png" width="78" height="78" alt="云门户" />
     <h1>好友邀请你来云门户聊天</h1>
     <p>登录后会打开与邀请人的对话。</p>
-    <button v-if="qq && qqReady" type="button" class="open-app" :disabled="opening" @click="openBrowser">
-      {{ opening ? '正在打开浏览器…' : '通过浏览器打开 App' }}
-    </button>
-    <a v-else-if="!qq" class="open-app" :href="intent" :aria-busy="opening" @click="launch">
-      {{ opening ? '正在打开云门户…' : '打开云门户 App' }}
+    <a class="open-app" :href="qq ? scheme : intent" :aria-busy="opening" @click="launch">
+      {{ opening ? '正在打开云门户…' : qq ? '打开云门户APP' : '打开云门户 App' }}
     </a>
     <section v-if="qq || failed" id="manual" class="help" role="status">
       <template v-if="qq">
-        <strong v-if="failed">浏览器没有打开？</strong>
-        <p>点 QQ 右上角「…」，选择「在浏览器中打开」。如果仍看到邀请页，再点「打开云门户 App」。</p>
+        <p v-if="copied">请打开手机浏览器，粘贴链接并访问。</p>
+        <p v-else-if="manual">请长按下方链接复制，再到手机浏览器打开。</p>
+        <template v-else-if="failed">
+          <strong>还没打开云门户？</strong>
+          <p>请复制邀请链接，粘贴到手机浏览器打开。</p>
+        </template>
       </template>
       <template v-else>
         <strong>还没打开云门户？</strong>
@@ -55,31 +56,14 @@ const opening = ref(false)
 const failed = ref(!qq && route.hash === '#manual')
 const copied = ref(false)
 const manual = ref(false)
-const qqReady = ref(false)
-let qqScript
+let autoTimer
 let timer
 function reset() {
   clearTimeout(autoTimer)
   clearTimeout(timer)
   opening.value = failed.value = copied.value = manual.value = false
 }
-let autoTimer
-function checkQqBrowser() {
-  const sdk = window.mqq
-  // SDK 在普通网页模式也提供 openUrl，但只会在新窗口重复打开邀请页。
-  qqReady.value = window === window.top && sdk?.platform === 'AndroidQQ' && typeof sdk.ui?.openUrl === 'function'
-}
-function prepareQqBrowser() {
-  if (typeof window.mqq?.ui?.openUrl === 'function') return checkQqBrowser()
-  // https://open.mobile.qq.com/sdk/qqapi.js 固定版本，仅在手机 QQ 邀请页加载。
-  qqScript = document.createElement('script')
-  qqScript.src = '/static/qqapi-5ed54a5423.js'
-  qqScript.integrity = 'sha384-EC0BCcNXUHGNEOkaaH+cGsJdJrMcgwPo5F5CjTfEjfrPVqWDyf5Zi3i1HAheug+j'
-  qqScript.onload = checkQqBrowser
-  document.head.append(qqScript)
-}
 onMounted(() => {
-  if (qq && user.value) return prepareQqBrowser()
   // 仅在外部浏览器尝试自动唤起，始终保留可点击链接。
   if (!user.value || document.hidden || embedded || failed.value) return
   autoTimer = setTimeout(() => {
@@ -96,20 +80,8 @@ function beginOpening() {
     failed.value = !document.hidden
   }, 1600)
 }
-function openBrowser() {
-  if (!qqReady.value || opening.value || !user.value) return
-  beginOpening()
-  // 在点击回调中同步交给 QQ。只转交规范的邀请链接，不转发页面附加参数。
-  try {
-    window.mqq.ui.openUrl({ target: 2, url: inviteUrl.value })
-  } catch {
-    reset()
-    failed.value = true
-    qqReady.value = false
-  }
-}
 function launch(event) {
-  if (opening.value) return event.preventDefault()
+  if (opening.value || !user.value) return event.preventDefault()
   beginOpening()
 }
 async function copyInvite() {
@@ -124,7 +96,6 @@ window.addEventListener('pagehide', reset)
 document.addEventListener('visibilitychange', visibilityChanged)
 onUnmounted(() => {
   reset()
-  qqScript?.remove()
   window.removeEventListener('pagehide', reset)
   document.removeEventListener('visibilitychange', visibilityChanged)
 })
@@ -143,9 +114,10 @@ a { display: grid; place-items: center; min-height: 48px; color: #0867af; text-d
 .help p { margin: 6px 0; }
 .help .retry { font-weight: 650; margin: 0 0 8px; }
 .help button { border: 0; border-radius: 12px; background: #dceeff; color: #074b80; padding: 12px 24px; font-size: 15px; }
-.help input { width: 100%; margin-top: 8px; font-size: 16px; }
+.help input { box-sizing: border-box; width: 100%; margin-top: 8px; font-size: 16px; }
 .invite-landing:has(.help) { padding-top: 6vh; }
 .in-qq .help p { margin-bottom: 16px; }
+.in-qq .help button { width: 100%; min-height: 46px; font-weight: 600; }
 .open-app { display: grid; place-items: center; min-height: 48px; margin: 0 auto 8px; width: 100%; max-width: 300px; border: 0; border-radius: 14px; font-size: 15px; font-weight: 600; background: #0073c8; color: white; }
 a:active { opacity: .78; }
 :is(a, button):focus-visible { outline: 3px solid #0c97de; outline-offset: 3px; }
