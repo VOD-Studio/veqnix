@@ -84,13 +84,13 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   // 观察实际 SDK 发出的原生导航，不替换 invokeClient。
   assert.equal(launches.length, 1)
   assert.equal(launches[0].split('#')[0], 'jsbridge://publicAccount/openInExternalBrowser?p=' + encodeURIComponent(url))
-  assert.deepEqual(await diagnostics.locator('dd').allTextContents(),
+  assert.deepEqual(await diagnostics.locator('dl').first().locator('dd').allTextContents(),
     ['AndroidQQ', '顶层页面', '已调用 openUrl', '已生成', '仍在前台'])
   assert.doesNotMatch(await diagnostics.innerText(), /701|https?:|example\.org|Mozilla/)
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
   await diagnostics.getByText('已切到后台').waitFor()
   await toggle.tap()
-  await diagnostics.locator('dl').waitFor({ state: 'detached' })
+  await diagnostics.locator('dl').first().waitFor({ state: 'detached' })
   await toggle.tap()
   await diagnostics.getByText('等待点击').waitFor()
   await guide.waitFor()
@@ -111,10 +111,85 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   assert.equal(await open.count(), 0)
   await toggle.tap()
   await diagnostics.getByText('加载失败').waitFor()
+  assert.equal(await diagnostics.getByRole('button', { name: '开始检测' }).isDisabled(), true)
   await copy.waitFor()
   await page.getByRole('link', { name: '继续使用网页版' }).click()
   await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
   assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')
+})
+
+test('QQ 权限检测只查询正式包，分辨回调、超时与异常，退出后忽略迟到的结果', async t => {
+  const { browser, server, baseUrl } = await startBrowserTestServer('qq-permission')
+  t.after(async () => { await browser.close(); await server.close() })
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) Mobile V1_AND_SQ_9.3.9_111 QQ/9.3.90',
+    viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true
+  })
+  await installPortalMotionFixtures(context, { baseUrl, guest: true })
+  const page = await context.newPage()
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Page.enable')
+  const requests = []
+  cdp.on('Page.frameRequestedNavigation', ({ url }) => {
+    if (/^(jsbridge|intent|com\.lxq\.yunmenhu):/.test(url)) requests.push(url)
+  })
+  await page.goto(baseUrl + '/app/qq-invite?user=701&package=example.other', { waitUntil: 'domcontentloaded' })
+  const main = page.locator('.open-app')
+  await main.waitFor()
+  const toggle = page.locator('.diagnostics summary')
+  const panel = page.locator('.permission')
+  const button = panel.getByRole('button')
+  await toggle.tap()
+  await panel.getByText('待检测').waitFor()
+  assert.deepEqual(await panel.locator('dd').allTextContents(), ['9.3.90', '待检测', '—', '—'])
+  assert.equal(requests.length, 0)
+  const query = async () => {
+    const count = requests.length
+    await button.tap()
+    await panel.getByText('等待回调').waitFor()
+    const frame = await page.locator('iframe[src^="jsbridge://QQApi/isAppInstalled?"]').last().getAttribute('src')
+    assert.match(frame, /^jsbridge:\/\/QQApi\/isAppInstalled\?p=com\.lxq\.yunmenhu#\d+$/)
+    assert.equal(requests.length, count + 1)
+    return frame.split('#')[1]
+  }
+  // 使用实际 SDK 注册回调，只模拟 QQ 原生返回。
+  const reply = (id, result) => page.evaluate(([id, result]) =>
+    window.JsBridge.callback(id, { r: 0, result }), [id, result])
+  const first = await query()
+  assert.equal(await button.isDisabled(), true)
+  assert.equal(await main.isDisabled(), true)
+  assert.equal(await page.locator('.diagnostics li button:disabled').count(), 4)
+  await reply(first, true)
+  await panel.getByText('已识别云门户').waitFor()
+  assert.deepEqual(await panel.locator('dd').allTextContents(), ['9.3.90', '已生成', '已收到回调', '已识别云门户'])
+  for (const [value, label] of [[false, '未识别到云门户'], ['permission denied', '查询权限被拒绝'],
+    ['no such method', 'QQ 不支持此接口'], ['private-701', '返回值无法识别']]) {
+    await reply(await query(), value)
+    await panel.getByText(label, { exact: true }).waitFor()
+  }
+  assert.doesNotMatch(await panel.innerText(), /private|701|Mozilla|example\.other/)
+  const late = await query()
+  await panel.getByText('3 秒内无回调').waitFor()
+  const retry = await query()
+  await reply(late, true)
+  await reply(retry, false)
+  await panel.getByText('未识别到云门户', { exact: true }).waitFor()
+  const hidden = await query()
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await reply(hidden, true)
+  await panel.getByText('切到后台，已取消').waitFor()
+  const closed = await query()
+  await toggle.tap()
+  await panel.waitFor({ state: 'detached' })
+  await toggle.tap()
+  await panel.getByText('待检测').waitFor()
+  await reply(closed, true)
+  await page.evaluate(() => { window.mqq.app.isAppInstalled = () => { throw Error('private-701') } })
+  await button.tap()
+  await panel.getByText('调用异常').waitFor()
+  assert.deepEqual(await panel.locator('dd').allTextContents(), ['9.3.90', '调用异常', '未完成', '—'])
+  assert.equal(await main.isEnabled(), true)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
 })
 
 test('QQ 四种手动测试逐项触发，保留各自的状态，收起即清除', async t => {
@@ -136,7 +211,7 @@ test('QQ 四种手动测试逐项触发，保留各自的状态，收起即清�
   const main = page.locator('.open-app')
   await main.waitFor()
   const diag = page.locator('.diagnostics')
-  const buttons = diag.getByRole('button')
+  const buttons = diag.locator('ol').getByRole('button')
   const toggle = diag.locator('summary')
   assert.equal(await buttons.count(), 0)
   await toggle.tap()
@@ -195,7 +270,8 @@ test('SDK 将 QQ 标识识别成普通网页时，只显示菜单指引，不重
   await page.getByText('普通网页', { exact: true }).waitFor()
   assert.equal(await page.locator('.open-app').count(), 0)
   assert.equal(await page.getByText('接口不可用').count(), 1)
-  assert.equal(await page.locator('.diagnostics button:disabled').count(), 3)
+  assert.equal(await page.locator('.diagnostics ol button:disabled').count(), 3)
+  assert.equal(await page.locator('.permission button').isDisabled(), true)
   assert.equal(await page.getByRole('button', { name: /顶层 Scheme/ }).isEnabled(), true)
   assert.equal(await page.getByText('复制邀请链接', { exact: true }).count(), 1)
   assert.equal(context.pages().length, 1)
