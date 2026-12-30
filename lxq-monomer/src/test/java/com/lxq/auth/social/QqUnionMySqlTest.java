@@ -139,6 +139,53 @@ class QqUnionMySqlTest
     }
 
     @Test
+    void deletedUserReleasesAllChannelsOnlyOnCommit()
+    {
+        var jdbc = new JdbcTemplate(ds);
+        var google = new SocialIdentity("google", "client", "subject", "", "", "2");
+        assertEquals(Boolean.TRUE, tx.execute(s -> accounts.bind(1L, mobile, HASH)));
+        assertEquals(1L, login(web));
+        mapper.insert(google, 1L);
+        tx.executeWithoutResult(status -> {
+            jdbc.update("UPDATE sys_user SET del_flag='2' WHERE user_id=1");
+            assertEquals(4, mapper.deleteForDeletedUsers(1L));
+            status.setRollbackOnly();
+        });
+        assertEquals(1L, login(web));
+        assertEquals(1L, accounts.findUserId(google));
+
+        tx.executeWithoutResult(status -> {
+            jdbc.update("UPDATE sys_user SET del_flag='2' WHERE user_id=1");
+            assertEquals(4, mapper.deleteForDeletedUsers(1L));
+        });
+        assertNull(login(mobile));
+        assertThrows(ServiceException.class, () -> tx.execute(s -> accounts.bind(1L, web, HASH)));
+        assertEquals(Boolean.TRUE, tx.execute(s -> accounts.bind(2L, web, HASH)));
+        assertEquals(2L, login(mobile));
+        assertEquals(Boolean.TRUE, tx.execute(s -> accounts.bind(2L, google, HASH)));
+    }
+
+    @Test
+    void batchAndMigrationPreserveActiveAndDisabledAccounts() throws Exception
+    {
+        var jdbc = new JdbcTemplate(ds);
+        jdbc.update("UPDATE sys_user SET status='1' WHERE user_id=2");
+        jdbc.update("INSERT INTO sys_user (user_id,del_flag) VALUES (3,'2'),(4,'2'),(5,'2')");
+        for (long id = 1; id <= 5; id++) mapper.insert(identity("qq", "web" + id, UID), id);
+        assertEquals(2, mapper.deleteForDeletedUsers(1L, 2L, 3L, 4L));
+        assertEquals(1, mapper.listByUserId(5L).size());
+        assertTrue(mapper.listByUserId(3L).isEmpty());
+        assertTrue(mapper.listByUserId(4L).isEmpty());
+
+        String migration = Files.readString(Path.of("../sql/monomer/migrations/V108__release_deleted_user_social_bindings.sql"));
+        assertEquals(1, jdbc.update(migration));
+        assertEquals(0, jdbc.update(migration));
+        assertEquals(1, mapper.listByUserId(1L).size());
+        assertEquals(1, mapper.listByUserId(2L).size());
+        assertTrue(mapper.listByUserId(5L).isEmpty());
+    }
+
+    @Test
     void newWebAccountRegistersBothKeysInOneTransaction()
     {
         var user = new SysUser(1L);

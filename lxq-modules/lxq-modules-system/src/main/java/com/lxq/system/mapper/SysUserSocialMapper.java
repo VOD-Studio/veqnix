@@ -23,6 +23,19 @@ public interface SysUserSocialMapper
     @Delete("DELETE FROM sys_user_social WHERE user_id = #{userId} AND provider = #{provider}")
     int deleteProvider(@Param("userId") Long userId, @Param("provider") String provider);
 
+    /** 只释放已软删除账号的全部登录标识，包括 QQ 跨端关联。停用账号保留绑定。 */
+    @Delete("""
+            <script>
+            DELETE s FROM sys_user_social s
+            JOIN sys_user u ON u.user_id = s.user_id
+            WHERE u.del_flag = '2' AND u.user_id IN
+            <foreach collection="userIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            </script>
+            """)
+    int deleteForDeletedUsers(@Param("userIds") Long... userIds);
+
     record QqKey(String provider, String clientId, String subject) {}
 
     @Select("""
