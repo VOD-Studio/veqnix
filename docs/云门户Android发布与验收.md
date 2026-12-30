@@ -7,7 +7,7 @@
 | 位置 | 职责 |
 | --- | --- |
 | [Android 工程](../lxq-android/) | Kotlin、AndroidX WebKit、图标、原生错误页、系统栏与输入法、来源限制、文件选择和录音、更新检查。入口为 MainActivity、Portal、Engine、Startup。 |
-| [门户布局](../lxq-monomer-ui/src/screen/app/layouts/SiteLayout.vue)、SiteHeader、mobileNav、usePortalViewport | 767px 内固定首页、论坛、聊天、游戏、我的。智能助手保留在首页和更多服务。会话、编辑、播放器、键盘按状态避让。网页侧管理安全区和 visualViewport，离开时还原 viewport。App 系统栏和输入法高度由原生扣除。管理和 HR 保留独立布局。 |
+| [门户布局](../lxq-monomer-ui/src/screen/app/layouts/SiteLayout.vue)、SiteHeader、mobileNav、usePortalViewport | 767px 内固定首页、论坛、聊天、游戏、我的。智能助手保留在首页和更多服务。会话、编辑、播放器、键盘按状态避让。网页侧管理安全区和 visualViewport，离开时还原 viewport。Android 1.8.1 起，门户通过 statusBar 能力接管顶部安全区，背景铺满，控件避开状态栏和挖孔。原生仍扣除左右、底部和输入法高度。旧网页和旧客户端继续由原生扣除全部安全区。管理和 HR 保留独立布局。 |
 | [功能组件](../lxq-monomer-ui/src/screen/features/)、pages 与 App.vue | 首页宫格和更多服务、登录、机会投递、简历、进度、论坛编辑、聊天与群组、AI 抽屉、音乐和牌桌布局。沿用业务路由、WS、SSE 与鉴权。恢复前台合并补拉会话、通知及邀请，换号清理旧连接和挂载实例。 |
 | [native.js](../lxq-monomer-ui/src/screen/shared/native.js)、nativeFiles、permission.js 和 router | UA 仅控制展示。协议 1 握手逐项判断能力，返回事件只消费一次。App 阻止工作台、下载推广、接口和上传文件作为门户顶层页面。旧网页检查挂载，旧 APK 缺能力时回到安全网页行为或提示升级。 |
 | [授权与会话](云门户App登录与会话验收.md) | SocialAuthController、SocialLoginService、RedisService、TokenService、appAuth、auth store 和 token/request。保留网页回调，增加独立 App 事务、一次性交接和续期头，无新表。 |

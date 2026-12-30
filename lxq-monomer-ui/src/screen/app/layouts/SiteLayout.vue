@@ -147,6 +147,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .site-layout {
   --portal-dock-space: 0px;
+  padding-top: var(--app-safe-top, 0px);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -194,7 +195,7 @@ onBeforeUnmount(() => {
   html.portal-shell .site-layout.screen-scope {
     --screen-nav-height: 52px;
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--vx-safe-top, env(safe-area-inset-top, 0px));
     overflow-wrap: anywhere;
   }
   html.portal-shell .site-layout.screen-scope.site-layout--own-bar { --screen-nav-height: 0px; }
@@ -206,7 +207,7 @@ onBeforeUnmount(() => {
     padding-bottom: calc(var(--portal-dock-space) + env(safe-area-inset-bottom, 0px));
   }
   .site-layout--dock .site-layout__main {
-    min-block-size: calc(100dvh - var(--screen-nav-height) - var(--portal-dock-space) - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
+    min-block-size: calc(100dvh - var(--screen-nav-height) - var(--portal-dock-space) - env(safe-area-inset-bottom, 0px) - var(--vx-safe-top, env(safe-area-inset-top, 0px)));
   }
   :global(html.portal-shell :is(.site-layout, .screen-scope[open]) :is(input, textarea, select, [contenteditable=true])) {
     font-size: 16px !important;

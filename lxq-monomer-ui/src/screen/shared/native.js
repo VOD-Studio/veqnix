@@ -6,6 +6,7 @@ export const appVersion = globalThis.navigator?.userAgent?.match(/\bYunmenhuApp\
 const host = inApp && window.top === window && window.Yunmenhu
 const pending = new Map()
 const operations = {
+  statusBar: 'statusBar',
   ready: 'ready', theme: 'theme', checkUpdate: 'checkUpdate', cookiesChanged: 'cookiesChanged',
   chatStatus: 'chatNotifications', chatPermission: 'chatNotifications', chatEnable: 'chatNotifications',
   chatDisable: 'chatNotifications', chatReading: 'chatNotifications', chatSettings: 'chatNotifications',
@@ -35,7 +36,9 @@ function receive({ data }) {
     request.finish(ok ? message : null, message.error)
     return
   }
-  if (type === 'back' && features.has('back') && typeof id === 'string') {
+  if (type === 'statusBar' && features.has('statusBar')) {
+    window.dispatchEvent(new CustomEvent('yunmenhu:statusBar', { detail: message }))
+  } else if (type === 'back' && features.has('back') && typeof id === 'string') {
     const handled = !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true }))
     host.postMessage(JSON.stringify({ type: 'backResult', id, handled }))
   } else if (type === 'resume' || type === 'verifyEmailOpen' || type === 'qqInviteOpen' || (type === 'chatOpen' && features.has('chatNotifications'))
@@ -80,6 +83,26 @@ export async function nativeRequest(type, payload = {}, timeoutMs = type === 'qq
     throw new Error(`当前客户端不支持此操作，请更新${inApp ? ' veqnix' : '云门户'}`)
   }
   return send(type, payload, timeoutMs)
+}
+
+// Android 传入状态栏和挖孔区域合并后的物理像素。旧客户端仍在 WebView 外部留白。
+export function mountImmersiveStatusBar() {
+  let active = true
+  const style = document.documentElement.style
+  function update({ topPx }) {
+    if (active && Number.isFinite(topPx) && topPx >= 0) {
+      style.setProperty('--app-safe-top', `${topPx / window.devicePixelRatio}px`)
+    }
+  }
+  const onChange = event => update(event.detail)
+  window.addEventListener('yunmenhu:statusBar', onChange)
+  nativeRequest('statusBar', { immersive: true }).then(update).catch(() => {})
+  return () => {
+    active = false
+    window.removeEventListener('yunmenhu:statusBar', onChange)
+    style.removeProperty('--app-safe-top')
+    nativeRequest('statusBar', { immersive: false }).catch(() => {})
+  }
 }
 
 // 旧版客户端只能通过 WebView 申请权限，不能用 Permissions API 的 denied 推断系统已拒绝。

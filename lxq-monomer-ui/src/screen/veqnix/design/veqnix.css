@@ -18,7 +18,7 @@ html:is([data-veqnix-app], [data-veqnix-legacy]) {
   --vx-shadow-hero: var(--vx-sh-raised);
   --brand: var(--solid);
   --onbrand: var(--solidT);
-  --vx-safe-top: env(safe-area-inset-top, 0px);
+  --vx-safe-top: var(--app-safe-top, env(safe-area-inset-top, 0px));
   --vx-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 

@@ -59,6 +59,60 @@ async function installExtraVeqnixFixtures(context) {
   await context.route('**/screen-api/api/im/federation/me**', (r) => ok(r, { discoverable: true }))
 }
 
+test('APP 透明状态栏下壁纸铺满，群聊标题避开挖孔，键盘缩高不重复扣减', { timeout: 60000 }, async t => {
+  const context = await run.browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+    userAgent: 'Android YunmenhuApp/1.8.1', reducedMotion: 'reduce'
+  })
+  t.after(() => context.close())
+  await installPortalMotionFixtures(context, { baseUrl: run.baseUrl })
+  await installExtraVeqnixFixtures(context)
+  await context.addInitScript(() => {
+    window.Yunmenhu = {
+      postMessage(raw) {
+        const { type, id, immersive } = JSON.parse(raw)
+        const reply = { type, id, ok: true }
+        if (type === 'hello') Object.assign(reply, { protocol: 1, capabilities: ['statusBar', 'ready'] })
+        if (type === 'statusBar' && immersive) reply.topPx = 126
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify(reply) }))
+      }
+    }
+  })
+  const group = { groupId: 18, groupName: '项目群', memberCount: 14, myRole: 1, lastMessageId: 900 }
+  const records = Array.from({ length: 20 }, (_, i) => ({
+    msgId: 881 + i, groupId: 18, senderId: 602, msgType: 1, status: 1, content: '测试消息 ' + i,
+    mentionList: [], sendTime: '2026-12-25 11:56:00.000'
+  }))
+  await context.route('**/api/im/groups/conversations**', r => r.fulfill({ json: { code: 200, data: [group] } }))
+  await context.route('**/api/im/groups/18/messages**', r => r.fulfill({ json: { code: 200, data: { records, pageNum: 1, hasMore: false } } }))
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
+  await page.goto(run.baseUrl + '/chat?groupId=18', { waitUntil: 'domcontentloaded' })
+  await page.locator('.chat-window').getByText('测试消息 19').waitFor()
+  const box = selector => page.locator(selector).first().boundingBox()
+  async function check(top, height) {
+    const wash = await box('.vx-wash')
+    assert.equal(wash.y, 0)
+    assert.equal(wash.height, height)
+    const header = await box('.chat-window__header')
+    assert.equal(header.y, top)
+    const composer = await box('.chat-window__composer')
+    assert.ok(Math.abs(composer.y + composer.height - height) <= 1, JSON.stringify(composer))
+  }
+  await maybeShot(page, 'immersive-chat')
+  await check(42, 844)
+  assert.equal(await page.locator('.chat-window__header').evaluate(el => getComputedStyle(el, '::before').content), 'none')
+  assert.equal(await page.locator('.chat-window__header').evaluate(el => getComputedStyle(el).backdropFilter), 'none')
+  assert.match(await page.locator('.chat-window__messages').evaluate(el => getComputedStyle(el).maskImage), /linear-gradient/)
+  await page.setViewportSize({ width: 390, height: 520 })
+  await page.evaluate(() => window.Yunmenhu.onmessage({ data: JSON.stringify({ type: 'statusBar', topPx: 90 }) }))
+  await check(30, 520)
+  await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.locator('.vx-tab-top-actions').waitFor()
+  assert.ok((await box('.vx-tab-top-actions')).y >= 42)
+  assert.equal((await box('.vx-wash')).y, 0)
+})
+
 test('PC 桌面端完全隔离不受 veqnix APP 改造影响', { timeout: 60000 }, async (t) => {
   const context = await run.browser.newContext({
     viewport: { width: 1280, height: 800 },

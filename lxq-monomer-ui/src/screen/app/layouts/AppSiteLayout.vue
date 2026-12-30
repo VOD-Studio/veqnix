@@ -46,7 +46,7 @@ import { useRemarkStore } from '@/screen/app/store/remark'
 import { useReleaseStore } from '@/screen/app/store/release'
 import { useMobileNotifications } from '@/screen/features/im/mobileNotifications'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
-import { nativeRequest } from '@/screen/shared/native'
+import { mountImmersiveStatusBar, nativeRequest } from '@/screen/shared/native'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { usePageMotion } from '@/screen/veqnix/usePageMotion'
@@ -61,6 +61,7 @@ import VxMiniPlayer from '@/screen/veqnix/components/VxMiniPlayer.vue'
 // 仅当路由命中交还给旧实现的分流表时才按需加载旧门户布局及其样式/顶栏依赖
 const loadLegacy = () => import('./SiteLayout.vue')
 const LegacySiteLayout = defineAsyncComponent(loadLegacy)
+onBeforeUnmount(mountImmersiveStatusBar())
 onMounted(() => {
   if (!isLegacy.value) window.requestIdleCallback?.(() => loadLegacy().catch(() => {}))
 })

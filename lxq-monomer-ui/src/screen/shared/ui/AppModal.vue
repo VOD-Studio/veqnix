@@ -494,7 +494,7 @@ html[data-portal-theme='tech'] .app-modal__sheet { background: var(--screen-bg-p
   height: 100%;
   max-height: none;
   border-radius: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--vx-safe-top, env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .app-modal__dialog[data-fullscreen] .app-modal__body { flex: 1; }
 

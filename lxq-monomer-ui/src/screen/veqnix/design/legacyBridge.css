@@ -288,7 +288,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
   }
 
   html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-page:not(.is-floating, .is-chat-open) {
-    height: calc(var(--chat-height) - var(--portal-dock-space, 88px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(var(--chat-height) - var(--portal-dock-space, 88px) - var(--vx-safe-top) - env(safe-area-inset-bottom, 0px));
   }
 
   html.portal-shell[data-app-input]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-page {
@@ -1291,7 +1291,9 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
 html.portal-shell[data-app-input][data-liquid]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .chat-window__header:has(.is-compact) {
   padding-inline: clamp(12px, 5vw, 20px);
   overflow: visible;
-  &::before { background: linear-gradient(var(--bg), transparent); opacity: .58 }
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  &::before { content: none }
   & .chat-window__back, & .chat-window__header-actions {
     position: relative;
     display: grid;
@@ -1366,6 +1368,11 @@ html.portal-shell[data-app-input][data-liquid]:is([data-veqnix-legacy], [data-ve
     & button::after { content: attr(aria-label); overflow-wrap: anywhere }
     & button:focus-visible { background: var(--lg-surface) }
   }
+}
+/* 只淡出消息流，标题和系统图标下方连续显示同一张壁纸。 */
+html.portal-shell[data-app-input][data-liquid] #portal-main .chat-window:not(.is-floating):has(.chat-window__header-actions.is-compact) .chat-window__messages {
+  -webkit-mask-image: linear-gradient(transparent 54px, #000 74px);
+  mask-image: linear-gradient(transparent 54px, #000 74px);
 }
 html.portal-shell[data-app-input][data-liquid]:is([data-veqnix-legacy], [data-veqnix-app]):not([data-game-shell]) #portal-main .chat-window:not(.is-floating) .message-row:not(.is-mine) .message-row__bubble:not(.is-big-emoji, .message-row__bubble--emoji-strip, [data-bubble-theme]) {
   background: var(--lg-surface);

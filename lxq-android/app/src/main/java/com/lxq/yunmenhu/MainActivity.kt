@@ -161,6 +161,14 @@ class MainActivity : ComponentActivity() {
     private var channel: JavaScriptReplyProxy? = null
     private var safeRoute: String? = null
     private var keyboard = false
+    private var safeTop = 0
+    private var immersive = false
+
+    // 仅支持安全区协议的页面接管顶部。旧网页、启动页和故障页仍由原生避让。
+    private fun setWebImmersive(enabled: Boolean) {
+        immersive = enabled
+        frame.setPadding(frame.paddingLeft, if (enabled) 0 else safeTop, frame.paddingRight, frame.paddingBottom)
+    }
     private var background = Color.WHITE
     internal var dark = false
         private set
@@ -177,6 +185,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
         frame = FrameLayout(this)
         panel = BrandPanel(this)
         frame.addView(panel)
@@ -185,7 +194,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
             isClickable = true
         }
-        // 只有插画延伸到系统栏下方，网页和错误操作继续使用安全区。
+        // 启动插画独立于网页的安全区。
         setContentView(FrameLayout(this).apply {
             addView(frame)
             addView(cover)
@@ -197,7 +206,10 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(frame) { root, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            root.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+            val topChanged = safeTop != edges.top
+            safeTop = edges.top
+            root.setPadding(edges.left, if (immersive) 0 else safeTop, edges.right, edges.bottom)
+            if (immersive && topChanged) event("statusBar", JSONObject().put("topPx", safeTop))
             val visible = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (keyboard != visible) {
                 keyboard = visible
@@ -372,6 +384,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loading() {
+        setWebImmersive(false)
         consentOwner = null
         ChatNotifications.reading = ""
         cancelRequests()
@@ -415,6 +428,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispose() {
+        setWebImmersive(false)
         notificationGuide.close()
         timer.removeCallbacksAndMessages(null)
         authorization.clear()
@@ -461,7 +475,7 @@ class MainActivity : ComponentActivity() {
             channel = reply
             response.put("protocol", 1).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("versionName", BuildConfig.VERSION_NAME)
-                .put("capabilities", JSONArray(listOf("ready", "theme", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
+                .put("capabilities", JSONArray(listOf("ready", "theme", "statusBar", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
             if (BuildConfig.QQ_ID.isNotEmpty() && QqSharing.supported(this)) response.getJSONArray("capabilities").put("qqShare")
             if (BuildConfig.QQ_ID.isNotEmpty() && runCatching {
                     packageManager.getApplicationInfo("com.tencent.mobileqq", 0).enabled
@@ -469,6 +483,10 @@ class MainActivity : ComponentActivity() {
         } else if (channel != null) {
             when (type) {
                 "ready" -> ready()
+                "statusBar" -> {
+                    setWebImmersive(data.opt("immersive") == true)
+                    response.put("topPx", safeTop)
+                }
                 "albumLimit" -> files.albumLimit(data.optInt("count", 9))
                 "albumResult" -> files.takeAlbumChoice()?.let {
                     response.put("original", it.original).put("merge", it.merge).put("byType", it.byType)
