@@ -2,7 +2,7 @@ import { portalLogo } from '@/screen/shared/brand'
 import { publicSiteConfig } from '@/screen/shared/siteConfig'
 import { fetchImLinkPreview } from '@/screen/entities/im/api'
 
-const URL_PATTERN = /https?:\/\/[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF]+/gi
+const URL_PATTERN = /https?:\/\/(?:(?!\[(?:表情|日常|特效|云朵|橘猫)·)[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF])+/gi
 const TRAILING_PUNCT = /[.,;:!?'"\])}>，。；：！？）》】]+$/
 
 const previewCache = new Map()

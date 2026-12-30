@@ -5,8 +5,9 @@
                   :panel-transition="panelTransition">
     <template #panel="{ value }">
 
+    <FacePanel v-if="value === 'faces'" :account="account" :disabled="disabled" @choose="chooseFace" />
     <!-- 小表情：点击插入输入框光标处 -->
-    <div v-if="value === 'emoji'" class="emoji-picker__pane">
+    <div v-else-if="value === 'emoji'" class="emoji-picker__pane">
       <section v-for="group in emojiGroups" :key="group.label" class="emoji-picker__group">
         <p class="emoji-picker__group-label">{{ group.label }}</p>
         <div v-sliding-highlight="emojiHighlight" class="emoji-picker__grid emoji-picker__grid--emoji">
@@ -35,13 +36,14 @@
 
     <!-- 收藏的表情：聊天里"收藏为表情"的图片，点击直接发送；管理模式下点击为删除（云端） -->
     <div v-else class="emoji-picker__pane">
+      <FacePanel v-if="dynamic" saved :account="account" :disabled="disabled" @choose="chooseFace" />
       <div v-if="customStickers.length && !reactionMode" class="emoji-picker__manage">
         <button type="button" :class="{ 'is-active': managing }" @click="managing = !managing">
           {{ managing ? '完成' : '管理' }}
         </button>
       </div>
       <p v-if="!customStickers.length" class="emoji-picker__empty">
-        暂无收藏——聊天中点开任意图片，点"收藏为表情"即可加到这里
+        暂无图片收藏——聊天中点开任意图片，点"收藏为表情"即可加到这里
       </p>
       <div v-else v-sliding-highlight="emojiHighlight" class="emoji-picker__grid emoji-picker__grid--sticker">
         <button v-for="(sticker, index) in customStickers" :key="sticker.url" type="button"
@@ -71,6 +73,7 @@ import { listCustomStickers, removeCustomSticker } from '@/screen/entities/im/cu
 import { resolveMediaUrl } from '@/screen/entities/im/media'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import AppSegmented from '@/screen/shared/ui/AppSegmented.vue'
+import FacePanel from './faces/FacePanel.vue'
 import './chat-picker.css'
 
 const emojiHighlight = { items: 'button' }
@@ -78,20 +81,28 @@ const emojiHighlight = { items: 'button' }
 // 聊天输入框上方的表情面板：Emoji 插入到输入框光标处；大表情点击直发
 const props = defineProps({
   panelTransition: { type: Boolean, default: true },
+  dynamic: Boolean,
+  account: [String, Number],
   emojiOnly: Boolean,
   reactionMode: Boolean,
   disabled: Boolean
 })
-const emit = defineEmits(['select', 'select-sticker'])
+const emit = defineEmits(['select', 'select-sticker', 'send-face'])
 
-const activeTab = ref('emoji')
+function chooseFace(face) {
+  emit(face.inline ? 'select' : 'send-face', face.token)
+}
+
+const activeTab = ref(props.dynamic ? 'faces' : 'emoji')
 const picker = ref(null)
 const allTabs = [
   { value: 'emoji', label: 'Emoji' },
   { value: 'sticker', label: '大表情' },
   { value: 'custom', label: '收藏' }
 ]
-const tabs = computed(() => props.emojiOnly ? allTabs.slice(0, 1) : allTabs)
+const tabs = computed(() => props.dynamic
+  ? [{ value: 'faces', label: '小表情' }, ...allTabs]
+  : props.emojiOnly ? allTabs.slice(0, 1) : allTabs)
 
 function focusSelected() {
   picker.value?.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true })

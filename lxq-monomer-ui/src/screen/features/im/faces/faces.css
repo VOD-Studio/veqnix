@@ -1,0 +1,25 @@
+.im-face { display:inline-block;position:relative;flex:none;vertical-align:middle;width:var(--face-size,32px);height:var(--face-size,32px);line-height:0;pointer-events:none; }
+.im-face > span { position:absolute;inset:0;background-size:400% 300%;background-repeat:no-repeat; }
+.im-face > span:last-child { opacity:0; }
+.im-face[data-sheet="sun"] > span:first-child { background-image: url('./art/sun.webp'); }
+.im-face[data-sheet="cat"] > span:first-child { background-image: url('./art/cat.webp'); }
+.im-face[data-sheet="puff"] > span:first-child { background-image: url('./art/puff.webp'); }
+.im-face[data-sheet="seta"] > span:first-child { background-image: url('./art/seta.webp'); }
+.im-face[data-sheet="setb"] > span:first-child { background-image: url('./art/setb.webp'); }
+.im-face[data-sheet="setc"] > span:first-child { background-image: url('./art/setc.webp'); }
+.im-face[data-sheet="setd"] > span:first-child { background-image: url('./art/setd.webp'); }
+.im-face[data-sheet="puff"][data-cell="5"] > span:first-child { clip-path: inset(0 4% 0 0); }
+.im-face[data-sheet="puff"][data-cell="6"] > span:first-child { inset:0 -3%;background-size:377% 300%;background-position:67.1% 50% !important; }
+.im-face[data-sheet="puff"][data-cell="7"] > span:first-child { clip-path: inset(0 0 0 3%); }
+.im-face-replay { display:inline-block;vertical-align:middle;position:relative;margin:-4px 0 -2px;padding:0;border:none;line-height:0;cursor:pointer;background:transparent;--face-size:1.8em;font:inherit; }
+.im-face-replay > span:last-child { position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%); }
+.is-big-emoji .im-face-replay { --face-size:62px;display:block;margin:0; }
+.is-big-emoji .im-face-replay:has([data-sheet="cat"],[data-sheet="puff"]) { --face-size:clamp(94px,12vw,124px); }
+.chat-window__history-area > canvas { max-width:100%;max-height:100%; }
+.im-face-replay:focus-visible { outline:2px solid var(--screen-color-primary);border-radius:8px; }
+
+/* 手机音乐快捷键会遮住左侧表情，关闭面板后恢复。 */
+body:has(.chat-window__emoji .face-panel) .site-music-dock.is-shortcut {
+  visibility: hidden;
+  pointer-events: none;
+}

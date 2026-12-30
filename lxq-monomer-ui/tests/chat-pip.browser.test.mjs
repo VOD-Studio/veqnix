@@ -258,6 +258,7 @@ test('pip lets the user select emoji, stickers and group mentions while the open
   await input.fill('前后')
   await input.press('ArrowLeft')
   await emojiToggle.click()
+  await emojiPicker.getByRole('tab', { name: 'Emoji' }).click()
   await emojiPicker.getByRole('button', { name: '插入 😀', exact: true }).first().click()
   assert.equal(await input.inputValue(), '前😀后')
   assert.deepEqual(await input.evaluate((el) => [el.selectionStart, el.selectionEnd, el.ownerDocument.activeElement === el]),

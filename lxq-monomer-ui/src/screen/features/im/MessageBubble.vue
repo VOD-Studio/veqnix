@@ -363,7 +363,7 @@
           <ChatMarkdown
             v-if="isMarkdownText"
             class="message-row__quote-text"
-            :text="shownTextBody"
+            :text="shownTextBody" :animate-faces="animateIn"
             :mention-list="message.mentionList"
             :format-mention="mentionDisplayText"
             :is-mention-me="isMentionMe"
@@ -373,8 +373,7 @@
                 v-if="segment.type === 'mention'" class="message-row__mention"
                 :class="{ 'is-me': isMentionMe(segment.mention) }">{{ segment.text }}</span><a
                 v-else-if="segment.type === 'link'" :href="segment.url" class="message-row__link"
-                target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><template
-                v-else>{{ segment.text }}</template></template></span>
+                target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><span v-else v-face-text="{ text: segment.text, animate: animateIn }" v-text="segment.text" /></template></span>
         </div>
         <!-- 文字消息（支持 Markdown 富文本；纯 emoji 放大；群聊 @提及高亮；内嵌链接可点击） -->
         <div v-else-if="!hasStandaloneMusicCard && isMarkdownText"
@@ -383,7 +382,7 @@
              :data-bubble-theme="bubbleTheme"
              :data-chat-side="mine ? 'self' : undefined">
           <ChatMarkdown
-            :text="shownTextBody"
+            :text="shownTextBody" :animate-faces="animateIn"
             :mention-list="message.mentionList"
             :format-mention="mentionDisplayText"
             :is-mention-me="isMentionMe"
@@ -396,8 +395,7 @@
               v-if="segment.type === 'mention'" class="message-row__mention"
               :class="{ 'is-me': isMentionMe(segment.mention) }">{{ segment.text }}</span><a
               v-else-if="segment.type === 'link'" :href="segment.url" class="message-row__link"
-              target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><template
-              v-else>{{ segment.text }}</template></template></p>
+              target="_blank" rel="noopener noreferrer" @click.stop>{{ segment.text }}</a><span v-else v-face-text="{ text: segment.text, animate: animateIn }" v-text="segment.text" /></template></p>
         <ChatMusicCard v-if="!message.federationCard && musicShare" :key="primaryLinkUrl" :share="musicShare"
                        :message-text="rawTextBody" :preview="linkPreview" :original-url="primaryLinkUrl"
                        :data-bubble-theme="bubbleTheme" :data-chat-side="mine ? 'self' : undefined"
@@ -512,6 +510,8 @@ import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import FailedMessageActions from '@/screen/features/im/FailedMessageActions.vue'
 import FederationCard from '@/screen/features/im/FederationCard.vue'
 import FederatedMessageActions from '@/screen/features/im/FederatedMessageActions.vue'
+import { vFaceText } from './faces/render'
+import { faceByToken } from './faces/catalog'
 import ChatMarkdown, { hasChatMarkdown } from '@/screen/features/im/ChatMarkdown.vue'
 import GameInviteCard from '@/screen/features/im/GameInviteCard.vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
@@ -1779,12 +1779,12 @@ function dismissOverlays(restoreFocus = false) {
 
 // ---- 纯 emoji 文字：本地短表情微信式放大展示；跨站远端小表情保留常规气泡，避免被放大成大表情 ----
 const EMOJI_ONLY_PATTERN = /^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\p{Emoji_Modifier})+$/u
-const isBigEmoji = computed(() => !props.senderDomain
+const isBigEmoji = computed(() => (Number(props.message.msgType) === 1 && Boolean(faceByToken(shownTextBody.value))) || (!props.senderDomain
   && Number(props.message.msgType) === 1
   && (props.message.content || '').length > 0
   && (props.message.content || '').length <= 12
   && EMOJI_ONLY_PATTERN.test(props.message.content)
-  && emojiClusterCount(props.message.content) <= 3)
+  && emojiClusterCount(props.message.content) <= 3))
 
 // ---- 语音：播放状态收在全局 voicePlayback（同一时刻只出一条声） ----
 const voiceKey = computed(() => props.rowKey || (props.message.clientMsgId

@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-md" v-html="renderedHtml" @click="onMarkdownClick" />
+  <div class="chat-md" v-face-text="{ text: renderedHtml, animate: animateFaces }" v-html="renderedHtml" @click="onMarkdownClick" />
 </template>
 
 <script>
@@ -15,6 +15,7 @@ export function hasChatMarkdown(text) {
 
 <script setup>
 import { computed } from 'vue'
+import { vFaceText } from './faces/render'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import hljs from 'highlight.js/lib/core'
@@ -45,6 +46,7 @@ hljs.registerLanguage('xml', xml)
 hljs.registerLanguage('html', xml)
 
 const props = defineProps({
+  animateFaces: Boolean,
   text: { type: String, default: '' },
   mentionList: { type: Array, default: null },
   formatMention: { type: Function, default: null },
