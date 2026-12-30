@@ -37,6 +37,21 @@
         </dl>
         <p v-if="!qqReady">可用 QQ 右上角菜单在浏览器中打开。</p>
         <template v-if="android">
+          <section class="permission">
+            <strong>QQ 接口权限检测</strong>
+            <p>只查询 QQ 能否识别云门户，不会打开 App。识别成功也不代表允许跳转。</p>
+            <button type="button" :disabled="!canCheck || opening || !!activeProbe" @click="checkPermission">
+              {{ activeProbe === 'permission' ? '检测中…' : '开始检测' }}
+            </button>
+            <dl>
+              <dt>QQ 版本</dt><dd>{{ qqVersion }}</dd>
+              <dt>查询请求</dt><dd>{{ checkRequest || (canCheck ? '待检测' : '当前环境不可用') }}</dd>
+              <dt>回调状态</dt><dd>{{ checkStatus || '—' }}</dd>
+              <dt>应用识别</dt><dd>{{ checkResult || '—' }}</dd>
+            </dl>
+            <p v-if="checkResult === '未识别到云门户'">QQ 可能无法查看安装状态，不能据此判断未安装。</p>
+            <p v-if="checkStatus === '3 秒内无回调'">未收到结果，无法判断是否有权限。</p>
+          </section>
           <strong>四种跳转测试</strong>
           <p>逐项点击，等约 2 秒再试下一项。第 3 项只打开下载介绍页。</p>
           <ol aria-live="polite">
@@ -59,7 +74,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { appDownload } from '@/screen/shared/config/appDownload'
 import { copyText } from '@/utils/clipboard'
-import { inviteUser } from './qqInvite'
+import { inviteUser, qqInstallCallback } from './qqInvite'
 
 const route = useRoute()
 const user = computed(() => inviteUser(route.query.user))
@@ -86,6 +101,14 @@ const qqReady = ref(false)
 const diagnosing = ref(false)
 const topLevel = window === window.top
 const sdkMode = ref('加载中')
+const qqVersion = navigator.userAgent.match(/\bQQ\/(\d+(?:\.\d+){1,4})/)?.[1]
+  || navigator.userAgent.match(/\bV1_AND_SQI?_(\d+(?:\.\d+){1,4})/)?.[1] || '未识别'
+const canCheck = computed(() => topLevel && sdkMode.value === 'AndroidQQ'
+  && typeof window.mqq?.app?.isAppInstalled === 'function')
+const checkRequest = ref('')
+const checkStatus = ref('')
+const checkResult = ref('')
+let pendingCheck
 const callState = ref('')
 const requestState = ref('')
 const pageState = ref('')
@@ -94,6 +117,9 @@ const activeProbe = ref('')
 let probeTimer
 let trackMainButton = false
 function clearDiagnostics() {
+  pendingCheck?.cancel()
+  pendingCheck = null
+  checkRequest.value = checkStatus.value = checkResult.value = ''
   trackMainButton = false
   clearTimeout(probeTimer)
   activeProbe.value = ''
@@ -181,6 +207,30 @@ function openBrowser() {
 }
 // 对应正式 APK 的公开 QQ 应用 ID，测试目标固定，页面参数不能指定其他包名或网址。
 const releasePackage = 'com.lxq.yunmenhu'
+function finishCheck(status, result = '') {
+  pendingCheck?.cancel()
+  pendingCheck = null
+  clearTimeout(probeTimer)
+  checkStatus.value = status
+  checkResult.value = result
+  activeProbe.value = ''
+}
+function checkPermission() {
+  if (!diagnosing.value || !android || !canCheck.value || !user.value || opening.value || activeProbe.value) return
+  trackMainButton = false
+  activeProbe.value = 'permission'
+  checkStatus.value = '等待回调'
+  checkResult.value = ''
+  pendingCheck = qqInstallCallback(result => finishCheck('已收到回调', result))
+  probeTimer = setTimeout(() => finishCheck('3 秒内无回调'), 3000)
+  try {
+    checkRequest.value = observeBridge('QQApi/isAppInstalled', () =>
+      window.mqq.app.isAppInstalled(releasePackage, pendingCheck.receive))
+  } catch {
+    checkRequest.value = '调用异常'
+    finishCheck('未完成')
+  }
+}
 const probes = computed(() => {
   const sdk = topLevel && sdkMode.value === 'AndroidQQ' ? window.mqq : null
   const link = releasePackage + '://invite/chat?user=' + user.value
@@ -240,7 +290,8 @@ async function copyInvite() {
   manual.value = !copied.value
 }
 function backgrounded() {
-  if (activeProbe.value) finishProbe(true)
+  if (pendingCheck) finishCheck('切到后台，已取消')
+  else if (activeProbe.value) finishProbe(true)
   else if (trackMainButton) pageState.value = '已切到后台'
   reset()
 }
@@ -279,7 +330,9 @@ a { display: grid; place-items: center; min-height: 48px; color: #0867af; text-d
 .diagnostics summary { cursor: pointer; line-height: 44px; }
 .diagnostics div { padding: 12px 16px; border: 1px solid #829ab866; border-radius: 12px; text-align: left; }
 .diagnostics p { margin: 0; font-size: 13px; }
-.diagnostics dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 10px 0; }
+.diagnostics dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px; margin: 10px 0; overflow-wrap: anywhere; }
+.permission { border-block: 1px solid #829ab866; padding-bottom: 4px; margin-top: 14px; }
+.diagnostics .permission button { background: #0073c8; color: white; margin-top: 10px; }
 .diagnostics dd { margin: 0; font-weight: 600; text-align: right; }
 .diagnostics strong { display: block; margin: 16px 0 4px; }
 .diagnostics ol { list-style: none; margin: 10px 0; padding: 0; }
