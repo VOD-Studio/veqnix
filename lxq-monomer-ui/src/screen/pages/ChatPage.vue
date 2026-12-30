@@ -1256,7 +1256,7 @@ defineExpose({ preserveLayout: () => chatWindowEl.value?.preserveLayout() })
   grid-template-columns: clamp(232px, 29vw, 308px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   width: min(1320px, 100%);
-  height: calc(var(--chat-height) - var(--screen-nav-height) - env(safe-area-inset-top, 0px));
+  height: calc(var(--chat-height) - var(--screen-nav-height) - var(--vx-safe-top, env(safe-area-inset-top, 0px)));
   margin-inline: auto;
   background: var(--portal-bg, var(--screen-bg-page));
   overflow: hidden;
@@ -1361,7 +1361,7 @@ defineExpose({ preserveLayout: () => chatWindowEl.value?.preserveLayout() })
 
 @media (max-width:767px) {
   .chat-page:not(.is-floating, .is-chat-open) {
-    height: calc(var(--chat-height) - var(--screen-nav-height) - var(--portal-dock-space, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(var(--chat-height) - var(--screen-nav-height) - var(--portal-dock-space, 0px) - var(--vx-safe-top, env(safe-area-inset-top, 0px)) - env(safe-area-inset-bottom, 0px));
   }
   .chat-page__mini-button { min-height: 44px; }
   .chat-page__favorites-button { width: 40px; height: 40px; }

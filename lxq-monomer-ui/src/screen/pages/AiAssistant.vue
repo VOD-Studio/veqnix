@@ -969,7 +969,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .assistant-page {
-  --assistant-workspace-height: calc(min(100dvh, var(--assistant-visual-height, 100dvh)) - var(--screen-nav-height));
+  --assistant-workspace-height: calc(min(100dvh, var(--assistant-visual-height, 100dvh)) - var(--screen-nav-height) - var(--app-safe-top, 0px));
   --assistant-content-width: 768px;
   --assistant-sidebar-width: clamp(284px, 21vw, 328px);
   --assistant-sidebar: color-mix(in srgb, var(--portal-soft) 37%, var(--portal-bg));
@@ -987,10 +987,10 @@ onBeforeUnmount(() => {
 :global(html:has(.assistant-page__drawer[open])) { overflow: hidden; }
 .assistant-page__drawer {
   position: fixed;
-  inset: 0 auto auto 0;
+  inset: var(--app-safe-top, 0px) auto auto 0;
   width: min(360px, 88vw);
   max-width: none;
-  height: min(100dvh, var(--assistant-visual-height, 100dvh));
+  height: calc(min(100dvh, var(--assistant-visual-height, 100dvh)) - var(--app-safe-top, 0px));
   max-height: none;
   margin: 0;
   padding: 0;
@@ -1438,7 +1438,7 @@ html[data-portal-theme='tech'] .assistant-message__status:is(.is-pending, .is-st
 }
 @media (max-width: 767px) {
   .assistant-page {
-    --assistant-workspace-height: calc(min(100dvh, var(--assistant-visual-height, 100dvh)) - var(--screen-nav-height) - env(safe-area-inset-top, 0px));
+    --assistant-workspace-height: calc(min(100dvh, var(--assistant-visual-height, 100dvh)) - var(--screen-nav-height) - var(--vx-safe-top, env(safe-area-inset-top, 0px)));
   }
   .assistant-page__composer { padding-inline: 12px; }
   .assistant-page__messages :deep(:is(pre, table)) { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }

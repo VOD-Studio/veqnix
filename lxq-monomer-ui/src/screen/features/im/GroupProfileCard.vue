@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
 .group-profile-card__actions button { display:flex;min-height:38px;flex:1;align-items:center;justify-content:center;gap:6px;color:var(--screen-text-primary);background:var(--screen-bg-soft);border:1px solid var(--screen-border-color);border-radius:9px;font-size:12px;font-weight:650; }
 .group-profile-card__actions button.is-primary { color:var(--screen-text-on-primary);background:var(--screen-color-primary);border-color:var(--screen-color-primary); }
 @keyframes group-profile-card-in { from { opacity:0;transform:scale(.96) translate3d(0,6px,0); } to { opacity:1;transform:scale(1) translate3d(0,0,0); } }
-@media (max-width:560px) { .group-profile-card { inset:0!important;width:100%;max-height:100dvh;border:0;border-radius:0; } .group-profile-card__head { padding-top:calc(20px + env(safe-area-inset-top,0px)); } }
+@media (max-width:560px) { .group-profile-card { inset:0!important;width:100%;max-height:100dvh;border:0;border-radius:0; } .group-profile-card__head { padding-top:calc(20px + var(--vx-safe-top, env(safe-area-inset-top,0px))); } }
 @media (prefers-reduced-motion:reduce) { .group-profile-card { animation:none; } }
 .group-profile-card__all, .group-profile-card__shortcuts button {
   display: flex;

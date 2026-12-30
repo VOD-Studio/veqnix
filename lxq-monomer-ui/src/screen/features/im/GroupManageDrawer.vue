@@ -1193,7 +1193,7 @@ html:not([data-app-input='touch']) .group-drawer__invite-search:focus-within { b
   .group-drawer {
     --drawer-leave-x: 0%;
     --drawer-leave-y: 100%;
-    --drawer-full: max(0px, calc(var(--drawer-viewport, 100dvh) - max(24px, env(safe-area-inset-top, 0px))));
+    --drawer-full: max(0px, calc(var(--drawer-viewport, 100dvh) - max(24px, var(--vx-safe-top, env(safe-area-inset-top, 0px)))));
     --drawer-half: min(var(--drawer-full), max(300px, calc(var(--drawer-viewport, 100dvh) * .81)));
     inset: auto 0 var(--drawer-keyboard, 0px);
     width: min(100%, 520px);

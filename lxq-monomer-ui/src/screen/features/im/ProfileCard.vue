@@ -570,8 +570,8 @@ html.dark .profile-card { background:var(--screen-bg-card);border-color:var(--sc
 .profile-card__avatar-change:disabled { opacity:.65;cursor:progress; }
 @media (max-width:560px) {
   .profile-card { inset:0!important;width:100%;max-height:100dvh!important;border:0;border-radius:0; }
-  .profile-card__head { min-height:112px;padding-top:calc(22px + env(safe-area-inset-top,0px)); }
-  .profile-card__close { top:calc(12px + env(safe-area-inset-top,0px)); }
+  .profile-card__head { min-height:112px;padding-top:calc(22px + var(--vx-safe-top, env(safe-area-inset-top,0px))); }
+  .profile-card__close { top:calc(12px + var(--vx-safe-top, env(safe-area-inset-top,0px))); }
 }
 @media (prefers-reduced-motion:reduce) { .profile-card { animation:none; } }
 .profile-card__bot-badge {
