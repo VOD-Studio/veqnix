@@ -212,6 +212,7 @@
         <!-- 小窗直接显示面板，避免等待后台主页面的动画帧。 -->
         <Transition name="chat-picker" :css="!contained && !phoneComposer" @before-leave="disableComposerPicker">
           <EmojiPicker v-if="emojiVisible && !isArchived" ref="emojiPicker" class="chat-window__emoji"
+                       dynamic :account="accountId" :disabled="!chatEnabled || submitting" @send-face="sendFace"
                        :panel-transition="!contained" @select="insertEmoji" @select-sticker="onStickerPicked">
             <template v-if="phoneComposer && !cloud && hasContent" #extra>
               <button type="button" class="chat-window__extra" :disabled="!chatEnabled" @click="toggleTools">
@@ -372,6 +373,9 @@
                 </button>
               </li>
             </ul>
+            <div v-if="faceDraft.length && !voiceMode" class="chat-window__face-draft" aria-label="表情预览">
+              <template v-for="(part, index) in faceDraft" :key="index"><span v-if="part.face" v-face="part.face" role="img" :aria-label="part.face.name" /><template v-else>{{ part.text }}</template></template>
+            </div>
             <div class="chat-window__input-row">
               <div ref="inputBox" class="chat-window__input-box">
                 <!-- 键盘 / 语音切换（仅手机全屏输入栏），与输入框连成一体，上次选的模式会记住 -->
@@ -521,6 +525,8 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
 import ChatAlbum from './ChatAlbum.vue'
 import ChatMusicShareDialog from '@/screen/features/im/ChatMusicShareDialog.vue'
+import { splitFaces } from './faces/catalog'
+import { vFace } from './faces/render'
 import EmojiPicker from '@/screen/features/im/EmojiPicker.vue'
 import BotPortrait from '@/screen/features/im/BotPortrait.vue'
 import GroupAvatar from '@/screen/features/im/GroupAvatar.vue'
@@ -664,6 +670,11 @@ const messageList = ref(null)
 const messageLog = ref(null)
 const inputEl = ref(null)
 const input = ref('')
+const faceDraft = computed(() => {
+  if (!input.value.includes('·')) return []
+  const parts = splitFaces(input.value)
+  return parts.some(part => part.face) ? parts : []
+})
 const draftKey = computed(() => conversationDraftKey(props.accountId, props.conversation?.conversationId))
 const pinsExpanded = ref(false)
 const pinnedMessageIds = computed(() => new Set(props.pins.map((pin) => String(pin.messageId))))
@@ -991,6 +1002,10 @@ function insertEmoji(char) {
   const caret = phoneComposer.value ? phoneEmojiCaret : null
   const start = caret ?? element.selectionStart ?? input.value.length
   const end = caret ?? element.selectionEnd ?? start
+  if (input.value.length - (end - start) + char.length > 2000) {
+    emit('notice', '消息太长，无法再插入表情')
+    return
+  }
   replaceDraftRange(start, end, char)
   if (phoneComposer.value) phoneEmojiCaret = start + char.length
   nextTick(() => {
@@ -1002,6 +1017,22 @@ function insertEmoji(char) {
 }
 
 /** 大表情：直接发送，面板收起 */
+async function sendFace(token) {
+  if (!chatEnabled.value || !draftKey.value || submitting.value) return
+  const key = draftKey.value
+  submitting.value = true
+  try {
+    await props.deliverText({ text: token, mentions: [], quote: quotedMessage.value })
+    if (draftKey.value !== key) return
+    quotedMessage.value = null
+    closeEmoji()
+  } catch (error) {
+    if (draftKey.value === key) emit('notice', error)
+  } finally {
+    submitting.value = false
+  }
+}
+
 function onStickerPicked(url) {
   closeEmoji()
   emit('send-sticker', url)
@@ -1052,6 +1083,20 @@ let mentionEdit = null
 
 function captureMentionEdit(event) {
   const { value, selectionStart: start, selectionEnd: end } = event.currentTarget
+  const backward = event.inputType === 'deleteContentBackward'
+  if (event.cancelable && !event.isComposing && start === end && (backward || event.inputType === 'deleteContentForward')) {
+    const pos = backward ? start - 1 : start
+    const part = faceDraft.value.find(item => item.face && pos >= item.start && pos < item.start + item.text.length)
+    if (part) {
+      event.preventDefault()
+      replaceDraftRange(part.start, part.start + part.text.length, '')
+      nextTick(() => {
+        inputEl.value?.setSelectionRange(part.start, part.start)
+        resizeInput()
+      })
+      return
+    }
+  }
   mentionEdit = { value, start, end, inputType: event.inputType }
 }
 
@@ -2380,7 +2425,8 @@ defineExpose({
 .chat-window__empty strong { margin-top:14px;color:var(--screen-text-primary);font-size:14px; }
 .chat-window__composer { position:relative;width:100%;max-width:var(--conversation-width);flex:0 0 auto;margin-inline:auto;padding:7px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 /* 表情面板浮在输入框上方，靠左侧对齐（面板自身带卡片阴影与滚动） */
-.chat-window__emoji { position:absolute;left:16px;bottom:calc(100% - 4px);z-index:20; }
+.chat-window__face-draft { max-height:68px;overflow:auto;padding:3px 10px;font-size:15px;line-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--screen-text-primary);border-bottom:1px solid var(--screen-border-color-light);--face-size:28px; }
+.chat-window__emoji { width:min(486px,calc(100% - 32px));position:absolute;left:16px;bottom:calc(100% - 4px);z-index:20; }
 /* @ 提及浮层：与表情面板同一挂点（二者互斥打开） */
 .chat-window__mention { position:absolute;left:16px;bottom:calc(100% - 4px);z-index:21; }
 /* 群协作菜单：贴着协作按钮上方弹出的轻量浮层（与表情面板同层）；

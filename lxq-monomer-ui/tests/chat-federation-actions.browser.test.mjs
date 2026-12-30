@@ -519,6 +519,8 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   assert.equal(await plainText.locator('.message-row__inline-emoji').count(), 0)
   await page.setViewportSize({ width: 1280, height: 850 })
 
+  // 恢复桌面布局后，等媒体查询的 change 事件启用桌面提醒再推送消息。
+  await page.locator('.chat-page:not(.is-compact)').waitFor()
   const incomingMention = {
     groupId: 28, msgId: 40, msgType: 1, senderId: remote.userId, senderDisplayName: remote.nickName,
     senderFederationId: remote.federationId, content: '@本地用户 @本地群友 来看下这个问题',
