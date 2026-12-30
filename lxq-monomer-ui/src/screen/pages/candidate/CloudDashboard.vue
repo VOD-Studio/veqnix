@@ -152,7 +152,7 @@ const featuredPosts = computed(() => props.posts.map(post => {
   const cover = raw ? resolveMediaUrl(raw) : ''
   return {
     ...post,
-    name: post.nickName || post.authorNickName || post.userName || '站友',
+    name: remarks.displayNameOf(post.userId ?? post.authorId, post.nickName || post.authorNickName || post.userName || '站友'),
     time: shortTime(post.createTime),
     cover: cover && (imageVariant(cover, 's') || cover)
   }
@@ -166,7 +166,7 @@ watch(() => auth.token, loadConversations, { immediate: true })
 const chats = computed(() => im.orderedConversations.slice(0, 3).map(item => {
   const direct = isFederatedDirectConversation(item)
   const name = item.chatType !== 'group'
-    ? item.peerRemark || item.peerNickName || item.peerUserName || '联系人'
+    ? remarks.peerNameOf(item)
     : direct && item.directPeerUserId ? remarks.displayNameOf(item.directPeerUserId, item.groupName) : item.groupName
   const query = item.groupId ? { groupId: String(item.groupId) } : { conversationId: String(item.conversationId) }
   let preview = mediaPreviewText(item.lastMessageType, item.lastMessageContent || '暂无消息')

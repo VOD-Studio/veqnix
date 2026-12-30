@@ -385,7 +385,7 @@ function hostNameOf(room) {
   const seats = seatedListOf(room)
   const owner = seats.find((s) => s.owner) || seats[0]
   if (owner) return remarks.displayNameOf(owner.userId, owner.nickName || owner.username) || owner.nickName || '朋友'
-  return room?.ownerNickName || room?.ownerName || '朋友'
+  return remarks.displayNameOf(room?.ownerUserId, room?.ownerNickName || room?.ownerName || '朋友')
 }
 
 function displayName(row) {

@@ -117,6 +117,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { fetchForumPosts } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
@@ -137,6 +138,7 @@ const PAGE_SIZE = 10
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 
 const profile = ref(null)
 const posts = ref([])
@@ -154,7 +156,7 @@ const isSelf = computed(() => String(auth.userInfo?.userId) === String(userId.va
 const originalName = computed(() => profile.value?.nickName || profile.value?.userName || '平台用户')
 const displayName = computed(() => isSelf.value
   ? originalName.value
-  : (profile.value?.remark || originalName.value))
+  : remarks.contactNameOf(profile.value, originalName.value))
 
 async function load(reset = true) {
   if (!Number.isInteger(userId.value) || userId.value <= 0) {

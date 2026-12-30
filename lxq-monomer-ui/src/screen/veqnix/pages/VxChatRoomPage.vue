@@ -171,12 +171,13 @@
               </div>
 
               <!-- 文字 / 引用气泡（自动识别 Markdown 富文本） -->
-              <div v-else class="vx-bubble" :class="[isMine(msg) ? 'is-own' : 'is-other', { 'is-markdown': hasChatMarkdown(displayText(msg)) }]">
+              <div v-else class="vx-bubble" :class="[isMine(msg) ? 'is-own' : 'is-other', { 'is-markdown': hasChatMarkdown(messageText(msg)) }]">
                 <div v-if="quoteOf(msg)" class="vx-quote-box">
                   <span class="vx-caption vx-quote-who">{{ quoteOf(msg).sender }}</span>
                   <span class="vx-caption vx-quote-txt">{{ quoteOf(msg).text }}</span>
                 </div>
-                <ChatMarkdown v-if="hasChatMarkdown(displayText(msg))" :text="displayText(msg)" />
+                <ChatMarkdown v-if="hasChatMarkdown(messageText(msg))" :text="messageText(msg)"
+                              :mention-list="msg.mentionList" :format-mention="mentionDisplayText" />
                 <div v-else class="vx-msg-text">{{ displayText(msg) }}</div>
               </div>
             </div>
@@ -377,7 +378,7 @@
 </template>
 
 <script setup>
-import { groupMemberName, isBotMember } from '@/screen/entities/im/mentions'
+import { displayedMention, groupMemberName, groupPreviewText, isBotMember } from '@/screen/entities/im/mentions'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -466,8 +467,8 @@ const viewing = computed(() => Boolean(currentConv.value) && String(im.currentCo
 const roomTitle = computed(() => {
   const c = currentConv.value
   if (!c) return isGroup.value ? '群聊' : '私聊'
-  if (isGroup.value) return c.groupName || c.name || '群聊'
-  return remarks.displayNameOf(c.peerUserId, c.peerNickName || c.peerUsername) || '好友'
+  if (isGroup.value) return remarks.displayNameOf(c.directPeerUserId, c.groupName || c.name || '群聊')
+  return remarks.peerNameOf(c, '好友')
 })
 
 const peerAvatar = computed(() => currentConv.value?.peerAvatar || '')
@@ -570,22 +571,33 @@ function formatMsgTime(val) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
 }
 
-function displayText(msg) {
-  const raw = String(msg.content || '')
+function messageText(msg) {
+  let text = String(msg.content || '')
   if (Number(msg.msgType) === 5) {
     try {
-      const obj = JSON.parse(raw)
-      return obj.text || obj.content || raw
-    } catch { return raw }
+      const obj = JSON.parse(text)
+      text = obj.text || obj.content || text
+    } catch { return text }
   }
-  return raw
+  return text
+}
+
+function mentionDisplayText(mention, matched) {
+  return displayedMention(mention, matched, im.groupMembers[groupId.value], remarks)
+}
+
+function displayText(msg) {
+  return groupPreviewText(messageText(msg), msg.msgType, msg.mentionList, im.groupMembers[groupId.value], remarks)
 }
 
 function quoteOf(msg) {
   if (Number(msg.msgType) !== 5 && !msg.quoteContent) return null
-  if (msg.quoteContent) return { sender: msg.quoteSenderName || '引用', text: msg.quoteContent }
+  if (msg.quoteContent) return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, msg.quoteSenderName || '引用'), text: msg.quoteContent }
   try {
     const obj = JSON.parse(String(msg.content || ''))
+    if (obj.quoteText != null) {
+      return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, obj.quoteSender || '引用'), text: obj.quoteText }
+    }
     if (obj.quote || obj.replyTo) {
       const q = obj.quote || obj.replyTo
       return { sender: im.groupDisplayName(groupId.value, q.senderId || msg.quoteSenderId, q.senderNickName || q.senderName || '引用'), text: q.preview || q.content || '' }

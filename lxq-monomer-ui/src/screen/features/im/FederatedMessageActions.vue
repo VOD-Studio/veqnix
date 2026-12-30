@@ -85,8 +85,8 @@ const filter = ref('')
 const members = computed(() => reactions.value.flatMap(reaction => reaction.userIds.map(id => {
   const self = String(props.currentUserId) === String(id)
   const user = im.users.find(item => String(item.userId) === String(id))
-  const fallback = user?.nickName || user?.userName || '聊天成员'
-  const name = props.message.groupId ? im.groupDisplayName(props.message.groupId, id, fallback) : fallback
+  const fallback = user?.remark || user?.nickName || user?.userName || '聊天成员'
+  const name = im.groupDisplayName(props.message.groupId, id, fallback)
   return { id, self, reaction, name: self ? '我' : name }
 })))
 const visibleMembers = computed(() => members.value.filter(item => !filter.value || item.reaction.emoji === filter.value))

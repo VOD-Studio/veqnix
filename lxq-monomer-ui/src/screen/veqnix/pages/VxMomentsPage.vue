@@ -165,7 +165,7 @@
     <!-- 修改好友备注底部面板 -->
     <VxSheet :open="remarkOpen" title="修改备注" @close="remarkOpen = false">
       <div class="vx-field">
-        <input v-model.trim="remarkDraft" type="text" maxlength="20" placeholder="留空恢复对方原昵称" />
+        <input v-model.trim="remarkDraft" type="text" maxlength="50" placeholder="未设置好友备注，留空可清除" />
       </div>
       <button type="button" class="vx-btn-solid" style="width: 100%; margin-top: 14px;" :disabled="savingRemark" @click="saveRemark">
         {{ savingRemark ? '正在保存…' : '保存备注' }}
@@ -189,6 +189,7 @@
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { fetchForumPosts } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
@@ -213,6 +214,7 @@ const goBack = inject('vx-go-back', () => {})
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const im = useImStore()
 const remarks = useRemarkStore()
 
 const userId = computed(() => String(route.params.userId || ''))
@@ -234,7 +236,7 @@ const lightbox = reactive({ open: false, urls: [], index: 0 })
 
 const displayName = computed(() => {
   if (isSelf.value) return profile.nickName || auth.displayName || '我'
-  return profile.remark || remarks.displayNameOf(userId.value, profile.nickName || profile.userName) || '朋友'
+  return remarks.contactNameOf(profile, '朋友')
 })
 
 const coverPhoto = computed(() => {
@@ -318,16 +320,18 @@ function openGallery(post, idx) {
 }
 
 function openRemarkSheet() {
-  remarkDraft.value = profile.remark || ''
+  remarkDraft.value = remarks.friendRemarkOf(profile)
   remarkOpen.value = true
 }
 
 async function saveRemark() {
   savingRemark.value = true
   try {
-    await updateImFriendRemark(userId.value, remarkDraft.value)
-    profile.remark = remarkDraft.value
-    remarks.applyProfile?.({ userId: userId.value, remark: remarkDraft.value, nickName: profile.nickName })
+    const id = userId.value
+    const updated = await updateImFriendRemark(id, remarkDraft.value.trim())
+    im.applyUserProfile(updated)
+    if (id !== userId.value) return
+    Object.assign(profile, updated)
     remarkOpen.value = false
     feedback.success('备注改好了')
   } catch (err) {

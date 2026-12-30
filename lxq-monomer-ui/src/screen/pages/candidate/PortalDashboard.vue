@@ -38,7 +38,7 @@
         <p v-else-if="!posts.length">{{ loadingPosts ? '加载中…' : '还没有精选帖子' }}</p>
         <router-link class="item" v-for="post in posts.slice(0,2)" :key="post.postId" :to="'/forum/'+post.postId">
           <img v-if="cover(post)" :src="cover(post)" alt="" loading="lazy">
-          <div class="copy"><small>{{ post.nickName || post.authorNickName || post.userName || '站友' }}</small>
+          <div class="copy"><small>{{ remarks.displayNameOf(post.userId ?? post.authorId, post.nickName || post.authorNickName || post.userName || '站友') }}</small>
             <strong>{{ post.title }}</strong>
             <small><b>{{ post.boardName || '论坛' }}</b>　{{ post.likeCount || 0 }} 赞　{{ post.commentCount || 0 }} 回复</small>
           </div>
@@ -69,6 +69,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useEventBus, useNow } from '@vueuse/core'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useThemeStore } from '@/screen/app/store/theme'
@@ -86,6 +87,7 @@ import CloudDashboard from './CloudDashboard.vue'
 const props = defineProps({ positions: Array, loading: Boolean, error: String, session: Object })
 defineEmits(['retry'])
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 const im = useImStore()
 const theme = useThemeStore()
 const cloud = computed(() => !inApp && theme.isCloud)
@@ -152,7 +154,7 @@ watch(()=>auth.token, loadFlows, { immediate:true })
 const tasks = computed(()=>{
   const rows = pending.value.map(f=>({key:f.flowId,icon:'briefcase',title:f.targetPosition || '投递进度',sub:f.currentNode==='writtenExam'?'在线笔试待完成':'简历信息待确认',cta:f.currentNode==='writtenExam'?'继续答题':'去确认',to:'/flow/'+f.flowId}))
   const c = im.conversations.find(c=>c.unreadCount>0)
-  if(!cloud.value && auth.isLoggedIn && im.unreadTotal) rows.push({key:'chat',icon:'message',title:c?.groupName || c?.peerNickName || '未读消息',sub:im.unreadTotal+' 条消息尚未阅读',cta:'去回复',to:c?.groupId ? {path:'/chat',query:{groupId:String(c.groupId)}} : '/chat'})
+  if(!cloud.value && auth.isLoggedIn && im.unreadTotal) rows.push({key:'chat',icon:'message',title:c?.groupId ? remarks.displayNameOf(c.directPeerUserId, c.groupName) : remarks.peerNameOf(c, '未读消息'),sub:im.unreadTotal+' 条消息尚未阅读',cta:'去回复',to:c?.groupId ? {path:'/chat',query:{groupId:String(c.groupId)}} : '/chat'})
   return rows
 })
 const visibleTasks = computed(()=>{

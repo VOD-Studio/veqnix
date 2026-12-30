@@ -37,8 +37,8 @@
 
       <div v-if="selected.length" class="group-create__selected">
         <span v-for="user in displayedSelection" :key="user.userId" class="group-create__chip">
-          {{ user.remark || user.nickName || user.userName }}
-          <button type="button" :aria-label="`移除 ${user.remark || user.nickName || user.userName}`" @click="toggle(user)">
+          {{ remarks.contactNameOf(user) }}
+          <button type="button" :aria-label="`移除 ${remarks.contactNameOf(user)}`" @click="toggle(user)">
             <AppIcon name="close" :size="11" />
           </button>
         </span>
@@ -48,10 +48,10 @@
         <div v-if="loading && !users.length" class="group-create__hint tech-loading tech-loading--inline">联系人同步中…</div>
         <button v-for="user in displayedUsers" :key="user.userId" type="button" class="group-create__user"
                 :class="{ 'is-checked': isChecked(user) }" :aria-pressed="isChecked(user)" @click="toggle(user)">
-          <AvatarPendant :name="user.remark || user.nickName || user.userName" :src="user.avatar" :size="36"
+          <AvatarPendant :name="remarks.contactNameOf(user)" :src="user.avatar" :size="36"
                          :frame="imAppearance.appearanceFor(user.userId)?.avatarFrameId" />
           <span class="group-create__user-copy">
-            <strong>{{ user.remark || user.nickName || user.userName }}</strong>
+            <strong>{{ remarks.contactNameOf(user) }}</strong>
             <small>@{{ user.userName }}</small>
           </span>
           <i class="group-create__check"><AppIcon v-if="isChecked(user)" name="check" :size="13" /></i>
@@ -86,9 +86,11 @@ import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
 import { useLiveImProfiles } from '@/screen/features/im/useLiveImProfiles'
 import { fetchImUsers, uploadImFile } from '@/screen/entities/im/api'
 import { normalizeGroupAvatarUrl } from '@/screen/entities/im/media'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useImStore } from '@/screen/app/store/im'
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'
 
+const remarks = useRemarkStore()
 const props = defineProps({
   visible: { type: Boolean, default: false }
 })

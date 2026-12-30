@@ -20,11 +20,11 @@
           <div v-if="loading && !users.length" class="opponent-picker__hint tech-loading tech-loading--inline">用户同步中…</div>
           <button v-for="user in users" :key="user.userId" type="button" class="opponent-picker__user"
                   :class="{ 'is-checked': isChecked(user) }" :aria-pressed="isChecked(user)" @click="pick(user)">
-            <AppAvatar class="is-clickable" :name="user.remark || user.nickName || user.userName"
+            <AppAvatar class="is-clickable" :name="remarks.contactNameOf(user)"
                        :src="user.avatar" :size="36"
                        title="查看资料卡" @click.stop="openProfileCard(user.userId, $event)" />
             <span class="opponent-picker__user-copy">
-              <strong>{{ user.remark || user.nickName || user.userName }}</strong>
+              <strong>{{ remarks.contactNameOf(user) }}</strong>
               <small>@{{ user.userName }}</small>
             </span>
             <i class="opponent-picker__check"><AppIcon v-if="isChecked(user)" name="check" :size="13" /></i>
@@ -57,8 +57,10 @@ import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import { fetchImUsers } from '@/screen/entities/im/api'
 import { openProfileCard } from '@/screen/features/im/profileCard'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 
+const remarks = useRemarkStore()
 const props = defineProps({
   visible: { type: Boolean, default: false },
   gameName: { type: String, default: '五子棋' },

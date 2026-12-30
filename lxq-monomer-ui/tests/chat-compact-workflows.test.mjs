@@ -260,6 +260,43 @@ test('群管理员在小窗中可修改群名和群头像', async (t) => {
   ])
 })
 
+test('小窗可保存与个人昵称相同的备注，恢复昵称才清空', async (t) => {
+  const { page, clickButton, inPip } = await openGroup(t)
+  const profile = { userId: 701, nickName: '林清', remark: '林清', customRemark: false }
+  const writes = []
+  await page.route('**/api/im/users/701/*', route => {
+    if (route.request().method() === 'PUT') {
+      const { remark } = route.request().postDataJSON()
+      writes.push(remark)
+      Object.assign(profile, { remark: remark || profile.nickName, customRemark: Boolean(remark) })
+    }
+    return route.fulfill({ json: { code: 200, data: profile } })
+  })
+  await clickButton('查看群资料')
+  await checkPanel(page, 'group')
+  await clickButton('群管理')
+  await checkPanel(page, 'manage')
+  await pollUntil(page, () => documentPictureInPicture.window?.document
+    .querySelectorAll('[data-compact-chat-panel="manage"] .compact-chat-panel__person').length === 2, '群成员列表')
+  await inPip(doc => doc.querySelectorAll('[data-compact-chat-panel="manage"] .compact-chat-panel__person')[1].click())
+  await checkPanel(page, 'user')
+  await pollUntil(page, () => documentPictureInPicture.window?.document
+    .querySelector('[data-compact-chat-panel="user"] form input')?.value === '', '未设置时输入框为空')
+  await inPip(doc => {
+    const input = doc.querySelector('[data-compact-chat-panel="user"] form input')
+    input.value = '林清'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.form.requestSubmit()
+  })
+  await pollUntil(page, () => documentPictureInPicture.window?.document
+    .querySelector('[data-compact-chat-panel="user"]').textContent.includes('恢复昵称'), '同名备注保存成功')
+  assert.deepEqual(writes, ['林清'])
+  await clickButton('恢复昵称')
+  await pollUntil(page, () => documentPictureInPicture.window?.document
+    .querySelector('[data-compact-chat-panel="user"] form input')?.value === '', '备注已清空')
+  assert.deepEqual(writes, ['林清', ''])
+})
+
 test('聊天小窗在本人资料卡提供跨站地址和隐私设置入口，群管理不显示个人设置', async (t) => {
   const { page, clickButton, inPip } = await openGroup(t)
   assert.equal(await clickButton('查看群资料'), true)

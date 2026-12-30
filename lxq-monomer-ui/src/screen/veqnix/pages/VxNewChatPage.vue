@@ -127,7 +127,7 @@ const contacts = computed(() => {
       if (id === myId || map.has(id)) continue
       map.set(id, {
         userId: c.peerUserId,
-        displayName: remarks.displayNameOf(c.peerUserId, c.peerNickName || c.peerUsername) || '好友',
+        displayName: remarks.peerNameOf(c, '好友'),
         avatar: c.peerAvatar || '',
         online: Boolean(c.online),
         sub: c.online ? '在线' : (c.peerUserName || '最近聊过')
@@ -140,7 +140,7 @@ const contacts = computed(() => {
     if (id === myId || map.has(id)) continue
     map.set(id, {
       userId: u.userId,
-      displayName: remarks.displayNameOf(u.userId, u.nickName || u.userName) || '好友',
+      displayName: remarks.contactNameOf(u, '好友'),
       avatar: u.avatar || '',
       online: Boolean(u.online),
       sub: u.online ? '在线' : (u.signature || u.userName || '')

@@ -50,14 +50,14 @@
       </form>
       <div v-else class="compact-chat-panel__flow">
         <CommonGroups v-if="!federatedMember && userId" :key="userId" :user-id="userId" @select="emit('message-group', $event)" />
-        <form v-if="!federatedMember" class="compact-chat-panel__flow" @submit.prevent="saveRemark(remark)">
+        <form v-if="userId" class="compact-chat-panel__flow" @submit.prevent="saveRemark(remark)">
           <label class="compact-chat-panel__field">
             <span>好友备注</span>
-            <input v-model="remark" maxlength="50" :placeholder="originalName" :disabled="working" />
+            <input v-model="remark" maxlength="50" placeholder="未设置好友备注" :disabled="working" />
           </label>
           <div class="compact-chat-panel__actions">
             <button type="submit" class="compact-chat-panel__button" :disabled="working">保存备注</button>
-            <button v-if="profile.remark" type="button" class="compact-chat-panel__button" :disabled="working"
+            <button v-if="savedRemark" type="button" class="compact-chat-panel__button" :disabled="working"
                     @click="saveRemark('')">恢复昵称</button>
           </div>
         </form>
@@ -147,8 +147,9 @@ watch([() => props.userId, isSelf], ([userId, mine]) => {
 }, { immediate: true })
 const originalName = computed(() => profile.value?.nickName || profile.value?.userName || '联系人')
 const remarks = useRemarkStore()
+const savedRemark = computed(() => remarks.friendRemarkOf(profile.value))
 const displayName = computed(() => groupMember.value ? groupMemberName(groupMember.value, remarks)
-  : isSelf.value ? originalName.value : profile.value?.remark || originalName.value)
+  : isSelf.value ? originalName.value : savedRemark.value || originalName.value)
 const avatar = computed(() => resolveAvatarUrl(profile.value?.avatar))
 const groupId = computed(() => props.conversation?.groupId)
 const groupMember = computed(() => (im.groupMembers[groupId.value] || []).find((member) =>
@@ -191,7 +192,7 @@ function openConversation() {
   }
 }
 
-watch([() => profile.value?.userId, () => profile.value?.remark || '',
+watch([() => profile.value?.userId, savedRemark,
   () => profile.value?.signature || '', () => profile.value?.patSuffix || ''],
 ([id, nextRemark, nextSignature, nextSuffix], [previousId, previousRemark, previousSignature, previousSuffix] = []) => {
   const switched = id !== previousId
@@ -233,11 +234,11 @@ function saveDetails() {
 
 function saveRemark(value) {
   if (isSelf.value) return
-  const cleaned = value.trim() === originalName.value ? '' : value.trim()
+  const cleaned = value.trim()
   run(async () => {
     const updated = await updateImFriendRemark(props.userId, cleaned)
     apply({ remark: cleaned, ...updated })
-    remark.value = profile.value.remark || ''
+    remark.value = cleaned
   }, cleaned ? '好友备注已保存' : '已恢复好友昵称')
 }
 

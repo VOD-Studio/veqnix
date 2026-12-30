@@ -38,7 +38,7 @@
                 @click="chooseOwner(item)">{{ ownerName(item.assigneeId) || '暂不指定' }} ▾</button>
         <select v-else v-model="item.assigneeId" :aria-label="'负责人 ' + (index+1)">
           <option :value="null">暂不指定</option>
-          <option v-for="member in members" :key="member.userId" :value="member.userId">{{ member.groupNickname || member.nickName || member.userName || member.userId }}</option>
+          <option v-for="member in members" :key="member.userId" :value="member.userId">{{ groupMemberName(member, remarks) }}</option>
         </select>
         <button v-if="index" type="button" aria-label="上移" @click="items.splice(index-1,0,...items.splice(index,1))">↑</button>
         <button type="button" aria-label="移除清单项" @click="items.splice(index,1)">×</button>
@@ -87,6 +87,8 @@ import { ElConfigProvider, ElDatePicker } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/es/components/date-picker/style/css'
 import './collab-date-theme.css'
+import { useRemarkStore } from '@/screen/app/store/remark'
+import { groupMemberName } from '@/screen/entities/im/mentions'
 import { useImStore } from '@/screen/app/store/im'
 
 const props = defineProps({
@@ -98,13 +100,14 @@ const emit = defineEmits(['close', 'created'])
 const dialogId = 'group-task-create-' + useId()
 
 const im = useImStore()
+const remarks = useRemarkStore()
 const federated = ref(false)
 const items = ref([])
 const ownerItem = ref(null)
 const owner = ref(null)
 function ownerName(id) {
   const person = members.value.find(m => m.userId === id)
-  return person && (person.groupNickname || person.nickName || person.userName || String(id))
+  return person && groupMemberName(person, remarks)
 }
 function chooseOwner(item) {
   ownerItem.value = item

@@ -10,6 +10,7 @@
 </template>
 
 <script setup>
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { computed } from 'vue'
 import { inApp } from '@/screen/shared/native'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
@@ -20,10 +21,11 @@ import { inviteViaQq, isInviting } from './inviteViaQq'
 
 const props = defineProps({ peer: { type: Object, required: true }, variant: { type: String, default: 'contact' } })
 const emit = defineEmits(['start'])
+const remarks = useRemarkStore()
 const busy = computed(() => isInviting(props.peer))
 const label = computed(() => {
   const p = props.peer
-  const name = p.peerRemark || p.remark || p.peerNickName || p.nickName || p.userName || p.peerUserName || '好友'
+  const name = p.peerUserId != null ? remarks.peerNameOf(p, '好友') : remarks.contactNameOf(p, '好友')
   return busy.value ? '正在打开分享' : '通过 QQ 邀请' + name + '上线'
 })
 

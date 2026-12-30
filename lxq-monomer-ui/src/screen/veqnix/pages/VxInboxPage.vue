@@ -251,8 +251,8 @@ const allConversations = computed(() => {
     const id = isGroup ? c.groupId : c.conversationId
     const convKey = c.conversationId ?? (isGroup ? `g${id}` : id)
     const title = isGroup
-      ? (c.groupName || c.name || '群聊')
-      : (remarks.displayNameOf(c.peerUserId, c.peerNickName || c.peerUsername) || '好友')
+      ? remarks.displayNameOf(c.directPeerUserId, c.groupName || c.name || '群聊')
+      : remarks.peerNameOf(c, '好友')
     const rawAvatar = isGroup ? (c.groupAvatar || c.avatar || '') : (c.peerAvatar || c.avatar || '')
     const stationTag = c.federated || c.federatedDirect ? (c.remoteDomain || c.peerDomain || '跨站') : ''
     const memberAvatars = (c.memberPreviews || c.members || []).map((m) => ({

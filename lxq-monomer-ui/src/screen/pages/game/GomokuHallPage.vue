@@ -273,7 +273,7 @@ async function onOpponentPicked(user) {
     const room = await createGameRoom('gomoku')
     if (!room?.roomId) throw new Error('未收到房间号，请刷新大厅')
     await inviteGame(room.roomId, user.userId)
-    feedback.success(`已邀请 ${user.remark || user.nickName || user.userName}，等待对方响应…`)
+    feedback.success(`已邀请 ${remarks.contactNameOf(user)}，等待对方响应…`)
     loadRooms()
   } catch (error) {
     feedback.error(error?.message || '发起对战失败，请稍后重试')
