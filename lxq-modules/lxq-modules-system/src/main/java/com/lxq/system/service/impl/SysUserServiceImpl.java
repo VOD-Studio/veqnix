@@ -34,6 +34,7 @@ import com.lxq.system.mapper.SysRoleMapper;
 import com.lxq.system.mapper.SysUserMapper;
 import com.lxq.system.mapper.SysUserPostMapper;
 import com.lxq.system.mapper.SysUserRoleMapper;
+import com.lxq.system.mapper.SysUserSocialMapper;
 import com.lxq.system.service.ISysConfigService;
 import com.lxq.system.service.ISysDeptService;
 import com.lxq.system.service.ISysUserService;
@@ -62,6 +63,9 @@ public class SysUserServiceImpl implements ISysUserService
 
     @Autowired
     private SysUserPostMapper userPostMapper;
+
+    @Autowired
+    private SysUserSocialMapper userSocialMapper;
 
     @Autowired
     private ISysConfigService configService;
@@ -617,6 +621,8 @@ public class SysUserServiceImpl implements ISysUserService
         // 删除用户与岗位表
         userPostMapper.deleteUserPostByUserId(userId);
         int rows = userMapper.deleteUserById(userId);
+        // 先更新用户行，与授权绑定时的用户行锁串行，避免删除期间又写入绑定。
+        userSocialMapper.deleteForDeletedUsers(userId);
         notifyProfileChanged(userId, rows);
         return rows;
     }
@@ -641,6 +647,7 @@ public class SysUserServiceImpl implements ISysUserService
         // 删除用户与岗位关联
         userPostMapper.deleteUserPost(userIds);
         int rows = userMapper.deleteUserByIds(userIds);
+        userSocialMapper.deleteForDeletedUsers(userIds);
         if (rows > 0)
         {
             Arrays.stream(userIds).distinct().forEach(this::publishProfileChanged);
