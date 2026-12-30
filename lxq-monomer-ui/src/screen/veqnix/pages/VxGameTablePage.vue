@@ -64,8 +64,8 @@
         <section v-if="waitingRematch" class="vx-card vx-score-card" aria-live="polite">
           <p v-if="!room.seats?.length" class="vx-caption">请求已发出，等待对方确认</p>
           <div v-for="seat in room.seats || []" :key="seat.seatNo" class="vx-score-row">
-            <VxAvatar :src="seat.avatar" :name="seat.nickName" :size="38" />
-            <strong class="vx-sr-copy">{{ seat.seatNo === room.mySeat ? '你' : seat.nickName || '牌友' }}</strong>
+            <VxAvatar :src="seat.avatar" :name="seatNameOf(seat)" :size="38" />
+            <strong class="vx-sr-copy">{{ seat.seatNo === room.mySeat ? '你' : seatNameOf(seat) || '牌友' }}</strong>
             <span class="vx-caption">{{ seat.seatNo === room.mySeat || Number(seat.rematch) === 1 ? '已确认' : '等待回应' }}</span>
           </div>
         </section>
@@ -217,7 +217,7 @@
 
       <!-- 最近一句聊天 -->
       <div v-if="latestChat" class="vx-chat-toast" @click="chatOpen = true">
-        <span class="vx-caption">{{ latestChat.senderNickName || '站友' }}：{{ latestChat.content }}</span>
+        <span class="vx-caption">{{ remarks.displayNameOf(latestChat.senderId, latestChat.senderNickName || '站友') }}：{{ latestChat.content }}</span>
       </div>
 
       <!-- 底部 3 玻璃操作条 -->
@@ -249,9 +249,9 @@
       <!-- 其余 3 位牌友 -->
       <div class="vx-mj-seats">
         <div v-for="s in otherSeats" :key="s.seatNo" class="vx-mj-seat" :class="{ 'is-turn': s.seatNo === room.currentSeat }">
-          <VxAvatar :src="s.avatar" :name="s.nickName || `座位${s.seatNo + 1}`" :size="36" />
+          <VxAvatar :src="s.avatar" :name="seatNameOf(s) || `座位${s.seatNo + 1}`" :size="36" />
           <div class="vx-mj-sc">
-            <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">{{ s.nickName || `座位${s.seatNo + 1}` }}</strong>
+            <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">{{ seatNameOf(s) || `座位${s.seatNo + 1}` }}</strong>
             <span class="vx-caption">{{ s.score != null ? `${s.score} 分` : '' }} · 剩 {{ s.handCount ?? 13 }} 张</span>
           </div>
         </div>
@@ -337,10 +337,10 @@
 
       <div class="vx-ddz-opponents">
         <div v-for="s in otherSeats" :key="s.seatNo" class="vx-ddz-opp" :class="{ 'is-turn': s.seatNo === room.currentSeat }">
-          <VxAvatar :src="s.avatar" :name="s.nickName || '牌友'" :size="40" />
+          <VxAvatar :src="s.avatar" :name="seatNameOf(s) || '牌友'" :size="40" />
 
           <div class="vx-ddz-ocopy">
-            <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">{{ s.nickName || '牌友' }}</strong>
+            <strong class="vx-caption" style="color: var(--ink); font-weight: 600;">{{ seatNameOf(s) || '牌友' }}</strong>
             <span class="vx-caption">{{ room.status === 'BIDDING' ? '叫分中' : s.seatNo === room.landlordSeat ? '地主' : '农民' }} · {{ s.cardCount ?? 17 }} 张</span>
           </div>
         </div>
@@ -429,8 +429,8 @@
           @click="pickWolfTarget(s.seatNo)"
         >
           <span class="vx-ws-num" :class="{ 'is-picked': selectedWolfSeat === s.seatNo }">{{ s.seatNo + 1 }}</span>
-          <VxAvatar :src="s.avatar" :name="s.nickName || `${s.seatNo + 1}号`" :size="48" />
-          <span class="vx-ws-name">{{ s.seatNo === room.mySeat ? '你' : (s.nickName || `${s.seatNo + 1}号`) }}</span>
+          <VxAvatar :src="s.avatar" :name="seatNameOf(s) || `${s.seatNo + 1}号`" :size="48" />
+          <span class="vx-ws-name">{{ s.seatNo === room.mySeat ? '你' : (seatNameOf(s) || `${s.seatNo + 1}号`) }}</span>
           <small v-if="room.myOptions?.wolfMates?.includes(s.seatNo)">同伴</small>
           <small v-else-if="room.myOptions?.seerChecks?.[s.seatNo] != null">{{ room.myOptions.seerChecks[s.seatNo] ? '狼人' : '好人' }}</small>
         </button>
@@ -506,8 +506,8 @@
           :disabled="interactionLocked || !(targetableSeats.has(s.seatNo) || prompt?.kind === 'VOTE' || prompt?.kind === 'BOSS_FINE')"
           @click="clickTarget(s)"
         >
-          <VxAvatar :src="s.avatar" :name="s.nickName || '同事'" :size="44" />
-          <strong class="vx-callout vx-ellipsis">{{ s.nickName || `${s.seatNo + 1}号` }}</strong>
+          <VxAvatar :src="s.avatar" :name="seatNameOf(s) || '同事'" :size="44" />
+          <strong class="vx-callout vx-ellipsis">{{ seatNameOf(s) || `${s.seatNo + 1}号` }}</strong>
           <span class="vx-caption">{{ s.seatNo === room.bossSeat ? '老板 · ' : '' }}{{ s.money ?? 0 }} 元</span>
           <div class="vx-hp-dots">
             <span v-for="h in 4" :key="h" class="vx-hp-dot" :class="{ 'is-on': h <= (s.hp ?? 0) }"></span>
@@ -648,7 +648,7 @@
     <VxSheet :open="chatOpen" title="牌桌聊天" @close="chatOpen = false">
       <div class="vx-tchat-list">
         <div v-for="(m, i) in chatMessages" :key="m.id || i" class="vx-tchat-row">
-          <strong class="vx-caption" style="color: var(--ink);">{{ m.senderNickName || '站友' }}：</strong>
+          <strong class="vx-caption" style="color: var(--ink);">{{ remarks.displayNameOf(m.senderId, m.senderNickName || '站友') }}：</strong>
           <span class="vx-callout">{{ m.content }}</span>
         </div>
         <p v-if="!chatMessages.length" class="vx-caption" style="text-align: center; padding: 14px 0;">还没人说话，先打个招呼</p>
@@ -691,6 +691,7 @@ import { useConfirm } from '@/screen/shared/ui/useConfirm'
 const { confirmState, confirm: ask, settle } = useConfirm()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useGameStore } from '@/screen/app/store/game'
 import TileFace from '@/components/MahjongTiles/TileFace.vue'
@@ -730,6 +731,7 @@ import { useBackLayer, useLeaveGuard } from '../composables/useBackLayer'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const remarks = useRemarkStore()
 const game = useGameStore()
 
 const roomId = computed(() => String(route.params.roomId || ''))
@@ -754,6 +756,9 @@ const gameIcon = computed(() => META[gameType.value].icon)
 
 const loading = ref(true)
 const room = ref(null)
+function seatNameOf(seat) {
+  return seat?.bot ? seat.nickName : remarks.displayNameOf(seat?.userId, seat?.nickName)
+}
 const roomNumber = computed(() => String(room.value?.roomNo || roomId.value))
 const busy = ref(false)
 const actionBusy = ref(false)
@@ -774,7 +779,7 @@ const speechDraft = ref('')
 const mySeatNo = computed(() => room.value?.mySeat ?? -1)
 const prompt = computed(() => room.value?.prompt)
 function seatName(id) {
-  return room.value?.seats?.find(seat => seat.seatNo === id)?.nickName || (id + 1) + ' 号'
+  return seatNameOf(room.value?.seats?.find(seat => seat.seatNo === id)) || (id + 1) + ' 号'
 }
 const {
   selectedCard, armedSkill, skillCards, borrowVictim, promptSelected,
@@ -841,7 +846,7 @@ const discardPiles = computed(() => {
     const discards = mine ? state.myDiscards ?? seat.discards : seat.discards
     return {
       side: (seat.seatNo - base + 4) % 4,
-      name: mine ? '我' : seat.nickName || (seat.seatNo + 1) + '号',
+      name: mine ? '我' : seatNameOf(seat) || (seat.seatNo + 1) + '号',
       tiles: (discards || []).filter(d => !d.claimed).map(d => d.tile)
     }
   })
@@ -878,7 +883,7 @@ const waitingSeats = computed(() => {
     const bot = seat?.isBot || seat?.bot
     if (!seat?.userId && !bot) return { occupied: false, statusText: '等待入座' }
     return {
-      occupied: true, name: seat.nickName || (bot ? '机器人' : '玩家'), avatar: seat.avatar || '',
+      occupied: true, name: seatNameOf(seat) || (bot ? '机器人' : '玩家'), avatar: seat.avatar || '',
       statusText: bot ? '机器人' : String(seat.userId) === String(state.ownerId) ? '房主' : seat.ready ? '已准备' : '已入座'
     }
   })
@@ -1095,7 +1100,7 @@ const resultSubline = computed(() => room.value?.over?.summary || room.value?.ov
 const resultMahjongTiles = computed(() => room.value?.over?.winnerHand || room.value?.myHand || [])
 const winnerName = computed(() => {
   const s = (room.value?.seats || []).find((x) => x.seatNo === room.value?.over?.winnerSeat)
-  return s?.nickName || auth.userInfo?.nickName || '赢家'
+  return seatNameOf(s) || auth.userInfo?.nickName || '赢家'
 })
 const winnerAvatar = computed(() => {
   const s = (room.value?.seats || []).find((x) => x.seatNo === room.value?.over?.winnerSeat)
@@ -1108,7 +1113,7 @@ const scoreRows = computed(() => {
     const d = Number(deltas[s.seatNo] ?? s.scoreDelta ?? 0)
     return {
       key: s.seatNo ?? idx,
-      name: s.seatNo === room.value?.mySeat ? '你' : (s.nickName || `${(s.seatNo ?? idx) + 1}号`),
+      name: s.seatNo === room.value?.mySeat ? '你' : (seatNameOf(s) || `${(s.seatNo ?? idx) + 1}号`),
       avatar: s.avatar || '',
       note: s.role ? (WOLF_ROLE_CN[s.role] || nmsRoleName(s.role)) : (s.seatNo === room.value?.landlordSeat ? '地主' : ''),
       delta: d,

@@ -368,7 +368,7 @@ const hasMention = (item) => item.chatType === 'group' && Boolean(item.mentionUn
 const displayedConversations = computed(() => {
   const term = searchTerm.value
   if (term) return props.conversations.filter((item) => {
-    const searchable = item.chatType === 'group' ? [item.groupName] : [item.peerRemark, item.peerNickName, item.peerUserName]
+    const searchable = item.chatType === 'group' ? [item.groupName, conversationName(item)] : [conversationName(item), item.peerNickName, item.peerUserName]
     return searchable.some((value) => value?.toLowerCase().includes(term))
   }).slice(0, 10)
   if (filter.value === 'unread') return props.conversations.filter((item) => item.unreadCount)
@@ -545,9 +545,9 @@ const conversationName = (item) => {
     }
     return item.groupName
   }
-  return item.peerRemark || item.peerNickName || item.peerUserName || '联系人'
+  return remarkStore.peerNameOf(item)
 }
-const contactName = (user) => user?.remark || user?.nickName || user?.userName || '联系人'
+const contactName = (user) => remarkStore.contactNameOf(user)
 
 const matchingGroups = computed(() => props.groups.filter((group) => !isFederatedDirectConversation(group)
   && (!searchTerm.value || group.groupName?.toLowerCase().includes(searchTerm.value))))

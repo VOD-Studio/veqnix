@@ -213,8 +213,7 @@ function snapshotEntry(favorite, id) {
     id, favorite, media, file, thumbnail, dateTime, text,
     get sender() {
       const fallback = favorite.senderName || '未知发送者'
-      return Number(favorite.sourceType) === 2
-        ? im.groupDisplayName(favorite.groupId, favorite.senderId, fallback) : fallback
+      return im.groupDisplayName(favorite.groupId, favorite.senderId, fallback)
     },
     fileSize: file ? formatAttachmentSize(file.size) : '',
     time: dateTime?.slice(0, 16).replace('T', ' ')

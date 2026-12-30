@@ -358,7 +358,7 @@ export function notifyIncomingMessage(store, message, options = {}) {
   let preview
   if (isGroup) {
     // 群聊：标题=群名，预览带发送者昵称（成员名录优先，跨站消息回退 senderDisplayName），头像=群头像
-    title = conversation?.groupName || '群聊'
+    title = useRemarkStore().displayNameOf(conversation?.directPeerUserId, conversation?.groupName || '群聊')
     avatar = conversation?.groupAvatar || ''
     const groupId = conversation?.groupId ?? message.groupId
     const members = store.groupMembers?.[groupId]
@@ -370,7 +370,7 @@ export function notifyIncomingMessage(store, message, options = {}) {
     if (senderName && ![8, 12].includes(Number(message.msgType))) preview = `${senderName}：${preview}`
   } else {
     preview = (mediaPreviewText(message.msgType, message.content) || '发来一条消息').slice(0, 80)
-    title = conversation?.peerRemark || conversation?.peerNickName || conversation?.peerUserName || '新消息'
+    title = useRemarkStore().peerNameOf(conversation, '新消息')
     avatar = conversation?.peerAvatar || ''
   }
 

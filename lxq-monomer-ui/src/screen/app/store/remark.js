@@ -18,6 +18,17 @@ export const useRemarkStore = defineStore('friend-remark', {
     revision: 0
   }),
   getters: {
+    // 资料接口的 remark 在未设置时也可能是昵称，编辑框只回填真实备注。
+    friendRemarkOf: (state) => (person) => state.map[String(person?.userId ?? '')]
+      || (hasCustomRemark(person) ? person.remark.trim() : ''),
+    contactNameOf() {
+      return (person, fallback = '联系人') => this.friendRemarkOf(person)
+        || person?.nickName || person?.userName || fallback
+    },
+    peerNameOf() {
+      return (conversation, fallback = '联系人') => this.displayNameOf(conversation?.peerUserId,
+        conversation?.peerRemark || conversation?.peerNickName || conversation?.peerUserName || conversation?.peerUsername || fallback)
+    },
     /** 展示名解析：模板/计算属性里直接调用即随 map 加载与更新自动重渲染 */
     displayNameOf(state) {
       return (userId, fallback = '') => state.map[String(userId ?? '')] || fallback

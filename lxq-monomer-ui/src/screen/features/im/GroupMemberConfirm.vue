@@ -25,9 +25,12 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useRemarkStore } from '@/screen/app/store/remark'
+import { groupMemberName } from '@/screen/entities/im/mentions'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
 
+const remarks = useRemarkStore()
 const durations = [[10, '10 分钟'], [60, '1 小时'], [1440, '1 天'], [0, '永久']]
 const notices = {
   'grant-admin': '此成员将可以管理群资料，并对普通成员进行禁言操作。',
@@ -50,7 +53,7 @@ function ask(action, member, conversation) {
   settle(false)
   minutes.value = 10
   reason.value = ''
-  request.value = { ...action, name: member.groupNickname || member.nickName || member.userName || '该成员',
+  request.value = { ...action, name: groupMemberName(member, remarks),
     group: conversation.groupName || '本群' }
   return new Promise(done => { resolve = done })
 }

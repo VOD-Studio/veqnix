@@ -2263,6 +2263,31 @@ test('APP 回应名单按表情筛选，仅本人可撤销自己的回应', asyn
   assert.deepEqual(calls,[{emoji:'👍',active:false}])
 })
 
+test('个人动态页同名备注保存后可重新编辑和清空', async t => {
+  const { context, page, visit, button, ok } = await glassScenario(t)
+  const profile = { userId: 702, userName: 'lin', nickName: '林清', remark: '林清', customRemark: false }
+  const writes = []
+  await context.route('**/api/im/users/702/*', route => {
+    if (route.request().method() === 'PUT') {
+      const { remark } = route.request().postDataJSON()
+      writes.push(remark)
+      Object.assign(profile, { remark: remark || profile.nickName, customRemark: Boolean(remark) })
+    }
+    return ok(route, profile)
+  })
+  await visit('/moments/702')
+  await page.locator('.vx-mo-name').filter({ hasText: '林清' }).waitFor()
+  const input = page.getByPlaceholder(/未设置好友备注/)
+  for (const [before, after] of [['', '林清'], ['林清', '']]) {
+    await button('修改备注').tap()
+    assert.equal(await input.inputValue(), before)
+    await input.fill(after)
+    await button('保存备注').tap()
+    await input.waitFor({ state: 'hidden' })
+  }
+  assert.deepEqual(writes, ['林清', ''])
+})
+
 test('好友资料的封面、备注、免打扰和聊天记录使用当前会话', async t => {
   const { context, page, visit, button, ok } = await glassScenario(t)
   const updates = []

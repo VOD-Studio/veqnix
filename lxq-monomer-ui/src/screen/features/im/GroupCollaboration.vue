@@ -7,7 +7,7 @@
     </div>
     <section class="cards">
       <button v-for="row in filtered" :key="row.key" type="button" @click="selected = row">
-        <small>{{ row.task ? '群任务' : '群投票' }}　{{ row.data.creatorName }}</small>
+        <small>{{ row.task ? '群任务' : '群投票' }}　{{ im.groupDisplayName(groupId, row.data.creatorId, row.data.creatorName) }}</small>
         <strong>{{ row.data.title }}</strong>
         <span v-if="row.task">{{ row.data.confirmedCount }} / {{ row.data.total }} 人已确认</span>
         <span v-else>{{ row.data.totalVoters }} 人已投票</span>

@@ -722,11 +722,58 @@ test('全局备注缺项时使用群名录的真实备注，改名与清空同�
   await input.fill('')
   await input.press('Enter')
   await check('本群昵称')
-  assert.equal(await input.inputValue(), peer.nickName)
+  assert.equal(await input.inputValue(), '')
   assert.equal(await page.locator('.profile-card__title strong').innerText(), '本群昵称')
+  await input.fill(peer.nickName)
+  await input.press('Enter')
+  await check(peer.nickName)
+  assert.equal(member.customRemark, true)
+  assert.equal(await page.locator('.profile-card__title strong').innerText(), peer.nickName)
+  await page.getByRole('button', { name: '恢复昵称' }).click()
+  await check('本群昵称')
+  assert.equal(member.customRemark, false)
+  assert.equal(await input.inputValue(), '')
   member.groupNickname = ''
   send('group_event', { groupId: group.groupId, action: 'member_identity_updated', memberUserId: peer.userId })
   await check(peer.nickName)
+})
+
+test('同名备注保存后刷新仍覆盖群名片和已读人员的公开名称', async (t) => {
+  const { page, state, begin } = await openChat(t)
+  const member = state.members[1]
+  Object.assign(member, { remark: peer.nickName, customRemark: false, groupNickname: '本群昵称' })
+  state.groupMessages[11] = { senderId: user.userId }
+  const reply = (route, data) => route.fulfill({ json: { code: 200, data } })
+  const writes = []
+  await page.route('**/api/im/users/702/*', route => {
+    if (route.request().method() === 'PUT') {
+      const { remark } = route.request().postDataJSON()
+      writes.push(remark)
+      state.remarks = remark ? [{ userId: peer.userId, remark }] : []
+      Object.assign(member, { remark: remark || peer.nickName, customRemark: Boolean(remark) })
+    }
+    return reply(route, member)
+  })
+  await page.route('**/groups/18/messages/read-receipts?*', route =>
+    reply(route, [{ msgId: 11, readCount: 1, recipientCount: 1 }]))
+  await page.route('**/groups/18/messages/11/readers', route =>
+    reply(route, [{ userId: peer.userId, displayName: '本群昵称' }]))
+  await begin()
+  const latest = page.locator('[data-msg-id="12"]')
+  await latest.locator('.message-row__avatar').click()
+  const input = page.locator('.profile-card__remark-row input')
+  assert.equal(await input.inputValue(), '')
+  await input.focus()
+  await input.blur()
+  assert.deepEqual(writes, [])
+  await input.fill('  ' + peer.nickName + '  ')
+  await input.press('Enter')
+  await page.locator('.profile-card__remark-status').filter({ hasText: '已保存' }).waitFor()
+  assert.deepEqual(writes, [peer.nickName])
+  await page.reload()
+  await latest.getByText(peer.nickName, { exact: true }).waitFor()
+  await page.getByRole('button', { name: /查看已读人员/ }).click()
+  await page.locator('.chat-readers__list').getByText(peer.nickName, { exact: true }).waitFor()
 })
 
 test('手机恢复前台后同步其他设备修改和清空的备注，同名备注也优先于群昵称', async (t) => {

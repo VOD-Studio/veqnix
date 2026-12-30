@@ -589,13 +589,13 @@ async function loadTodos(force = false) {
       : (r.g === 'werewolf' ? Number(r.seatedCount || 0) : Number(r.seatedCount || r.playerCount || 1))
     const maxP = r.maxPlayers || 4
     const need = Math.max(1, maxP - seated)
-    const hostName = r.seats?.[0]?.nickName || r.ownerNickName || r.ownerName || '朋友'
+    const hostName = remarks.displayNameOf(r.seats?.[0]?.userId ?? r.ownerUserId, r.seats?.[0]?.nickName || r.ownerNickName || r.ownerName || '朋友')
     items.push({
       key: `open-${r.g}-${r.roomId}`,
       game: r.g,
       title: maxP === 4 && need === 1 ? `${r.label}，三缺一` : `${r.label}，${seated} 人在等`,
       sub: alreadyIn ? '你已在该房间内，点此直接回到房间' : `${hostName}开的房间，都在等你`,
-      avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: s.nickName || '玩家', avatar: s.avatar || '' })),
+      avatars: (r.seats || []).filter((s) => s.userId || s.nickName).map((s) => ({ name: remarks.displayNameOf(s.userId, s.nickName || '玩家'), avatar: s.avatar || '' })),
       cta: alreadyIn ? '进入' : '加入',
       action: async () => {
         if (alreadyIn) {

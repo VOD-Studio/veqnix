@@ -54,11 +54,11 @@
                     v-shared="{ name: MOMENT_AVATAR_NAME, id: conversation.peerUserId, instance: `chat-peer:${conversation.conversationId}`, optOut: windowMode !== 'full' }"
                     @click="openProfile(conversation.peerUserId, $event)">
               <BotPortrait v-if="conversation.peerBot && !conversation.peerAvatar"
-                           :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
+                           :name="remarkStore.peerNameOf(conversation)"
                            :size="40" />
               <AvatarPendant
                 v-else
-                :name="conversation.peerRemark || conversation.peerNickName || conversation.peerUserName"
+                :name="remarkStore.peerNameOf(conversation)"
                 :src="conversation.peerAvatar"
                 :size="40"
                 :frame="peerAppearance?.avatarFrameId"
@@ -66,7 +66,7 @@
               />
             </button>
             <div class="chat-window__identity" @click="phoneComposer && openProfile(conversation.peerUserId, $event)">
-              <strong>{{ conversation.peerRemark || conversation.peerNickName || conversation.peerUserName }}<span v-if="conversation.peerBot" class="chat-window__bot-pill">AI 伙伴</span></strong>
+              <strong>{{ remarkStore.peerNameOf(conversation) }}<span v-if="conversation.peerBot" class="chat-window__bot-pill">AI 伙伴</span></strong>
               <div class="chat-window__identity-meta">
                 <ImPresence :online="conversation.online" />
                 <span v-if="peerTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
@@ -669,7 +669,7 @@ const pinsExpanded = ref(false)
 const pinnedMessageIds = computed(() => new Set(props.pins.map((pin) => String(pin.messageId))))
 const conversationHeader = ref(null)
 const conversationTitle = computed(() => (isFederatedDirect.value ? federatedDirectTitle.value : props.conversation?.groupName)
-  || props.conversation?.peerRemark || props.conversation?.peerNickName || props.conversation?.peerUserName || '当前会话')
+  || remarkStore.peerNameOf(props.conversation, '当前会话'))
 const submitting = ref(false)
 let composerUnmounted = false
 const imageInputEl = ref(null)
@@ -819,7 +819,7 @@ function senderOf(message) {
   const myName = props.currentUser?.nickName || props.currentUser?.userName || '我'
   if (!isGroup.value) {
     return {
-      name: mine ? myName : props.conversation?.peerRemark || props.conversation?.peerNickName || props.conversation?.peerUserName || '对方',
+      name: mine ? myName : remarkStore.peerNameOf(props.conversation, '对方'),
       avatar: mine ? props.currentUser?.avatar : props.conversation?.peerAvatar || '',
       appearance
     }

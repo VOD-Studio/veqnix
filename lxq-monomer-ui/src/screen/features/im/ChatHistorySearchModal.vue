@@ -248,7 +248,7 @@ const conversationTitle = computed(() => {
     }
     return c.groupName || '群聊'
   }
-  return remarkStore.displayNameOf(c.peerUserId, c.peerRemark || c.peerNickName || c.peerUserName || '私聊')
+  return remarkStore.peerNameOf(c, '私聊')
 })
 
 const modalTitle = computed(() => (conversationTitle.value ? `与"${conversationTitle.value}"的聊天记录` : '查找聊天记录'))
@@ -376,7 +376,7 @@ function senderLabel(item) {
   }
   const remark = sid != null ? remarkStore.displayNameOf(sid, '') : ''
   if (remark) return remark
-  return props.conversation?.peerRemark || props.conversation?.peerNickName || props.conversation?.peerUserName || '对方'
+  return remarkStore.peerNameOf(props.conversation, '对方')
 }
 
 function senderAvatar(item) {

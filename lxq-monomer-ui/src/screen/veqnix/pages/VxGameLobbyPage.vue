@@ -648,7 +648,7 @@ function onPickedFromModal(selection) {
   const list = Array.isArray(selection) ? selection : (selection ? [selection] : [])
   const next = list.map((u) => ({
     userId: u.userId,
-    displayName: u.remark || remarks.displayNameOf(u.userId, u.nickName || u.userName) || '好友',
+    displayName: remarks.contactNameOf(u, '好友'),
     avatar: u.avatar || ''
   }))
   pickedUsers.value = next
@@ -947,7 +947,7 @@ async function loadFriends() {
     if (c.chatType !== 'group' && c.peerUserId && String(c.peerUserId) !== myId) {
       map.set(String(c.peerUserId), {
         userId: c.peerUserId,
-        displayName: remarks.displayNameOf(c.peerUserId, c.peerNickName || c.peerUsername) || '好友',
+        displayName: remarks.peerNameOf(c, '好友'),
         avatar: c.peerAvatar || ''
       })
     }
@@ -959,7 +959,7 @@ async function loadFriends() {
       if (u.userId && String(u.userId) !== myId && !map.has(String(u.userId))) {
         map.set(String(u.userId), {
           userId: u.userId,
-          displayName: remarks.displayNameOf(u.userId, u.nickName || u.userName) || '站友',
+          displayName: remarks.contactNameOf(u, '站友'),
           avatar: u.avatar || ''
         })
       }

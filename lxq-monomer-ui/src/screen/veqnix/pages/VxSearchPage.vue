@@ -127,9 +127,9 @@
             class="vx-hit-row vx-tap vx-contain-item"
             @click="router.push(`/moments/${u.userId}`)"
           >
-            <VxAvatar :src="u.avatar" :name="u.nickName || u.userName" :size="44" />
+            <VxAvatar :src="u.avatar" :name="remarks.contactNameOf(u)" :size="44" />
             <div class="vx-hit-copy">
-              <div class="vx-row-title" v-html="highlight(u.remark || remarks.displayNameOf(u.userId, u.nickName || u.userName))"></div>
+              <div class="vx-row-title" v-html="highlight(remarks.contactNameOf(u))"></div>
               <div class="vx-caption">{{ u.signature || u.userName }}</div>
             </div>
             <VxIcon name="chevron-right" :size="18" class="vx-sub-ic" />
@@ -150,12 +150,12 @@
           >
             <VxAvatar
               :src="hit.conversationAvatar || hit.senderAvatar"
-              :name="hit.conversationName || hit.senderName || hit.senderNickName || '会话'"
+              :name="chatName(hit)"
               :size="44"
             />
             <div class="vx-hit-copy">
               <div class="vx-hit-top">
-                <span class="vx-row-title">{{ hit.conversationName || hit.senderName || hit.senderNickName || '聊天' }}</span>
+                <span class="vx-row-title">{{ chatName(hit) }}</span>
                 <span class="vx-caption">{{ shortTime(hit.sendTime || hit.createTime) }}</span>
               </div>
               <div class="vx-callout vx-hit-snippet" v-html="highlight(formatChatSnippet(hit))"></div>
@@ -257,6 +257,12 @@ const router = useRouter()
 const auth = useAuthStore()
 const remarks = useRemarkStore()
 const vxPlayer = useVeqnixPlayerStore()
+
+function chatName(hit) {
+  const sender = remarks.displayNameOf(hit.senderId, hit.senderName || hit.senderNickName || '聊天')
+  const fallback = hit.conversationName || sender
+  return hit.groupId ? fallback : remarks.displayNameOf(hit.peerUserId, fallback)
+}
 
 function handleBack() {
   if (closeSearch) closeSearch()

@@ -62,20 +62,20 @@
           <template v-if="!isSelf">
             <li class="profile-card__edit-row profile-card__remark-row">
               <AppIcon name="edit" :size="14" />
-              <label>
+              <div class="profile-card__remark-field">
                 <span class="profile-card__remark-head">
-                  <span>好友备注</span>
+                  <label :for="cardId + '-remark'">好友备注</label>
                   <span v-if="remarkStatus" class="profile-card__remark-status"
                         :class="{ 'is-error': remarkStatus === '保存失败' }">{{ remarkStatus }}</span>
-                  <button v-if="draftRemark.trim() !== originalName" type="button"
+                  <button v-if="savedRemark" type="button"
                           :disabled="remarkSaving" @mousedown.prevent @click="restoreRemark">
                     恢复昵称
                   </button>
                 </span>
-                <input ref="remarkInputEl" v-model="draftRemark" maxlength="50" :placeholder="originalName"
+                <input :id="cardId + '-remark'" ref="remarkInputEl" v-model="draftRemark" maxlength="50" placeholder="未设置好友备注"
                        :disabled="remarkSaving" @input="remarkStatus = ''" @blur="saveRemark"
                        @keydown.stop @keydown.enter.prevent="finishRemarkEdit" />
-              </label>
+              </div>
             </li>
           </template>
           <template v-if="isSelf && !profile.federationId">
@@ -169,6 +169,7 @@ import { uploadAvatar } from '@/screen/entities/user/api'
 import { squareCropAvatar } from '@/screen/shared/media/avatarCrop'
 import { resolveAvatarUrl } from '@/screen/shared/media/avatarUrl'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useRemarkStore } from '@/screen/app/store/remark'
 import { useImStore } from '@/screen/app/store/im'
 import { useImAppearanceStore } from '@/screen/app/store/imAppearance'
 import { useLiveImProfiles } from '@/screen/features/im/useLiveImProfiles'
@@ -247,10 +248,9 @@ watch([() => props.visible, () => props.profile?.userId, isSelf], ([visible, use
 }, { immediate: true })
 
 const originalName = computed(() => String(profile.value?.nickName || profile.value?.userName || '平台用户'))
-const profileName = computed(() => isSelf.value
-  ? originalName.value
-  : String(profile.value?.remark || originalName.value))
-// 群昵称只用于标题，备注输入框始终编辑本人保存的值。
+const remarks = useRemarkStore()
+const savedRemark = computed(() => isSelf.value ? '' : remarks.friendRemarkOf(profile.value))
+const profileName = computed(() => savedRemark.value || originalName.value)
 const displayName = computed(() => props.groupId != null
   ? im.groupDisplayName(props.groupId, profile.value?.userId, profileName.value) : profileName.value)
 const resolvedAvatar = computed(() => resolveAvatarUrl(profile.value?.avatar))
@@ -266,7 +266,7 @@ const saving = ref(false)
 const remarkSaving = ref(false)
 const remarkStatus = ref('')
 // 空闲输入框跟随远端更新，正在编辑的草稿保留。
-watch([() => profile.value?.userId, signatureText, () => String(profile.value?.patSuffix || ''), profileName],
+watch([() => profile.value?.userId, signatureText, () => String(profile.value?.patSuffix || ''), savedRemark],
   ([userId, signature, suffix, name], [previousId, previousSignature, previousSuffix, previousName] = []) => {
     const switched = userId !== previousId
     if (switched || draftSignature.value === previousSignature) draftSignature.value = signature
@@ -338,24 +338,23 @@ function finishRemarkEdit(event) {
   event.currentTarget?.blur()
 }
 
-/** 好友备注为空或恢复成原昵称时不保留冗余记录，服务端统一回退昵称。 */
+/** 只在清空时删除备注。同名备注也要覆盖群昵称。 */
 async function saveRemark() {
   const userId = props.profile?.userId
   if (userId == null || isSelf.value || remarkSaving.value) return
 
-  const value = draftRemark.value.trim()
-  if (value === profileName.value.trim()) {
+  const remark = draftRemark.value.trim()
+  if (remark === savedRemark.value) {
+    draftRemark.value = remark
     remarkStatus.value = ''
     return
   }
-  const nickname = originalName.value
-  const remark = value === nickname.trim() ? '' : value
   remarkSaving.value = true
   remarkStatus.value = '保存中…'
   try {
     const updated = await updateImFriendRemark(userId, remark)
     if (props.visible && props.profile?.userId === userId) {
-      draftRemark.value = String(updated?.remark || nickname)
+      draftRemark.value = remark
       remarkStatus.value = '已保存'
     }
     emit('saved', updated, remark ? '好友备注已更新' : '已恢复好友昵称')
@@ -370,7 +369,7 @@ async function saveRemark() {
 /** 恢复昵称仍是一次明确操作；阻止 mousedown 抢先触发输入框 blur，避免重复提交。 */
 function restoreRemark() {
   if (remarkSaving.value) return
-  draftRemark.value = originalName.value
+  draftRemark.value = ''
   remarkStatus.value = ''
   saveRemark()
 }
@@ -552,7 +551,7 @@ html.dark .profile-card { background:var(--screen-bg-card);border-color:var(--sc
 .profile-card__edit-row input:focus { border-color:var(--screen-color-primary); }
 .profile-card__remark-row { align-items:flex-start !important;padding:9px 0; }
 .profile-card__remark-row > .app-icon { margin-top:19px; }
-.profile-card__remark-row label { display:grid;min-width:0;flex:1;gap:5px; }
+.profile-card__remark-field { display:grid;min-width:0;flex:1;gap:5px; }
 .profile-card__remark-head { display:flex;min-height:16px;align-items:center;gap:7px;color:var(--screen-text-secondary);font-size:10px; }
 .profile-card__remark-status { margin-left:auto;color:var(--screen-color-primary); }
 .profile-card__remark-status.is-error { color:var(--screen-color-danger); }

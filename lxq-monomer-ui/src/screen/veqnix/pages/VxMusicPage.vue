@@ -418,7 +418,7 @@
                 <div class="vx-track-copy">
                   <strong class="vx-row-title vx-ellipsis">{{ item.title || '未命名歌曲' }}</strong>
                   <span class="vx-caption vx-ellipsis">
-                    {{ item.sharerName ? `${item.sharerName}分享` : '聊天分享' }}
+                    {{ item.sharerName ? `${im.groupDisplayName(item.groupId, item.sharerId, item.sharerName)}分享` : '聊天分享' }}
                     <template v-if="item.artist"> · {{ item.artist }}</template>
                     <template v-if="item.duration"> · {{ item.duration }}</template>
                   </span>
@@ -556,6 +556,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { imageVariant } from '@/utils/imageVariant'
+import { useImStore } from '@/screen/app/store/im'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
 import {
@@ -592,6 +593,7 @@ defineProps({ edgeFade: { type: Number, default: 0 } })
 
 const router = useRouter()
 const auth = useAuthStore()
+const im = useImStore()
 const player = useVeqnixPlayerStore()
 const PAGE_SIZE = 30
 
