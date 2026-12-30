@@ -64,22 +64,35 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   const cdp = await context.newCDPSession(page)
   await cdp.send('Page.enable')
   cdp.on('Page.frameRequestedNavigation', ({ url }) => {
-    if (/^(intent|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push(url)
+    if (/^(intent|jsbridge|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push(url)
   })
   await page.goto(url + '&from=qq&next=https://example.org/#manual', { waitUntil: 'domcontentloaded' })
   await open.waitFor()
   await page.evaluate(() => {
-    // 运行实际的 qqapi.js，只替换交给手机 QQ 的最后一步。
-    window.calls = []
-    window.mqq.invokeClient = (...args) => window.calls.push([navigator.userActivation.isActive, ...args])
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
   })
+  const diagnostics = page.locator('.diagnostics')
+  const toggle = diagnostics.locator('summary')
+  assert.equal(await diagnostics.locator('dl').count(), 0)
+  await toggle.tap()
+  await diagnostics.getByText('等待点击').waitFor()
   await page.waitForTimeout(500)
-  assert.deepEqual(await page.evaluate(() => window.calls), [])
+  assert.deepEqual(launches, [])
   await open.tap()
   await page.getByText('正在打开浏览器…').waitFor()
-  assert.deepEqual(await page.evaluate(() => window.calls), [[true, 'publicAccount', 'openInExternalBrowser', url]])
   await page.getByText('浏览器没有打开？').waitFor()
+  // 观察实际 SDK 发出的原生导航，不替换 invokeClient。
+  assert.equal(launches.length, 1)
+  assert.equal(launches[0].split('#')[0], 'jsbridge://publicAccount/openInExternalBrowser?p=' + encodeURIComponent(url))
+  assert.deepEqual(await diagnostics.locator('dd').allTextContents(),
+    ['AndroidQQ', '顶层页面', '已调用 openUrl', '已生成', '仍在前台'])
+  assert.doesNotMatch(await diagnostics.innerText(), /701|https?:|example\.org|Mozilla/)
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await diagnostics.getByText('已切到后台').waitFor()
+  await toggle.tap()
+  await diagnostics.locator('dl').waitFor({ state: 'detached' })
+  await toggle.tap()
+  await diagnostics.getByText('等待点击').waitFor()
   await guide.waitFor()
   await copy.tap()
   assert.equal(await page.evaluate(() => window.copied), url)
@@ -87,7 +100,8 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   await open.tap()
   await open.waitFor({ state: 'hidden' })
   await guide.waitFor()
-  assert.deepEqual(launches, [])
+  await diagnostics.getByText('调用异常').waitFor()
+  assert.equal(launches.length, 1)
   await page.route('**/static/qqapi-*.js', route => route.abort())
   await page.goto('about:blank')
   const blocked = page.waitForEvent('requestfailed', request => request.url().includes('/static/qqapi-'))
@@ -95,10 +109,30 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   await blocked
   await guide.waitFor()
   assert.equal(await open.count(), 0)
+  await toggle.tap()
+  await diagnostics.getByText('加载失败').waitFor()
   await copy.waitFor()
   await page.getByRole('link', { name: '继续使用网页版' }).click()
   await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
   assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')
+})
+
+test('SDK 将 QQ 标识识别成普通网页时，只显示菜单指引，不重复打开邀请页', async t => {
+  const { browser, server, baseUrl } = await startBrowserTestServer('qq-browser-mode')
+  t.after(async () => { await browser.close(); await server.close() })
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 MQQBrowser/6.2 TBS/046407 QQ/9.2.0.123',
+    viewport: { width: 360, height: 740 }
+  })
+  await installPortalMotionFixtures(context, { baseUrl, guest: true })
+  const page = await context.newPage()
+  await page.goto(baseUrl + '/app/qq-invite?user=701', { waitUntil: 'domcontentloaded' })
+  await page.getByText('查看跳转诊断').click()
+  await page.getByText('普通网页', { exact: true }).waitFor()
+  assert.equal(await page.locator('.open-app').count(), 0)
+  assert.equal(await page.getByText('接口不可用').count(), 1)
+  assert.equal(await page.getByText('复制邀请链接', { exact: true }).count(), 1)
+  assert.equal(context.pages().length, 1)
 })
 
 test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直接进入网页', async t => {
