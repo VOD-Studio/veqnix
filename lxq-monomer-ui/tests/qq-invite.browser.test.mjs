@@ -50,27 +50,57 @@ test('QQ 邀请在网页优先调用系统分享，取消时静默，不支持�
 test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直接进入网页', async t => {
   const { browser, server, baseUrl } = await startBrowserTestServer('qq-landing')
   t.after(async () => { await browser.close(); await server.close() })
-  for (const userAgent of ['Android QQ/9.3.90', 'Desktop']) {
-    const context = await browser.newContext({ userAgent, viewport: { width: 360, height: 740 } })
+  for (const userAgent of ['Android QQ/9.3.90', 'Android Chrome/130', 'Desktop']) {
+    const context = await browser.newContext({ userAgent, viewport: { width: 360, height: 740 }, hasTouch: true })
     await installPortalMotionFixtures(context, { baseUrl, guest: true })
     const page = await context.newPage()
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Page.enable')
+    const launches = []
+    cdp.on('Page.frameRequestedNavigation', ({ url, reason }) => {
+      if (/^(intent|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push({ url, reason })
+    })
     await page.goto(baseUrl + '/app/qq-invite?user=701', { waitUntil: 'domcontentloaded' })
     if (userAgent.startsWith('Android')) {
-      assert.match(await page.getByText('打开云门户 App').getAttribute('href'), /^com\.lxq\.yunmenhu(\.debug)?:\/\/invite\/chat\?user=701$/)
+      const open = page.getByText('打开云门户 App')
+      const href = await open.getAttribute('href')
+      const qq = userAgent.includes('QQ/')
+      if (qq) {
+        // 等过旧版的 250ms 自动唤起，确保第一次外部导航来自触摸。
+        await page.waitForTimeout(500)
+        assert.deepEqual(launches, [])
+        assert.match(href, /^intent:\/\/invite\/chat\?user=701#Intent;scheme=(com\.lxq\.yunmenhu(?:\.debug)?);package=\1;/)
+        assert.ok(href.endsWith('S.browser_fallback_url=' + encodeURIComponent(baseUrl + '/app/qq-invite?user=701#manual') + ';end'))
+      } else {
+        assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
+        assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
+      }
       await page.evaluate(() => {
-        document.querySelector('.open-app').addEventListener('click', e => e.preventDefault())
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
       })
-      await page.getByText('打开云门户 App').click()
+      await open.tap()
       await page.getByText('正在打开云门户…').waitFor()
       await page.getByText('复制邀请链接', { exact: true }).click()
-      const href = await page.getByText('换一种方式打开 App').getAttribute('href')
-      assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
-      assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
+      assert.deepEqual(launches.at(-1), { url: href, reason: 'anchorClick' })
       assert.equal(await page.evaluate(() => window.copied), baseUrl + '/app/qq-invite?user=701')
-      await page.getByText('继续使用网页版').click()
+      const retry = page.getByText('换一种方式打开 App')
+      const scheme = await retry.getAttribute('href')
+      assert.match(scheme, /^com\.lxq\.yunmenhu(\.debug)?:\/\/invite\/chat\?user=701$/)
+      if (qq) {
+        await retry.tap()
+        await page.getByText('正在打开云门户…').waitFor()
+        await page.getByText('复制邀请链接', { exact: true }).waitFor()
+        assert.deepEqual(launches, [{ url: href, reason: 'anchorClick' }, { url: scheme, reason: 'anchorClick' }])
+        const fallback = decodeURIComponent(href.match(/S\.browser_fallback_url=([^;]+)/)[1])
+        await page.goto(fallback)
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.getByText('若 QQ 没有弹出打开提示', { exact: false }).waitFor()
+        assert.equal(await retry.getAttribute('href'), scheme)
+        assert.equal(launches.length, 2)
+      }
+      await page.getByRole('link', { name: '继续使用网页版' }).click()
     }
-    await page.waitForURL(url => url.pathname === '/login')
+    await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
     assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')
     await context.close()
   }
