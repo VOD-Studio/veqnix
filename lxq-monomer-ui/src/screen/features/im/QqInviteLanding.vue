@@ -3,7 +3,7 @@
     <img src="/apple-touch-icon.png" width="78" height="78" alt="云门户" />
     <h1>好友邀请你来云门户聊天</h1>
     <p>登录后会打开与邀请人的对话。</p>
-    <button v-if="qq && qqReady" type="button" class="open-app" :disabled="opening" @click="openBrowser">
+    <button v-if="qq && qqReady" type="button" class="open-app" :disabled="opening || !!activeProbe" @click="openBrowser">
       {{ opening ? '正在打开浏览器…' : '通过浏览器打开 App' }}
     </button>
     <a v-else-if="!qq" class="open-app" :href="intent" :aria-busy="opening" @click="launch">
@@ -31,13 +31,23 @@
         <dl>
           <dt>SDK 模式</dt><dd>{{ sdkMode }}</dd>
           <dt>页面位置</dt><dd>{{ topLevel ? '顶层页面' : '内嵌页面' }}</dd>
-          <dt>调用状态</dt><dd>{{ callState || (qqReady ? '等待点击' : '接口不可用') }}</dd>
-          <dt>原生请求</dt><dd>{{ requestState || '尚未检测' }}</dd>
-          <dt>页面状态</dt><dd>{{ pageState || '尚未检测' }}</dd>
+          <dt>主按钮调用</dt><dd>{{ callState || (qqReady ? '等待点击' : '接口不可用') }}</dd>
+          <dt>主按钮请求</dt><dd>{{ requestState || '尚未检测' }}</dd>
+          <dt>主按钮切换</dt><dd>{{ pageState || '尚未检测' }}</dd>
         </dl>
-        <p v-if="qqReady && !callState">请点上方「通过浏览器打开 App」，等待 2 秒。</p>
-        <p v-else-if="requestState">此处只能观察网页请求，无法确认 QQ 是否执行。</p>
-        <p v-else>请使用 QQ 右上角菜单在浏览器中打开。</p>
+        <p v-if="!qqReady">可用 QQ 右上角菜单在浏览器中打开。</p>
+        <template v-if="android">
+          <strong>四种跳转测试</strong>
+          <p>逐项点击，等约 2 秒再试下一项。第 3 项只打开下载介绍页。</p>
+          <ol aria-live="polite">
+            <li v-for="(probe, i) in probes" :key="probe.id">
+              <button type="button" :disabled="!probe.enabled || opening || !!activeProbe"
+                @click="runProbe(probe)">{{ i + 1 }}. {{ probe.label }}</button>
+              <span>{{ results[probe.id] || (probe.enabled ? '未测试' : '当前环境不可用') }}</span>
+            </li>
+          </ol>
+        </template>
+        <p>网页只能观察请求和页面切换，无法确认 QQ 是否执行。切到后台也可能是手动切换。</p>
       </div>
     </details>
     <p v-if="embedded && !qq && !failed" class="guide">如果无法打开 App，请从右上角菜单选择在浏览器中打开。</p>
@@ -55,6 +65,7 @@ const route = useRoute()
 const user = computed(() => inviteUser(route.query.user))
 const chat = computed(() => '/chat?user=' + user.value)
 const qq = /\bQQ\/|\bV1_AND_SQI?_/i.test(navigator.userAgent)
+const android = /Android|\bV1_AND_SQI?_/i.test(navigator.userAgent)
 const embedded = qq || /MicroMessenger/i.test(navigator.userAgent)
 // Use the same HTTPS origin as the release manifest, even on a site alias.
 const debug = import.meta.env.DEV && location.origin !== appDownload.site
@@ -78,7 +89,15 @@ const sdkMode = ref('加载中')
 const callState = ref('')
 const requestState = ref('')
 const pageState = ref('')
+const results = ref({})
+const activeProbe = ref('')
+let probeTimer
+let trackMainButton = false
 function clearDiagnostics() {
+  trackMainButton = false
+  clearTimeout(probeTimer)
+  activeProbe.value = ''
+  results.value = {}
   callState.value = requestState.value = pageState.value = ''
 }
 function toggleDiagnostics(event) {
@@ -129,19 +148,29 @@ function beginOpening() {
     if (diagnosing.value && callState.value) pageState.value = document.hidden ? '已切到后台' : '仍在前台'
   }, 1600)
 }
+// 只观察本次新增的桥接 iframe，不读取参数，不把请求生成当作启动成功。
+function observeBridge(method, invoke) {
+  const selector = 'iframe[src^="jsbridge://' + method + '?"]'
+  const before = new Set(document.querySelectorAll(selector))
+  invoke()
+  return Array.from(document.querySelectorAll(selector)).some(frame => !before.has(frame))
+    ? '已生成' : '未观察到'
+}
+const externalBrowser = 'publicAccount/openInExternalBrowser'
+const openExternal = url => window.mqq.ui.openUrl({ target: 2, url })
 function openBrowser() {
-  if (!qqReady.value || opening.value || !user.value) return
+  if (!qqReady.value || opening.value || activeProbe.value || !user.value) return
   beginOpening()
-  // 仅在用户展开诊断时观察本次新增的 SDK iframe，不读取参数或替换 QQ 接口。
-  const selector = 'iframe[src^="jsbridge://publicAccount/openInExternalBrowser?"]'
-  const before = diagnosing.value ? new Set(document.querySelectorAll(selector)) : null
-  if (before) pageState.value = '等待切换'
-  // 在点击回调中同步交给 QQ。只转交规范的邀请链接，不转发页面附加参数。
+  if (diagnosing.value) pageState.value = '等待切换'
   try {
-    window.mqq.ui.openUrl({ target: 2, url: inviteUrl.value })
-    if (before) callState.value = '已调用 openUrl'
+    if (diagnosing.value) {
+      requestState.value = observeBridge(externalBrowser, () => openExternal(inviteUrl.value))
+      callState.value = '已调用 openUrl'
+      trackMainButton = true
+    } else openExternal(inviteUrl.value)
   } catch {
-    if (before) {
+    if (diagnosing.value) {
+      trackMainButton = false
       callState.value = '调用异常'
       pageState.value = '未切换'
     }
@@ -149,9 +178,57 @@ function openBrowser() {
     failed.value = true
     qqReady.value = false
   }
-  if (before) {
-    requestState.value = Array.from(document.querySelectorAll(selector)).some(frame => !before.has(frame))
-      ? '已生成' : '未观察到'
+}
+// 对应正式 APK 的公开 QQ 应用 ID，测试目标固定，页面参数不能指定其他包名或网址。
+const releasePackage = 'com.lxq.yunmenhu'
+const probes = computed(() => {
+  const sdk = topLevel && sdkMode.value === 'AndroidQQ' ? window.mqq : null
+  const link = releasePackage + '://invite/chat?user=' + user.value
+  return [
+    {
+      id: 'package', label: '按包名打开云门户', enabled: typeof sdk?.app?.launchApp === 'function',
+      bridge: 'QQApi/startAppWithPkgName', invoke: () => sdk.app.launchApp(releasePackage)
+    },
+    {
+      id: 'params', label: '带邀请参数打开云门户', enabled: typeof sdk?.app?.launchAppWithTokens === 'function',
+      bridge: 'QQApi/launchAppWithTokens', invoke: () => sdk.app.launchAppWithTokens({
+        appID: '1906753675', packageName: releasePackage, paramsStr: link, flags: 0
+      })
+    },
+    {
+      id: 'web', label: '用浏览器打开普通网页', enabled: qqReady.value,
+      bridge: externalBrowser, invoke: () => openExternal(origin + '/download')
+    },
+    {
+      id: 'scheme', label: '顶层 Scheme 跳转', enabled: topLevel,
+      invoke: () => { window.top.location.href = link }
+    }
+  ]
+})
+function finishProbe(hidden) {
+  const id = activeProbe.value
+  if (!id) return
+  clearTimeout(probeTimer)
+  results.value[id] += hidden ? ' · 已切到后台' : ' · 仍在前台'
+  activeProbe.value = ''
+}
+function runProbe(probe) {
+  if (!diagnosing.value || !probe.enabled || !user.value || opening.value || activeProbe.value) return
+  const { id, bridge, invoke } = probe
+  trackMainButton = false
+  activeProbe.value = id
+  results.value[id] = '等待切换'
+  try {
+    // 在点击回调内同步发起，保留用户手势。每次只执行所选的一项。
+    if (bridge) results.value[id] = '请求' + observeBridge(bridge, invoke)
+    else {
+      invoke()
+      results.value[id] = '已尝试跳转'
+    }
+    probeTimer = setTimeout(() => finishProbe(document.hidden), 1600)
+  } catch {
+    results.value[id] = '调用异常'
+    activeProbe.value = ''
   }
 }
 function launch(event) {
@@ -163,7 +240,8 @@ async function copyInvite() {
   manual.value = !copied.value
 }
 function backgrounded() {
-  if (diagnosing.value && callState.value) pageState.value = '已切到后台'
+  if (activeProbe.value) finishProbe(true)
+  else if (trackMainButton) pageState.value = '已切到后台'
   reset()
 }
 function visibilityChanged() {
@@ -174,6 +252,7 @@ window.addEventListener('pagehide', backgrounded)
 document.addEventListener('visibilitychange', visibilityChanged)
 onUnmounted(() => {
   reset()
+  clearDiagnostics()
   qqScript?.remove()
   window.removeEventListener('pagehide', backgrounded)
   document.removeEventListener('visibilitychange', visibilityChanged)
@@ -202,6 +281,12 @@ a { display: grid; place-items: center; min-height: 48px; color: #0867af; text-d
 .diagnostics p { margin: 0; font-size: 13px; }
 .diagnostics dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 10px 0; }
 .diagnostics dd { margin: 0; font-weight: 600; text-align: right; }
+.diagnostics strong { display: block; margin: 16px 0 4px; }
+.diagnostics ol { list-style: none; margin: 10px 0; padding: 0; }
+.diagnostics li { text-align: center; margin-bottom: 10px; }
+.diagnostics button { width: 100%; min-height: 44px; border: 0; border-radius: 10px; background: #dceeff; color: #074b80; font: inherit; font-weight: 600; }
+.diagnostics button:disabled { opacity: .6; }
+.diagnostics span { display: block; margin-top: 4px; font-size: 13px; }
 .open-app { display: grid; place-items: center; min-height: 48px; margin: 0 auto 8px; width: 100%; max-width: 300px; border: 0; border-radius: 14px; font-size: 15px; font-weight: 600; background: #0073c8; color: white; }
 a:active { opacity: .78; }
 :is(a, button):focus-visible { outline: 3px solid #0c97de; outline-offset: 3px; }

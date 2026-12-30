@@ -117,6 +117,70 @@ test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，�
   assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')
 })
 
+test('QQ 四种手动测试逐项触发，保留各自的状态，收起即清除', async t => {
+  const { browser, server, baseUrl } = await startBrowserTestServer('qq-probes')
+  t.after(async () => { await browser.close(); await server.close() })
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) Mobile V1_AND_SQ_9.3.9_111 QQ/9.3.90',
+    viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true
+  })
+  await installPortalMotionFixtures(context, { baseUrl, guest: true })
+  const page = await context.newPage()
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Page.enable')
+  const requests = []
+  cdp.on('Page.frameRequestedNavigation', ({ url, frameId }) => {
+    if (/^(jsbridge|com\.lxq\.yunmenhu):/.test(url)) requests.push({ url, frameId })
+  })
+  await page.goto(baseUrl + '/app/qq-invite?user=701&next=https://example.org/&from=qq', { waitUntil: 'domcontentloaded' })
+  const main = page.locator('.open-app')
+  await main.waitFor()
+  const diag = page.locator('.diagnostics')
+  const buttons = diag.getByRole('button')
+  const toggle = diag.locator('summary')
+  assert.equal(await buttons.count(), 0)
+  await toggle.tap()
+  await buttons.nth(3).waitFor()
+  assert.equal(await buttons.count(), 4)
+  assert.equal(requests.length, 0)
+  const pkg = 'com.lxq.yunmenhu'
+  const link = pkg + '://invite/chat?user=701'
+  const hide = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await buttons.nth(0).tap()
+  assert.equal(await buttons.nth(1).isDisabled(), true)
+  assert.equal(await main.isDisabled(), true)
+  await diag.getByText('请求已生成 · 仍在前台').waitFor()
+  for (const i of [1, 2, 3]) {
+    await buttons.nth(i).tap()
+    await hide()
+    await diag.locator('li').nth(i).getByText(/已切到后台/).waitFor()
+  }
+  assert.equal(requests.length, 4)
+  assert.equal(requests[0].url.split('#')[0], 'jsbridge://QQApi/startAppWithPkgName?p=' + pkg)
+  assert.match(requests[1].url, /^jsbridge:\/\/QQApi\/launchAppWithTokens\?/)
+  assert.deepEqual(JSON.parse(new URL(requests[1].url).searchParams.get('p')), {
+    appID: '1906753675', packageName: pkg, paramsStr: link, flags: 0
+  })
+  assert.equal(requests[2].url.split('#')[0], 'jsbridge://publicAccount/openInExternalBrowser?p=' + encodeURIComponent(baseUrl + '/download'))
+  assert.equal(requests[3].url, link)
+  assert.equal(requests[3].frameId, (await cdp.send('Page.getFrameTree')).frameTree.frame.id)
+  assert.deepEqual(await diag.locator('li span').allTextContents(), [
+    '请求已生成 · 仍在前台', '请求已生成 · 已切到后台', '请求已生成 · 已切到后台', '已尝试跳转 · 已切到后台'
+  ])
+  assert.doesNotMatch(await diag.innerText(), /701|https?:|example\.org|Mozilla/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.evaluate(() => { window.mqq.app.launchApp = () => { throw Error('blocked') } })
+  await buttons.first().tap()
+  await diag.getByText('调用异常').waitFor()
+  await buttons.nth(1).tap()
+  await toggle.tap()
+  await diag.locator('ol').waitFor({ state: 'detached' })
+  await toggle.tap()
+  await buttons.nth(3).waitFor()
+  assert.equal(await diag.getByText('未测试').count(), 4)
+  assert.equal(await main.isEnabled(), true)
+})
+
 test('SDK 将 QQ 标识识别成普通网页时，只显示菜单指引，不重复打开邀请页', async t => {
   const { browser, server, baseUrl } = await startBrowserTestServer('qq-browser-mode')
   t.after(async () => { await browser.close(); await server.close() })
@@ -131,6 +195,8 @@ test('SDK 将 QQ 标识识别成普通网页时，只显示菜单指引，不重
   await page.getByText('普通网页', { exact: true }).waitFor()
   assert.equal(await page.locator('.open-app').count(), 0)
   assert.equal(await page.getByText('接口不可用').count(), 1)
+  assert.equal(await page.locator('.diagnostics button:disabled').count(), 3)
+  assert.equal(await page.getByRole('button', { name: /顶层 Scheme/ }).isEnabled(), true)
   assert.equal(await page.getByText('复制邀请链接', { exact: true }).count(), 1)
   assert.equal(context.pages().length, 1)
 })
