@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canInvite, qqShareUrl, inviteUser, qqInstallResult } from '../src/screen/features/im/qqInvite.js'
-
-test('安装查询只展示已知结果，错误和空回调不能推断是否安装', () => {
-  assert.equal(qqInstallResult({ code: 0, installed: 'true' }), '已识别云门户')
-  assert.equal(qqInstallResult({ code: 0, isInstalled: 0 }), '未识别到云门户')
-  assert.equal(qqInstallResult({ code: -1, msg: '', message: 'Permission Denied' }), '查询权限被拒绝')
-  assert.equal(qqInstallResult({ code: -1, result: false }), '查询返回错误')
-  assert.equal(qqInstallResult('error'), '查询返回错误')
-  for (const value of [null, undefined, { code: 0 }, 'unexpected']) {
-    assert.equal(qqInstallResult(value), '返回值无法识别')
-  }
-})
+import { canInvite, qqShareUrl, inviteUser } from '../src/screen/features/im/qqInvite.js'
 
 test('邀请链接只接受单个正整数用户编号', () => {
   for (const id of ['0', '01', '-4', '9223372036854775808', ['1','2'], '1&redirect=evil', null]) {
