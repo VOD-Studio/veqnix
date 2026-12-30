@@ -3,13 +3,14 @@
     <img src="/apple-touch-icon.png" width="78" height="78" alt="云门户" />
     <h1>好友邀请你来云门户聊天</h1>
     <p>登录后会打开与邀请人的对话。</p>
-    <a class="open-app" :href="qq ? scheme : intent" :aria-busy="opening" @click="launch">
+    <a class="open-app" :href="intent" :aria-busy="opening" @click="launch">
       {{ opening ? '正在打开云门户…' : '打开云门户 App' }}
     </a>
-    <section v-if="failed" class="help" role="status">
+    <section v-if="failed" id="manual" class="help" role="status">
       <strong>还没打开云门户？</strong>
-      <p>{{ embedded ? '请从右上角菜单选择在浏览器中打开，或复制链接到系统浏览器。' : '已安装请检查系统的应用链接设置，未安装可下载客户端或继续使用网页版。' }}</p>
-      <a class="retry" :href="qq ? intent : scheme" @click="launch">换一种方式打开 App</a>
+      <p v-if="qq">若 QQ 没有弹出打开提示，请点右上角「…」选择「在浏览器中打开」，再点「打开云门户 App」。</p>
+      <p v-else>{{ embedded ? '请从右上角菜单选择在浏览器中打开，或复制链接到系统浏览器。' : '已安装请检查系统的应用链接设置，未安装可下载客户端或继续使用网页版。' }}</p>
+      <a class="retry" :href="scheme" @click="launch">换一种方式打开 App</a>
       <button type="button" @click="copyInvite">{{ copied ? '已复制邀请链接' : '复制邀请链接' }}</button>
       <input v-if="manual" readonly aria-label="长按复制邀请链接" :value="inviteUrl" @focus="$event.target.select()" />
     </section>
@@ -28,21 +29,25 @@ import { inviteUser } from './qqInvite'
 const route = useRoute()
 const user = computed(() => inviteUser(route.query.user))
 const chat = computed(() => '/chat?user=' + user.value)
-const qq = /\bQQ\//i.test(navigator.userAgent)
-const embedded = /\bQQ\/|MicroMessenger/i.test(navigator.userAgent)
+const qq = /\bQQ\/|\bV1_AND_SQ_/i.test(navigator.userAgent)
+const embedded = qq || /MicroMessenger/i.test(navigator.userAgent)
 // Use the same HTTPS origin as the release manifest, even on a site alias.
 const debug = import.meta.env.DEV && location.origin !== appDownload.site
 const origin = debug || appDownload.site === 'https://example.com' ? location.origin : appDownload.site
 const inviteUrl = computed(() => origin + '/app/qq-invite?user=' + user.value)
 const pkg = debug ? 'com.lxq.yunmenhu.debug' : 'com.lxq.yunmenhu'
-const scheme = computed(() => pkg + '://invite/chat?user=' + user.value)
+const invitePath = computed(() => 'invite/chat?user=' + user.value)
+const scheme = computed(() => pkg + '://' + invitePath.value)
 const intent = computed(() => {
+  // QQ 内直接指定已注册的邀请协议和包名，失败时保留邀请页供重试。
+  if (qq) return 'intent://' + invitePath.value + '#Intent;scheme=' + pkg + ';package=' + pkg +
+    ';S.browser_fallback_url=' + encodeURIComponent(inviteUrl.value + '#manual') + ';end'
   return 'intent://' + new URL(inviteUrl.value).host + '/app/qq-invite?user=' + user.value +
     '#Intent;scheme=https;package=' + pkg + ';S.browser_fallback_url=' +
     encodeURIComponent(origin + chat.value) + ';end'
 })
 const opening = ref(false)
-const failed = ref(false)
+const failed = ref(route.hash === '#manual')
 const copied = ref(false)
 const manual = ref(false)
 let timer
@@ -54,7 +59,7 @@ function reset() {
 // 无手势唤起可能被拦截，始终保留可点击链接。
 let autoTimer
 onMounted(() => {
-  if (!user.value || document.hidden || /MicroMessenger/i.test(navigator.userAgent)) return
+  if (!user.value || document.hidden || embedded || failed.value) return
   autoTimer = setTimeout(() => {
     if (document.hidden || opening.value || !user.value) return
     try { window.location.assign(scheme.value) } catch { failed.value = true }
