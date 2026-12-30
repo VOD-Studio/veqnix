@@ -47,10 +47,64 @@ test('QQ 邀请在网页优先调用系统分享，取消时静默，不支持�
   assert.equal(url.href.includes('unexpected'), false)
 })
 
+test('手机 QQ 通过腾讯 SDK 请求系统浏览器，仅传递邀请人，未响应时保留手动打开指引', async t => {
+  const { browser, server, baseUrl } = await startBrowserTestServer('qq-external')
+  t.after(async () => { await browser.close(); await server.close() })
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Mobile V1_AND_SQ_9.3.9_111 QQ/9.3.90 Mobile Safari/537.36',
+    viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true
+  })
+  await installPortalMotionFixtures(context, { baseUrl, guest: true })
+  const page = await context.newPage()
+  const url = baseUrl + '/app/qq-invite?user=701'
+  const open = page.getByRole('button', { name: '通过浏览器打开 App' })
+  const guide = page.getByText(/点 QQ 右上角/)
+  const copy = page.getByRole('button', { name: '复制邀请链接' })
+  const launches = []
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Page.enable')
+  cdp.on('Page.frameRequestedNavigation', ({ url }) => {
+    if (/^(intent|com\.lxq\.yunmenhu(?:\.debug)?):/.test(url)) launches.push(url)
+  })
+  await page.goto(url + '&from=qq&next=https://example.org/#manual', { waitUntil: 'domcontentloaded' })
+  await open.waitFor()
+  await page.evaluate(() => {
+    // 运行实际的 qqapi.js，只替换交给手机 QQ 的最后一步。
+    window.calls = []
+    window.mqq.invokeClient = (...args) => window.calls.push([navigator.userActivation.isActive, ...args])
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
+  })
+  await page.waitForTimeout(500)
+  assert.deepEqual(await page.evaluate(() => window.calls), [])
+  await open.tap()
+  await page.getByText('正在打开浏览器…').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.calls), [[true, 'publicAccount', 'openInExternalBrowser', url]])
+  await page.getByText('浏览器没有打开？').waitFor()
+  await guide.waitFor()
+  await copy.tap()
+  assert.equal(await page.evaluate(() => window.copied), url)
+  await page.evaluate(() => { window.mqq.ui.openUrl = () => { throw Error('denied') } })
+  await open.tap()
+  await open.waitFor({ state: 'hidden' })
+  await guide.waitFor()
+  assert.deepEqual(launches, [])
+  await page.route('**/static/qqapi-*.js', route => route.abort())
+  await page.goto('about:blank')
+  const blocked = page.waitForEvent('requestfailed', request => request.url().includes('/static/qqapi-'))
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await blocked
+  await guide.waitFor()
+  assert.equal(await open.count(), 0)
+  await copy.waitFor()
+  await page.getByRole('link', { name: '继续使用网页版' }).click()
+  await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
+  assert.equal(new URL(page.url()).searchParams.get('redirect'), '/chat?user=701')
+})
+
 test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直接进入网页', async t => {
   const { browser, server, baseUrl } = await startBrowserTestServer('qq-landing')
   t.after(async () => { await browser.close(); await server.close() })
-  for (const userAgent of ['Android QQ/9.3.90', 'Android Chrome/130', 'Desktop']) {
+  for (const userAgent of ['Android Chrome/130', 'Desktop']) {
     const context = await browser.newContext({ userAgent, viewport: { width: 360, height: 740 }, hasTouch: true })
     await installPortalMotionFixtures(context, { baseUrl, guest: true })
     const page = await context.newPage()
@@ -64,17 +118,9 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
     if (userAgent.startsWith('Android')) {
       const open = page.getByText('打开云门户 App')
       const href = await open.getAttribute('href')
-      const qq = userAgent.includes('QQ/')
-      if (qq) {
-        // 等过旧版的 250ms 自动唤起，确保第一次外部导航来自触摸。
-        await page.waitForTimeout(500)
-        assert.deepEqual(launches, [])
-        assert.match(href, /^intent:\/\/invite\/chat\?user=701#Intent;scheme=(com\.lxq\.yunmenhu(?:\.debug)?);package=\1;/)
-        assert.ok(href.endsWith('S.browser_fallback_url=' + encodeURIComponent(baseUrl + '/app/qq-invite?user=701#manual') + ';end'))
-      } else {
-        assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
-        assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
-      }
+      assert.ok(href.startsWith('intent://' + new URL(baseUrl).host + '/app/qq-invite?user=701#Intent;scheme=https;'))
+      assert.ok(href.includes(encodeURIComponent(baseUrl + '/chat?user=701')))
+      assert.equal(await page.locator('script[src*="qqapi-"]').count(), 0)
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.copied = t } } })
       })
@@ -86,18 +132,10 @@ test('安卓邀请落地页提供 App 唤起和网页登录回跳，桌面端直
       const retry = page.getByText('换一种方式打开 App')
       const scheme = await retry.getAttribute('href')
       assert.match(scheme, /^com\.lxq\.yunmenhu(\.debug)?:\/\/invite\/chat\?user=701$/)
-      if (qq) {
-        await retry.tap()
-        await page.getByText('正在打开云门户…').waitFor()
-        await page.getByText('复制邀请链接', { exact: true }).waitFor()
-        assert.deepEqual(launches, [{ url: href, reason: 'anchorClick' }, { url: scheme, reason: 'anchorClick' }])
-        const fallback = decodeURIComponent(href.match(/S\.browser_fallback_url=([^;]+)/)[1])
-        await page.goto(fallback)
-        await page.reload({ waitUntil: 'domcontentloaded' })
-        await page.getByText('若 QQ 没有弹出打开提示', { exact: false }).waitFor()
-        assert.equal(await retry.getAttribute('href'), scheme)
-        assert.equal(launches.length, 2)
-      }
+      await retry.tap()
+      await page.getByText('正在打开云门户…').waitFor()
+      await page.getByText('复制邀请链接', { exact: true }).waitFor()
+      assert.deepEqual(launches.at(-1), { url: scheme, reason: 'anchorClick' })
       await page.getByRole('link', { name: '继续使用网页版' }).click()
     }
     await page.waitForURL(url => url.pathname === '/login', { waitUntil: 'domcontentloaded' })
