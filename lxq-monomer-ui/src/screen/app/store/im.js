@@ -349,6 +349,9 @@ function timeOf(message) {
 
 const conversationTime = (item) => timeOf({ sendTime: item.lastMessageTime || item.createTime })
 const conversationPinTime = (item) => timeOf({ sendTime: item.pinnedAt })
+// 只提升显示「在线」的私聊。AI 的 online 表示服务可用，跨站私聊复用群会话模型。
+const isOnlineChat = (item) => Boolean(item.online && !item.peerBot
+  && (item.chatType !== 'group' || (isFederatedDirectConversation(item) && !item.federation?.archived)))
 
 /** 读取视频时长（秒，取整）：加载元数据失败/超时返回 0（视频消息 duration 可选）。 */
 function readVideoDuration(file) {
@@ -692,9 +695,13 @@ export const useImStore = defineStore('im', {
     presenceKnown: (state) => state.networkAvailable && state.socketState === 'connected',
     currentConversation: (state) =>
       state.conversations.find((item) => sameId(item.conversationId, state.currentConversationId)) || null,
-    orderedConversations: (state) => [...state.conversations].sort((a, b) =>
-      conversationPinTime(b) - conversationPinTime(a)
-      || conversationTime(b) - conversationTime(a)),
+    orderedConversations() {
+      const onlineFirst = this.presenceKnown
+      return [...this.conversations].sort((a, b) =>
+        conversationPinTime(b) - conversationPinTime(a)
+        || (onlineFirst && (Number(isOnlineChat(b)) - Number(isOnlineChat(a))))
+        || conversationTime(b) - conversationTime(a))
+    },
     orderedUsers: (state) => {
       const lastChat = new Map(state.conversations.filter((item) => item.chatType !== 'group')
         .map((item) => [String(item.peerUserId), conversationTime(item)]))
