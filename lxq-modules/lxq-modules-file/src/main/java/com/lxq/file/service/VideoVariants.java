@@ -67,9 +67,13 @@ public class VideoVariants {
         return directory(source).resolve(version + (cover ? ".webp" : ".mp4"));
     }
 
-    private boolean coolingDown(Path source, String version) throws IOException {
+    private boolean processed(Path source, String version) throws IOException {
+        if (Files.exists(directory(source).resolve(version + ".audio"))) return true;
+        if (Files.exists(variant(source, version, false)) && Files.exists(variant(source, version, true))) return true;
         Path failure = directory(source).resolve(version + ".failed");
-        return Files.exists(failure) && System.currentTimeMillis() - Files.getLastModifiedTime(failure).toMillis()
+        // 旧版空标记没有区分语音，重新探测一次。
+        return Files.exists(failure) && Files.size(failure) > 0
+                && System.currentTimeMillis() - Files.getLastModifiedTime(failure).toMillis()
                 < Duration.ofHours(6).toMillis();
     }
 
@@ -87,8 +91,7 @@ public class VideoVariants {
         if (!supported(source) || !pending.add(source)) return;
         try {
             String version = ImageVariants.version(source);
-            if ((Files.exists(variant(source, version, false)) && Files.exists(variant(source, version, true)))
-                    || coolingDown(source, version)) {
+            if (processed(source, version)) {
                 pending.remove(source);
                 return;
             }
@@ -100,7 +103,7 @@ public class VideoVariants {
                 } catch (IOException | RuntimeException failure) {
                     log.warn("视频处理失败，保留原画播放：{}", failure.getMessage());
                     try {
-                        if (supported(source)) Files.writeString(directory(source).resolve(version + ".failed"), "");
+                        if (supported(source)) Files.writeString(directory(source).resolve(version + ".failed"), "failed");
                     } catch (IOException ignored) { /* 存储暂时不可用 */ }
                 } finally {
                     pending.remove(source);
@@ -120,11 +123,20 @@ public class VideoVariants {
                 FORMATS, "-threads", "1", "-i", source.toString());
         Path probe = Files.createTempFile(dir, "probe-", ".txt");
         try {
-            var command = new ArrayList<>(List.of("ffprobe", "-show_entries", "format=duration",
-                    "-of", "default=nw=1:nk=1"));
+            var command = new ArrayList<>(List.of("ffprobe", "-select_streams", "V:0",
+                    "-show_entries", "stream=codec_type:format=duration", "-of", "default=nw=1"));
             command.addAll(input);
             run(command, probe, 30);
-            String value = Files.readString(probe).trim();
+            var fields = Files.readAllLines(probe);
+            if (!current(source, version)) return;
+            Files.deleteIfExists(dir.resolve(version + ".failed"));
+            // WebM 和 Ogg 也用于语音。V:0 排除了内嵌唱片封面等静态流。
+            if (!fields.contains("codec_type=video")) {
+                Files.writeString(dir.resolve(version + ".audio"), "");
+                return;
+            }
+            String value = fields.stream().filter(line -> line.startsWith("duration="))
+                    .map(line -> line.substring("duration=".length())).findFirst().orElse("N/A");
             double seconds = "N/A".equals(value) ? 0 : Double.parseDouble(value);
             if (!Double.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new IOException("视频时长超限");
             Files.writeString(probe, Integer.toString((int) Math.ceil(seconds)));
@@ -211,7 +223,7 @@ public class VideoVariants {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                     if (history.isInterrupted()) return FileVisitResult.TERMINATE;
-                    if (attrs.isRegularFile() && supported(file) && !Files.exists(variant(file, ImageVariants.version(file), false))) {
+                    if (attrs.isRegularFile() && supported(file) && !processed(file, ImageVariants.version(file))) {
                         try {
                             do { Thread.sleep(5000); } while (!pending.isEmpty());
                             request(file);
