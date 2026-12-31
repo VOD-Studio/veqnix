@@ -6,15 +6,47 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useAuthStore } from '@/screen/app/store/auth'
+import { avatarPreviewUrl } from '@/screen/shared/media/avatarUrl'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { inApp } from '@/screen/shared/native'
 import { useRouter } from 'vue-router'
 
 const frame = ref(null)
 const router = useRouter()
+const auth = useAuthStore()
+const yundu = useYundu()
 
-// iframe 不会继承父页面的 CSS 变量。只同步菜单用到的颜色，游戏场景沿用原本的渲染。
+// 同源 iframe 只接收显示所需的头像，不将登录信息拼进 URL 或另存一份。
+function syncRider() {
+  const doc = frame.value?.contentDocument
+  if (!doc || inApp) return
+  const name = auth.displayName
+  const src = auth.userInfo?.avatar
+  for (const badge of doc.querySelectorAll('.rider-avatar')) {
+    badge.hidden = !yundu.value || !(name || src)
+    badge.textContent = ''
+    if (badge.hidden) continue
+    badge.title = name
+    badge.setAttribute('role', 'img')
+    badge.setAttribute('aria-label', name ? name + '的头像' : '我的头像')
+    const fallback = () => { badge.textContent = name?.trim().slice(0, 1) || '我' }
+    if (src) {
+      const image = doc.createElement('img')
+      image.alt = ''
+      image.onerror = () => { if (badge.contains(image)) fallback() }
+      badge.append(image)
+      image.src = avatarPreviewUrl(src)
+    } else fallback()
+  }
+}
+watch([yundu, () => auth.displayName, () => auth.userInfo?.avatar], syncRider)
+
+
+// App 菜单仍沿用原生主题，Web 在游戏文档内读取外观偏好。
 function onFrameLoaded() {
+  syncRider()
   const root = frame.value?.contentDocument?.documentElement
   if (root && inApp) {
     root.classList.add('app-menu')

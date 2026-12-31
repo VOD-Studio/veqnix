@@ -1,5 +1,9 @@
 <template>
   <section ref="main" class="app-main">
+    <header v-if="yundu && showTitle" class="yd-admin-mast">
+      <YunduAdminScene />
+      <h1>{{ route.meta.title }}</h1>
+    </header>
     <router-view v-slot="{ Component, route }">
       <keep-alive :include="tagsViewStore.cachedViews">
         <component v-if="!route.meta.link" :is="Component" :key="route.path"/>
@@ -11,11 +15,16 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAdminScene from './YunduAdminScene.vue'
 import copyright from "./Copyright/index"
 import iframeToggle from "./IframeToggle/index"
 import useTagsViewStore from '@/store/modules/tagsView'
 
 const route = useRoute()
+const yundu = useYundu()
+const showTitle = computed(() => route.meta.title && route.name !== 'Index' && !route.meta.link &&
+  !/\/(system\/(user|log\/operlog)|ai\/(knowledge|chat|overview)|tool\/build|redirect)(\/|$)/.test(route.path))
 const main = ref(null)
 const tagsViewStore = useTagsViewStore()
 

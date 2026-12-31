@@ -2,6 +2,8 @@
   <article class="result-line" :class="{ 'is-win': room.myWinner }">
     <b class="result-seal" aria-hidden="true">{{ draw ? '平' : room.myWinner ? '胜' : '负' }}</b>
     <div class="result-copy">
+      <GamePortraits v-if="room.seats?.length" :room="room" />
+      <GamePortraits v-else mine />
       <strong>{{ draw ? '流局' : `${outcome} · ${room.resultLabel || '已结算'}` }}</strong>
       <span><slot /> · 房间 {{ room.roomNo }}</span>
     </div>
@@ -10,6 +12,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { computed } from 'vue'
 const props = defineProps({ room: { type: Object, required: true }, outcome: { type: String, required: true } })
 const draw = computed(() => props.room.resultLabel === '流局')

@@ -25,11 +25,15 @@
         'has-atmosphere': coverAtmosphere
       }" aria-hidden="true">
         <img v-if="state.current?.album?.cover" :key="state.current.album.cover" :src="imageVariant(state.current.album.cover)" alt="" referrerpolicy="no-referrer" />
+        <YunduArt v-else-if="yundu" scene="guqin" class="yd-music-instrument" />
         <AppIcon v-else name="music" :size="22" />
       </div>
       <div class="music-now__copy">
         <h2 id="music-now-title" :title="state.current?.title">{{ state.current?.title || '尚未选择曲目' }}</h2>
-        <p v-if="artists" :title="artists">{{ artists }}</p>
+        <p v-if="artists" :title="artists">
+          <AppAvatar v-if="yundu && state.current?.artists?.[0]?.name" :name="state.current.artists[0].name" :size="26" />
+          {{ artists }}
+        </p>
       </div>
       <button v-if="state.current && canPlay(state.current)" type="button" class="music-now__play"
               :aria-label="state.playing ? '暂停' : '播放'" @click="player.toggle()">
@@ -97,10 +101,14 @@ import { useDocumentVisibility, useIntersectionObserver } from '@vueuse/core'
 import { canPlay, formatTime } from '@violetjs/kite-player'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { useContentAtmosphere } from '@/screen/features/content-motion/useContentAtmosphere'
 import { getLxqMusicPlayer, guardIdentity } from '@/screen/features/music-player/musicSource'
 
 const player = getLxqMusicPlayer()
+const yundu = useYundu()
 const state = shallowRef(null)
 const expanded = ref(null)
 const nowPanel = ref(null)

@@ -1,6 +1,9 @@
 <template>
   <div class="user-info-head" @click="editCropper()">
-    <img :src="adminAvatar(options.img)" title="点击上传头像" class="img-circle img-lg" />
+    <button v-if="yundu" type="button" class="yd-admin-photo-edit" title="点击上传头像" aria-label="上传头像">
+      <YunduAvatar :src="userStore.avatar" :name="userStore.nickName || userStore.name" :size="120" />
+    </button>
+    <img v-else :src="adminAvatar(options.img)" title="点击上传头像" class="img-circle img-lg" />
     <el-dialog :title="title" v-model="open" :fullscreen="isMobile" width="800px" append-to-body @opened="modalOpened" @close="closeDialog">
       <el-row>
         <el-col :xs="24" :md="12" :style="{ height: '350px' }">
@@ -59,6 +62,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { adminAvatar, adminOriginal } from '@/utils/adminImage'
 import "vue-cropper/dist/index.css"
 import { VueCropper } from "vue-cropper"
@@ -67,6 +72,7 @@ import useUserStore from "@/store/modules/user"
 import { useDevice } from '@/composables/useDevice'
 
 const userStore = useUserStore()
+const yundu = useYundu()
 const { proxy } = getCurrentInstance()
 const { isMobile } = useDevice()
 

@@ -1,0 +1,152 @@
+/* 云渡首页，书画和服务共同占用首屏。 */
+html[data-yundu] .yd-home {
+  max-width: 2000px; margin-inline: auto; color: var(--yd-ink); font-family: var(--portal-sans);
+}
+html[data-yundu] :is(.yd-home,.yd-editor) button:not(.app-button) { border: 0; color: inherit; background: none; cursor: pointer; }
+html[data-yundu] .yd-home :is(a,button) { text-decoration: none; color: inherit; }
+html[data-yundu] .yd-home :is(a,button):hover { color: var(--yd-red); }
+html[data-yundu] .yd-hero {
+  position: relative; isolation: isolate; height: clamp(390px,min(40.5vw,65svh),795px);
+  display: flex; align-items: center; background: var(--yd-paper); overflow: hidden;
+}
+.yd-hero__land {
+  position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: url('/images/yundu/cloudbank.webp') center 55% / 100% 114% no-repeat;
+  mix-blend-mode: multiply; mask-image: linear-gradient(transparent,#000 2%,#000 91%,transparent);
+}
+html[data-resolved-appearance=dark] .yd-hero__land {
+  background-image: url('/images/yundu/moonlight.webp'); mix-blend-mode: normal;
+  mask-image: linear-gradient(transparent,#000 5%,#000 83%,transparent),linear-gradient(90deg,transparent 9%,#000 58%);
+  mask-composite: intersect;
+}
+.yd-hero__cat { position: absolute; inset: 47% auto auto 74%; width: 12%; height: 36%; border-radius: 50%; }
+.yd-hero__mist {
+  position: absolute; pointer-events: none; z-index: -1; top: 37%; left: 27%; width: 46%; height: 20%;
+  background: radial-gradient(ellipse closest-side,var(--yd-paper),transparent); opacity: .19;
+}
+.yd-hero__water { pointer-events: none; position: absolute; top: 64%; left: 50%; width: 20%; aspect-ratio: 6; }
+.yd-hero__water i { position: absolute; inset: 0; opacity: 0; border: 1px solid var(--yd-jade); border-radius: 50%; }
+.yd-hero__water i:nth-child(2) { animation-delay: var(--motion-duration-440ms) !important; }
+.yd-hero__water i:nth-child(3) { animation-delay: var(--motion-duration-900ms) !important; }
+.yd-greeting { position: relative; left: 5.9%; font-family: var(--yd-serif); }
+html[data-yundu] .yd-greeting h1 {
+  padding: 0; margin: 0; width: clamp(272px,min(27vw,46svh),540px); aspect-ratio: 468/180;
+  background: url('/images/yundu/proof.webp') 7.3% 28% / 338% auto no-repeat;
+  mask-image: linear-gradient(90deg,transparent,#000 2%,#000 97%,transparent),linear-gradient(transparent,#000 4%,#000 96%,transparent);
+  mask-composite: intersect; mix-blend-mode: multiply; filter: contrast(1.11) brightness(1.025);
+}
+html[data-yundu][data-resolved-appearance=dark] .yd-greeting h1 {
+  filter: contrast(1.13) invert(1) hue-rotate(180deg) sepia(.18); mix-blend-mode: screen;
+}
+.yd-hello,.yd-hello a,.yd-quick,.yd-quick a,.yd-quick button,.yd-continue a,.yd-read,.yd-thread,.yd-stats,.yd-read small,.yd-stream header,.yd-stream header a { display: flex; align-items: center; }
+.yd-hello { gap: 1.4vw; margin: clamp(12px,1.6vw,30px) 0 clamp(22px,2.4vw,46px); white-space: nowrap; }
+.yd-hello a:first-child { gap: 12px; font: 600 clamp(19px,1.58vw,31px)/1.4 var(--yd-serif); letter-spacing: .06em; }
+.yd-hello a:first-child span:last-child { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
+html[data-yundu] .yd-hello a + a { gap: 5px; color: var(--yd-jade); padding-left: 1.35vw; border-left: 1px solid var(--yd-line); font: 500 clamp(14px,1.04vw,18px)/1.4 var(--portal-sans); }
+.yd-hello b { color: var(--yd-red); font-size: 1.16em; }
+.yd-quick { gap: clamp(16px,1.94vw,38px); width: max-content; }
+.yd-quick a { flex-direction: column; gap: 7px; font: 600 clamp(15px,1.16vw,20px)/1.5 var(--yd-serif); letter-spacing: .04em; min-width: clamp(64px,5.2vw,100px); }
+html[data-yundu] .yd-quick .yundu-art { width: clamp(36px,3.04vw,64px); }
+html[data-yundu] .yd-quick button { font: 14px var(--portal-sans); gap: 5px; color: var(--yd-muted); margin-left: .4vw; padding: 8px 0; }
+.yd-stream,.yd-continue { width: min(92%,1600px); display: grid; margin: 7px auto 0; gap: 4.6%; }
+.yd-stream { position: relative; grid-template-columns: minmax(0,1.47fr) minmax(0,1fr); }
+.yd-stream::before { content: ''; position: absolute; inset: 10px auto 6px 59.06%; border-left: 1px solid var(--yd-line); opacity: .75; }
+.yd-stream header { border-bottom: 1px solid color-mix(in srgb,var(--yd-ink) 54%, transparent); gap: 22px; padding-bottom: 13px; margin-bottom: 3px; }
+html[data-yundu] .yd-stream h2 { margin: 0; display: flex; align-items: center; gap: 14px; font: 400 clamp(28px,2.14vw,36px)/1.28 var(--yd-brush); letter-spacing: .05em; }
+.yd-stream h2::before { content: ''; width: 5px; height: .75em; background: var(--yd-red); clip-path: polygon(23% 0,90% 5%,84% 26%,100% 55%,71% 96%,36% 92%,18% 100%,0 58%); transform: rotate(5deg); }
+html[data-yundu] .yd-stream header a,.yd-stats,.yd-read small,.yd-thread small,.yd-thread time,.yd-continue small {
+  color: var(--yd-muted); font: 14px/1.5 var(--portal-sans); gap: 7px;
+}
+.yd-stream header a:last-child,.yd-stats,.yd-thread>span:last-child,.yd-continue svg { margin-left: auto; }
+.yd-read,.yd-thread,.yd-continue a { gap: clamp(13px,1.35vw,24px); position: relative; min-width: 0; }
+.yd-read,.yd-thread { padding: 12px 0; min-height: 106px; border-bottom: 1px solid color-mix(in srgb,var(--yd-line) 68%,transparent); }
+.yd-read > div,.yd-thread > div,.yd-continue div { min-width: 0; }
+html[data-yundu] .yd-read > :is(.yundu-art,img) { flex: none; width: clamp(108px,9vw,158px); aspect-ratio: 1.5; object-fit: cover; border-radius: 4px; }
+.yd-stream strong,.yd-continue strong { display: block; font: 600 clamp(17px,1.33vw,23px)/1.48 var(--yd-serif); overflow-wrap: anywhere; }
+.yd-read small { margin-top: 9px; font-size: 13px; }
+.yd-read small>span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd-read small time { margin-left: 6px; white-space: nowrap; }
+.yd-stats { flex: none; font-size: 13px; }
+.yd-stats svg:last-of-type { margin-left: 10px; }
+.yd-thread { min-height: 80px; gap: 14px; }
+.yd-thread :is(strong,small),.yd-continue small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd-thread strong { font-size: 17px; }
+.yd-thread>span:last-child { display: flex; flex-direction: column; align-self: stretch; align-items: end; gap: 4px; flex: none; }
+.yd-thread time { font-size: 13px; }
+.yd-thread b,.yd-dot { display: inline-grid; place-content: center; height: 18px; min-width: 18px; padding: 0 4px; border-radius: 16px; color: white; background: #a63728; font: 600 11px/1 var(--portal-sans); }
+.yd-thread b.muted { background: var(--yd-muted); color: var(--yd-paper); }
+.yd-quiet { display: flex; width: 100%; align-items: center; justify-content: center; flex-direction: column; min-height: 188px; gap: 6px; padding: 18px 0; }
+.yd-quiet span { color: var(--yd-muted); }
+html[data-yundu] .yd-quiet .yundu-art { width: min(56%,240px); }
+.yd-continue { padding: 18px 0; margin-top: 24px; grid-template-columns: repeat(3,minmax(0,1fr)); border-block: 1px solid var(--yd-line); }
+html[data-yundu] .yd-continue .yundu-art { width: clamp(72px,7vw,128px); }
+.yd-continue strong { font-size: 19px; }
+.yd-editor p { color: var(--yd-muted); }
+.yd-picked,.yd-available { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin: 16px 0; }
+.yd-picked { text-align: center; border-bottom: 1px solid var(--yd-line); min-height: 120px; }
+.yd-picked>div>button,.yd-available button { display: flex; position: relative; flex-direction: column; width: 100%; gap: 5px; align-items: center; padding: 7px 0; font: 14px var(--portal-sans); }
+html[data-yundu] .yd-editor .yundu-art { width: 36px; }
+.yd-picked>div>button svg { position: absolute; top: 3px; right: 2px; color: var(--yd-red); }
+.yd-picked>div div button { width: 30px; height: 30px; }
+.yd-available button:disabled { opacity: .5; }
+.yd-save { display: flex; align-items: center; justify-content: space-between; }
+@media (max-width:1230px) {
+  .yd-stats { display: none; }
+}
+@media (max-width:1000px) {
+  .yd-hero__land { background-size: cover; }
+  .yd-greeting { left: 4.3%; }
+  .yd-quick { gap: 14px; }
+  .yd-quick a { min-width: 55px; font-size: 14px; }
+  .yd-quick button span { display: none; }
+  .yd-stream { grid-template-columns: minmax(0,1.18fr) minmax(0,1fr); gap: 5%; }
+  .yd-stream::before { left: 54%; }
+  html[data-yundu] .yd-read>.yundu-art,html[data-yundu] .yd-read>img { width: 85px; }
+  html[data-yundu] .yd-continue .yundu-art { width: 58px; }
+  .yd-continue strong { font-size: 17px; }
+  .yd-continue small,.yd-thread small { font-size: 13px; }
+}
+
+@media (max-width:767px) {
+  html[data-yundu] .yd-hero { display: block; height: auto; padding-top: clamp(230px,60vw,390px); }
+  html[data-yundu] .yd-hero__land {
+    height: calc(100% - 64px); background-size: auto 100%; background-position: 96% bottom;
+    mask-image: linear-gradient(transparent,#000 4%,#000 89%,transparent),linear-gradient(90deg,transparent,#0002 34%,#0004 44%,#000 60%); mask-composite: intersect;
+  }
+  .yd-greeting { position: static; }
+  html[data-yundu] .yd-greeting h1 { position: absolute; top: 14%; left: 4.6%; width: 41%; }
+  .yd-hello { position: absolute; top: calc(14% + 17vw + 10px); left: 5%; display: block; margin: 0; }
+  .yd-hello a:first-child { font-size: clamp(15px,3.9vw,21px); gap: 6px; letter-spacing: 0; }
+  .yd-hello a:first-child span:last-child { max-width: 32vw; }
+  .yd-hello .app-avatar { width: 24px !important; height: 24px !important; }
+  html[data-yundu] .yd-hello a+a { font-size: 13px; margin: 5px 0 0 29px; border: 0; padding: 0; gap: 2px; }
+  html[data-yundu] .yd-guest a+a { margin-left: 0; }
+  .yd-quick { width: 94%; margin: auto; display: grid; grid-template-columns: repeat(4,1fr) .67fr; gap: 3px; }
+  html[data-yundu] .yd-quick :is(a,button) { font: 500 clamp(12px,3.45vw,16px)/1.55 var(--portal-sans); flex-direction: column; justify-content: center; gap: 6px; min-height: 70px; margin: 0; padding: 0; }
+  .yd-quick button svg { height: 32px; width: 19px; }
+  .yd-quick button span { display: inline; }
+  html[data-yundu] .yd-quick .yundu-art { width: 32px; }
+  .yd-hero__cat { left: 65%; top: 38%; width: 20%; height: 25%; }
+  .yd-hero__water { left: 39%; top: 48%; }
+  .yd-stream { display: flex; flex-direction: column; gap: 26px; margin-top: 25px; }
+  .yd-stream::before { display: none; }
+  html[data-yundu] .yd-stream h2 { font-size: 25px; gap: 10px; }
+  .yd-stream header { padding-bottom: 10px; gap: 16px; }
+  html[data-yundu] .yd-stream header a { font-size: 13px; gap: 5px; }
+  .yd-read { min-height: 90px; padding: 10px 0; }
+  html[data-yundu] .yd-read>:is(.yundu-art,img) { width: 25%; }
+  .yd-read strong { font-size: 16px; }
+  .yd-read small { margin-top: 6px; font-size: 12px; }
+  .yd-thread { min-height: 72px; gap: 12px; }
+  .yd-continue { grid-template-columns: 1fr; padding: 12px 0; gap: 10px; }
+  .yd-available button,.yd-picked>div>button { font-size: 12px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-yundu]:not([data-yd-paused]) .yd-hero__mist { animation: ydMist var(--motion-duration-18000ms) ease-in-out infinite alternate; }
+  html[data-yundu]:not([data-yd-paused]) .yd-hero__water i { animation: ydLake var(--motion-duration-8400ms) ease-out infinite; }
+  html[data-yundu]:not([data-yd-paused]) .yd-hero__water.is-replay i { animation: ydLake var(--motion-duration-3400ms) ease-out; }
+  html[data-yundu]:not([data-yd-paused]) .yd-greeting h1 { animation: ydWrite var(--motion-duration-800ms) ease-out both; }
+}
+@keyframes ydMist { to { transform: translateX(14%); opacity: .44; } }
+@keyframes ydLake { 0% { transform: scale(.04); opacity: .6; } 60%,100% { transform: scale(1.2); opacity: 0; } }
+@keyframes ydWrite { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

@@ -21,7 +21,8 @@
           @pointercancel="onPanelHeadPointerUp"
         >
           <div class="floating-ai-panel__brand">
-            <AiCartoonMascot :size="36" :mood="sending ? 'thinking' : 'happy'" />
+            <YunduArt v-if="yundu" mark="cat" style="width:36px" />
+                <AiCartoonMascot v-else :size="36" :mood="sending ? 'thinking' : 'happy'" />
             <div class="floating-ai-panel__titles">
               <strong>小云助手</strong>
               <small :title="currentSessionName">{{ currentSessionName || '当前会话' }}</small>
@@ -100,7 +101,8 @@
           <div v-if="messagesLoading" class="floating-ai-empty">正在读取本轮历史消息…</div>
 
           <div v-else-if="!messages.length" class="floating-ai-welcome">
-            <AiCartoonMascot :size="68" mood="happy" />
+            <YunduArt v-if="yundu" mark="cat" style="width:68px" />
+                <AiCartoonMascot v-else :size="68" mood="happy" />
             <h3>嗨，我是小云～</h3>
             <p>你在本系统有权限看和做的事，我都可以帮你查、帮你办，对话记录会自动同步到「智能问数」。</p>
             <div class="floating-ai-chips">
@@ -117,8 +119,10 @@
               class="floating-ai-msg"
               :class="msg.role === 'user' ? 'is-user' : 'is-assistant'"
             >
+              <AppAvatar v-if="yundu && msg.role === 'user'" :name="auth.displayName" :src="auth.userInfo?.avatar || ''" :size="28" />
               <div v-if="msg.role !== 'user'" class="floating-ai-msg__avatar">
-                <AiCartoonMascot :size="28" :mood="msg.streaming ? 'thinking' : 'idle'" />
+                <YunduArt v-if="yundu" mark="cat" style="width:28px" />
+                <AiCartoonMascot v-else :size="28" :mood="msg.streaming ? 'thinking' : 'idle'" />
               </div>
               <div class="floating-ai-msg__body">
                 <!-- 工具调用 / 执行进度胶囊 -->
@@ -213,6 +217,7 @@
         点我问小云 · 可拖动
       </span>
       <AppIcon v-if="theme.isPorcelain" name="sparkles" :size="22" />
+      <YunduArt v-else-if="yundu" mark="cat" style="width:38px" />
       <template v-else>
         <span class="floating-ai-orb__ring" aria-hidden="true"></span>
         <AiCartoonMascot :size="orbSize - 6" orb :mood="sending ? 'thinking' : (orbHovered || panelOpen ? 'happy' : 'idle')" />
@@ -239,6 +244,9 @@ import {
   fetchChatMessages,
   fetchChatSessions
 } from '@/screen/entities/ai/api'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import AiCartoonMascot from '@/screen/widgets/AiCartoonMascot.vue'
 
 const ORB_SIZES = { cloud: 50, ink: 50, tech: 74, porcelain: 46 }
@@ -259,6 +267,7 @@ const router = useRouter()
 const smallAdmin = useMediaQuery('(max-width: 700px)')
 const inlineUserAssistant = computed(() => smallAdmin.value && router.currentRoute.value.path.endsWith('/system/user'))
 useEventBus('portal:assistant-toggle').on(togglePanel)
+const yundu = useYundu()
 const auth = useAuthStore()
 const theme = useThemeStore()
 

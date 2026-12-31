@@ -1,5 +1,5 @@
 <template>
-  <CloudError v-if="portalTheme.isCloud" :code="401" />
+  <CloudError v-if="portalTheme.isCloud || yundu" :code="401" />
   <div v-else class="errPage-container" :class="{ 'tech-fx-scope': portalTheme.isTech }">
     <el-button icon="arrow-left" class="pan-back-btn" @click="back">
       返回
@@ -27,9 +27,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
 import CloudError from './CloudError.vue'
 import { useThemeStore } from '@/screen/app/store/theme'
 const portalTheme = useThemeStore()
+const yundu = useYundu()
 import errImage from "@/assets/401_images/401.gif"
 
 let { proxy } = getCurrentInstance()

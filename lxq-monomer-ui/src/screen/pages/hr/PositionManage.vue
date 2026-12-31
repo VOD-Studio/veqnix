@@ -1,6 +1,7 @@
 <template>
   <div class="hr-page hr-page--article position-manage">
     <header class="position-manage__masthead">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="bridge" />
       <div class="position-manage__masthead-row">
         <h1>职位管理</h1>
         <AppButton v-if="auth.isHrOperable" @click="openCreate">
@@ -115,6 +116,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'

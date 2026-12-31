@@ -25,6 +25,7 @@
     </div>
 
     <div class="comment-input__row">
+      <AppAvatar v-if="yundu && auth.isLoggedIn && !inline" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="36" />
       <textarea
         ref="textareaEl"
         v-model="content"
@@ -60,6 +61,9 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import { useAuthStore } from '@/screen/app/store/auth'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import feedback from '@/utils/feedback'
 // 评论输入框：文字 + 图片(≤3) 暂存缓冲（与 IM 输入框同款：objectURL 预览、提交时才上传）
@@ -75,6 +79,8 @@ import UploadProgress from '@/screen/shared/ui/UploadProgress.vue'
 
 const MAX_IMAGES = 3
 
+const yundu = useYundu()
+const auth = useAuthStore()
 const props = defineProps({
   postId: { type: [String, Number], required: true },
   /** 回复目标（{ commentId, floor?, userId?, nickName, userName }，层内回复无 floor），为空即普通评论 */

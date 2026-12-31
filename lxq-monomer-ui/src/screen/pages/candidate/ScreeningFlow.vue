@@ -15,12 +15,13 @@
     <template v-else-if="flow">
       <!-- 旅程刊头 -->
       <div class="screening-flow__overview">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="river" />
         <div class="screening-flow__overview-top">
           <div>
             <router-link to="/progress" class="screening-flow__back">
               <AppIcon name="arrow-left" :size="15" /> 查询投递进度
             </router-link>
-            <h1 class="screening-flow__title">{{ candidate?.name ? `${candidate.name}的投递进度` : '投递进度' }}</h1>
+            <h1 class="screening-flow__title"><AppAvatar v-if="yundu && candidate" :name="candidate.name" :src="candidate.avatarUrl || candidate.avatar || ''" :size="38" />{{ candidate?.name ? `${candidate.name}的投递进度` : '投递进度' }}</h1>
             <p v-if="candidate?.targetPosition" class="screening-flow__meta">{{ candidate.targetPosition }}</p>
           </div>
           <span class="screening-flow__status" :class="statusClass" aria-live="polite">
@@ -120,6 +121,12 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, ref, watch } from 'vue'

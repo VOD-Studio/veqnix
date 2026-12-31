@@ -20,7 +20,7 @@
     </el-form>
 
     <!-- 帖子列表 -->
-    <el-table v-loading="loading" :data="postList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="postList">
       <el-table-column label="编号" prop="postId" width="70" align="center" />
       <el-table-column label="标题" min-width="200" show-overflow-tooltip>
         <template #default="{ row }">
@@ -196,6 +196,8 @@
 </template>
 
 <script setup name="ForumPost">
+import ydAuth from '@/plugins/auth'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
@@ -410,6 +412,13 @@ function loadMoreComments() {
   commentPageNum.value += 1
   loadComments()
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => postList.value,
+  fields: { 帖子编号: 'postId', 内容: 'content', 评论数: 'commentCount' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+  detail: () => ydAuth.hasPermi('forum:post:query') ? openDetail : null,
+})
 </script>
 
 <style scoped>

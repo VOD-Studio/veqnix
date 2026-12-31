@@ -25,7 +25,7 @@
          </el-form-item>
       </el-form>
       <AdminTableState :loading="loading" :error="loadError" :rows="visibleRows" @retry="getList">
-      <el-table
+      <el-table @row-click="previewYunduRow"
          ref="tableRef"
          :data="visibleRows"
          max-height="max(300px, calc(100dvh - 235px))"
@@ -37,7 +37,9 @@
             </template>
          </el-table-column>
          <el-table-column label="会话编号" align="center" prop="tokenId" :show-overflow-tooltip="true" />
-         <el-table-column label="登录名称" align="center" prop="userName" :show-overflow-tooltip="true" />
+         <el-table-column label="登录名称" align="center" prop="userName" :show-overflow-tooltip="true">
+               <template #default="{ row }"><YunduAvatar v-if="row.userName != null" :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.userName }}</template>
+            </el-table-column>
          <el-table-column label="主机" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
          <el-table-column label="登录时间" align="center" prop="loginTime" width="180">
             <template #default="scope">
@@ -58,6 +60,8 @@
 </template>
 
 <script setup name="Online">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { forceLogout, list as initData } from "@/api/monitor/online"
 import { useDevice } from '@/composables/useDevice'
 import AdminTableState from '@/components/AdminTableState'
@@ -124,4 +128,10 @@ function handleForceLogout(row) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => visibleRows.value,
+  fields: { 登录名称: 'userName', 主机: 'ipaddr', 登录时间: 'loginTime' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+})
 </script>

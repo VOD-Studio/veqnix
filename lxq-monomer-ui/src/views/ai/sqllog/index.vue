@@ -16,9 +16,11 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="logList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="logList">
       <el-table-column label="编号" prop="id" width="80" />
-      <el-table-column label="用户ID" prop="userId" width="90" />
+      <el-table-column label="用户ID" prop="userId" width="90">
+               <template #default="{ row }"><YunduAvatar v-if="row.userId != null" :name="row.userId" :src="row.avatar" />{{ row.userId }}</template>
+            </el-table-column>
       <el-table-column label="会话ID" prop="sessionId" width="90" />
       <el-table-column label="SQL" prop="sqlText" :show-overflow-tooltip="true" />
       <el-table-column label="行数" prop="rowCount" width="70" />
@@ -52,6 +54,8 @@
 </template>
 
 <script setup name="AiSqlLog">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { listSqlLog, getSqlLog } from '@/api/ai/sqllog'
 import { useDevice } from '@/composables/useDevice'
 
@@ -85,6 +89,13 @@ async function handleDetail(row) {
   detail.value = res.data
   dialogVisible.value = true
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => logList.value,
+  fields: { 编号: 'id', 用户编号: 'userId', 会话编号: 'sessionId', 行数: 'rowCount', 耗时毫秒: 'execTime', 执行时间: 'createTime' },
+  person: row => ({ name: row.nickName || row.userName || row.userId, src: row.avatar }),
+  detail: () => handleDetail,
+})
 </script>
 
 <style scoped>

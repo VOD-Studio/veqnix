@@ -86,7 +86,7 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
          <el-table-column label="任务编号" width="100" align="center" prop="jobId" />
          <el-table-column label="任务名称" align="center" :show-overflow-tooltip="true">
@@ -240,6 +240,7 @@
 </template>
 
 <script setup name="Job">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import Crontab from '@/components/Crontab'
 import JobDetail from './detail'
 import { useAdminCreate } from '@/layout/components/adminCreate'
@@ -445,4 +446,10 @@ function handleExport() {
 
 useAdminCreate('job', handleAdd)
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => jobList.value,
+  fields: { 任务名称: 'jobName', 任务分组: 'jobGroup', 调用目标: 'invokeTarget', 运行表达式: 'cronExpression' },
+  detail: () => canQueryJob.value ? handleView : null,
+})
 </script>

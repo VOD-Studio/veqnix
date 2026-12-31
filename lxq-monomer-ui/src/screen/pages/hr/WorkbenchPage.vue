@@ -1,9 +1,10 @@
 <template>
   <div class="hr-page workbench">
     <header class="workbench__heading">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="pagoda" />
       <div>
         <h1>工作台</h1>
-        <p>你好，{{ auth.displayName || '面试官' }}</p>
+        <p><AppAvatar v-if="yundu" :src="auth.userInfo?.avatar || ''" :name="auth.displayName" :size="30" />你好，{{ auth.displayName || '面试官' }}</p>
       </div>
       <time>{{ todayText }}</time>
     </header>
@@ -73,6 +74,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'

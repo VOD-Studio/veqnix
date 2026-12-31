@@ -67,7 +67,7 @@
         </el-alert>
         <AdminTableState :loading="loading" :error="listError" :rows="list"
                          empty-text="没有符合条件的文档" @retry="getList">
-          <el-table ref="documentTable" :data="list" row-key="id" max-height="max(300px, calc(100dvh - 300px))">
+          <el-table @row-click="previewYunduRow" ref="documentTable" :data="list" row-key="id" max-height="max(300px, calc(100dvh - 300px))">
             <el-table-column label="文档" :min-width="compact ? 156 : 230">
               <template #default="{ row }">
                 <span class="kb-doc-admin__title">{{ row.title }}</span>
@@ -105,7 +105,7 @@
             <el-table-column v-if="!compact" label="上传信息" min-width="155">
               <template #default="{ row }">
                 <span>{{ parseTime(row.createTime) }}</span>
-                <div class="kb-doc-admin__file">{{ [row.createBy, formatSize(row.fileSize)].filter(Boolean).join(' · ') }}</div>
+                <div class="kb-doc-admin__file"><YunduAvatar v-if="row.createBy" :name="row.createBy" :account="row.createBy" :src="row.avatar" :size="23" />{{ [row.createBy, formatSize(row.fileSize)].filter(Boolean).join(' · ') }}</div>
               </template>
             </el-table-column>
             <el-table-column v-if="!compact" label="启用" width="76" align="center">
@@ -211,6 +211,8 @@
 </template>
 
 <script setup name="KbDoc">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { adminOriginal, adminPreview } from '@/utils/adminImage'
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
@@ -661,6 +663,12 @@ async function openProbeSource(hit, opener) {
     if (probeRequest === request) probe.sourceId = null
   }
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => list.value,
+  fields: { 标题: 'title', 文件: 'fileName', 分片数量: 'chunkCount', 更新时间: 'createTime' },
+  person: row => ({ name: row.createBy, account: row.createBy, src: row.avatar }),
+})
 </script>
 
 <style lang="scss" scoped>

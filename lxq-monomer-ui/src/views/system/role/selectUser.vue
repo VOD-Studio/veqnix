@@ -28,7 +28,9 @@
       <el-row>
          <el-table v-admin-table-highlight @row-click="clickRow" ref="refTable" :data="userList" @selection-change="handleSelectionChange" height="260px">
             <el-table-column type="selection" width="55"></el-table-column>
-            <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
+            <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true">
+               <template #default="{ row }"><YunduAvatar v-if="row.userName != null" :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.userName }}</template>
+            </el-table-column>
             <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
             <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
             <el-table-column label="手机" prop="phonenumber" :show-overflow-tooltip="true" />
@@ -61,6 +63,7 @@
 </template>
 
 <script setup name="SelectUser">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { vAdminTableHighlight } from '@/layout/components/adminTableHighlight'
 import { authUserSelectAll, unallocatedUserList } from "@/api/system/role"
 import { useDevice } from '@/composables/useDevice'

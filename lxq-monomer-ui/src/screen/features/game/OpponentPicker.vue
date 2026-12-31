@@ -10,6 +10,7 @@
           </button>
         </header>
 
+        <GamePortraits mine :size="31" caption="发起邀请" />
         <label class="opponent-picker__search" data-search-field>
           <AppIcon name="search" :size="15" />
           <input v-model="keyword" type="search" maxlength="30" placeholder="搜索昵称或账号" />
@@ -49,6 +50,7 @@
 </template>
 
 <script setup>
+import GamePortraits from './GamePortraits.vue'
 import { vGameDialog } from '@/screen/features/game/gameDialog'
 import './lobby.css'
 import feedback from '@/utils/feedback'

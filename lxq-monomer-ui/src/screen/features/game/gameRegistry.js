@@ -6,6 +6,7 @@
 export const gameRegistry = {
   gomoku: {
     typeCode: 'gomoku',
+    inkScene: 'chess',
     scene: '/images/games/gomoku-scene.webp?v=2',
     players: '2 人',
     tagline: '执黑先行，横、竖或斜向连成五子即胜。',
@@ -24,6 +25,7 @@ export const gameRegistry = {
   },
   ddz: {
     typeCode: 'ddz',
+    inkScene: 'pavilion',
     scene: '/images/games/ddz-scene.webp?v=2',
     players: '3 / 4 人',
     tagline: '叫分抢地主，抢先出完手中的牌。',
@@ -42,6 +44,7 @@ export const gameRegistry = {
   },
   nms: {
     typeCode: 'nms',
+    inkScene: 'books',
     scene: '/images/games/nms-scene.webp?v=2',
     players: '4–8 人',
     tagline: '老板亮明身份，暗中找出你的同盟。',
@@ -60,6 +63,7 @@ export const gameRegistry = {
   },
   mahjong: {
     typeCode: 'mahjong',
+    inkScene: 'bamboo',
     scene: '/images/games/mahjong-scene.webp?v=2',
     players: '4 人',
     tagline: '红中当赖子，摸一手好牌，等一张自摸。',
@@ -78,6 +82,7 @@ export const gameRegistry = {
   },
   werewolf: {
     typeCode: 'werewolf',
+    inkScene: 'moon',
     scene: '/images/games/werewolf-scene.webp?v=2',
     players: '6–12 人',
     tagline: '入夜隐藏身份，天亮用发言找出狼人。',
@@ -99,6 +104,7 @@ export const gameRegistry = {
 // 单人游戏仅供游戏中心展示，不参与多人房间、邀请和排行榜。
 export const pelicanGame = {
   typeCode: 'pelican',
+  inkScene: 'river',
   name: '鹈鹕狂飙',
   category: '街头骑行',
   players: '单人',

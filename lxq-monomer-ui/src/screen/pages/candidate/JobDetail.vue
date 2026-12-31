@@ -22,6 +22,7 @@
     <template v-else>
       <!-- 职位头部卡 -->
       <div class="job-detail__head">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="pine" />
         <div class="job-detail__head-main">
           <div class="job-detail__title">
             <JobMark :job-id="route.params.id" detail />
@@ -65,7 +66,7 @@
         <!-- 投递表单 -->
         <aside ref="formRef" class="job-detail__apply" tabindex="-1" aria-labelledby="job-apply-title">
           <span v-if="applyPulse" :key="applyPulse" class="job-detail__apply-pulse" aria-hidden="true"></span>
-          <h2 id="job-apply-title">投递该职位</h2>
+          <h2 id="job-apply-title"><AppAvatar v-if="yundu && auth.isLoggedIn" :name="auth.displayName" :src="auth.userInfo?.avatar || ''" :size="32" />投递该职位</h2>
           <ApplyForm
             :position-name="position.name"
             :submitting="submitting"
@@ -79,6 +80,14 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import { useAuthStore } from '@/screen/app/store/auth'
+
+const yundu = useYundu()
+const auth = useAuthStore()
+
 import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'

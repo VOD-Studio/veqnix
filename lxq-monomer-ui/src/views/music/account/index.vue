@@ -31,11 +31,11 @@
       </el-col>
     </el-row>
 
-    <el-table v-loading="loading" :data="list" row-key="id" @selection-change="(rows) => (selectedIds = rows.map((r) => r.id))">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="list" row-key="id" @selection-change="(rows) => (selectedIds = rows.map((r) => r.id))">
       <el-table-column type="selection" width="50" align="center" />
       <el-table-column label="平台用户" min-width="160">
         <template #default="{ row }">
-          <div>{{ row.userNickName || '—' }}</div>
+          <div><YunduAvatar :name="row.userNickName || row.userName" :src="row.userAvatar" :account="row.userName" />{{ row.userNickName || '—' }}</div>
           <small class="music-account-admin__sub">{{ row.userName }}（编号 {{ row.userId }}）</small>
         </template>
       </el-table-column>
@@ -79,6 +79,8 @@
 </template>
 
 <script setup name="MusicAccount">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { musicPreview } from '@/utils/adminImage'
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
@@ -141,6 +143,12 @@ function handleUnbind(row) {
     statusRef.value?.reload()
   }).catch(() => {})
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => list.value,
+  fields: { 平台账号: 'userName', 编号: 'userId' },
+  person: row => ({ name: row.userNickName || row.userName, src: row.userAvatar, account: row.userName }),
+})
 </script>
 
 <style scoped>

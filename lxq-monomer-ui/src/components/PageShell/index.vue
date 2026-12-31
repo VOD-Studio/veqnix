@@ -2,8 +2,9 @@
   <div ref="shell" class="page-shell">
     <header class="page-shell__header" :data-scrolled="scrolled">
       <div class="page-shell__heading">
+        <YunduAdminScene v-if="yundu" />
         <div class="page-shell__copy">
-          <h1 class="page-shell__title"><slot name="title" :title="title">{{ title }}</slot></h1>
+          <h1 class="page-shell__title" :aria-label="yundu ? title : undefined"><slot name="title" :title="title">{{ title }}</slot></h1>
           <p v-if="description || $slots.description" class="page-shell__description">
             <slot name="description">{{ description }}</slot>
           </p>
@@ -23,6 +24,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAdminScene from '@/layout/components/YunduAdminScene.vue'
 import { onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import useSettingsStore from '@/store/modules/settings'
 
@@ -31,6 +34,7 @@ defineProps({
   description: { type: String, default: '' }
 })
 
+const yundu = useYundu()
 const settingsStore = useSettingsStore()
 const shell = ref(null)
 const content = ref(null)

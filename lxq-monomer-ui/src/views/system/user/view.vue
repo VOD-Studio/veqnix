@@ -9,7 +9,7 @@
         <el-col :span="12">
           <div class="info-item">
             <label class="info-label">用户名称：</label>
-            <span class="info-value plaintext">{{ info.nickName }}</span>
+            <span class="info-value plaintext"><YunduAvatar v-if="info.nickName || info.userName" :name="info.nickName || info.userName" :account="info.userName" :src="info.avatar" :size="42" />{{ info.nickName }}</span>
           </div>
         </el-col>
         <el-col :span="12">
@@ -128,7 +128,7 @@
         <el-col :span="12">
           <div class="info-item">
             <label class="info-label">创建者：</label>
-            <span class="info-value plaintext">{{ info.createBy }}</span>
+            <span class="info-value plaintext"><YunduAvatar v-if="info.createBy" :name="info.createBy" :account="info.createBy" />{{ info.createBy }}</span>
           </div>
         </el-col>
         <el-col :span="12">
@@ -179,6 +179,7 @@
 </template>
 
 <script setup>
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
 import { getUser, getUserBindings, unbindUserSocial, unbindUserWechat } from '@/api/system/user'

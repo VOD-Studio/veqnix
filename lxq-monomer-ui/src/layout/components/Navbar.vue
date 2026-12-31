@@ -1,6 +1,23 @@
 <template>
   <header class="navbar" :class="[`nav${settings.navType}`, { 'workspace-toolbar': workspaceMode }]">
     <div class="navbar__context">
+      <template v-if="workspaceMode && yundu">
+        <RouterLink v-if="app.device === 'mobile'" to="/" aria-label="云门户首页">
+          <YunduArt mark="cat" class="yd-admin-cat" />
+        </RouterLink>
+        <el-dropdown trigger="click" placement="bottom-start" @command="$router.push($event)">
+          <button type="button" class="yd-admin-spaces" aria-label="切换工作台">
+            管理后台 <el-icon><ArrowDown /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="/"><YunduArt mark="cat" class="yd-admin-symbol" />云门户</el-dropdown-item>
+              <el-dropdown-item command="/hr"><YunduArt mark="case" class="yd-admin-symbol" />招聘工作台</el-dropdown-item>
+              <el-dropdown-item command="/admin/index"><YunduArt mark="hall" class="yd-admin-symbol" />后台概览</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </template>
       <RouterLink v-if="workspaceMode && theme.isCloud && !inApp && app.device === 'mobile'" to="/" aria-label="云门户首页">
         <img src="/images/cloud/mark.svg" alt="" width="35" height="35" />
       </RouterLink>
@@ -37,13 +54,15 @@
       </div>
       <HeaderNotice id="header-notice" />
       <AdminQuickCreate />
-      <AdminAccount v-if="!workspaceMode" @set-layout="emit('setLayout', $event)" />
+      <AdminAccount v-if="!workspaceMode || yundu" @set-layout="emit('setLayout', $event)" />
     </div>
   </header>
 </template>
 
 <script setup>
-import { Brush, Cloudy, Cpu, DArrowRight, Monitor, Moon, Sunny } from '@element-plus/icons-vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { ArrowDown, Brush, Cloudy, Cpu, DArrowRight, Monitor, Moon, Sunny } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb'
 import Hamburger from '@/components/Hamburger'
 import HeaderSearch from '@/components/HeaderSearch'
@@ -64,6 +83,7 @@ const route = useRoute()
 const app = useAppStore()
 const settings = useSettingsStore()
 const theme = useThemeStore()
+const yundu = useYundu()
 const directory = inject('admin-workspace-directory')
 const directoryOpen = directory.open
 const workspaceMode = computed(() => Number(settings.navType) === 1)

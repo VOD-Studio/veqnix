@@ -26,6 +26,7 @@
                      :class="`is-${String(room.status || '').toLowerCase()}`">
               <span class="lobby__room-mark" aria-hidden="true"></span>
               <div class="lobby__room-info">
+                <GamePortraits :room="room" />
                 <div><strong>{{ statusText(room.status) }}</strong><em>房间 {{ room.roomNo }}</em></div>
                 <span>{{ roomText(room) }}</span>
               </div>
@@ -61,6 +62,7 @@
             <article v-for="room in liveRooms" :key="room.roomId" class="lobby__live">
               <span class="lobby__live-stones" aria-hidden="true"><i></i><i></i></span>
               <div class="lobby__live-copy">
+                <GamePortraits :room="room" :size="31" />
                 <strong>{{ nameOf(room.blackPlayerId, room.blackNickName) || '黑方' }} <i>对弈</i> {{ nameOf(room.whitePlayerId, room.whiteNickName) || '白方' }}</strong>
                 <small v-if="room.moveCount != null">已落 {{ room.moveCount }} 手<template v-if="room.watcherCount > 0">
                   · {{ room.watcherCount }} 个观战连接
@@ -137,6 +139,7 @@
           </div>
 
           <div class="lobby__rank-mine">
+            <GamePortraits mine :size="25" />
             <span>我的胜率榜名次</span>
             <strong>{{ myStats?.winRateRank ? `第 ${myStats.winRateRank} 名` : '尚未上榜' }}</strong>
           </div>
@@ -169,6 +172,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { vGameDialog } from '@/screen/features/game/gameDialog'
 import feedback from '@/utils/feedback'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'

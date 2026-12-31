@@ -81,7 +81,7 @@
             <el-button type="danger" plain icon="Delete" @click="handleDelete()"
                        v-hasPermi="['system:role:remove']">删除</el-button>
          </template>
-         <el-table ref="roleTable" :data="roleList" max-height="max(300px, calc(100dvh - 260px))"
+         <el-table @row-click="previewYunduRow" ref="roleTable" :data="roleList" max-height="max(300px, calc(100dvh - 260px))"
                    :row-class-name="rowClassName" @selection-change="handleSelectionChange">
             <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
             <el-table-column label="角色编号" prop="roleId" width="120" />
@@ -240,6 +240,7 @@
 </template>
 
 <script setup name="Role">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import AdminTableState from '@/components/AdminTableState'
 import { addRole, changeRoleStatus, dataScope, delRole, getRole, listRole, updateRole, deptTreeSelect } from "@/api/system/role"
 import { roleMenuTreeselect, treeselect as menuTreeselect } from "@/api/system/menu"
@@ -588,6 +589,11 @@ async function submitDataScope() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => roleList.value,
+  fields: { 角色编号: 'roleId', 角色名称: 'roleName', 权限字符: 'roleKey', 顺序: 'roleSort', 状态: row => row.status === '0' ? '正常' : '停用', 创建时间: 'createTime' },
+})
 </script>
 
 <style scoped>

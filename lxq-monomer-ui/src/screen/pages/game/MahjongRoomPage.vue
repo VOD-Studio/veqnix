@@ -42,6 +42,7 @@
     <template v-else-if="room">
       <div class="mahjong-room__body" :class="{ 'has-chat': chatOpen && !compact }">
         <div :class="isWaiting ? 'mahjong-room__waiting-table' : 'mahjong-room__table'">
+          <YunduArt v-if="yundu" class="game-table-art" scene="bamboo" />
           <WaitingScene v-if="isWaiting" v-model:busy="busy" :room="room" :owner="isOwner && mySeatNo >= 0"
                         :capacity="4" :add-bot="addMahjongBot" :start="startMahjongGame" @state="applyState" />
 
@@ -49,10 +50,10 @@
           <div v-if="isWaiting" class="mahjong-room__waiting">
             <div class="mahjong-room__seats-grid">
               <div v-for="seat in room.seats" :key="seat.seatNo" class="mahjong-room__seatcard" :class="{ 'is-me': seat.seatNo === mySeatNo, 'is-bot': seat.isBot }">
-                <AppAvatar class="is-clickable" :name="nameOf(seat.userId, seat.nickName) || String(seat.userId)"
+                <AppAvatar class="is-clickable" :name="yundu && seat.isBot ? botPortrait(seat) : nameOf(seat.userId, seat.nickName) || String(seat.userId)"
                            :src="seat.avatar" :size="44" @click="openProfileCard(seat.userId, $event)" />
                 <div class="mahjong-room__seatcard-copy">
-                  <strong>{{ nameOf(seat.userId, seat.nickName) || seat.nickName }}<i v-if="seat.seatNo === 0" class="mahjong-room__crown">房主·庄家</i><i v-if="seat.isBot" class="mahjong-room__bot">AI</i></strong>
+                  <strong>{{ nameOf(seat.userId, seat.nickName) || seat.nickName }}<i v-if="seat.seatNo === 0" class="mahjong-room__crown">房主·庄家</i><i v-if="seat.isBot && (!yundu || !seat.nickName?.includes('AI'))" class="mahjong-room__bot">AI</i></strong>
                   <small>
                     <template v-if="seat.seatNo === 0">开局先摸牌</template>
                     <template v-else>{{ seat.ready === 1 ? '已准备' : '未准备' }}</template>
@@ -87,6 +88,7 @@
                 <i>牌墙</i><b>{{ room.wallCount ?? '–' }}</b><small>/ {{ room.poolSize }}</small>
               </div>
               <div v-if="room.lastDiscard" class="mahjong-room__last">
+                <GamePortraits :seats="tableSeats" :seat-no="room.lastDiscardSeat" :size="24" />
                 <span>{{ seatName(room.lastDiscardSeat) }}<small>{{ room.lastDiscard.claimed ? '已被取走' : '刚打出' }}</small></span>
                 <MahjongTiles :highlight="matchingTiles" :tiles="[room.lastDiscard.tile]" size="mini" />
               </div>
@@ -102,11 +104,12 @@
               <div v-for="seat in tableSeats" :key="seat.seatNo" class="player"
                    :class="[position(seat.seatNo), { 'mahjong-room__other': !seat.mine, 'is-turn': isTurnOf(seat.seatNo) }]">
                 <div class="player__badge">
-                  <span v-if="seat.isBot" class="player__seal" aria-hidden="true">{{ winds[seat.seatNo] }}</span>
+                  <span v-if="seat.isBot && !yundu" class="player__seal" aria-hidden="true">{{ winds[seat.seatNo] }}</span>
+                  <AppAvatar v-else-if="seat.isBot" class="player__bot-avatar" :name="botPortrait(seat)" :src="seat.avatar" :size="42" />
                   <AppAvatar v-else class="is-clickable" :name="seat.name" :src="seat.avatar" :size="42"
                              :action-label="'查看' + seat.name + '的资料'" @click="openProfileCard(seat.userId, $event)" />
                   <div>
-                    <strong :title="seat.name">{{ seat.mine ? '我' : seat.name }}</strong>
+                    <strong :title="seat.name">{{ seat.mine && !yundu ? '我' : seat.name }}<template v-if="yundu && seat.isBot && !seat.name.includes('AI')"> · AI</template></strong>
                     <small>{{ seat.mine ? winds[seat.seatNo] + '风' : relativeLabel(seat.seatNo) }} · {{ seat.handCount }}张</small>
                   </div>
                   <i v-if="seat.seatNo === 0" class="player__dealer">庄</i>
@@ -181,7 +184,10 @@
           </header>
           <div v-if="showLogs" ref="logBoxRef" class="mahjong-room__log-list">
             <p v-if="!room.logs?.length">暂无战报</p>
-            <p v-for="log in room.logs" :key="log.no">{{ log.text }}</p>
+            <p v-for="log in room.logs" :key="log.no">
+              <GamePortraits v-if="(log.seatNo ?? log.seat) >= 0" :seats="room.seats" :seat-no="log.seatNo ?? log.seat" :size="22" />
+              {{ log.text }}
+            </p>
           </div>
           <template v-else>
             <div ref="chatBoxRef" class="mahjong-room__chat-list">
@@ -198,6 +204,7 @@
               </div>
             </div>
             <div class="mahjong-room__chat-form match-composer">
+              <GamePortraits mine :size="25" />
               <textarea v-model="chatInput" rows="1" maxlength="200" placeholder="发送消息（Enter 发送）"
                         aria-label="发送消息" @keydown.enter.exact="onChatEnter"></textarea>
               <button type="button" class="is-primary" :disabled="!chatInput.trim() || sendingChat" @click="sendChat">发送</button>
@@ -227,7 +234,7 @@
             <div v-for="(seat, idx) in room.over.seats" :key="seat.seatNo" class="mahjong-room__over-seat"
                  :class="{ 'is-win': seat.isWinner === 1 }">
               <div class="mahjong-room__over-user">
-                <AppAvatar class="is-clickable" :name="nameOf(seat.userId, seat.nickName) || '玩家'"
+                <AppAvatar class="is-clickable" :name="yundu && seat.isBot ? botPortrait(seat) : nameOf(seat.userId, seat.nickName) || '玩家'"
                            :src="seat.avatar" :size="30" @click="openProfileCard(seat.userId, $event)" />
                 <strong>{{ nameOf(seat.userId, seat.nickName) || seat.nickName }}<i v-if="seat.isBot && !seat.nickName?.includes('AI')"> AI</i><i v-if="seat.seatNo === 0"> 庄</i></strong>
               </div>
@@ -255,6 +262,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import './match-stage.css'
 import { chatTime } from './chatTime'
 import { matchText, rematchText, totalText } from './matchRounds'
@@ -294,6 +304,7 @@ import {
 } from '@/screen/entities/game/mahjong'
 
 const route = useRoute()
+const yundu = useYundu()
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()
@@ -399,6 +410,9 @@ const disabledTiles = computed(() => {
 })
 
 const winds = ['東', '南', '西', '北']
+function botPortrait(seat) {
+  return (seat.name || seat.nickName || '').replace(/^AI\s*·?\s*/i, '') || winds[seat.seatNo]
+}
 const baseSeat = computed(() => Math.max(0, mySeatNo.value))
 const tableSeats = computed(() => (room.value?.seats || []).map(seat => {
   const mine = seat.seatNo === mySeatNo.value
@@ -1068,7 +1082,7 @@ onBeforeUnmount(() => {
 }
 .player__badge strong,.player__badge small { display: block; max-width: 12cqw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .player__badge small { color: #d0ece3; font-size: 12px; }
-.player__badge :is(.player__seal,.is-clickable) {
+.player__badge :is(.player__seal,.player__bot-avatar,.is-clickable) {
   display: grid; place-items: center; border-radius: 50%; border: 2px solid #ebcb89;
   box-shadow: 0 2px 6px #00262288;
 }
@@ -1076,7 +1090,7 @@ onBeforeUnmount(() => {
   width: clamp(36px,4cqw,54px); aspect-ratio: 1; color: #fff0bd;
   background: radial-gradient(at 40% 0%,#378077,#0b3e38 70%); font: 900 clamp(21px,2.7cqw,34px)/1 KaiTi,serif;
 }
-.player.is-turn .player__badge :is(.player__seal,.is-clickable) {
+.player.is-turn .player__badge :is(.player__seal,.player__bot-avatar,.is-clickable) {
   border-color: #fffab0; box-shadow: 0 0 0 3px #edaa36,0 0 20px #ffbd57;
 }
 .player.is-turn strong { color: var(--gold); }
@@ -1148,7 +1162,7 @@ onBeforeUnmount(() => {
   .player__badge { font-size: 12px; gap: 4px; }
   .player__badge small { font-size: 10px; }
   .player__badge strong,.player__badge small { max-width: 15cqw; }
-  .player__badge :is(.player__seal,.is-clickable) { width: 32px !important; height: 32px !important; }
+  .player__badge :is(.player__seal,.player__bot-avatar,.is-clickable) { width: 32px !important; height: 32px !important; }
   .north .player__badge { top: 18px; }
   .north .player__rack { top: 58px; }
   :is(.west,.east) .player__badge { top: 21%; }
@@ -1244,7 +1258,7 @@ onBeforeUnmount(() => {
   .felt .mahjong-room__rule { font-size: 10px; }
   .felt .mahjong-room__wall,.mahjong-room__last { top: 12px; }
   .player__badge { gap: 3px; }
-  .player__badge :is(.player__seal,.is-clickable) { width: 28px !important; height: 28px !important; font-size: 18px; }
+  .player__badge :is(.player__seal,.player__bot-avatar,.is-clickable) { width: 28px !important; height: 28px !important; font-size: 18px; }
   .player__badge small,.player__badge strong { font-size: 10px; }
   .north .player__badge { top: 14%; }
   .mahjong-room__river.mjt { --mjt-w: min(calc(16cqh / var(--rows)),4.3cqh); }

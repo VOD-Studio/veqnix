@@ -1,8 +1,11 @@
 <template>
   <header ref="header" class="forum-masthead" :class="{ 'has-atmosphere': ambient }">
     <div class="page-container forum-masthead__inner">
-      <span class="forum-masthead__art" aria-hidden="true"></span>
-      <span class="forum-masthead__air" aria-hidden="true"><i></i></span>
+      <YunduArt v-if="yundu" scene="pavilion" class="yd-forum-pavilion" />
+      <template v-else>
+        <span class="forum-masthead__art" aria-hidden="true"></span>
+        <span class="forum-masthead__air" aria-hidden="true"><i></i></span>
+      </template>
       <div class="forum-masthead__heading">
         <h1 class="forum-masthead__title">
           云端漫谈<span class="forum-masthead__point" aria-hidden="true">.</span>
@@ -20,6 +23,8 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { inApp } from '@/screen/shared/native'
 import { useThemeStore } from '@/screen/app/store/theme'
 import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
@@ -27,6 +32,7 @@ import { useContentAtmosphere } from '@/screen/features/content-motion/useConten
 import InkSeal from '@/screen/widgets/ink/InkSeal.vue'
 
 const header = ref(null)
+const yundu = useYundu()
 const theme = useThemeStore()
 const { ambient } = useContentAtmosphere(header)
 </script>

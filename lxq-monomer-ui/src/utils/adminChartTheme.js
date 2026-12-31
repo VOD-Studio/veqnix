@@ -1,6 +1,14 @@
 export function readAdminChartPalette(element) {
   const style = getComputedStyle(element)
   const token = (name) => style.getPropertyValue(`--portal-${name}`).trim()
+  if (element.ownerDocument?.documentElement.hasAttribute('data-yundu')) {
+    const ink = name => style.getPropertyValue('--yd-' + name).trim()
+    return {
+      text: ink('ink'), font: token('sans'), muted: ink('muted'), border: ink('line'), divider: ink('line'),
+      surface: ink('sheet'), soft: ink('paper'), accent: ink('jade'),
+      series: [ink('jade'), ink('red'), ink('muted'), token('warning'), ink('ink')],
+    }
+  }
   return {
     text: token('text'),
     font: token('sans'),

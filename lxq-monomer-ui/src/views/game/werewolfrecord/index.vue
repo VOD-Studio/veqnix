@@ -32,7 +32,7 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="recordList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="recordList">
       <el-table-column label="对局ID" prop="roomId" width="80" align="center" />
       <el-table-column label="房间号" prop="roomNo" width="170" show-overflow-tooltip />
       <el-table-column label="人数" width="80" align="center">
@@ -81,7 +81,7 @@
         <h4>全员身份（审计全亮）</h4>
         <div v-for="seat in detail.seats" :key="seat.seatNo" class="werewolf-record__seat">
           <div class="werewolf-record__seat-head">
-            <b>{{ seat.seatNo + 1 }}号 {{ seat.nickName || seat.userName }}<template v-if="seat.isBot">（AI）</template></b>
+            <b>{{ seat.seatNo + 1 }}号 <YunduAvatar :name="seat.nickName || seat.userName" :account="seat.userName" :src="seat.avatar" />{{ seat.nickName || seat.userName }}<template v-if="seat.isBot">（AI）</template></b>
             <el-tag v-if="seat.isWinner === 1" type="success" size="small">胜方</el-tag>
             <el-tag v-if="seat.role" :type="seat.role === 'WEREWOLF' ? 'danger' : 'info'" size="small">{{ roleLabel(seat.role) }}</el-tag>
             <small v-if="seat.deathDay">{{ seat.deathDay === 0 ? '存活' : `第${seat.deathDay}天出局` }}<template v-if="seat.deathCause">（{{ causeLabel(seat.deathCause) }}）</template></small>
@@ -101,6 +101,8 @@
 </template>
 
 <script setup name="WerewolfRecord">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { getCurrentInstance, reactive, ref } from 'vue'
 import { getWerewolfRecordDetail, listWerewolfRecords } from '@/api/game/record'
 import { useDevice } from '@/composables/useDevice'
@@ -190,6 +192,12 @@ function openDetail(roomId) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => recordList.value,
+  fields: { 对局编号: 'roomId', 房间号: 'roomNo', 动作数: 'moveCount', 结果: 'resultLabel', 开始时间: 'startTime', 结束时间: 'endTime' },
+  detail: () => item => openDetail(item.roomId),
+})
 </script>
 
 <style scoped>

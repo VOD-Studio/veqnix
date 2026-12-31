@@ -2,7 +2,8 @@
   <div class="empty-state" role="status">
     <div class="empty-state__icon" aria-hidden="true">
       <slot name="icon">
-        <ListBadgeIcon v-if="inApp && phone" name="assistant" />
+        <YunduArt v-if="yundu" scene="boats" class="empty-state__boats" />
+        <ListBadgeIcon v-else-if="inApp && phone" name="assistant" />
         <AppIcon v-else class="empty-state__default" name="info" :size="44" :stroke-width="1.5" />
       </slot>
     </div>
@@ -20,6 +21,10 @@ import ListBadgeIcon from './ListBadgeIcon.vue'
 import { inApp } from '@/screen/shared/native'
 import { useMediaQuery } from '@vueuse/core'
 
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+
+const yundu = useYundu()
 const phone = useMediaQuery('(max-width: 767px)')
 
 // 空状态规范（设计文档 §6）：必须回答"这里为什么是空的"+"接下来可以做什么"

@@ -4,10 +4,11 @@
       <div class="page-container moments-hero__inner">
         <button type="button" class="moments-hero__back" @click="goBack">
           <AppIcon name="arrow-left" :size="15" />
-          <span>返回聊天</span>
+          <span>{{ yundu ? '返回上一页' : '返回聊天' }}</span>
         </button>
 
         <div v-if="profile" class="moments-hero__profile">
+          <YunduArt v-if="yundu" scene="lotus" class="yd-moments-lotus" />
           <AppAvatar v-shared="{ name: MOMENT_AVATAR_NAME, id: userId, optOut: String(profile.userId) !== String(userId) }"
                      class="moments-hero__portrait" :name="displayName" :src="profile.avatar" :size="82" data-fx-art />
           <div class="moments-hero__copy">
@@ -77,6 +78,7 @@
 
           <article class="moment-card" @click="openMomentCard(post, $event)">
             <header class="moment-card__head">
+              <AppAvatar v-if="yundu && profile" :name="displayName" :src="profile.avatar" :size="28" />
               <span><AppIcon name="clock" :size="12" />{{ formatExactTime(post.createTime) }}</span>
               <span class="moment-card__visibility">公开</span>
             </header>
@@ -126,6 +128,8 @@ import MediaGrid from '@/screen/features/forum/MediaGrid.vue'
 import MediaLightbox from '@/screen/features/forum/MediaLightbox.vue'
 import PostComposer from '@/screen/features/forum/PostComposer.vue'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import EmptyState from '@/screen/shared/ui/EmptyState.vue'
@@ -138,6 +142,7 @@ const PAGE_SIZE = 10
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const yundu = useYundu()
 const remarks = useRemarkStore()
 
 const profile = ref(null)

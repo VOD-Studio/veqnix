@@ -3,6 +3,11 @@
             :dismissible="!submitting" :title="editPost ? '编辑帖子' : '发布新帖'" width="min(640px, 94vw)"
             @update:model-value="onVisibleChange">
     <form class="composer" @submit.prevent="submit">
+      <div v-if="yundu && auth.isLoggedIn" class="yd-forum-writer">
+        <AppAvatar :name="auth.displayName" :src="auth.userInfo?.avatar" :size="38" />
+        <strong>{{ auth.displayName }}</strong>
+        <YunduArt scene="books" />
+      </div>
       <input
         v-model.trim="title"
         class="composer__title"
@@ -80,6 +85,10 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import { useAuthStore } from '@/screen/app/store/auth'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import feedback from '@/utils/feedback'
 // 发帖框：标题 + 正文 + 图片(≤9)/视频(≤1) 暂存缓冲（暂存原文件，提交时才上传）。
@@ -101,6 +110,8 @@ import UploadProgress from '@/screen/shared/ui/UploadProgress.vue'
 
 const MAX_IMAGES = 9
 
+const yundu = useYundu()
+const auth = useAuthStore()
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** 编辑目标（ForumPostVO），为 null 即发布新模式 */

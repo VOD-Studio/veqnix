@@ -1,6 +1,7 @@
 <template>
   <div class="lock-container" data-quiet-motion>
 
+    <YunduArt v-if="yundu" class="yd-lock-art" scene="moon" />
     <!-- 时钟 -->
     <div class="lock-time">{{ currentTime }}</div>
     <div class="lock-date">{{ currentDate }}</div>
@@ -8,10 +9,11 @@
     <!-- 锁屏卡片 -->
     <div class="lock-card">
       <div class="avatar-wrap">
-        <img :src="adminAvatar(userStore.avatar)" class="lock-avatar" @error="onAvatarError" />
-        <div class="lock-icon">🔒</div>
+        <YunduAvatar v-if="yundu" :src="userStore.avatar || portal.userInfo?.avatar" :name="lockedName" :size="80" />
+        <img v-else :src="adminAvatar(userStore.avatar)" class="lock-avatar" @error="onAvatarError" />
+        <div class="lock-icon"><el-icon v-if="yundu"><Lock /></el-icon><template v-else>🔒</template></div>
       </div>
-      <div class="lock-username">{{ userStore.nickName }}</div>
+      <div class="lock-username">{{ yundu ? lockedName : userStore.nickName }}</div>
       <div class="lock-hint">系统已锁定，请输入密码解锁</div>
 
       <div class="input-wrap" :class="{ shake: isShaking }">
@@ -32,15 +34,24 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { Lock } from '@element-plus/icons-vue'
 import { adminAvatar } from '@/utils/adminImage'
 import { useRouter } from 'vue-router'
 import useUserStore from '@/store/modules/user'
+import { useAuthStore } from '@/screen/app/store/auth'
 import useLockStore from '@/store/modules/lock'
 import { unlockScreen } from '@/api/login'
 import defAva from '@/assets/images/profile.jpg'
 
+const yundu = useYundu()
 const router = useRouter()
 const userStore = useUserStore()
+const portal = useAuthStore()
+// 直接刷新锁屏页时，后台路由守卫尚未载入用户，沿用当前登录人的门户资料。
+const lockedName = computed(() => userStore.nickName || userStore.name || portal.displayName)
 const lockStore = useLockStore()
 
 const password = ref('')

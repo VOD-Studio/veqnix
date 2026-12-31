@@ -1,6 +1,7 @@
 <template>
   <div class="page-container apply-success">
     <div class="apply-success__card">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="crane" />
       <span class="apply-success__icon" aria-hidden="true">
         <AppIcon name="check" :size="30" :stroke-width="2.5" />
       </span>
@@ -30,6 +31,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
 import { computed, onBeforeUnmount, ref } from 'vue'

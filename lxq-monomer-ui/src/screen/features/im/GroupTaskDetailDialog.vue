@@ -10,7 +10,10 @@
             <h3>{{ task.title }}</h3>
             <p v-if="task.description" class="task-detail__desc">{{ task.description }}</p>
             <div class="task-detail__meta">
-              <span><AppIcon name="user" :size="12" /> {{ participantName(task.creatorId, task.creatorName) }} 发起</span>
+              <span>
+                <AppAvatar v-if="yundu" :name="participantName(task.creatorId, task.creatorName)" :src="members.get(String(task.creatorId))?.avatar" :size="27" />
+                <AppIcon v-else name="user" :size="12" /> {{ participantName(task.creatorId, task.creatorName) }} 发起
+              </span>
               <span v-if="task.remindTime"><AppIcon name="clock" :size="12" />
                 提醒 {{ shortTime(task.remindTime) }}{{ task.remindSent ? '（已提醒）' : '' }}</span>
               <em class="task-detail__chip" :class="statusClass">{{ statusLabel }}</em>
@@ -33,8 +36,14 @@
               <input type="checkbox" :checked="item.done" :disabled="!canToggle(item)"
                      @click.prevent="toggleItem(item)" />
               <span>{{ item.content }}</span>
-              <small v-if="item.done">{{ participantName(item.doneBy, item.doneByName) }} 已完成</small>
-              <small v-else-if="item.assigneeId">{{ participantName(item.assigneeId, item.assigneeName) }}负责</small>
+              <small v-if="item.done">
+                <AppAvatar v-if="yundu && item.doneBy" :name="participantName(item.doneBy, item.doneByName)" :src="members.get(String(item.doneBy))?.avatar" :size="22" />
+                {{ participantName(item.doneBy, item.doneByName) }} 已完成
+              </small>
+              <small v-else-if="item.assigneeId">
+                <AppAvatar v-if="yundu" :name="participantName(item.assigneeId, item.assigneeName)" :src="members.get(String(item.assigneeId))?.avatar" :size="22" />
+                {{ participantName(item.assigneeId, item.assigneeName) }}负责
+              </small>
             </label>
           </section>
 
@@ -86,6 +95,7 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { inApp } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'
 import { computed, ref, watch } from 'vue'
@@ -110,6 +120,7 @@ const emit = defineEmits(['close'])
 const im = useImStore()
 const remarks = useRemarkStore()
 const members = computed(() => new Map((im.groupMembers[props.groupId] || []).map(member => [String(member.userId), member])))
+const yundu = useYundu()
 
 function participantName(userId, fallback) {
   const member = members.value.get(String(userId))

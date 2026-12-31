@@ -91,6 +91,7 @@
           </section>
         </div>
 
+        <YunduArt v-if="yundu" scene="mountain" class="yd-assistant-mountain" />
       </aside>
     </Teleport>
 
@@ -115,6 +116,11 @@
       </header>
 
       <section v-if="showWelcome" class="assistant-page__welcome">
+        <div v-if="yundu && auth.isLoggedIn" class="yd-assistant-greeting">
+          <AppAvatar :name="auth.displayName" :src="auth.userInfo?.avatar" :size="36" />
+          <span>{{ auth.displayName }}，你好</span>
+        </div>
+        <YunduArt v-if="yundu" scene="books" class="yd-assistant-desk" />
         <div v-if="appPhone || (!inApp && theme.isCloud)" class="assistant-mascot">
           <ServiceIcon v-if="reducedMotion" name="sparkles" />
           <button v-else type="button" data-no-scene-pulse aria-label="重播智能问数标题动效" @click="welcomeReplay += 1">
@@ -150,8 +156,10 @@
                   <ChatAttachmentStrip v-if="message.attachments?.length" :attachments="message.attachments" />
                   <div class="assistant-message__text">{{ message.content }}</div>
                 </div>
+                <AppAvatar v-if="yundu && auth.isLoggedIn" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="36" />
               </article>
               <article v-else class="assistant-message is-assistant">
+                <div v-if="yundu" class="yd-assistant-sign"><InkSeal text="问" :size="27" />智能问数</div>
                 <div class="assistant-message__body chat-bubble chat-bubble--prose">
                   <div v-if="message.generation && (message.generation !== 'completed' || index === messages.length - 1)"
                        class="assistant-message__status chat-feedback" :class="`is-${message.generation}`"
@@ -253,6 +261,7 @@
         <div class="assistant-page__examples" v-sliding-highlight="{ items: 'button' }">
           <button v-for="(example, index) in examples" :key="example" type="button" @click="prefillQuestion(example)">
             <ListBadgeIcon v-if="appPhone" :name="['profile', 'updates', 'assistant'][index]" />
+            <AppIcon v-else-if="yundu" :name="['user', 'message', 'calendar'][index] || 'sparkles'" :size="19" />
             <CloudGlyph v-else-if="!inApp && theme.isCloud" :name="['user', 'forum', 'calendar'][index] || 'star'" :size="23" />
             <span>{{ example }}</span>
             <AppIcon v-if="appPhone" name="arrow-right" /><i v-else class="fa-solid fa-arrow-right" aria-hidden="true"></i>
@@ -289,6 +298,10 @@ import { useEventListener, useMediaQuery, useResizeObserver, useWindowSize } fro
 import { useRoute, useRouter } from 'vue-router'
 import AnswerFeedback from '../features/ai/AnswerFeedback.vue'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import InkSeal from '@/screen/widgets/ink/InkSeal.vue'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import {
   cancelAgentAction, chatGenerationApi, confirmAgentAction, deleteChatSession,
   fetchAgentAction, fetchChatSessions, renameChatSession,
@@ -315,6 +328,7 @@ import { useConfirm } from '@/screen/shared/ui/useConfirm'
 
 const appPhone = useAppPhone()
 const theme = useThemeStore()
+const yundu = useYundu()
 const sessionHighlight = {
   items: '.assistant-page__session:has(.assistant-page__session-main:not(:disabled))',
   selected: '.assistant-page__session.is-active'

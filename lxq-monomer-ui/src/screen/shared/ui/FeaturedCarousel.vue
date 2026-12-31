@@ -53,6 +53,8 @@
               alt=""
               @error="failedImages.add(card.item.image)"
             />
+            <YunduArt v-else-if="yundu && card.fallback" class="yd-cover-art"
+                      :scene="['bridge','waterfall','pine','books','river','tea'][card.index % 6]" />
             <img
               v-else-if="card.fallback"
               class="featured-carousel__image featured-carousel__image--original"
@@ -96,6 +98,10 @@
 </template>
 
 <script setup>
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+
+const yundu = useYundu()
 import { imageVariant } from '@/utils/imageVariant'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { usePreferredReducedMotion } from '@vueuse/core'

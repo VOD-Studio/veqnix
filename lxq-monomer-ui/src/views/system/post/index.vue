@@ -77,7 +77,7 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
          <el-table-column label="岗位编号" align="center" prop="postId" />
          <el-table-column label="岗位编码" align="center" prop="postCode" />
@@ -145,6 +145,7 @@
 </template>
 
 <script setup name="Post">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { listPost, addPost, delPost, getPost, updatePost } from "@/api/system/post"
 import { useDevice } from '@/composables/useDevice'
 import { focusFirstInvalidField } from '@/utils/adminForm'
@@ -292,4 +293,9 @@ function handleExport() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => postList.value,
+  fields: { 岗位编号: 'postId', 岗位名称: 'postName', 岗位编码: 'postCode', 排序: 'postSort', 创建时间: 'createTime' },
+})
 </script>

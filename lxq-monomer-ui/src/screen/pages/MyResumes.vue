@@ -1,6 +1,7 @@
 <template>
   <div class="page-container resumes-page">
     <header class="resumes-page__header">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="books" />
       <ServiceIcon v-if="appPhone && resumes.length" name="file" />
       <div>
         <InkPageTitle seal="履">我的简历</InkPageTitle>
@@ -50,7 +51,7 @@
     <section v-else class="resumes-page__grid" v-sliding-highlight="{ items: '.resume-card' }">
       <article v-for="resume in resumes" :key="resume.id" class="resume-card">
         <header>
-          <AppAvatar class="resume-card__portrait" :name="resume.name" :size="54" data-fx-art />
+          <AppAvatar class="resume-card__portrait" :name="resume.name" :src="yundu ? resume.avatarUrl || resume.avatar || auth.userInfo?.avatar || '' : ''" :size="54" data-fx-art />
           <div class="resume-card__heading">
             <h2>{{ resume.name }}</h2>
             <p>
@@ -348,6 +349,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import feedback from '@/utils/feedback'

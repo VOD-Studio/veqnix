@@ -210,15 +210,15 @@ function lettering(group, id, x, y, z, w, rot = -Math.PI / 2) {
   group.add(m)
 }
 let signMat
-function sky(scene) {
+function sky(scene, ink) {
   const mesh = new T.Mesh(
     new T.SphereGeometry(620, 32, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { t: { value: 0 } },
+      uniforms: { t: { value: 0 }, ink },
       vertexShader: `varying vec3 dir; void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform float t;
+      fragmentShader: `varying vec3 dir; uniform float t, ink;
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+19.19);return fract((p3.x+p3.y)*p3.z);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){vec3 d=normalize(dir);float h=max(d.y,0.);
@@ -232,6 +232,25 @@ function sky(scene) {
  float alpha=smoothstep(.58,.658,f)*smoothstep(.03,.135,h)*(1.-smoothstep(.35,.62,h));
  base=mix(base,mix(vec3(.94,.95,1.),vec3(1.,.993,.927),smoothstep(.59,.709,f)),alpha*.94);
  }
+ if(abs(ink)>.5){
+   // Spherical coordinates keep the ridge continuous when the camera turns.
+   bool night=ink<0.;
+   vec3 paper=night?vec3(.418,.514,.51):vec3(.929,.939,.894);
+   vec3 wash=night?vec3(.085,.163,.176):vec3(.755,.833,.81);
+   vec3 ridge=night?vec3(.12,.239,.24):vec3(.263,.388,.367);
+   base=mix(paper,wash,smoothstep(.012,.55,h));
+   float clouds=noise(d.xz*4.3+vec2(t*.006,h*13.))*noise(d.xz*9.+h*23.);
+   base=mix(base,paper,clouds*.62);
+   vec3 sunDir=normalize(vec3(-.68,.208,-.75));
+   float disc=smoothstep(.9967,.9973,dot(d,sunDir));
+   base=mix(base,night?vec3(.986,.931,.793):vec3(.775,.325,.205),disc*(.9-clouds*.65));
+   vec2 uv=d.xz;
+   float grain=noise(uv*129.+d.y*38.);
+   float profile=noise(uv*4.7)*.12+noise(uv*12.4)*.046+noise(uv*45.)*.011+grain*.004;
+   base=mix(base,ridge,.31*(1.-smoothstep(profile,profile+.009,h))*smoothstep(.008,.095,h));
+   float nearHill=noise(uv*6.3+.24)*.081+noise(uv*21.3)*.028+grain*.006;
+   base=mix(base,ridge,.46*(1.-smoothstep(nearHill,nearHill+.006,h))*smoothstep(.002,.053,h));
+ }
  gl_FragColor=vec4(base,1.);}`
     })
   )
@@ -239,9 +258,9 @@ function sky(scene) {
   scene.add(mesh)
   return mesh
 }
-export function createWorld(scene, box) {
+export function createWorld(scene, box, ink = { value: 0 }) {
   signMat = makeSigns()
-  const dome = sky(scene)
+  const dome = sky(scene, ink)
   const lod = []
   function near(x, z, dist = 105) {
     const g = new T.Group()

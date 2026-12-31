@@ -27,6 +27,7 @@
             <article v-for="room in activeRooms" :key="room.roomId" class="nms-hall__room lobby__room" :class="`is-${String(room.status || '').toLowerCase()}`">
               <span class="lobby__room-mark" aria-hidden="true">{{ room.playerMode || 4 }}</span>
               <div class="lobby__room-info">
+                <GamePortraits :room="room" />
                 <div><strong>{{ statusText(room.status) }}</strong><em>{{ room.playerMode }} 人局 · 房间 {{ room.roomNo }}</em></div>
                 <span>
                   第 {{ room.roundNo || '-' }} 轮
@@ -64,6 +65,7 @@
             <article v-for="room in openRooms" :key="room.roomId" class="nms-hall__room lobby__room is-open">
               <span class="lobby__room-mark" aria-hidden="true">{{ room.playerMode || 4 }}</span>
               <div class="lobby__room-info">
+                <GamePortraits :room="room" />
                 <div><strong>{{ room.playerMode }} 人局</strong><em>房间 {{ room.roomNo }}</em></div>
                 <span>{{ seatsText(room) }}<template v-if="room.createTime"> · {{ String(room.createTime).replace('T', ' ').slice(5, 16) }}</template></span>
               </div>
@@ -121,6 +123,7 @@
           </template>
           <div v-else class="lobby__empty is-compact"><strong>榜上尚无战绩</strong><p>完成身份局后即可参与排行。</p></div>
           <div class="lobby__mine">
+            <GamePortraits mine :size="25" />
             <span>我的战绩</span>
             <strong>{{ myStats?.totalGames || 0 }} 场 · {{ myStats?.winGames || 0 }} 胜 · {{ rateText(myStats?.winRate) }}</strong>
           </div>
@@ -167,6 +170,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { vGameDialog } from '@/screen/features/game/gameDialog'
 import feedback from '@/utils/feedback'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'

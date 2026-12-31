@@ -1,6 +1,6 @@
 <template>
    <div class="app-container">
-      <h4 class="form-header h4">基本信息</h4>
+      <h4 class="form-header h4"><YunduAvatar v-if="form.userName" :src="form.avatar" :name="form.nickName || form.userName" :account="form.userName" :size="38" />基本信息</h4>
       <el-form :model="form" label-width="80px">
          <el-row>
             <el-col :span="8" :offset="2">
@@ -46,6 +46,7 @@
 </template>
 
 <script setup name="AuthRole">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { getAuthRole, updateAuthRole } from "@/api/system/user"
 
 const route = useRoute()

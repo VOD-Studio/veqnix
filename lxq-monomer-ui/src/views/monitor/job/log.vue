@@ -96,7 +96,7 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
          <el-table-column label="日志编号" width="80" align="center" prop="jobLogId" />
          <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true" />
@@ -138,6 +138,7 @@
 </template>
 
 <script setup name="JobLog">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import JobDetail from './detail'
 import { getJob } from "@/api/monitor/job"
 import { listJobLog, delJobLog, cleanJobLog } from "@/api/monitor/jobLog"
@@ -284,4 +285,10 @@ if (jobId && jobId !== '0' && proxy.$auth.hasPermi('monitor:job:query')) {
 } else {
   getList()
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => jobLogList.value,
+  fields: { 任务名称: 'jobName', 任务分组: 'jobGroup', 日志信息: 'jobMessage', 执行时间: 'createTime' },
+  detail: () => proxy.$auth.hasPermi('monitor:job:query') ? handleView : null,
+})
 </script>

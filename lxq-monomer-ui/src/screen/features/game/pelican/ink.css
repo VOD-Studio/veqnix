@@ -1,0 +1,107 @@
+/* 独立 iframe 的水墨界面仅在 Web 水墨主题启用。 */
+html[data-yundu] {
+  --escape: var(--yd-jade);
+  --danger: var(--yd-red);
+  --pursuit: var(--yd-ink);
+  --ride-paper: color-mix(in srgb,var(--yd-paper) 89%,transparent);
+  --ride-shadow: 0 0 6px var(--yd-paper),0 1px 1px var(--yd-paper);
+}
+html[data-yundu] body { background: var(--yd-paper); color: var(--yd-ink); }
+html[data-yundu] #scene { filter: saturate(.49) contrast(.93) sepia(.1); }
+html[data-yundu][data-resolved-appearance=dark] #scene { filter: saturate(.52) contrast(.96) brightness(.84); }
+html[data-yundu] #fx { background: var(--yd-fiber),linear-gradient(var(--ride-paper),transparent 18%,transparent 68%,var(--ride-paper)); }
+html[data-yundu] #fx.boost { box-shadow: inset 0 0 10vmin #46766180; }
+html[data-yundu] #fx.danger { box-shadow: inset 0 0 14vmin #ad3827bd; }
+html[data-yundu] #logo, html[data-yundu] #sheet .portrait { display: none; }
+html[data-yundu] #ink-title { position: absolute; top: .1em; left: 0; letter-spacing: .1em; font: clamp(29px,6.5vmin,71px)/1.28 var(--yd-brush); text-shadow: var(--ride-shadow); }
+html[data-yundu] #ink-title::after {
+  content: '行'; display: inline-grid; place-items: center; width: 1.35em; height: 1.46em;
+  color: var(--yd-red); border: 1px solid; outline: 1px solid; outline-offset: -3px;
+  font-size: .44em; border-radius: 9%; transform: rotate(-5deg); letter-spacing: 0;
+}
+html[data-yundu] #top { align-items: center; }
+html[data-yundu] .rider-avatar:not([hidden]) {
+  display: inline-grid; flex: none; place-items: center; width: var(--round); aspect-ratio: 1; overflow: hidden;
+  border-radius: 50%; color: var(--yd-paper); background: var(--yd-jade); border: 2px solid var(--yd-sheet);
+  font: calc(var(--round) * .56)/1 var(--yd-brush); box-shadow: 0 0 0 1px var(--yd-line);
+}
+html[data-yundu] .rider-avatar img { width: 100%; height: 100%; object-fit: cover; }
+html[data-yundu] #hud :is(#totals,#money,#speed,#bikeLine,#hood,#toast b,#hunt,#keys,.speedline span) {
+  color: var(--yd-ink); font-family: var(--yd-serif); text-shadow: var(--ride-shadow);
+  -webkit-text-stroke: 0; transform: none; font-weight: 600;
+}
+html[data-yundu] #hud :is(#money,#speed,#hood,#toast b) { font-family: var(--yd-brush); font-weight: 400; }
+html[data-yundu] #hud #totals { background: none; box-shadow: none; }
+html[data-yundu] #hud #keys {
+  transform: translateX(-50%); background: var(--ride-paper); border: 1px solid var(--yd-line);
+  border-radius: 3px; box-shadow: 0 3px 8px #17231d20; text-shadow: none;
+}
+html[data-yundu] #hud #keys :is(.active,.ready) kbd { color: var(--yd-paper); background: var(--yd-jade); box-shadow: none; }
+html[data-yundu] #hud :is(.round,#touch button,kbd), html[data-yundu] #sheet kbd {
+  color: var(--yd-ink); background: var(--ride-paper); box-shadow: none; text-shadow: none;
+  border: 1px solid var(--yd-line); font-family: var(--yd-serif); font-weight: 600;
+}
+html[data-yundu] #hud #touch button { border-radius: 10% 14% 12% 9%; }
+html[data-yundu] :is(#hud button svg,.fuel svg,#bikeLine svg,#hunt,#target svg) { filter: none; }
+html[data-yundu] #hud #touch button:is(.active,.ready), html[data-yundu] #hud .round:hover { background: var(--yd-ink); color: var(--yd-paper); }
+html[data-yundu] #hud #touch .kick, html[data-yundu] #hud #pot, html[data-yundu] #hud #keys .ready { color: var(--yd-red); }
+html[data-yundu] #hud #touch .ride { color: var(--yd-paper); background: var(--yd-jade); }
+html[data-yundu] #stars svg { fill: transparent; stroke: var(--yd-muted); filter: none; }
+html[data-yundu] #stars svg.lit { fill: var(--yd-red); stroke: var(--yd-red); }
+html[data-yundu] #music.off::after { background: var(--yd-red); }
+html[data-yundu] #hud .rim { border: 2px solid var(--yd-ink); box-shadow: none; background: var(--yd-sheet); }
+html[data-yundu] #map { filter: saturate(.43) sepia(.16); }
+html[data-yundu] #tank i { background: var(--yd-line); box-shadow: none; }
+html[data-yundu] #tank i.full { background: var(--yd-jade); }
+html[data-yundu] #hud :is(#bikeLine svg,.fuel svg) { color: var(--yd-jade); }
+html[data-yundu] #hunt, html[data-yundu] #toast span, html[data-yundu] #offer {
+  background: var(--ride-paper); color: var(--yd-ink); box-shadow: none; border: 0; border-radius: 3px;
+}
+html[data-yundu] #hunt div { background: var(--yd-line); }
+html[data-yundu] #offer strong { color: var(--yd-jade); }
+html[data-yundu] #target path { stroke: var(--yd-paper); fill: var(--yd-red); }
+html[data-yundu] #overlay { background: #101f204d; }
+html[data-yundu] #loading, html[data-yundu] #sheet {
+  color: var(--yd-ink); background: var(--yd-sheet) var(--yd-fiber); font: 15px/1.6 var(--yd-serif);
+}
+html[data-yundu] #loading div, html[data-yundu] #sheet h1 {
+  font: 400 clamp(30px,5.4vmin,52px)/1.35 var(--yd-brush);
+  color: var(--yd-ink); letter-spacing: .08em; text-shadow: none; transform: none;
+}
+html[data-yundu] #sheet { position: relative; isolation: isolate; width: min(100%,560px); padding: clamp(18px,3.5vmin,32px);
+  outline: 1px solid var(--yd-line); outline-offset: -7px; border-radius: 3px; box-shadow: var(--yd-sheet-shadow); }
+html[data-yundu] #sheet::before {
+  content: ''; pointer-events: none; position: absolute; z-index: -1; width: 62%; top: 0; right: 0;
+  aspect-ratio: 1.5; background: url('/images/yundu/b.webp') 0 0 / 300% 300%; opacity: .22; mix-blend-mode: multiply;
+  mask-image: linear-gradient(#000 55%,transparent);
+}
+html[data-yundu][data-resolved-appearance=dark] #sheet::before { filter: invert(1); mix-blend-mode: screen; }
+html[data-yundu] #sheet header { display: flex; gap: 14px; align-items: center; text-align: left; justify-content: flex-start; }
+html[data-yundu] #sheet :is(h2,#sub) { color: var(--yd-jade); font-family: var(--yd-serif); }
+html[data-yundu] #sheet :is(h2,#guide p,#soundPanel p) { text-align: left; }
+html[data-yundu] #sheet :is(p,#guide p,.options button,#stats small,#ticket) { color: var(--yd-muted); font: 14px/1.65 var(--yd-serif); }
+html[data-yundu] #sheet #stats { border-block: 1px solid var(--yd-line); background: none; border-radius: 0; }
+html[data-yundu] #sheet #stats b { color: var(--yd-ink); font: 600 20px var(--yd-serif); }
+html[data-yundu] #sheet.caught :is(h1,#sub,#ticket,#quip) { color: var(--yd-red); }
+html[data-yundu] #sheet .options { border-color: var(--yd-line); }
+html[data-yundu] #sheet button, html[data-yundu] #loading button {
+  background: var(--yd-sheet); color: var(--yd-jade); box-shadow: none; min-height: 42px;
+  border: 1px solid var(--yd-line); border-radius: 3px; font: 600 15px/1.5 var(--yd-serif); text-shadow: none;
+}
+html[data-yundu] #sheet :is(#resume,#backToPause,button[aria-pressed=true]) { color: var(--yd-paper); background: var(--yd-ink); }
+html[data-yundu] #sheet button:hover { border-color: var(--yd-red); }
+html[data-yundu] button:focus-visible { outline: 2px solid var(--yd-red); outline-offset: 2px; }
+@media (max-width: 540px), (max-height: 520px) {
+  html[data-yundu] #ink-title { font-size: clamp(22px,7vw,30px); }
+  html[data-yundu] #ink-title::after { content: none; }
+  html[data-yundu] #top { gap: 5px; }
+  html[data-yundu] #hud .rider-avatar { width: 30px; }
+  html[data-yundu] #sheet #stats small { font-size: 11px; }
+  html[data-yundu] #sheet #stats b { font-size: 16px; }
+  html[data-yundu] #sheet .buttons button { font-size: 14px; }
+}
+@media (max-width: 355px) {
+  html[data-yundu] #hud { --round: 32px; }
+  html[data-yundu] #hud .rider-avatar { width: 26px; }
+  html[data-yundu] #top { gap: 3px; }
+}

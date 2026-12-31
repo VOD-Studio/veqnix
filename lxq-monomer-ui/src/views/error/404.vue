@@ -4,7 +4,7 @@
     <VxStateView icon="file" title="找不到这个页面" desc="链接可能已失效，或页面已被移除。"
                  primary-label="回到首页" @primary="$router.replace('/')" />
   </main>
-  <CloudError v-else-if="portalTheme.isCloud" :code="404" />
+  <CloudError v-else-if="portalTheme.isCloud || yundu" :code="404" />
   <div v-else class="wscn-http404-container" :class="{ 'tech-fx-scope': portalTheme.isTech, 'vx-legacy-vars vx-http404-app': inApp }">
     <div class="wscn-http404">
       <div class="pic-404">
@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
 import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
 import VxStateView from '@/screen/veqnix/components/VxStateView.vue'
 import '@/screen/veqnix/design/veqnix.css'
@@ -44,6 +45,7 @@ import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import '@/screen/veqnix/design/legacyBridge.css'
 
 const portalTheme = useThemeStore()
+const yundu = useYundu()
 const vxTheme = inApp ? useVeqnixThemeStore() : null
 let message = computed(() => {
   return '找不到网页！'

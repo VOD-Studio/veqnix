@@ -1,8 +1,22 @@
 <template>
-  <div ref="workspace" class="workspace-nav" @pointerenter="cancelClose" @pointerleave="scheduleClose"
+  <template v-if="mobileInk">
+    <nav ref="dock" class="yd-admin-dock" aria-label="移动工作台" :inert="mobileOpen">
+      <RouterLink to="/"><el-icon><House /></el-icon>首页</RouterLink>
+      <button ref="sectionButton" type="button" aria-controls="admin-workspace-directory" :aria-expanded="mobileOpen" @click="openMobile">
+        <el-icon><Menu /></el-icon>分区
+      </button>
+      <RouterLink to="/admin/index"><YunduArt mark="hall" class="yd-admin-symbol" />概览</RouterLink>
+      <button type="button" @click="openCommand"><el-icon><Search /></el-icon>查找</button>
+      <button type="button" @click="openAccount"><YunduAvatar :src="user.avatar" :size="24" :name="user.nickName || user.name" />我的</button>
+    </nav>
+    <button v-if="mobileOpen" type="button" class="yd-admin-scrim" aria-label="关闭分区" @click="closeMobile" />
+  </template>
+  <div ref="workspace" class="workspace-nav" :class="{ 'yd-admin-open': mobileInk && mobileOpen }"
+       :inert="mobileInk && !mobileOpen" @pointerenter="cancelClose" @pointerleave="scheduleClose"
        @keydown.esc="dismiss($event)">
     <nav class="workspace-rail" aria-label="后台分区">
-      <AdminAccount rail @set-layout="emit('setLayout', $event)" />
+      <RouterLink v-if="yundu" class="yd-admin-brand" to="/" aria-label="云门户首页"><YunduArt mark="cat" /></RouterLink>
+      <AdminAccount v-else rail @set-layout="emit('setLayout', $event)" />
       <div class="workspace-rail__links"
            v-sliding-highlight="{
              items: '.workspace-rail__item',
@@ -13,24 +27,31 @@
         <RouterLink class="workspace-rail__item" to="/admin/index" title="概览" aria-label="概览"
                     :class="{ 'is-current': route.name === 'Index', 'is-highlighted': route.name === 'Index' && !highlightedGroup }"
                     @click="navigateToOverview">
-          <el-icon aria-hidden="true"><Grid /></el-icon>
+          <template v-if="yundu"><YunduArt mark="hall" /><span>概览</span></template>
+          <el-icon v-else aria-hidden="true"><Grid /></el-icon>
         </RouterLink>
         <button v-for="group in groups" :key="group.id" :ref="element => setRailButton(group.id, element)"
                 type="button" class="workspace-rail__item"
                 :class="{ 'is-current': currentGroup === group, 'is-highlighted': highlightedGroup === group }"
                 :title="group.title" :aria-label="group.title" :aria-expanded="panelVisible && visibleGroup === group"
                 aria-controls="admin-workspace-directory" @pointerenter="preview(group, $event)" @click="select(group, $event)">
-          <el-icon v-if="group.icon" aria-hidden="true"><component :is="group.icon" /></el-icon>
+          <template v-if="yundu"><YunduArt :mark="area(group).mark" /><span>{{ area(group).text }}</span></template>
+          <el-icon v-else-if="group.icon" aria-hidden="true"><component :is="group.icon" /></el-icon>
           <svg-icon v-else :icon-class="group.routeIcon || 'menu'" aria-hidden="true" />
         </button>
       </div>
+      <RouterLink v-if="yundu" to="/admin/user/profile" class="yd-admin-profile" aria-label="后台个人中心" @click="dismiss()">
+        <YunduAvatar :src="user.avatar" :name="user.nickName || user.name" :size="36" />
+      </RouterLink>
     </nav>
 
     <div id="admin-workspace-directory" v-show="panelVisible" class="workspace-directory"
          :class="{ 'is-floating': !docked }">
       <section v-for="group in groups" v-show="visibleGroup === group" :key="group.id" class="workspace-directory__section"
                :data-active="visibleGroup === group">
-        <RouterLink v-if="theme.isCloud && !inApp" class="cloud-admin-brand" to="/">
+        <RouterLink v-if="yundu" class="yd-admin-title" to="/">云门户</RouterLink>
+        <YunduArt v-if="yundu && group === visibleGroup" class="yd-admin-directory-art" :scene="area(group).scene" />
+        <RouterLink v-else-if="theme.isCloud && !inApp" class="cloud-admin-brand" to="/">
           <img src="/images/cloud/mark.svg" alt="" width="38" height="38" />云门户
         </RouterLink>
         <header class="workspace-directory__heading">
@@ -70,8 +91,13 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import useUserStore from '@/store/modules/user'
+import { Search, Menu, House } from '@element-plus/icons-vue'
 import { ArrowRight, ChatDotRound, DArrowLeft, FolderOpened, Grid, Monitor, Operation, Setting, TopRight, Tools } from '@element-plus/icons-vue'
-import { onClickOutside } from '@vueuse/core'
+import { onClickOutside, useEventListener } from '@vueuse/core'
 import useAppStore from '@/store/modules/app'
 import usePermissionStore from '@/store/modules/permission'
 import { useThemeStore } from '@/screen/app/store/theme'
@@ -80,6 +106,38 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { isExternal } from '@/utils/validate'
 import AdminAccount from './AdminAccount.vue'
 import AppLink from './Sidebar/Link.vue'
+
+const yundu = useYundu()
+const user = useUserStore()
+const dock = ref(null)
+const sectionButton = ref(null)
+const mobileOpen = inject('yundu-mobile-directory', ref(false))
+const mobileInk = computed(() => yundu.value && app.device === 'mobile')
+const areas = {
+  system: ['系统', 'scroll', 'bamboo'], monitor: ['监控', 'form', 'waterfall'], tool: ['工具', 'brush', 'books'],
+  forum: ['社区', 'book', 'pavilion'], im: ['聊天', 'talk', 'willow'], ai: ['智能', 'fan', 'moon'],
+  game: ['游戏', 'game', 'chess'], music: ['音乐', 'music', 'guqin'], email: ['邮件', 'letter', 'crane'],
+  resume: ['简历', 'case', 'bridge'], config: ['配置', 'tea', 'river']
+}
+function area(group) {
+  const [text, mark, scene] = areas[group.path.split('/').at(-1)] || [group.title.slice(0, 2), 'hall', 'mountain']
+  return { text, mark, scene }
+}
+function openCommand() { document.querySelector('.workspace-toolbar .header-search-trigger')?.click() }
+function openAccount() { document.querySelector('.workspace-toolbar .admin-account__button')?.click() }
+
+async function openMobile() {
+  mobileOpen.value = true
+  pinned.value = true
+  selected.value = currentGroup.value?.id || groups.value[0]?.id || ''
+  await nextTick()
+  const target = railButtons.get(selected.value) || workspace.value?.querySelector('.workspace-rail__item')
+  if (mobileOpen.value) target?.focus({ preventScroll: true })
+}
+function closeMobile() {
+  dismiss()
+  nextTick(() => sectionButton.value?.focus())
+}
 
 const emit = defineEmits(['setLayout'])
 const permission = usePermissionStore()
@@ -98,7 +156,16 @@ let focusNextPath
 
 const icons = { system: Operation, monitor: Monitor, forum: FolderOpened, im: ChatDotRound,
   tool: Tools, config: Setting }
-const groups = computed(() => permission.defaultRoutes.flatMap((root) => {
+// 只展开有多个独立子目录的门户菜单，继承后端可见性、完整路径与查询参数。
+const roots = computed(() => permission.defaultRoutes.flatMap(root => {
+  if (!yundu.value || root.hidden || !root.path.endsWith('/forum')) return [root]
+  const children = root.children || []
+  const nested = children.filter(child => !child.hidden && child.children?.length && !isExternal(child.path))
+  if (nested.length < 2) return [root]
+  return [{ ...root, children: children.filter(child => !nested.includes(child)) },
+    ...nested.map(child => ({ ...child, path: [root.path, child.path].join('/').replace(/\/{2,}/g, '/') }))]
+}))
+const groups = computed(() => roots.value.flatMap((root) => {
   if (root.hidden || root.path === '/admin') return []
   const entries = buildEntries([root], '', false)
   const items = entries.filter(item => !item.heading)
@@ -137,7 +204,11 @@ watch(() => route.path, async (path) => {
   target?.focus({ preventScroll: true })
 })
 watch(docked, () => dismiss())
-onClickOutside(workspace, () => dismiss())
+watch(mobileInk, () => dismiss())
+useEventListener(document, 'keydown', event => {
+  if (mobileOpen.value && event.key === 'Escape' && !event.defaultPrevented) closeMobile()
+})
+onClickOutside(workspace, () => dismiss(), { ignore: [dock] })
 onBeforeUnmount(cancelClose)
 
 function buildEntries(routes, basePath, displayHeading = true) {
@@ -180,7 +251,7 @@ function preview(group, event) {
 }
 
 async function select(group, event) {
-  if (!docked.value && pinned.value && selected.value === group.id) {
+  if (!mobileInk.value && !docked.value && pinned.value && selected.value === group.id) {
     dismiss()
     return
   }
@@ -194,6 +265,14 @@ async function select(group, event) {
 }
 
 function dismiss(event) {
+  if (mobileOpen.value) {
+    mobileOpen.value = false
+    if (event) {
+      event.preventDefault()
+      nextTick(() => sectionButton.value?.focus())
+    }
+    event = undefined
+  }
   if (event && (docked.value || !panelVisible.value)) return
   if (event) {
     event.preventDefault()
@@ -208,7 +287,8 @@ async function closeDirectory(group) {
   if (docked.value) directory.toggle()
   dismiss()
   await nextTick()
-  if (app.device === 'mobile') railButtons.get(group.id)?.focus()
+  if (mobileInk.value) sectionButton.value?.focus()
+  else if (app.device === 'mobile') railButtons.get(group.id)?.focus()
   else document.getElementById('admin-show-directory')?.focus()
 }
 

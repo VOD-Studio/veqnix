@@ -23,9 +23,11 @@
       </el-col>
     </el-row>
 
-    <el-table v-loading="recipientLoading" :data="recipients" :row-class-name="recipientRowClass">
+    <el-table @row-click="previewYunduRow" v-loading="recipientLoading" :data="recipients" :row-class-name="recipientRowClass">
       <el-table-column label="编号" align="center" prop="id" width="60" />
-      <el-table-column label="姓名" align="center" prop="name" :show-overflow-tooltip="true" />
+      <el-table-column label="姓名" align="center" prop="name" :show-overflow-tooltip="true">
+               <template #default="{ row }"><YunduAvatar v-if="row.name != null" :name="row.name" :src="row.avatar" />{{ row.name }}</template>
+            </el-table-column>
       <el-table-column label="邮箱" align="center" prop="email" :show-overflow-tooltip="true">
         <template #default="scope">
           <span class="email-text">{{ scope.row.email }}</span>
@@ -125,6 +127,8 @@
 </template>
 
 <script setup name="EmailRecipients">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import {
   getDebugStatus, sendSubscribeCode, listRecipient, addRecipient, updateRecipient, delRecipient, toggleRecipient,
   sendWeather, sendWeatherAll
@@ -327,6 +331,12 @@ function handleSendWeatherAll() {
 onMounted(() => {
   loadDebugStatus()
   getRecipients()
+})
+
+const previewYunduRow = useYunduRows({
+  rows: () => recipients.value,
+  fields: { 姓名: 'name', 邮箱: 'email', 省份: 'province', 城市: 'city', 备注: 'remark' },
+  person: row => ({ name: row.name || row.email, src: row.avatar }),
 })
 </script>
 

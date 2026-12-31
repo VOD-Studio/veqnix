@@ -1,12 +1,12 @@
 <template>
-  <PageShell title="用户管理" :class="{ 'cloud-users': cloudWeb }"
+  <PageShell title="用户管理" :class="{ 'cloud-users': cloudWeb && !yundu, 'yd-users': yundu }"
              :description="cloudWeb ? '' : '按部门查找成员，分配角色和管理账号状态。'">
     <template #title="{ title: pageTitle }">
       {{ pageTitle }}
-      <span v-if="cloudWeb && !loading && !loadError" class="cloud-users__count">{{ total }} 个账号</span>
+      <span v-if="cloudWeb && !loading && !loadError" class="cloud-users__count" :aria-hidden="yundu || undefined">{{ total }} 个账号</span>
     </template>
     <template #actions>
-      <el-button v-hasPermi="['system:user:add']" type="primary" plain icon="Plus" :loading="openingEditor" @click="openEditor(undefined, $event)">{{ cloudWeb ? '新增用户' : '新增' }}</el-button>
+      <el-button v-hasPermi="['system:user:add']" type="primary" plain icon="Plus" :loading="openingEditor" @click="openEditor(undefined, $event)">{{ cloudWeb && !yundu ? '新增用户' : '新增' }}</el-button>
       <el-button type="info" plain icon="Upload" @click="handleImport" v-hasPermi="['system:user:import']">导入</el-button>
       <el-button type="warning" plain icon="Download" @click="handleExport" v-hasPermi="['system:user:export']">导出</el-button>
       <right-toolbar v-if="!cloudWeb" v-model:showSearch="showSearch" :gutter="0" @queryTable="getList" :columns="columns" storageKey="xxxxxxxx" />
@@ -67,7 +67,7 @@
                          v-hasPermi="['system:user:remove']">删除</el-button>
             </template>
             <div v-if="cardMode" class="cloud-users__cards">
-              <article v-for="row in userList" :key="row.userId" class="cloud-user" :class="{ 'is-selected': selectedIds.has(row.userId) }"
+              <article v-for="row in userList" :key="row.userId" class="cloud-user" @click="previewYunduRow(row, null, $event)" :class="{ 'is-selected': selectedIds.has(row.userId) }"
                        :aria-label="row.userName">
                 <header>
                   <input v-model="ids" type="checkbox" :value="row.userId" :aria-label="`选择用户 ${row.userName}`" />
@@ -88,6 +88,7 @@
                     <p>用户编号 {{ row.userId }}</p>
                     <p>创建于 {{ parseTime(row.createTime) || '—' }}</p>
                   </details>
+                  <el-button v-if="yundu" link type="primary" aria-label="快速查看" icon="View" @click="previewYunduRow(row)" />
                   <div v-if="row.userId !== 1" class="cloud-user__actions">
                     <el-button v-if="canOpenUserEditor" link type="primary" icon="Edit" aria-label="修改" @click="openEditor(row.userId, $event)" />
                     <el-button v-if="canOpenUserEditor" link type="primary" icon="CircleCheck" aria-label="分配角色" @click="handleAuthRole(row)" />
@@ -97,22 +98,26 @@
                 </footer>
               </article>
             </div>
-            <el-table v-else ref="userTable" :data="userList" max-height="max(300px, calc(100dvh - 260px))"
+            <el-table @row-click="previewYunduRow" v-else ref="userTable" :data="userList" max-height="max(300px, calc(100dvh - 260px))"
                       :row-class-name="rowClassName" @selection-change="handleSelectionChange">
               <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="50" align="center" />
-              <el-table-column label="用户编号" align="center" key="userId" prop="userId" v-if="columns.userId.visible" />
+              <el-table-column label="用户编号" align="center" key="userId" prop="userId" v-if="columns.userId.visible" :width="yundu ? 84 : undefined" />
               <el-table-column label="用户名称" :align="cloudWeb ? 'left' : 'center'" :min-width="cloudWeb ? 140 : 80"
                                key="userName" v-if="columns.userName.visible" :show-overflow-tooltip="true">
                 <template #default="scope">
                   <el-avatar v-if="cloudWeb" :size="34" :src="adminAvatar(scope.row.avatar)">{{ userInitial(scope.row) }}</el-avatar>
-                  <el-button v-if="canQueryUser" link type="primary" @click="handleViewData(scope.row)">{{ scope.row.userName }}</el-button>
+                  <button v-if="yundu" class="yd-user-name" type="button" @click="previewYunduRow(scope.row)">
+                    <strong>{{ (columns.nickName.visible && scope.row.nickName) || scope.row.userName }}</strong>
+                    <small v-if="columns.nickName.visible && scope.row.nickName">{{ scope.row.userName }}</small>
+                  </button>
+                  <el-button v-else-if="canQueryUser" link type="primary" @click="handleViewData(scope.row)">{{ scope.row.userName }}</el-button>
                   <span v-else>{{ scope.row.userName }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" v-if="columns.nickName.visible" :show-overflow-tooltip="true" />
+              <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" v-if="columns.nickName.visible && (!yundu || !columns.userName.visible)" :show-overflow-tooltip="true" />
               <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName" v-if="columns.deptName.visible" :show-overflow-tooltip="true" />
               <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" v-if="columns.phonenumber.visible" width="120" />
-              <el-table-column label="状态" align="center" key="status" v-if="columns.status.visible">
+              <el-table-column label="状态" :min-width="yundu ? 96 : undefined" align="center" key="status" v-if="columns.status.visible">
                 <template #default="scope">
                   <el-switch
                     v-model="scope.row.status"
@@ -122,6 +127,7 @@
                     :disabled="!canEditUser || scope.row.userId === 1"
                     @change="handleStatusChange(scope.row)"
                   ></el-switch>
+                  <span v-if="yundu" class="yd-user-status">{{ scope.row.status === '0' ? '正常' : '停用' }}</span>
                 </template>
               </el-table-column>
               <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns.createTime.visible" width="160">
@@ -129,8 +135,9 @@
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column :fixed="isMobile ? 'right' : false" label="操作" align="center" width="150" class-name="small-padding fixed-width">
+              <el-table-column :fixed="isMobile ? 'right' : false" label="操作" align="center" :width="yundu ? 174 : 150" class-name="small-padding fixed-width">
                 <template #default="scope">
+                  <el-button v-if="yundu" link type="primary" icon="View" aria-label="快速查看" @click="previewYunduRow(scope.row)" />
                   <el-tooltip content="修改" placement="top" v-if="scope.row.userId !== 1 && canOpenUserEditor">
                     <el-button link type="primary" icon="Edit" aria-label="修改" @click="openEditor(scope.row.userId, $event)" />
                   </el-tooltip>
@@ -254,6 +261,8 @@
 </style>
 
 <script setup name="User">
+import { useYunduRows } from '@/layout/components/useYunduRows'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { useEventBus, useMediaQuery } from '@vueuse/core'
 import TreePanel from "@/components/TreePanel"
 import ExcelImportDialog from "@/components/ExcelImportDialog"
@@ -290,7 +299,8 @@ const loading = ref(true)
 const loadError = ref('')
 const compactUsers = useMediaQuery('(max-width: 700px)')
 const theme = useThemeStore()
-const cloudWeb = computed(() => !inApp && theme.isCloud)
+const yundu = useYundu()
+const cloudWeb = computed(() => (!inApp && theme.isCloud) || yundu.value)
 const cardMode = computed(() => cloudWeb.value && isMobile.value)
 const assistant = useEventBus('portal:assistant-toggle')
 const showDepartments = ref(false)
@@ -573,5 +583,12 @@ onMounted(() => {
   proxy.getConfigKey("sys.user.initPassword").then(response => {
     initPassword.value = response.msg
   })
+})
+
+const previewYunduRow = useYunduRows({
+  rows: () => userList.value,
+  fields: { 用户编号: 'userId', 所属部门: row => row.dept?.deptName, 手机号码: 'phonenumber', 状态: row => row.status === '0' ? '正常' : '停用', 创建时间: 'createTime' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+  detail: () => canQueryUser.value ? handleViewData : null,
 })
 </script>

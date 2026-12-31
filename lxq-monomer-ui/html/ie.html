@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <link rel="shortcut icon" href="/favicon.ico?v=cat1">
     <title>请升级您的浏览器</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1" >
     <meta name="renderer" content="webkit">
     <base target="_blank" />
@@ -24,7 +25,20 @@
         .browser .browser-firefox{background-position:0 -34px}
         .browser .browser-ie{background-position:0 -68px;margin-left:0px}
         .browser .browser-360{background-position:0 -170px;margin-left: -27px}
+        html.yundu body { width: auto; max-width: 960px; overflow-wrap: break-word; background:#faf9f5; color:#1a2523; border-top:4px solid #35635b; }
+        html.yundu h1 { font-size: 30px; line-height: 1.5; }
+        html.yundu h1, html.yundu h2 { font-family: KaiTi, SimSun, serif; color:#29483f; }
+        html.yundu a { color:#9e3828; }
+        html.yundu .browser li { background:none; padding-left:16px; border-left:3px solid #35635b; }
     </style>
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem('lxq-portal-appearance:v2')).theme === 'ink') {
+          document.documentElement.className = 'yundu'
+          document.documentElement.setAttribute('data-yundu', '')
+        }
+      } catch (e) {}
+    </script>
 </head>
 <body style="margin-top:50px">
 <h1>请升级您的浏览器，以便我们更好的为您提供服务！</h1>

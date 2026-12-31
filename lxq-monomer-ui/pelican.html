@@ -10,6 +10,8 @@
     <title>鹈鹕狂飙 • 落日海滩</title>
     <link rel="icon" type="image/png" href="/src/screen/features/game/pelican/bill.png" />
     <link rel="stylesheet" href="/src/screen/features/game/pelican/game.css" />
+    <link rel="stylesheet" href="/src/screen/app/styles/yundu-tokens.css" />
+    <link rel="stylesheet" href="/src/screen/features/game/pelican/ink.css" />
     <link
       rel="preload"
       href="/src/screen/features/game/pelican/heiti.woff2"
@@ -91,7 +93,9 @@
       <div id="fx"></div>
       <div id="hud">
         <canvas id="logo" width="720" height="432" aria-label="鹈鹕狂飙"></canvas>
+        <span id="ink-title" hidden>鹈鹕狂飙</span>
         <div id="top">
+          <span class="rider-avatar" hidden></span>
           <div id="totals">
             <div id="money">$0</div>
             <div id="stars" aria-label="通缉等级"></div>
@@ -169,6 +173,7 @@
       <section id="overlay" hidden aria-label="游戏菜单">
         <div id="sheet">
           <header>
+            <span class="rider-avatar" hidden></span>
             <div class="portrait">
               <img src="/src/screen/features/game/pelican/rider.png" alt="" /><img
                 src="/src/screen/features/game/pelican/officer.png"

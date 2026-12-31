@@ -51,6 +51,7 @@
 
     <div v-else-if="room" class="table-room__body game-room__body" :class="{ 'has-chat': hasChannel && chatOpen && !compact && !expanded }">
       <div class="game-room__arena">
+        <YunduArt v-if="yundu" class="game-table-art" scene="pine" />
         <div v-for="(player, index) in [blackPlayer, whitePlayer]" :key="index" class="game-room__player"
              :class="{ 'is-white': index === 1, 'is-turn': room.status === 'PLAYING' && room.currentTurn === index + 1 }">
           <div class="game-room__portrait">
@@ -120,6 +121,7 @@
           </div>
         </div>
         <footer v-show="!watchOpen" class="game-room__chat-input match-composer">
+          <GamePortraits mine :size="25" />
           <textarea v-model="chatDraft" rows="1" maxlength="500" placeholder="发送消息"
                     @keydown.enter.exact="onSendKey"></textarea>
           <button type="button" :disabled="sending || !chatDraft.trim()" @click="onSendMessage">
@@ -134,6 +136,7 @@
       <div v-if="overVisible" class="screen-scope game-room__over-mask" @mousedown.self="overVisible = false">
         <div class="game-room__over match-result" data-game="gomoku" role="dialog" aria-label="对局结果">
           <strong class="game-room__over-title match-result-title" :class="overToneClass">{{ overTitle }}</strong>
+          <GamePortraits :room="room" :size="39" />
           <p class="game-room__over-sub">{{ over?.resultLabel }} · 共 {{ over?.moveCount || 0 }} 手</p>
           <div class="game-room__over-acts match-result-acts">
             <button v-if="myColor" type="button" class="is-primary" :disabled="rematchSent" @click="onRematch">
@@ -152,6 +155,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import './match-stage.css'
 import { chatTime } from './chatTime'
 import feedback from '@/utils/feedback'
@@ -186,6 +192,7 @@ import {
 
 const { compact, expanded, chatOpen, unread } = useTableRoom(scrollChatToBottom)
 const route = useRoute()
+const yundu = useYundu()
 const router = useRouter()
 const auth = useAuthStore()
 const game = useGameStore()

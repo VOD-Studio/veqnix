@@ -2,6 +2,7 @@
   <div class="position-list">
     <header class="position-list__intro">
       <div class="page-container position-list__intro-inner">
+        <YunduArt v-if="yundu" class="yd-page-art" scene="mountain" />
         <InkPageTitle seal="职">机会刊</InkPageTitle>
         <p>查找开放职位，按岗位、技能或职位描述筛选。</p>
         <form class="position-list__search" data-search-field role="search" @submit.prevent="browseJobs">
@@ -104,6 +105,10 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
 function browseJobs() {
   document.getElementById('position-results')?.focus()
 }

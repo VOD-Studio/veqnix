@@ -2,6 +2,7 @@
   <AndroidHome v-if="inApp && isPhone" :positions="positions" :loading="positionLoading" :error="positionError"
                :session="recentSession" @retry="loadPositions" />
   <!-- 水墨与科技网页保留各自的首屏动效，App 继续沿用原来的路由分配。 -->
+  <YunduDashboard v-else-if="yundu" :session="recentSession" />
   <PortalDashboard v-else-if="theme.isCloud || theme.isPorcelain || (inApp && theme.isInk)" :positions="positions" :loading="positionLoading" :error="positionError"
                    :session="recentSession" @retry="loadPositions" />
   <div v-else class="home-editorial" :class="{ 'has-window-backdrop': windowEnabled }">
@@ -156,6 +157,10 @@ import EmptyState from '@/screen/shared/ui/EmptyState.vue'
 import SkeletonBlock from '@/screen/shared/ui/SkeletonBlock.vue'
 import SignatureWrite from '@/screen/widgets/SignatureWrite.vue'
 
+import { useYundu } from '@/screen/shared/theme/yundu'
+
+const yundu = useYundu()
+const YunduDashboard = defineAsyncComponent(() => import('./YunduDashboard.vue'))
 const WindowBackdrop = defineAsyncComponent(() => import('@/screen/widgets/WindowBackdrop.vue'))
 const SeasonDecorate = defineAsyncComponent(() => import('@/screen/widgets/SeasonDecorate.vue'))
 
@@ -178,7 +183,7 @@ const auth = useAuthStore()
 const im = useImStore()
 const theme = useThemeStore()
 const isPhone = useMediaQuery('(max-width: 767px)')
-const windowEnabled = computed(() => !(inApp && isPhone.value) && theme.theme === 'ink' && !theme.ambientPaused)
+const windowEnabled = computed(() => !yundu.value && !(inApp && isPhone.value) && theme.theme === 'ink' && !theme.ambientPaused)
 const decorReady = ref(false)
 const showWindow = computed(() => windowEnabled.value && decorReady.value)
 const showDecoration = computed(() => showWindow.value && (
@@ -281,7 +286,7 @@ async function loadPositions() {
 }
 
 watch(() => auth.token, loadRecentSession, { immediate: true })
-onMounted(loadPositions)
+watch(yundu, active => { if (!active) loadPositions() }, { immediate: true })
 onBeforeUnmount(() => { sessionRequest += 1 })
 </script>
 

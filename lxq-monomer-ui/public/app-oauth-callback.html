@@ -38,6 +38,15 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/img/yunmenhu-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <title>请返回云门户</title>
+  <script>
+    try {
+      const appearance = JSON.parse(localStorage.getItem('lxq-portal-appearance:v2'))
+      if (appearance && appearance.theme === 'ink' && !/\bYunmenhuApp\b/.test(navigator.userAgent)) {
+        const dark = appearance.appearance === 'dark' || (appearance.appearance === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.yundu = dark ? 'dark' : 'light'
+      }
+    } catch { /* 无存储权限时保留基础页面 */ }
+  </script>
   <style>
     :root { color-scheme: light dark }
     body { margin: 0; font: 1rem/1.7 system-ui, sans-serif; }
@@ -45,6 +54,13 @@
     h1 { font-size: 1.5rem; }
     p { margin: 1rem 0; }
     button { padding: .8rem 1.5rem; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: white; background: #6346d9; }
+    html[data-yundu] { color-scheme: light; color: #1a2523; background: #faf9f5; }
+    html[data-yundu=dark] { color-scheme: dark; color: #e4ece9; background: #162423; }
+    html[data-yundu] body { background: radial-gradient(ellipse at 90% 26%, #51716824, transparent 60%); }
+    html[data-yundu] main { border-block: 1px solid #55766b55; }
+    html[data-yundu] h1 { font: 600 2rem KaiTi, STKaiti, serif; }
+    html[data-yundu] h1::before { content: ''; display: inline-block; width: 6px; height: 1em; background: #a94a38; margin-right: .6em; transform: skew(-8deg); }
+    html[data-yundu] button { background: #346057; border-radius: 3px; }
   </style>
 </head>
 <body>

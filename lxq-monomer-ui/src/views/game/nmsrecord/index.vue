@@ -33,7 +33,7 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="recordList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="recordList">
       <el-table-column label="对局ID" prop="roomId" width="80" align="center" />
       <el-table-column label="房间号" prop="roomNo" width="170" show-overflow-tooltip />
       <el-table-column label="人数" prop="playerMode" width="60" align="center" />
@@ -82,7 +82,7 @@
         <el-table :data="detail.seats" size="small" border>
           <el-table-column label="座位" prop="seatNo" width="55" align="center" />
           <el-table-column label="玩家" min-width="110">
-            <template #default="{ row }">{{ row.nickName || row.userName }}<template v-if="row.isBot">（AI）</template></template>
+            <template #default="{ row }"><YunduAvatar :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.nickName || row.userName }}<template v-if="row.isBot">（AI）</template></template>
           </el-table-column>
           <el-table-column label="身份" width="90" align="center">
             <template #default="{ row }">
@@ -110,6 +110,8 @@
 </template>
 
 <script setup name="NmsRecord">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { getCurrentInstance, reactive, ref } from 'vue'
 import { getNmsRecordDetail, listNmsRecords } from '@/api/game/record'
 import { useDevice } from '@/composables/useDevice'
@@ -200,6 +202,12 @@ function openDetail(roomId) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => recordList.value,
+  fields: { 对局编号: 'roomId', 房间号: 'roomNo', 动作数: 'moveCount', 结果: 'resultLabel', 开始时间: 'startTime', 结束时间: 'endTime' },
+  detail: () => item => openDetail(item.roomId),
+})
 </script>
 
 <style scoped>

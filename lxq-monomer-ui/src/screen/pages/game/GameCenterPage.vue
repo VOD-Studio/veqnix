@@ -15,7 +15,12 @@
           <p>{{ featured.tagline }}</p>
           <div class="feature-actions">
             <router-link class="game-feature__enter" :to="featured.hallPath">{{ featured === pelicanGame ? '开始骑行' : '进入大厅' }}<AppIcon name="arrow-right" :size="19" /></router-link>
-            <span v-if="history[featured.typeCode] != null">历史对局 {{ history[featured.typeCode] }} 局</span>
+            <router-link v-if="yundu && featured.historyPath && history[featured.typeCode] != null"
+                         class="game-feature__archive" :to="featured.historyPath">
+              <GamePortraits mine />历史对局 {{ history[featured.typeCode] }} 局
+            </router-link>
+            <span v-else-if="history[featured.typeCode] != null">历史对局 {{ history[featured.typeCode] }} 局</span>
+            <GamePortraits v-else-if="featured === pelicanGame" mine caption="骑手" />
           </div>
         </div>
         <div v-if="catalog.length > 1" class="feature-arrows">
@@ -29,7 +34,8 @@
                    :data-active="!appPhone && featured?.typeCode === game.typeCode" :style="{ '--index': i }"
                    @mouseenter="preview(game, $event)" @focus="preview(game, $event)"
                    @keydown.right.prevent="step(1, true)" @keydown.left.prevent="step(-1, true)">
-          <img v-if="!loading" :src="game.scene" decoding="async" alt="" />
+          <GameScene v-if="yundu" :game="game.typeCode" />
+          <img v-else-if="!loading" :src="game.scene" decoding="async" alt="" />
           <span><strong>{{ game.name }}</strong><small>{{ loading || game.enabled ? game.players : '暂未开放' }}<template v-if="appPhone && history[game.typeCode] != null"> · {{ history[game.typeCode] }} 局</template></small></span>
           <AppIcon v-if="game.enabled" name="arrow-right" :size="18" />
         </component>
@@ -40,6 +46,8 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { inApp } from '@/screen/shared/native'
@@ -57,6 +65,7 @@ import { fetchMahjongMyStats } from '@/screen/entities/game/mahjong'
 import { fetchWerewolfMyStats } from '@/screen/entities/game/werewolf'
 import '@/screen/features/game/lobby.css'
 
+const yundu = useYundu()
 const phone = useMediaQuery('(max-width: 767px)')
 const appPhone = computed(() => inApp && phone.value)
 // 接口与横滑并行，等横滑结束再替换链接、解码大图和挂载棋盘。

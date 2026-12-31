@@ -1,6 +1,7 @@
 <template>
   <div class="page-container subscribe">
     <header class="subscribe__header">
+      <YunduArt v-if="yundu" scene="pagoda" class="yd-subscribe-pagoda" />
       <ServiceIcon v-if="appPhone" name="mail" />
       <InkPageTitle class="subscribe__title" seal="报">邮件订阅</InkPageTitle>
       <p class="subscribe__subtitle">每天早上接收所选城市的天气邮件。</p>
@@ -12,6 +13,7 @@
         <form class="subscribe__form" novalidate @submit.prevent="onSubmit">
           <div class="subscribe__field">
             <label class="subscribe__label" for="sub-name">称呼</label>
+            <AppAvatar v-if="yundu && auth.isLoggedIn" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="38" />
             <input id="sub-name" v-model.trim="form.name" class="subscribe__input" type="text" autocomplete="nickname" enterkeyhint="next" placeholder="怎么称呼你" />
           </div>
           <div class="subscribe__field">
@@ -97,6 +99,8 @@
 
         <ul v-else class="subscribe__list" v-sliding-highlight="{ items: '.subscribe__item' }">
           <li v-for="item in mySubscriptions" :key="item.id" class="subscribe__item">
+            <AppAvatar v-if="yundu && item.userId" :name="isOwner(item) ? auth.displayName : item.ownerName || item.name"
+                       :src="isOwner(item) ? auth.userInfo?.avatar : item.avatar" :size="36" />
             <div class="subscribe__item-main">
               <p class="subscribe__item-title">
                 {{ item.city || item.province || '未设置城市' }} 天气邮件
@@ -118,6 +122,7 @@
             </div>
           </li>
         </ul>
+        <YunduArt v-if="yundu && mySubscriptions.length" scene="crane" class="yd-subscribe-cranes" />
       </section>
     </div>
 
@@ -131,6 +136,9 @@ import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import feedback from '@/utils/feedback'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import { addRecipient, deleteRecipient, fetchRecipients, toggleRecipient } from '@/screen/entities/subscription/api'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
@@ -145,6 +153,8 @@ import { CHINA_REGIONS, citiesOf } from '@/screen/shared/data/chinaRegions'
 
 const appPhone = useAppPhone()
 const auth = useAuthStore()
+const yundu = useYundu()
+const isOwner = item => String(item.userId) === String(auth.userInfo?.userId)
 
 const recipients = ref([])
 const loading = ref(true)

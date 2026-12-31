@@ -68,7 +68,7 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
          <el-table-column label="序号" align="center" prop="noticeId" width="100" />
          <el-table-column label="公告标题" align="center" :show-overflow-tooltip="true">
@@ -86,7 +86,9 @@
                <dict-tag :options="sys_notice_status" :value="scope.row.status" />
             </template>
          </el-table-column>
-         <el-table-column label="创建者" align="center" prop="createBy" width="100" />
+         <el-table-column label="创建者" align="center" prop="createBy" width="100">
+               <template #default="{ row }"><YunduAvatar v-if="row.createBy != null" :name="row.createBy" :account="row.createBy" :src="row.avatar" />{{ row.createBy }}</template>
+            </el-table-column>
          <el-table-column label="创建时间" align="center" prop="createTime" width="100">
             <template #default="scope">
                <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
@@ -161,6 +163,8 @@
 </template>
 
 <script setup name="Notice">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import NoticeDetailView from "@/layout/components/HeaderNotice/DetailView"
 import ReadUsersDialog from "./ReadUsers"
 import { useAdminCreate } from '@/layout/components/adminCreate'
@@ -312,4 +316,11 @@ function handleDelete(row) {
 
 useAdminCreate('notice', handleAdd)
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => noticeList.value,
+  fields: { 标题: 'noticeTitle', 类型: row => row.noticeType === '1' ? '通知' : '公告', 创建时间: 'createTime' },
+  person: row => ({ name: row.createBy, account: row.createBy, src: row.avatar }),
+  detail: () => handleViewData,
+})
 </script>

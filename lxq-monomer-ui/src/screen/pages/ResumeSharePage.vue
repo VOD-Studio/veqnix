@@ -87,7 +87,8 @@
       <!-- 简历正文 -->
       <article v-else-if="resume" class="share-sheet">
         <header class="share-sheet__head">
-          <AppAvatar :name="resume.name" :size="64" />
+      <YunduArt v-if="yundu" class="yd-page-art" scene="plum" />
+          <AppAvatar :name="resume.name" :src="yundu ? resume.avatarUrl || resume.avatar || '' : ''" :size="64" />
           <div class="share-sheet__title">
             <h1>{{ resume.name || '个人简历' }}</h1>
             <p class="share-sheet__role">{{ resume.targetPosition || '求职简历' }}</p>
@@ -156,6 +157,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'

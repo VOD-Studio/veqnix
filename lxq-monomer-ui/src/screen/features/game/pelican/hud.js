@@ -253,7 +253,7 @@ export function makeHUD() {
       set('status', danger ? '快被抓了！' : losing ? '正在甩开追兵' : '巡逻队追击中')
       set('pot', '+' + cash(state.haul))
       $('meter').style.transform = 'scaleX(' + (losing ? state.escape : danger ? state.danger : 1) + ')'
-      $('meter').style.background = losing ? '#42efc4' : danger ? '#ff367b' : '#ffce39'
+      $('meter').style.background = losing ? 'var(--escape, #42efc4)' : danger ? 'var(--danger, #ff367b)' : 'var(--pursuit, #ffce39)'
     }
     set('speed', Math.round(Math.abs(p.speed) * 3.6) + '')
     set('rideName', bikes[p.id])

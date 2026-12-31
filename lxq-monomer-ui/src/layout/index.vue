@@ -5,18 +5,21 @@
     <sidebar v-if="!workspaceMode && !sidebar.hide" ref="sidebarRef" id="admin-sidebar" class="sidebar-container"
              :inert="device === 'mobile' && !sidebar.opened" @keydown.esc="handleClickOutside" @navigate="handleClickOutside" />
     <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container" v-admin-table-highlight
-         :inert="!workspaceMode && device === 'mobile' && sidebar.opened && !sidebar.hide">
+         :inert="mobileDirectory || !workspaceMode && device === 'mobile' && sidebar.opened && !sidebar.hide">
       <div :class="{ 'fixed-header': fixedHeader && !workspaceMode, 'workspace-header': workspaceMode }">
         <navbar @setLayout="setLayout" />
         <tags-view v-if="needTagsView" />
       </div>
       <app-main />
       <settings ref="settingRef" />
+      <YunduRowPreview v-if="yundu" ref="rowPreview" />
     </div>
   </div>
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduRowPreview from './components/YunduRowPreview.vue'
 import { useWindowSize } from '@vueuse/core'
 import AdminWorkspaceNav from './components/AdminWorkspaceNav.vue'
 import { useAdminSelectHighlights } from './components/adminSelectHighlight'
@@ -27,7 +30,13 @@ import useAppStore from '@/store/modules/app'
 import useSettingsStore from '@/store/modules/settings'
 import modal from '@/plugins/modal'
 
+const yundu = useYundu()
+const rowPreview = ref(null)
+provide('yundu-row-preview', rowPreview)
 const settingsStore = useSettingsStore()
+const mobileDirectory = ref(false)
+provide('yundu-mobile-directory', mobileDirectory)
+watch(() => settingsStore.navType, () => { mobileDirectory.value = false })
 const sidebarRef = ref(null)
 const route = useRoute()
 const sidebar = computed(() => useAppStore().sidebar)

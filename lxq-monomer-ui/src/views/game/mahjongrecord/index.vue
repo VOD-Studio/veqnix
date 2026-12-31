@@ -33,7 +33,7 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="recordList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="recordList">
       <el-table-column label="对局ID" prop="roomId" width="80" align="center" />
       <el-table-column label="房间号" prop="roomNo" width="170" show-overflow-tooltip />
       <el-table-column label="牌池" width="110" align="center">
@@ -82,7 +82,7 @@
         <h4>四家手牌（审计全亮）</h4>
         <div v-for="(seat, idx) in detail.seats" :key="seat.seatNo" class="mahjong-record__seat">
           <div class="mahjong-record__seat-head">
-            <b>{{ seat.nickName || seat.userName }}<template v-if="seat.isBot">（AI）</template><template v-if="seat.isDealer"> 庄</template></b>
+            <b><YunduAvatar :name="seat.nickName || seat.userName" :account="seat.userName" :src="seat.avatar" />{{ seat.nickName || seat.userName }}<template v-if="seat.isBot">（AI）</template><template v-if="seat.isDealer"> 庄</template></b>
             <el-tag v-if="seat.isWinner === 1" type="danger" size="small">胡牌</el-tag>
             <span v-if="detail.deltas" class="mahjong-record__delta" :class="{ 'is-plus': detail.deltas[idx] > 0 }">
               {{ detail.deltas[idx] > 0 ? '+' : '' }}{{ detail.deltas[idx] }}
@@ -110,6 +110,8 @@
 </template>
 
 <script setup name="MahjongRecord">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { getCurrentInstance, reactive, ref } from 'vue'
 import { getMahjongRecordDetail, listMahjongRecords } from '@/api/game/record'
 import { useDevice } from '@/composables/useDevice'
@@ -189,6 +191,12 @@ function openDetail(roomId) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => recordList.value,
+  fields: { 对局编号: 'roomId', 房间号: 'roomNo', 动作数: 'moveCount', 结果: 'resultLabel', 开始时间: 'startTime', 结束时间: 'endTime' },
+  detail: () => item => openDetail(item.roomId),
+})
 </script>
 
 <style scoped>

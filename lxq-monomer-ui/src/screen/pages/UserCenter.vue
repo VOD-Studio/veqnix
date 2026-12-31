@@ -1,15 +1,18 @@
 <template>
-  <div class="profile-page" :class="{ 'is-detail': phoneDetail }">
+  <div class="profile-page" :class="{ 'is-detail': phoneDetail && !yundu }">
     <section class="profile-hero">
       <div class="profile-hero__inner">
+        <YunduArt v-if="yundu" scene="crane" class="yd-profile-cranes" />
         <div class="profile-hero__avatar" data-fx-art>
           <button type="button" class="profile-hero__avatar-view" aria-label="查看头像" @click="openAvatarViewer">
             <AppAvatar :name="profile.nickName || auth.displayName" :src="profile.avatar || auth.userInfo?.avatar || ''" :size="88" />
+            <span v-if="yundu" class="yd-profile-edit"><AppIcon name="edit" :size="14" /></span>
           </button>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="selectAvatar" />
         </div>
         <div class="profile-hero__copy">
           <h1>{{ profile.nickName || auth.displayName || '平台用户' }}</h1>
+          <p v-if="yundu && imProfile.signature" class="yd-profile-signature">{{ imProfile.signature }}</p>
           <span v-if="appPhone">{{ profile.userName }}<br />{{ profile.email || '未绑定邮箱' }}</span>
           <span v-else>{{ profile.userName }} · {{ profile.email || '未绑定邮箱' }}</span>
         </div>
@@ -17,13 +20,16 @@
           我的动态 <AppIcon name="chevron-right" :size="16" />
         </router-link>
         <div class="profile-hero__side">
+          <router-link v-if="yundu && auth.userInfo?.userId" class="yd-profile-moments" :to="`/moments/${auth.userInfo.userId}`">
+            <AppIcon name="calendar" :size="17" /> 我的动态
+          </router-link>
           <router-link
             v-if="auth.isSuperAdmin && !inApp" class="profile-hero__admin" to="/admin"
             title="进入平台后台管理"
           >
             <i class="fa-solid fa-gauge-high" aria-hidden="true"></i> 后台管理
           </router-link>
-          <button class="profile-hero__logout" type="button" :disabled="signingOut" @click="requestLogout">
+          <button v-if="!yundu" class="profile-hero__logout" type="button" :disabled="signingOut" @click="requestLogout">
             <AppIcon v-if="appPhone" name="logout" :size="18" />
             <i v-else class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
             {{ signingOut ? '正在退出…' : '退出登录' }}
@@ -33,18 +39,22 @@
     </section>
 
     <div class="profile-page__body">
-      <button v-if="phoneDetail" type="button" class="profile-page__back" aria-label="返回我的" @click="closeDetail">
+      <button v-if="phoneDetail && !yundu" type="button" class="profile-page__back" aria-label="返回我的" @click="closeDetail">
         <AppIcon v-if="appPhone" name="arrow-left" :size="22" />
         <i v-else class="fa-solid fa-arrow-left" aria-hidden="true"></i>{{ tabs.find(t => t.key === activeTab)?.label }}
       </button>
       <nav v-else class="profile-tabs" aria-label="个人中心导航" v-sliding-highlight="pressedButtonHighlight">
-        <button v-for="(tab, index) in tabs" :key="tab.key" :style="appPhone ? { '--profile-index': index } : undefined" type="button" :class="{ 'is-active': !phone && activeTab === tab.key }"
-                :aria-pressed="phone ? undefined : activeTab === tab.key" :data-profile-tab="tab.key" @click="selectTab(tab.key)">
+        <button v-for="(tab, index) in tabs" :key="tab.key" :style="appPhone ? { '--profile-index': index } : undefined" type="button" :class="{ 'is-active': (yundu || !phone) && activeTab === tab.key }"
+                :aria-pressed="phone && !yundu ? undefined : activeTab === tab.key" :data-profile-tab="tab.key" @click="selectTab(tab.key)">
           <ListBadgeIcon v-if="appPhone" :name="tab.key" />
+          <AppIcon v-else-if="yundu" :name="tab.glyph" :size="18" />
           <CloudGlyph v-else-if="theme.isCloud" :name="tab.glyph" :size="28" />
           <i v-else :class="`fa-solid ${tab.icon}`" aria-hidden="true"></i>{{ tab.label }}
           <AppIcon v-if="appPhone" name="chevron-right" :size="17" />
-          <i v-else-if="phone" class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+          <i v-else-if="phone && !yundu" class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </button>
+        <button v-if="yundu && !phone" class="yd-profile-logout" type="button" :disabled="signingOut" @click="requestLogout">
+          <AppIcon name="logout" :size="18" />{{ signingOut ? '正在退出…' : '退出登录' }}
         </button>
         <button v-if="inApp" type="button" class="profile-update" :style="appPhone ? { '--profile-index': tabs.length } : undefined" @click="checkUpdate">
           <ListBadgeIcon v-if="appPhone" name="update" />
@@ -55,13 +65,13 @@
         </button>
       </nav>
 
-      <div v-show="!phone || phoneDetail" class="profile-content">
+      <div v-show="yundu || !phone || phoneDetail" class="profile-content">
         <section v-if="loading && activeTab === 'profile'" class="profile-panel" aria-label="正在加载个人资料">
           <SkeletonBlock height="28px" width="36%" /><SkeletonBlock height="52px" /><SkeletonBlock height="52px" /><SkeletonBlock height="52px" />
         </section>
 
         <section v-else-if="activeTab === 'profile'" class="profile-panel">
-          <header><h2>个人资料</h2></header>
+          <header><h2>个人资料</h2><InkSeal v-if="yundu" text="我" :size="27" /></header>
           <WelcomeGuideBubble v-if="profileGuide && guideStage !== 'security'" title="修改个人资料" hint-id="profile-guide-edit-hint"
                               hint="这里可以修改昵称、性别和个性签名。需要添加邮箱、密码或管理第三方登录时，可以前往账户安全。"
                               @dismiss="dismissProfileGuide">
@@ -89,7 +99,7 @@
         </section>
 
         <section v-else-if="activeTab === 'security'" class="profile-panel profile-panel--security" aria-labelledby="account-security-title">
-          <header><h2 id="account-security-title">登录方式</h2></header>
+          <header><h2 id="account-security-title">登录方式</h2><InkSeal v-if="yundu" text="安" :size="27" /></header>
           <WelcomeGuideBubble v-if="profileGuide && guideStage === 'security'" title="补充登录方式"
                               hint-id="profile-guide-security-hint"
                               hint="可以在这里验证常用邮箱、自愿设置密码，或管理已绑定的第三方账号。"
@@ -139,11 +149,13 @@
         </section>
 
         <section v-else class="profile-panel">
-          <header><div><p>云端服务</p><h2>你的常用功能</h2></div><span>一个账号，统一访问</span></header>
+          <header v-if="yundu"><h2>我的服务</h2><InkSeal text="用" :size="27" /></header>
+          <header v-else><div><p>云端服务</p><h2>你的常用功能</h2></div><span>一个账号，统一访问</span></header>
           <div class="service-grid" v-sliding-highlight="{ items: 'a' }">
             <router-link v-for="entry in entries" :key="entry.title" :to="entry.to">
               <ServiceIcon v-if="appPhone && serviceIcons[entry.to]" :name="serviceIcons[entry.to]" />
               <AppIcon v-else-if="appPhone" name="message" variant="duotone" :size="30" />
+              <YunduArt v-else-if="yundu" :mark="serviceMarks[entry.glyph] || 'book'" class="yd-service-mark" />
               <CloudGlyph v-else-if="theme.isCloud" :name="entry.glyph" :size="38" />
               <i v-else :class="`fa-solid ${entry.icon}`" aria-hidden="true"></i>
               <span>
@@ -159,13 +171,17 @@
               <i v-else class="fa-solid fa-arrow-right"></i>
             </router-link>
             <router-link v-if="!inApp" to="/admin">
-              <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+              <YunduArt v-if="yundu" mark="scroll" class="yd-service-mark" />
+              <i v-else class="fa-solid fa-gauge-high" aria-hidden="true"></i>
               <span><strong>后台管理</strong><small>平台控制台</small></span>
               <i class="fa-solid fa-arrow-right"></i>
             </router-link>
           </div>
         </section>
-        <FederationProfile v-if="!loading && activeTab === 'profile' && (!phone || phoneDetail)" settings />
+        <FederationProfile v-if="!loading && activeTab === 'profile' && (yundu || !phone || phoneDetail)" settings />
+        <button v-if="yundu && phone" class="yd-profile-logout" type="button" :disabled="signingOut" @click="requestLogout">
+          <AppIcon name="logout" :size="18" />{{ signingOut ? '正在退出…' : '退出登录' }}
+        </button>
       </div>
     </div>
 
@@ -210,6 +226,9 @@ import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
 import ReleaseNoteBody from '@/screen/features/release/ReleaseNoteBody.vue'
 import CloudGlyph from '@/screen/widgets/CloudGlyph.vue'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import InkSeal from '@/screen/widgets/ink/InkSeal.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import ListBadgeIcon from '@/screen/shared/ui/ListBadgeIcon.vue'
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
@@ -232,6 +251,8 @@ const pressedButtonHighlight = { items: 'button', selected: 'button[aria-pressed
 const router = useRouter()
 const route = useRoute()
 const theme = useThemeStore()
+const yundu = useYundu()
+const serviceMarks = { ai: 'brush', mail: 'letter', chat: 'boat', book: 'book', compass: 'form', jobs: 'case', pencil: 'hall' }
 const auth = useAuthStore()
 const im = useImStore()
 const release = useReleaseStore()

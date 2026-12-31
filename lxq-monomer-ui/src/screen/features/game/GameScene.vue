@@ -1,11 +1,20 @@
 <template>
   <div class="game-scene" aria-hidden="true">
-    <img :key="game" :src="gameCatalog[game].scene" alt="" fetchpriority="high" />
+    <template v-if="yundu">
+      <YunduArt :key="game" class="game-scene__landscape" :scene="gameCatalog[game].inkScene" />
+      <GameInkMotif v-if="game !== 'gomoku'" :game="game" />
+    </template>
+    <img v-else :key="game" :src="gameCatalog[game].scene" alt="" fetchpriority="high" />
   </div>
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import GameInkMotif from './GameInkMotif.vue'
 import { gameCatalog } from './gameRegistry'
+
+const yundu = useYundu()
 
 defineProps({ game: { type: String, required: true } })
 </script>

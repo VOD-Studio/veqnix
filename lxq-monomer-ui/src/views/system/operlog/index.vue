@@ -108,7 +108,7 @@
                   @click="handleDelete"
                >删除</el-button>
             </template>
-            <el-table ref="operlogRef" :data="operlogList" row-key="operId"
+            <el-table @row-click="previewYunduRow" ref="operlogRef" :data="operlogList" row-key="operId"
                       max-height="max(300px, calc(100dvh - 250px))" :row-class-name="rowClassName"
                       :default-sort="defaultSort" @selection-change="handleSelectionChange" @sort-change="handleSortChange">
                <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="50" align="center" />
@@ -120,7 +120,9 @@
                   </template>
                </el-table-column>
                <el-table-column label="请求方式" align="center" prop="requestMethod" />
-               <el-table-column label="操作人员" align="center" prop="operName" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" />
+               <el-table-column label="操作人员" align="center" prop="operName" width="110" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']">
+               <template #default="{ row }"><YunduAvatar v-if="row.operName != null" :name="row.operName" :account="row.operName" :src="row.avatar" />{{ row.operName }}</template>
+            </el-table-column>
                <el-table-column label="操作地址" align="center" prop="operIp" width="130" :show-overflow-tooltip="true" />
                <el-table-column label="操作状态" align="center" prop="status">
                   <template #default="scope">
@@ -160,6 +162,8 @@
 </template>
 
 <script setup name="Operlog">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import OperlogDetail from './detail'
 import AdminTableState from '@/components/AdminTableState'
 import PageShell from '@/components/PageShell'
@@ -314,6 +318,13 @@ function handleExport() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => operlogList.value,
+  fields: { 操作编号: 'operId', 模块: 'title', 请求方式: 'requestMethod', 操作地址: 'operIp', 状态: row => String(row.status) === '0' ? '正常' : '异常', 操作日期: 'operTime', 耗时毫秒: 'costTime' },
+  person: row => ({ name: row.operName, account: row.operName, src: row.avatar }),
+  detail: () => proxy.$auth.hasPermi('system:operlog:query') ? handleDetail : null,
+})
 </script>
 
 <style scoped>

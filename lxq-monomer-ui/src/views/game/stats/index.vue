@@ -27,7 +27,7 @@
     <el-alert v-if="queryParams.sortBy === 'winRate' && !queryParams.gameType" class="stats-tip" type="info" :closable="false"
               title="跨游戏混合排序提示：各游戏独立统计，切换游戏类型可看该游戏的准确胜率榜（胜率榜需至少 3 场）" />
 
-    <el-table v-loading="loading" :data="statList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="statList">
       <el-table-column label="名次" prop="rank" width="70" align="center">
         <template #default="{ row }">
           <span class="rank-no" :class="{ 'is-top': row.rank <= 3 }">{{ row.rank }}</span>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup name="GameStats">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { adminAvatar } from '@/utils/adminImage'
 import { listGameStats } from '@/api/game/ddz'
 
@@ -133,6 +134,12 @@ function rateColor(row) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => statList.value,
+  fields: { 名次: 'rank', 对战场次: 'totalGames', 胜场: 'winGames', 负场: 'loseGames' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+})
 </script>
 
 <style scoped>
