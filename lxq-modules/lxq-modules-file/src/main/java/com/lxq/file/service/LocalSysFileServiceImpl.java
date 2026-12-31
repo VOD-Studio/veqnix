@@ -60,7 +60,7 @@ public class LocalSysFileServiceImpl implements ISysFileService
         String name = FileUploadUtils.upload(localFilePath, file);
         var source = variants.root().resolve(name.substring(1));
         if (variants.supports(source)) maintenance.uploaded(source);
-        else videos.request(source);
+        else if (file.getContentType() == null || !file.getContentType().startsWith("audio/")) videos.request(source);
         // 单体化改造：存相对路径（/statics/xxx）——内嵌 domain 的绝对 URL 跨环境必死（9300→9299→生产域名）
         String url = localFilePrefix + name;
         return url;

@@ -50,9 +50,31 @@ class VideoControllerTest {
         assertEquals("new", Files.readString(source));
     }
 
-    @Test void transcodesRealVideoWhenFfmpegIsInstalled() throws Exception {
+    private void requireFfmpeg() {
         Assumptions.assumeTrue(Arrays.stream(System.getenv("PATH").split(java.io.File.pathSeparator))
                 .anyMatch(dir -> Files.isExecutable(Path.of(dir, "ffmpeg")) || Files.isExecutable(Path.of(dir, "ffmpeg.exe"))));
+    }
+
+    @Test void skipsAudioOnlyWebmEvenAfterLegacyFailure() throws Exception {
+        requireFfmpeg();
+        Path source = root.resolve("voice.webm");
+        Process generate = new ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                "anullsrc", "-t", "1", "-c:a", "libopus", source.toString()).start();
+        assertTrue(generate.waitFor(30, TimeUnit.SECONDS));
+        assertEquals(0, generate.exitValue());
+        String version = ImageVariants.version(source);
+        Path dir = Files.createDirectories(videos.variant(source, version, false).getParent());
+        Path failed = Files.createFile(dir.resolve(version + ".failed"));
+        videos.request(source);
+        for (int i = 0; i < 150 && videos.info(source).processing(); i++) Thread.sleep(100);
+        assertTrue(Files.exists(dir.resolve(version + ".audio")));
+        assertFalse(Files.exists(failed));
+        var info = videos.info(source);
+        assertFalse(info.processing() || info.cover() || info.smooth());
+    }
+
+    @Test void transcodesRealVideoWhenFfmpegIsInstalled() throws Exception {
+        requireFfmpeg();
         Path source = root.resolve("sample.mp4");
         Process generate = new ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
                 "testsrc2=size=720x1280:rate=25", "-f", "lavfi", "-i", "anullsrc=cl=stereo:r=44100",
