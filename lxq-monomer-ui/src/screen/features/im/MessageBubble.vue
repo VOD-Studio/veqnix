@@ -358,7 +358,9 @@
                 :src="quotedMedia.url" muted preload="metadata"></video><i
                 class="message-row__quoted-play"><AppIcon name="play" :size="10" /></i></span>
               <span v-if="quotedMedia.index != null"> {{ quoteData.quoteText }}</span></template><template
-              v-else>{{ quoteData.quoteText }}</template>
+              v-else><template v-for="(part, index) in quoteParts" :key="index"><span
+                v-if="part.face" v-face="part.face" role="img" :aria-label="part.face.name" /><template
+                v-else>{{ part.text }}</template></template></template>
           </div>
           <ChatMarkdown
             v-if="isMarkdownText"
@@ -510,8 +512,8 @@ import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import FailedMessageActions from '@/screen/features/im/FailedMessageActions.vue'
 import FederationCard from '@/screen/features/im/FederationCard.vue'
 import FederatedMessageActions from '@/screen/features/im/FederatedMessageActions.vue'
-import { vFaceText } from './faces/render'
-import { faceByToken } from './faces/catalog'
+import { vFace, vFaceText } from './faces/render'
+import { faceByToken, splitFaces } from './faces/catalog'
 import ChatMarkdown, { hasChatMarkdown } from '@/screen/features/im/ChatMarkdown.vue'
 import GameInviteCard from '@/screen/features/im/GameInviteCard.vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
@@ -1153,6 +1155,7 @@ function isMentionMe(mention) {
 }
 
 /** 引用的原消息媒体（本地消息列表解析；语音/原消息不在列表时为 null 走占位文案） */
+const quoteParts = computed(() => splitFaces(quoteData.value?.quoteText || ''))
 const quotedMedia = computed(() => quoteData.value?.media)
 
 /** 引用卡缩略图：引用的多半是聊天图片，同样走小图（内置表情包/非 statics 原样） */
@@ -1951,6 +1954,7 @@ async function switchVoiceRoute() {
 /* 引用回复 */
 .message-row__bubble--quote { display:flex;flex-direction:column;min-width:0; }
 .message-row__quoted { margin-bottom:6px;padding:5px 8px;background:var(--screen-color-primary-soft);border-left:2px solid var(--portal-accent,var(--screen-color-accent));border-radius:4px;color:var(--screen-text-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5; }
+.message-row__quoted .im-face { --face-size:1.4em; }
 .message-row__quoted b { margin-right:4px;color:var(--screen-color-primary);font-weight:600; }
 /* 引用原消息为图片/视频：缩略图代替"[图片]/[视频]"占位（视频取首帧+播放角标，点击整卡跳原消息） */
 .message-row__quoted-media { display:inline-block;max-width:96px;max-height:64px;vertical-align:middle;border-radius:5px;object-fit:cover; }

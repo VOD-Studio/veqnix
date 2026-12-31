@@ -500,7 +500,8 @@ public class ImFederationStore
             boolean remote = mentions.stream().anyMatch(m -> m.getUserId() != null && isShadowId(m.getUserId()));
             body = federatedMentionText(body, mentions, this::mentionAddress,
                     remote ? mentionMembers(message.getGroupId(), message.getSenderId()) : List.of(), room);
-            payload.put("body", body);
+            if (ImFederationFaces.attach(body, payload, domain)) type = MEDIA;
+            else payload.put("body", body);
             List<String> users = mentionedAddresses(mentions, this::mentionAddress);
             if (!users.isEmpty()) payload.put("mentions", Map.of("users", users));
         }
@@ -712,6 +713,8 @@ public class ImFederationStore
 
     ImFederationMedia.Download downloadMedia(String id)
     {
+        if (id.startsWith("emoji-") || id.startsWith("sticker-"))
+            return required(ImFederationFaces.download(id), "联邦表情不存在");
         String source = avatarOrReactionSource(id);
         if (source != null)
         {
@@ -788,11 +791,13 @@ public class ImFederationStore
         ImGroupMessage local = requireVisibleMessage(groupId, messageId, userId);
         Message record = confirmedMessage(groupId, messageId);
         if (local.getSenderId() != userId) throw ImFederationFailure.forbidden("只能编辑自己发送的消息");
-        if (!TEXT.equals(record.type()) || record.redacted()) throw ImFederationFailure.conflict("该消息无法编辑");
+        boolean faceMessage = MEDIA.equals(record.type()) && (local.getMsgType() == ImMessageContentValidator.TEXT_MESSAGE_TYPE
+                || local.getMsgType() == ImMessageContentValidator.QUOTED_MESSAGE_TYPE);
+        if ((!TEXT.equals(record.type()) && !faceMessage) || record.redacted()) throw ImFederationFailure.conflict("该消息无法编辑");
         String text = normalizeEdit(newText);
-        if (text.equals(record.content().path("body").asText())) return messageView(local);
+        if (text.equals(faceMessage ? record.fallback() : record.content().path("body").asText())) return messageView(local);
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("body", text);
+        if (!faceMessage || !ImFederationFaces.attach(text, payload, domain)) payload.put("body", text);
         if (!record.replyTo().isEmpty())
         {
             payload.put("reply_to", record.replyTo());
@@ -2552,7 +2557,7 @@ public class ImFederationStore
                 String label = MEDIA.equals(quoted.type())
                         ? mediaQuoteLabel(quoted.content(), payload.path("lxq_reply_media").asText()) : "";
                 String quote = encoded(Map.of("quoteId", quoted.messageId(),
-                        "quoteText", label.isEmpty() ? shorten(quoted.fallback(), 160) : label,
+                        "quoteText", label.isEmpty() ? quoteSnapshot(quoted) : label,
                         "quoteSender", shorten(displayName(quoted.senderId()), 60), "text", text));
                 if (quote.codePointCount(0, quote.length()) <= 2000)
                 {
@@ -3147,6 +3152,21 @@ public class ImFederationStore
                 || !(Objects.equals(editor.getRole(), ImGroupMember.ROLE_OWNER)
                      || Objects.equals(editor.getRole(), ImGroupMember.ROLE_ADMIN)))
             throw ImFederationFailure.forbidden("仅群主和管理员可以修改群公告");
+    }
+
+    // 联邦 fallback 中的 @地址用于寻址。引用本站发出的消息时，保留原文中的公开称呼。
+    private String quoteSnapshot(Message quoted)
+    {
+        String text = quoted.fallback();
+        if (!isShadowId(quoted.senderId()) && text.contains("@") && (TEXT.equals(quoted.type()) || MEDIA.equals(quoted.type())))
+        {
+            ImGroupMessage source = messages.selectById(quoted.messageId());
+            if (source != null && source.getMsgType() == ImMessageContentValidator.TEXT_MESSAGE_TYPE)
+                text = source.getContent();
+            else if (source != null && source.getMsgType() == ImMessageContentValidator.QUOTED_MESSAGE_TYPE)
+                text = parsed(source.getContent()).path("text").asText(text);
+        }
+        return shorten(text, 160);
     }
 
     private String displayName(long userId)

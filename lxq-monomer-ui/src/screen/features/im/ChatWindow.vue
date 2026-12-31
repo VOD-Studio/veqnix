@@ -557,7 +557,7 @@ import AttachmentPreview from './AttachmentPreview.vue'
 import { IM_ATTACHMENT_STAGE_MAX as ATTACHMENT_STAGE_MAX, canStagePicture, clipboardFiles, previewKind, formatAttachmentSize, validateAttachmentFile } from '@/screen/entities/im/attachmentFiles'
 import {
   editableMentionText, groupMemberName, groupPreviewText, isBotMember, mentionLabel, moveDraftMentions,
-  publicMentionName, publicMentionText, resolveTypedMentions, restoreDraftMentions
+  publicMentionName, publicMentionText, quotedMentionText, resolveTypedMentions, restoreDraftMentions
 } from '@/screen/entities/im/mentions'
 import { isFederatedDirectConversation, usesFederatedGroupRules } from '@/screen/entities/im/federation'
 import { clearRecalledText, conversationDraftKey, readConversationDraft, recalledText, writeConversationDraft } from '@/screen/features/im/drafts'
@@ -1592,17 +1592,18 @@ const quoteSources = computed(() => new Map(props.messages.filter(message => mes
 
 function resolveQuote(id, sender, snippet, senderId) {
   const source = quoteSources.value.get(String(id))
+  const snapshot = quotedMentionText(snippet, props.conversation?.federation, props.members, remarkStore)
   if (!source) {
     if (isGroup.value && senderId != null) {
       sender = im.groupDisplayName(props.conversation.groupId, senderId, sender)
     }
-    return { sender, snippet }
+    return { sender, snippet: snapshot }
   }
   // 原消息编辑后，新的提及区间不能套用到旧快照。
   const sameText = source.mentionList?.length && snippet === quoteSnippetOf(source)
   return {
     sender: isGroup.value ? senderOf(source).name : sender,
-    snippet: sameText ? groupPreviewText(snippet, source.msgType, source.mentionList, props.members, remarkStore) : snippet,
+    snippet: sameText ? groupPreviewText(snippet, source.msgType, source.mentionList, props.members, remarkStore) : snapshot,
     media: quoteMediaOf(source, snippet)
   }
 }

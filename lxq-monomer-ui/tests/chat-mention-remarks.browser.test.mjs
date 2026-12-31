@@ -221,3 +221,26 @@ test('跨站 AI 只显示远端资料，支持从资料卡 @，不请求本站 A
   assert.match(await page.locator('.chat-window textarea').first().inputValue(), /@远站助手/)
   assert.equal(requests, 0)
 })
+
+test('跨站引用按群身份显示旧快照中的机器人和成员，不改变正文提及或普通邮箱', async t => {
+  const run = await startBrowserTestServer('federated-quote-mentions')
+  t.after(async () => { await run.browser.close(); await run.server.close() })
+  const bot = { userId: -2, nickName: '小爱同学', bot: true, role: 4, status: '0' }
+  const quote = (msgId, quoteId, quoteText) => outgoingMessage(msgId, JSON.stringify({
+    quoteId, quoteSender: '发送者', quoteText, text: '@收件人 回复'
+  }), { msgType: 5, senderId: remote.userId, senderFederationId: remote.federationId,
+    mentionList: [{ userId: 502, nickName: '收件人', start: 0, end: 4 }] })
+  const history = [
+    outgoingMessage(211, '[表情·不看]看看@小爱同学'),
+    quote(212, 211, '[表情·不看]看看@lxq-bot-room@lxq.example'),
+    quote(213, 199, '@friend@peer.example @501@lxq.example @lxq-bot-room@lxq.example'),
+    quote(214, 198, 'foo@friend@peer.example @friend@peer.example.org @lxq-bot-wrong@lxq.example')
+  ]
+  const page = await openViewer(t, run, viewers[1], () => {}, () => {}, history, remote, [bot])
+  const preview = id => page.locator('[data-msg-id="' + id + '"] .message-row__quoted')
+  await preview(212).locator('.im-face[aria-label="不看"]').waitFor({ timeout: 10000 })
+  assert.match(await preview(212).innerText(), /看看@小爱同学/)
+  assert.match(await preview(213).innerText(), /@私人备注B @发送者 @小爱同学/)
+  assert.match(await preview(214).innerText(), /foo@friend@peer.example @friend@peer.example.org @lxq-bot-wrong@lxq.example/)
+  assert.equal(await page.locator('[data-msg-id="212"] .message-row__mention.is-me').innerText(), '@收件人')
+})

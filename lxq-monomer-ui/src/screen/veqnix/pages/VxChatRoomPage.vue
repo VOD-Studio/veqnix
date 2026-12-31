@@ -378,7 +378,7 @@
 </template>
 
 <script setup>
-import { displayedMention, groupMemberName, groupPreviewText, isBotMember } from '@/screen/entities/im/mentions'
+import { displayedMention, groupMemberName, groupPreviewText, isBotMember, quotedMentionText } from '@/screen/entities/im/mentions'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import BotApproval from '@/screen/features/im/BotApproval.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -592,15 +592,16 @@ function displayText(msg) {
 
 function quoteOf(msg) {
   if (Number(msg.msgType) !== 5 && !msg.quoteContent) return null
-  if (msg.quoteContent) return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, msg.quoteSenderName || '引用'), text: msg.quoteContent }
+  const preview = text => quotedMentionText(text, currentConv.value?.federation, im.groupMembers[groupId.value], remarks)
+  if (msg.quoteContent) return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, msg.quoteSenderName || '引用'), text: preview(msg.quoteContent) }
   try {
     const obj = JSON.parse(String(msg.content || ''))
     if (obj.quoteText != null) {
-      return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, obj.quoteSender || '引用'), text: obj.quoteText }
+      return { sender: im.groupDisplayName(groupId.value, msg.quoteSenderId, obj.quoteSender || '引用'), text: preview(obj.quoteText) }
     }
     if (obj.quote || obj.replyTo) {
       const q = obj.quote || obj.replyTo
-      return { sender: im.groupDisplayName(groupId.value, q.senderId || msg.quoteSenderId, q.senderNickName || q.senderName || '引用'), text: q.preview || q.content || '' }
+      return { sender: im.groupDisplayName(groupId.value, q.senderId || msg.quoteSenderId, q.senderNickName || q.senderName || '引用'), text: preview(q.preview || q.content || '') }
     }
   } catch { /* ignore */ }
   return null
