@@ -1,24 +1,55 @@
 <template>
   <ImageLightbox v-if="active && !grid" visible chat :mobile-app="inApp" :container="container"
-    :urls="urls" :current="position" :item-key="active.key" :video="active.kind === 'video'"
+    :pages="pages" :urls="urls" :current="position" :item-key="active.key" :video="active.kind === 'video'"
     :older="older" :newer="newer" @step="step" @close="back" @more="menu = true">
     <template #caption>
       <span class="caption">{{ senderOf(active.message).name }} · {{ timestamp(active.message) }}</span>
     </template>
+    <template #feedback>
+      <Transition name="notice">
+        <div v-if="inApp && status" class="hud" :class="{ success: status.startsWith('已'), progress: busy }" role="status">
+          <AppIcon v-if="status.startsWith('已')" name="check" :size="44" />
+          {{ status }}
+        </div>
+      </Transition>
+    </template>
     <template #actions>
-      <div class="tools" @touchend="activateTool">
-        <button :disabled="busy" @click="openGrid">全部</button>
-        <button :disabled="busy" @click="save([active])"><AppIcon name="download" :size="16" />{{ inApp ? '保存' : '下载' }}</button>
-        <button @click="locate">定位</button>
-        <button aria-label="更多操作" @click="menu = !menu">•••</button>
+      <div class="tools" :class="{ mobile: inApp }" @touchend="activateTool">
+        <template v-if="inApp">
+          <button aria-label="转发" @click="showForward"><AppIcon name="forward-media" :size="21" /></button>
+          <button aria-label="保存" :disabled="busy" @click="save([active])"><AppIcon name="download" :size="21" /></button>
+          <button aria-label="全部图片与视频" @click="openGrid"><AppIcon name="media-grid" :size="20" /></button>
+          <button aria-label="更多操作" @click="menu = true"><AppIcon name="more" :size="23" /></button>
+        </template>
+        <template v-else>
+          <button @click="openGrid">全部</button>
+          <button :disabled="busy" @click="save([active])"><AppIcon name="download" :size="16" />下载</button>
+          <button @click="locate">定位</button>
+          <button aria-label="更多操作" @click="menu = !menu">•••</button>
+        </template>
+        <div v-if="inApp && menu" class="veil" @click.self="back"></div>
         <section v-if="menu" class="options">
+          <template v-if="forward">
+            <strong>转发给</strong>
+            <template v-if="recipient">
+              <p>{{ targetName(recipient) }}</p>
+              <button @click="sendTo">确认发送{{ active.kind === 'image' ? '图片' : '视频' }}</button>
+            </template>
+            <div v-else class="recipients">
+              <button v-for="target in im.orderedConversations" :key="target.conversationId"
+                      @click="recipient = target">{{ targetName(target) }}</button>
+            </div>
+          </template>
+          <template v-else>
+          <small v-if="inApp">{{ senderOf(active.message).name }} · {{ timestamp(active.message) }}</small>
           <button :disabled="busy" @click="save([active])">{{ inApp ? '保存到本地' : '下载原件' }}</button>
           <button v-if="active.kind === 'image'" @click="copy">复制图片</button>
           <button v-if="active.kind === 'image'" @click="collect">收藏为表情</button>
           <button @click="locate">定位到聊天消息</button>
-          <button @click="menu = false">取消</button>
+          </template>
+          <button @click="back">取消</button>
         </section>
-        <div v-if="status" role="status" class="status">{{ status }}</div>
+        <div v-if="status && !inApp" role="status" class="status">{{ status }}</div>
       </div>
     </template>
   </ImageLightbox>
@@ -61,13 +92,15 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
-import { inApp } from '@/screen/shared/native'
+import { useImStore } from '@/screen/app/store/im'
+import { useRemarkStore } from '@/screen/app/store/remark'
+import { inApp, nativeRequest } from '@/screen/shared/native'
 import { getToken } from '@/screen/shared/api/token'
 import { fetchImGroupMessages, fetchImMessages } from '@/screen/entities/im/api'
 import { chatPreview, normalizeMediaUrl } from '@/screen/entities/im/media'
 import { saveCustomSticker } from '@/screen/entities/im/customStickers'
 import { copyOriginal } from './originalClipboard'
-import { saveMedia, timeline } from './chatMedia'
+import { mediaFile, saveMedia, timeline } from './chatMedia'
 
 const props = defineProps({
   conversation: Object, messages: Array, start: Object, container: Object, senderOf: Function,
@@ -79,7 +112,8 @@ const older = ref(props.hasMore)
 const newer = ref(props.hasNewer)
 const before = ref([])
 const after = ref([])
-const loading = ref(false)
+const pending = ref(new Set())
+const loading = computed(() => pending.value.size > 0)
 const busy = ref(false)
 const grid = ref(false)
 const album = ref(null)
@@ -88,7 +122,34 @@ const status = ref('')
 const selecting = ref(false)
 const selected = ref(new Set())
 const controller = new AbortController()
+const im = useImStore()
+const remarks = useRemarkStore()
+const forward = ref(false)
+const recipient = ref(null)
 const account = getToken()
+if (inApp) nativeRequest('mediaFullscreen', { enabled: true }).catch(() => {})
+watch(menu, open => {
+  if (!open) forward.value = false
+})
+function targetName(target) {
+  return target.groupName || remarks.peerNameOf(target, '联系人')
+}
+function showForward() {
+  recipient.value = null
+  forward.value = menu.value = true
+}
+async function sendTo() {
+  const target = recipient.value
+  const item = active.value
+  menu.value = false
+  try {
+    const file = await mediaFile(item, null, controller.signal)
+    if (controller.signal.aborted || account !== getToken()) return
+    if (item.kind === 'video') await im.sendVideoMessage(file, null, target)
+    else await im.sendImageMessage(file, null, null, target)
+    notify('已转发')
+  } catch (error) { notify(error.message || '转发失败，请重试') }
+}
 let timer
 
 // Keep separate cursors so fetching media never changes scroll position or read receipts.
@@ -104,6 +165,10 @@ const items = computed(() => timeline(rows.value))
 const urls = computed(() => items.value.map(item => item.url))
 const position = computed(() => items.value.findIndex(item => item.key === key.value))
 const active = computed(() => items.value[position.value])
+const pages = computed(() => [-1, 0, 1].flatMap(delta => {
+  const item = items.value[position.value + delta]
+  return item ? [{ ...item, delta, preview: item.kind === 'image' ? chatPreview(item.url) : '' }] : []
+}))
 const groups = computed(() => {
   const dates = new Map()
   for (const item of items.value.slice().reverse()) {
@@ -122,9 +187,10 @@ function duration(value) {
   return value ? Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0') : ''
 }
 function notify(text) {
+  if (controller.signal.aborted) return
   clearTimeout(timer)
   status.value = text
-  timer = setTimeout(() => { status.value = '' }, 3000)
+  timer = setTimeout(() => { status.value = '' }, inApp ? 1450 : 3000)
 }
 function back() {
   if (menu.value) menu.value = false
@@ -139,6 +205,7 @@ function locate() {
 // WebView can suppress the compatibility click just after a fast swipe. Activate
 // only a single finger released on its original button and cancel the extra click.
 function activateTool(event) {
+  if (event.target.closest('.recipients')) return
   if (event.touches.length || event.changedTouches.length !== 1 || !event.cancelable) return
   const button = event.target.closest('button')
   if (!button) return
@@ -149,7 +216,6 @@ function activateTool(event) {
 }
 function openGrid() {
   menu.value = false
-  if (busy.value) return
   selecting.value = false
   selected.value.clear()
   grid.value = true
@@ -183,9 +249,9 @@ function choose(item) {
 async function load(direction) {
   const previous = direction < 0
   const more = previous ? older : newer
-  if (loading.value || !more.value) return
-  loading.value = true
-  const initial = items.value.length
+  if (pending.value.has(direction) || !more.value) return
+  pending.value.add(direction)
+  const initial = (previous ? items.value[0] : items.value.at(-1))?.key
   try {
     do {
       const anchorId = (previous ? rows.value[0] : rows.value.at(-1)).msgId
@@ -200,11 +266,11 @@ async function load(direction) {
       else after.value.push(...page)
       const next = (previous ? rows.value[0] : rows.value.at(-1)).msgId
       more.value = String(next) !== String(anchorId) && Boolean(previous ? data.hasMore : data.hasNewer)
-    } while (more.value && initial === items.value.length)
+    } while (more.value && initial === (previous ? items.value[0] : items.value.at(-1))?.key)
   } catch {
     notify('加载失败，请重试')
   } finally {
-    loading.value = false
+    pending.value.delete(direction)
   }
 }
 async function step(direction) {
@@ -222,27 +288,29 @@ async function step(direction) {
 watch(active, item => {
   if (!item) return emit('close')
   emit('change', item)
-  for (const index of [position.value - 1, position.value + 1]) {
-    const neighbor = items.value[index]
-    if (neighbor?.kind === 'image') new Image().src = chatPreview(neighbor.url)
-  }
+  if (position.value <= 2 && older.value) load(-1)
+  if (position.value >= items.value.length - 3 && newer.value) load(1)
 }, { immediate: true })
 async function save(entries) {
   if (busy.value) return
   menu.value = false
   busy.value = true
   clearTimeout(timer)
-  let done = 0, result
+  let done = 0, result, duplicates = 0
   try {
     for (const item of entries) {
-      if (controller.signal.aborted || account !== getToken()) return
+      if ((!inApp && controller.signal.aborted) || account !== getToken()) return
       const progress = value => { status.value = '下载中 ' + (done + 1) + '/' + entries.length + ' ' + value }
       progress('')
-      result = await saveMedia(item, props.container?.ownerDocument, progress, controller.signal)
+      result = await saveMedia(item, props.container?.ownerDocument, progress, inApp ? undefined : controller.signal)
+      if (result.startsWith('已保存过')) duplicates++
       selected.value.delete(item.key)
       done++
     }
-    notify(result + (done > 1 ? ' · ' + done + ' 项' : ''))
+    if (done === 1) notify(result)
+    else if (duplicates === done) notify('已保存过这些附件')
+    else notify((inApp ? '已保存 ' : '已开始下载 ') + (done - duplicates) + ' 个附件' +
+      (duplicates ? '，跳过 ' + duplicates + ' 个重复项' : ''))
   } catch (error) {
     if (!controller.signal.aborted) notify(error.message || '保存失败，请重试')
   } finally {
@@ -264,6 +332,7 @@ async function collect() {
 }
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  if (inApp) nativeRequest('mediaFullscreen', { enabled: false }).catch(() => {})
   controller.abort()
 })
 </script>
@@ -291,4 +360,34 @@ button:disabled { opacity:.55 }
 .tiles b { top:6px; bottom:auto; border:1px solid white; width:22px; height:22px; padding:0 }
 .tiles [aria-pressed=true] b, footer button { background:#147859 }
 h3 { font-size:14px; margin:14px 0 8px; font-weight:500 }
+
+.mobile.tools { border:none; background:none; gap:4px }
+.mobile.tools>button {
+  width:46px; height:46px; padding:0; border-radius:50%;
+  border:3px solid transparent; background:rgba(84,84,86,.82); background-clip:padding-box;
+  box-shadow:inset 0 1px 0 #ffffff18; transition:transform .15s, background-color .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.mobile.tools>button:active { transform:scale(.91); background-color:#727276 }
+.hud {
+  position:absolute; z-index:6; pointer-events:none; padding:12px 18px; border-radius:16px;
+  display:grid; place-items:center; gap:8px; font-size:14px; color:white;
+  background:#242426dc; backdrop-filter:blur(16px); animation:appear .18s ease-out;
+}
+.notice-leave-active { transition:opacity .16s ease }
+.notice-leave-to { opacity:0 }
+.hud.progress { bottom:84px; font-variant-numeric:tabular-nums; padding:7px 14px; font-size:13px }
+.hud.success { min-width:148px; min-height:126px; padding:20px; background:#363638e8 }
+@keyframes appear { from { opacity:0; transform:translateY(5px) scale(.96) } }
+.veil { position:fixed; inset:0; background:#0006 }
+.mobile .options {
+  position:fixed; inset:auto 0 0; width:100%; border:none; border-radius:24px 24px 0 0;
+  background:#222226f7; backdrop-filter:blur(24px); text-align:center;
+  padding:20px 12px calc(12px + env(safe-area-inset-bottom,0px)); animation:appear .18s ease-out;
+}
+.mobile .options { max-height:90dvh; overflow-y:auto; touch-action:pan-y }
+.mobile .options small { color:#c2c2c7; display:block; margin-bottom:10px; overflow-wrap:anywhere }
+.mobile .options button { min-height:50px; font-size:16px; white-space:normal; overflow-wrap:anywhere }
+.mobile .options>button:last-child { background:#ffffff10; margin-top:8px; border-radius:16px }
+.recipients { max-height:50dvh; overflow:auto; overscroll-behavior:contain; margin-top:12px; touch-action:pan-y }
 </style>

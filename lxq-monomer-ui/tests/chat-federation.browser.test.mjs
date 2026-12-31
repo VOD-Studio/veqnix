@@ -432,9 +432,9 @@ test('跨站群聊、私聊、隐私设置和镜像归档', { timeout: 120_000 }
   await page.getByRole('button', { name: '查看第 2 项图片' }).click()
   const lightbox = page.getByRole('dialog', { name: '图片预览' })
   await lightbox.waitFor()
-  assert.match(await lightbox.locator('img').getAttribute('src'), /image-2\.png$/)
+  assert.match(await lightbox.locator('.chat-original').getAttribute('src'), /image-2\.png$/)
   await lightbox.getByRole('button', { name: '上一张' }).click()
-  assert.match(await lightbox.locator('img').getAttribute('src'), /image-1\.png$/)
+  assert.match(await lightbox.locator('.chat-original').getAttribute('src'), /image-1\.png$/)
   await lightbox.getByRole('button', { name: '关闭图片预览' }).click()
 
   // 跨站语音不带时长：气泡从音频元数据读取秒数，发送站附带的文字直接查看，不调用本站转写。

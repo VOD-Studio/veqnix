@@ -1504,7 +1504,7 @@ test('手机相册混选，取消再选更新编号，确认后按顺序发出�
   assert.equal(await page.locator('dialog.image-lightbox.is-video .tools').isVisible(), true)
   assert.equal(await page.locator('.message-lightbox__collect').count(), 0)
   await page.locator('.image-lightbox__nav.is-next').tap()
-  await page.locator('dialog.image-lightbox img').waitFor()
+  await page.locator('dialog.image-lightbox .chat-original').waitFor()
 })
 
 test('安卓相册旧版多选补充确认，新版按原生选项直接发送，视频不拆散照片组', async t => {

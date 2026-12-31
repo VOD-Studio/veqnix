@@ -21,31 +21,38 @@
     >
       <template v-if="active">
         <div v-if="chat && failed" class="chat-failed" role="status">加载失败，请滑动切换或保存原件</div>
-        <div v-if="previewStyle && !(chat && failed)" class="image-lightbox__preview" :style="previewStyle" role="status">
+        <div v-if="previewStyle && !chat" class="image-lightbox__preview" :style="previewStyle" role="status">
           <span>{{ failed ? '原图加载失败' : '正在加载原图…' }}</span>
         </div>
-        <div
-          class="image-lightbox__image-shell"
-          :class="{ 'is-dragging': dragging, 'is-zoomed': scale > 1 }"
-          :style="motion"
-          @click.stop="tap(false)"
-          @dblclick.stop="doubleTap"
-        >
+        <div v-if="chat" ref="track" class="chat-track" @click.stop="tap(false)" @dblclick.stop="!mobileApp && doubleTap()">
+          <div v-for="page in pages" :key="page.key" class="gallery-pane" :data-offset="page.delta"
+               :aria-hidden="!!page.delta" :inert="!!page.delta"
+               :style="{ transform: 'translate3d(' + (100 * page.delta) + '%,0,0)' }">
+            <VideoPlayer v-if="page.kind === 'video'" :src="page.url" :standby="!!page.delta"
+                         :autoplay="!page.delta" :contained="!!container" @keydown="blockNonChat"
+                         @error="failed = true" />
+            <template v-else>
+              <div v-if="!page.delta && !mobileApp && previewStyle && !failed"
+                   class="image-lightbox__preview" :style="previewStyle" role="status">
+                <span>正在加载原图…</span>
+              </div>
+              <img v-else-if="page.delta || !loaded" class="chat-thumb" :src="page.preview" alt="" draggable="false" />
+              <img v-if="!page.delta" :ref="bindPhoto" class="chat-original" :src="page.url" :alt="alt"
+                   :style="[imageStyle, { opacity: loaded ? 1 : 0 }]" :draggable="false"
+                   @load="loaded = true" @error="failed = true" />
+            </template>
+          </div>
+        </div>
+        <div v-else class="image-lightbox__image-shell"
+             :class="{ 'is-dragging': dragging, 'is-zoomed': scale > 1 }"
+             @click.stop="tap(false)" @dblclick.stop="doubleTap">
           <VideoPlayer v-if="video" :key="itemKey || currentUrl" :src="currentUrl" autoplay :contained="!!container"
                        @pointerdown="blockNonChat" @keydown="blockNonChat" @error="failed = true" />
-          <img v-else
-            ref="photo"
-            v-resource-image="{ lazy: false }"
-            :key="itemKey || currentUrl"
-            :src="currentUrl"
-            :alt="alt"
-            @load="loaded = true"
-            @error="failed = true"
-            :style="imageStyle"
-            draggable="false"
-            @dragstart.prevent
-          />
+          <img v-else ref="photo" v-resource-image="{ lazy: false }" :key="itemKey || currentUrl"
+               :src="currentUrl" :alt="alt" @load="loaded = true" @error="failed = true"
+               :style="imageStyle" draggable="false" @dragstart.prevent />
         </div>
+        <slot name="feedback" />
 
         <div class="image-lightbox__top image-lightbox__chrome" @click.stop>
           <slot name="caption" />
@@ -118,6 +125,7 @@ const props = defineProps({
   chat: Boolean,
   mobileApp: Boolean,
   itemKey: String,
+  pages: Array,
   older: Boolean,
   newer: Boolean,
   urls: { type: Array, default: () => [] },
@@ -131,13 +139,50 @@ const props = defineProps({
 const emit = defineEmits(['close', 'step', 'more'])
 const partial = computed(() => props.older || props.newer)
 const hidden = ref(false)
-const slide = ref(0)
-const drop = ref(0)
-const moving = ref(false)
-const motion = computed(() => props.chat ? {
-  transform: 'translate3d(' + slide.value + 'px,' + drop.value + 'px,0)',
-  transition: moving.value ? 'none' : 'transform 180ms ease-out'
-} : {})
+const track = ref(null)
+function bindPhoto(element) { photo.value = element }
+let slide = 0, drop = 0, animation, shade
+function frame(x, y) {
+  return 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + (1 - Math.min(y / 950, .32)) + ')'
+}
+function paint(x, y) {
+  slide = x
+  drop = y
+  if (!track.value) return
+  track.value.classList.toggle('pulling', y > 0)
+  track.value.style.transform = frame(x, y)
+  if (y || dialog.value.style.opacity) dialog.value.style.opacity = y ? String(Math.max(.18, 1 - y / 360)) : ''
+}
+function interrupt() {
+  if (!animation) return
+  const matrix = new DOMMatrixReadOnly(getComputedStyle(track.value).transform)
+  animation.cancel()
+  shade?.cancel()
+  animation = null
+  paint(matrix.m41, matrix.m42)
+}
+// Move the three pages as one compositor layer. Rebase the keyed pages only
+// after the incoming page has fully covered the viewport.
+function settle(direction, speed = 0, close = false) {
+  const width = dialog.value.clientWidth
+  const end = -direction * width
+  const y = close ? Math.max(drop, 340) : 0
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1
+    : Math.round(Math.max(150, Math.min(260, 185 + 75 * Math.abs(end - slide) / width - 40 * Math.abs(speed))))
+  const options = { duration, easing: 'cubic-bezier(.2,.72,.24,1)', fill: 'forwards' }
+  animation = track.value.animate([{ transform: frame(slide, drop) }, { transform: frame(end, y) }], options)
+  if (drop) shade = dialog.value.animate([{ opacity: dialog.value.style.opacity }, { opacity: close ? 0 : 1 }], options)
+  const current = animation
+  current.onfinish = () => {
+    if (animation !== current) return
+    current.cancel()
+    shade?.cancel()
+    animation = null
+    paint(0, 0)
+    if (close) requestClose()
+    else if (direction) step(direction)
+  }
+}
 let longPress, tapTimer, suppressUntil = 0, multi = false
 function blockNonChat(event) {
   if (!props.chat ||
@@ -150,16 +195,18 @@ function guardClick(event) {
   }
 }
 function tap(backdrop) {
-  if (moved) return
+  if (moved || animation) return
   if (!props.chat) {
     if (backdrop) requestClose()
     return
   }
+  if (tapTimer && props.mobileApp) return doubleTap()
   clearTimeout(tapTimer)
-  tapTimer = setTimeout(() => { hidden.value = !hidden.value }, 240)
+  tapTimer = setTimeout(() => { tapTimer = null; hidden.value = !hidden.value }, 250)
 }
 function doubleTap() {
   clearTimeout(tapTimer)
+  tapTimer = null
   if (props.chat && props.video) return
   if (props.chat && scale.value === 1) zoomBy(2)
   else resetView()
@@ -195,7 +242,7 @@ watch([active, currentUrl, () => props.itemKey], ([open], _, cleanup) => {
   cleanup(() => clearTimeout(timer))
 }, { immediate: true })
 const previewStyle = computed(() => {
-  if (props.video || loaded.value || (!failed.value && !slow.value)) return null
+  if ((props.chat && props.mobileApp) || props.video || loaded.value || (!failed.value && !slow.value)) return null
   const preview = imageVariant(currentUrl.value, props.previewSize)
   if (preview === currentUrl.value) return null
   return { backgroundImage: 'url(' + JSON.stringify(preview) + ')' }
@@ -217,8 +264,12 @@ const imageStyle = computed(() => ({
 function resetView() {
   clearTimeout(longPress)
   clearTimeout(tapTimer)
-  hidden.value = moving.value = false
-  slide.value = drop.value = 0
+  tapTimer = null
+  hidden.value = false
+  animation?.cancel()
+  shade?.cancel()
+  animation = null
+  paint(0, 0)
   scale.value = 1
   offsetX.value = 0
   offsetY.value = 0
@@ -281,11 +332,13 @@ function startGesture(event) {
         && event.clientY > event.target.getBoundingClientRect().bottom - 62)) return
     clearTimeout(longPress)
     if (!pointers.size) {
+      interrupt()
+      suppressUntil = 0
       multi = false
       if (event.pointerType === 'touch') longPress = setTimeout(more, 510)
     } else {
       multi = true
-      slide.value = drop.value = 0
+      paint(0, 0)
     }
     if (props.video && multi) return
   }
@@ -293,6 +346,12 @@ function startGesture(event) {
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   event.target.setPointerCapture(event.pointerId)
   rebaseGesture()
+  gesture.width = dialog.value.clientWidth
+  gesture.baseX = slide
+  gesture.baseY = drop
+  gesture.sampleX = gesture.x
+  gesture.sampleTime = event.timeStamp
+  gesture.axis = slide ? 'x' : drop ? 'y' : ''
 }
 
 function moveGesture(event) {
@@ -304,17 +363,26 @@ function moveGesture(event) {
   const dx = x - gesture.x
   const dy = y - gesture.y
   if (Math.hypot(dx, dy) > 5) moved = true
-  if (moved) clearTimeout(longPress)
+  if (moved) {
+    clearTimeout(longPress)
+    clearTimeout(tapTimer)
+    tapTimer = null
+  }
   if (props.chat && moved && !multi && pointers.size === 1 && gesture.scale <= 1) {
-    moving.value = true
-    if (Math.abs(dx) > Math.abs(dy) * 1.25) {
-      const edge = dx > 0 ? !props.older && !safeCurrent.value : !props.newer && safeCurrent.value === safeUrls.value.length - 1
-      slide.value = dx * (edge ? 0.23 : 1)
-      drop.value = 0
-    } else {
-      slide.value = 0
-      drop.value = Math.max(0,dy)
-    }
+    gesture.axis ||= Math.abs(dx) > Math.abs(dy) * 1.12 ? 'x' : 'y'
+    if (gesture.axis === 'x') {
+      const width = gesture.width
+      const distance = Math.max(-width, Math.min(width, dx + gesture.baseX))
+      const edge = !safeUrls.value[safeCurrent.value + (distance > 0 ? -1 : 1)]
+      paint(distance * (edge ? .21 : 1), 0)
+      const elapsed = event.timeStamp - gesture.sampleTime
+      if (elapsed > 0) gesture.speed = (x - gesture.sampleX) / elapsed
+      gesture.lastTime = event.timeStamp
+      if (elapsed > 55) {
+        gesture.sampleTime = event.timeStamp
+        gesture.sampleX = x
+      }
+    } else paint(0, Math.max(0, dy + gesture.baseY))
     return
   }
   if (!dragging.value) return
@@ -330,13 +398,18 @@ function endGesture(event) {
   if (!pointers.delete(event.pointerId)) return
   clearTimeout(longPress)
   if (props.chat && !pointers.size) {
-    const dx = slide.value, dy = drop.value
-    slide.value = drop.value = 0
-    moving.value = false
     if (moved || multi) suppressUntil = performance.now() + 300
-    if (event.type === 'pointerup' && !multi) {
-      if (dy > 95) requestClose()
-      else if (Math.abs(dx) >= Math.min(72, dialog.value.clientWidth * .15)) step(dx < 0 ? 1 : -1)
+    const released = event.type === 'pointerup' && !multi
+    const speed = event.timeStamp - gesture.lastTime < 90 ? gesture.speed || 0 : 0
+    const direction = -Math.sign(slide)
+    const flip = released && direction && safeUrls.value[safeCurrent.value + direction]
+      && (Math.abs(slide) >= dialog.value.clientWidth * .25 || (Math.abs(slide) > 16 && speed * direction < -.5))
+    if (slide || drop) settle(flip ? direction : 0, speed, released && drop > 95)
+    else if (released && !moved && props.mobileApp && !props.video && event.pointerType === 'touch'
+      && performance.now() >= suppressUntil) {
+      // WebView can omit the synthetic click immediately after a pinch or page change.
+      tap(false)
+      suppressUntil = performance.now() + 320
     }
   }
   rebaseGesture()
@@ -347,6 +420,7 @@ function requestClose() {
 }
 
 function step(delta) {
+  if (animation || pointers.size) return
   if ((delta < 0 && props.older) || (delta > 0 && props.newer)) return emit('step', delta)
   if (safeUrls.value.length <= 1) return
   if (!props.loop && (safeCurrent.value + delta < 0 || safeCurrent.value + delta >= safeUrls.value.length)) return
@@ -625,4 +699,23 @@ button.image-lightbox__chrome:focus-visible { outline: 2px solid currentColor; o
 .chat-view[data-contained] .image-lightbox__actions { right:50%; transform:translateX(50%); bottom:56px }
 .chat-view[data-contained] .image-lightbox__image-shell img { max-width:100%; max-height:100% }
 @media(prefers-reduced-motion:reduce) { .chat-view .image-lightbox__image-shell { transition:none!important } }
+
+.chat-view::backdrop { background:transparent }
+.chat-view .image-lightbox__chrome { transition:opacity .16s ease }
+.chat-track, .gallery-pane { position:absolute; inset:0; will-change:transform; touch-action:none; user-select:none }
+.pulling .gallery-pane[aria-hidden="true"] { visibility:hidden }
+.gallery-pane { display:grid; place-items:center; grid-template:minmax(0,1fr) / minmax(0,1fr); overflow:hidden }
+.gallery-pane>img { grid-area:1/1; object-fit:contain; max-width:100%; max-height:100%; -webkit-touch-callout:none; pointer-events:none }
+.gallery-pane .chat-original { will-change:transform }
+.gallery-pane .chat-video { height:100%; width:100%; border-radius:0; --video-quality-top:64px }
+.gallery-pane :deep(.video-cover img) { object-fit:contain }
+.gallery-pane :deep(.video-cover) { background:black }
+.chat-view:not(.is-app) .gallery-pane { padding:60px 0 108px }
+.chat-view.is-app.portal-overlay[open] { padding:0; background:#000; animation:none }
+.chat-view.is-app :is(.image-lightbox__top,.image-lightbox__close,.image-lightbox__zoom) { display:none }
+.chat-view.is-app .image-lightbox__actions { right:14px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:none }
+.chat-view.is-app .gallery-pane { background:#000 }
+.chat-view.is-app .gallery-pane>img { width:100%; height:100% }
+.chat-view.is-app .chat-video { height:calc(100% - 76px); align-self:start; background:#000; --video-quality-top:calc(14px + var(--vx-safe-top,0px)) }
+.chat-view .chat-failed { z-index:2 }
 </style>

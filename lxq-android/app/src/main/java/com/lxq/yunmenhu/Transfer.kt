@@ -14,6 +14,10 @@ class Transfer(private val output: OutputStream, private val size: Int, private 
             "mov" -> "video/quicktime"
             "webm" -> "video/webm"
             "mkv" -> "video/x-matroska"
+            "avi" -> "video/x-msvideo"
+            "mpeg" -> "video/mpeg"
+            "ogv" -> "video/ogg"
+            "apng" -> "image/png"
             "3gp" -> "video/3gpp"
             else -> null
         }

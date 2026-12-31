@@ -6,7 +6,7 @@ export const appVersion = globalThis.navigator?.userAgent?.match(/\bYunmenhuApp\
 const host = inApp && window.top === window && window.Yunmenhu
 const pending = new Map()
 const operations = {
-  statusBar: 'statusBar',
+  chatSave: 'chatSave', mediaFullscreen: 'mediaFullscreen', statusBar: 'statusBar',
   ready: 'ready', theme: 'theme', checkUpdate: 'checkUpdate', cookiesChanged: 'cookiesChanged',
   chatStatus: 'chatNotifications', chatPermission: 'chatNotifications', chatEnable: 'chatNotifications',
   chatDisable: 'chatNotifications', chatReading: 'chatNotifications', chatSettings: 'chatNotifications',

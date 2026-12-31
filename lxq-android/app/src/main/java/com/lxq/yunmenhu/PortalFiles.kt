@@ -4,7 +4,12 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import android.media.MediaScannerConnection
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -134,6 +139,9 @@ class PortalFiles(private val activity: ComponentActivity) {
     private class Save(val name: String, val size: Int, var reply: Reply?) {
         var clipboardFile: File? = null
         var album = false
+        var legacy: File? = null
+        var digest: MessageDigest? = null
+        var duplicate = false
         var uri: Uri? = null
         var sink: Transfer? = null
         var busy = false
@@ -163,6 +171,88 @@ class PortalFiles(private val activity: ComponentActivity) {
         }
     }
 
+    // Only the app chooses the folder. Android 7–9 needs permission to write to public storage.
+    private val writePermission = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+    private var pendingGrant: (() -> Unit)? = null
+    private val grant = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingGrant?.invoke()
+        pendingGrant = null
+    }
+
+    private fun startChat(save: Save, audio: Boolean, reply: Reply) {
+        val media = if (audio) null else Transfer.albumType(save.name)
+        val video = media?.startsWith("video/") == true
+        val folder = when {
+            video -> "Movies/Yunmenhu"
+            media != null -> "Pictures/Yunmenhu"
+            audio -> "Download/Yunmenhu/音频"
+            else -> "Download/Yunmenhu/文件"
+        }
+        active = save
+        write(save, reply, false) {
+            val stream = if (Build.VERSION.SDK_INT >= 29) {
+                val collection = when {
+                    video -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    media != null -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, save.name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, media ?: android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(save.name.substringAfterLast('.').lowercase()) ?: "application/octet-stream")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = requireNotNull(resolver.insert(collection, values))
+                save.album = true
+                save.uri = uri
+                requireNotNull(resolver.openOutputStream(uri))
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStorageDirectory(), folder)
+                require(dir.canonicalFile == dir.absoluteFile && (dir.isDirectory || dir.mkdirs()))
+                var file = File(dir, save.name)
+                var n = 0
+                while (!file.createNewFile()) {
+                    require(++n <= 999)
+                    val ext = file.extension
+                    file = File(dir, save.name.substringBeforeLast('.') + " ($n)" + if (ext.isEmpty()) "" else ".$ext")
+                }
+                save.legacy = file
+                file.outputStream()
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            save.digest = digest
+            digest.update(folder.toByteArray())
+            digest.update(save.name.toByteArray())
+            save.sink = Transfer(DigestOutputStream(stream, digest), save.size, save.name)
+        }
+    }
+
+    // Do not publish a second copy if an identical original is still present.
+    private fun finishChat(save: Save, digest: MessageDigest) {
+        val key = android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP)
+        val records = activity.getSharedPreferences("saved-chat", Activity.MODE_PRIVATE)
+        val previous = records.getString(key, null)
+        val exists = previous != null && runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                resolver.openFileDescriptor(Uri.parse(previous), "r")?.use { it.statSize == save.size.toLong() } == true
+            } else File(previous).length() == save.size.toLong()
+        }.getOrDefault(false)
+        if (exists) {
+            save.uri?.let { require(resolver.delete(it, null, null) == 1) }
+            save.legacy?.let { require(it.delete()) }
+            save.duplicate = true
+            return
+        }
+        save.legacy?.let { MediaScannerConnection.scanFile(activity, arrayOf(it.path), null, null) }
+        if (save.album && Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            require(resolver.update(requireNotNull(save.uri), values, null, null) == 1)
+        }
+        records.edit().putString(key, save.legacy?.path ?: save.uri.toString()).apply()
+    }
+
     fun save(type: String, data: JSONObject, reply: Reply) {
         val save = active
         when (type) {
@@ -182,30 +272,25 @@ class PortalFiles(private val activity: ComponentActivity) {
                     transfer.sink = Transfer(file.outputStream(), size, transfer.name)
                 }
             }
-            "saveBegin" -> {
+            "chatSave", "saveBegin" -> {
                 val name = data.optString("name")
                 val size = data.opt("size") as? Int ?: 0
                 if (save != null || waiting || !Transfer.allowed(name, data.optString("mime"), size)) {
                     return reply(false, "文件无效或正在保存")
                 }
-                if (data.optBoolean("album") && Build.VERSION.SDK_INT >= 29) {
-                    val mime = Transfer.albumType(name) ?: return reply(false, "该格式无法存入相册")
-                    val video = mime.startsWith("video/")
-                    val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-                    val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/Yunmenhu" else "Pictures/Yunmenhu")
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                    }
-                    val transfer = Save(name, size, null).apply { album = true }
-                    active = transfer
-                    write(transfer, reply, false) {
-                        val uri = requireNotNull(resolver.insert(collection, values))
-                        transfer.uri = uri
-                        transfer.sink = Transfer(requireNotNull(resolver.openOutputStream(uri)), size, name)
-                    }
+                if (type == "chatSave" || data.optBoolean("album")) {
+                    val audio = data.optBoolean("audio") || name.substringAfterLast('.').lowercase() in
+                        setOf("mp3", "m4a", "wav", "aac", "amr", "opus", "flac", "oga")
+                    val transfer = Save(name, size, null)
+                    if (Build.VERSION.SDK_INT < 29 && activity.checkSelfPermission(writePermission) != PackageManager.PERMISSION_GRANTED) {
+                        waiting = true
+                        pendingGrant = {
+                            waiting = false
+                            if (activity.checkSelfPermission(writePermission) == PackageManager.PERMISSION_GRANTED) startChat(transfer, audio, reply)
+                            else reply(false, "未授权存储权限，无法保存到手机")
+                        }
+                        grant.launch(writePermission)
+                    } else startChat(transfer, audio, reply)
                     return
                 }
                 active = Save(name, size, reply)
@@ -226,11 +311,7 @@ class PortalFiles(private val activity: ComponentActivity) {
                     val sink = requireNotNull(save.sink)
                     if (type == "saveEnd") {
                         sink.finish()
-                        if (save.album && Build.VERSION.SDK_INT >= 29) {
-                            val uri = requireNotNull(save.uri)
-                            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                            require(resolver.update(uri, values, null, null) == 1)
-                        }
+                        save.digest?.let { finishChat(save, it) }
                         save.clipboardFile?.let { file ->
                             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             android.graphics.BitmapFactory.decodeFile(file.path, bounds)
@@ -266,7 +347,7 @@ class PortalFiles(private val activity: ComponentActivity) {
                     handler.removeCallbacks(expire)
                     active = null
                 }
-                reply(success, if (success) null else "文件校验或写入失败")
+                reply(success, if (!success) "文件校验或写入失败" else if (save.duplicate) "已保存过该附件" else null)
             }
         }
     }
@@ -282,6 +363,7 @@ class PortalFiles(private val activity: ComponentActivity) {
         save.reply = null
         io.execute {
             runCatching { save.sink?.abort() }
+            save.legacy?.delete()
             save.clipboardFile?.delete()
             save.uri?.let { uri ->
                 if (save.album) runCatching { resolver.delete(uri, null, null) } else remove(uri)
@@ -290,6 +372,7 @@ class PortalFiles(private val activity: ComponentActivity) {
     }
 
     fun clear() {
+        if (pendingGrant != null) { pendingGrant = null; waiting = false }
         albumChoice = null
         callback?.onReceiveValue(null)
         callback = null
