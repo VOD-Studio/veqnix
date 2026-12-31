@@ -20,10 +20,13 @@ public class LocalSysFileServiceImpl implements ISysFileService
     private final ImageVariants variants;
     private final ImageMaintenance maintenance;
 
-    public LocalSysFileServiceImpl(ImageVariants variants, ImageMaintenance maintenance)
+    private final VideoVariants videos;
+
+    public LocalSysFileServiceImpl(ImageVariants variants, ImageMaintenance maintenance, VideoVariants videos)
     {
         this.variants = variants;
         this.maintenance = maintenance;
+        this.videos = videos;
     }
 
     /**
@@ -57,6 +60,7 @@ public class LocalSysFileServiceImpl implements ISysFileService
         String name = FileUploadUtils.upload(localFilePath, file);
         var source = variants.root().resolve(name.substring(1));
         if (variants.supports(source)) maintenance.uploaded(source);
+        else videos.request(source);
         // 单体化改造：存相对路径（/statics/xxx）——内嵌 domain 的绝对 URL 跨环境必死（9300→9299→生产域名）
         String url = localFilePrefix + name;
         return url;
@@ -76,8 +80,12 @@ public class LocalSysFileServiceImpl implements ISysFileService
         var source = variants.root().resolve(localFile.substring(1)).normalize();
         if (!source.startsWith(variants.root())) return;
         boolean image = variants.supports(source);
-        if (FileUtils.deleteFile(source.toString()) && image)
+        if (FileUtils.deleteFile(source.toString()))
         {
+            if (!image) {
+                videos.remove(source);
+                return;
+            }
             maintenance.deleted(source);
             variants.remove(source);
         }

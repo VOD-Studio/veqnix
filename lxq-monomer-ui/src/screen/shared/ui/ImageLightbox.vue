@@ -27,9 +27,8 @@
           @click.stop
           @dblclick.stop="resetView"
         >
-          <video v-if="video" :key="currentUrl" ref="player" :src="currentUrl" controls playsinline
-                 :controlslist="container ? 'nofullscreen noremoteplayback' : undefined" :disablePictureInPicture="!!container"
-                 @pointerdown.stop @keydown.stop />
+          <VideoPlayer v-if="video" :key="currentUrl" :src="currentUrl" autoplay :contained="!!container"
+                       @pointerdown.stop @keydown.stop />
           <img v-else
             ref="photo"
             v-resource-image="{ lazy: false }"
@@ -99,6 +98,7 @@
 </template>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -154,12 +154,6 @@ const pointers = new Map()
 let gesture = null
 let moved = false
 const dialog = ref(null)
-const player = ref(null)
-watch(player, element => {
-  // 由点按打开时直接播放，系统阻止自动播放时仍可用原生控件。
-  element?.play().catch(() => {})
-}, { flush: 'post' })
-
 const imageStyle = computed(() => ({
   transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`
 }))
@@ -360,7 +354,7 @@ onBeforeUnmount(() => dialog.value?.close())
   background: #0b0b0e; grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 .image-lightbox.is-video .image-lightbox__image-shell { width:100%; height:100%; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.image-lightbox__image-shell video { width:100%; height:100%; object-fit:contain; }
+.image-lightbox__image-shell .chat-video { width:100%; height:100%; --video-quality-top:64px; }
 .image-lightbox__image-shell.is-zoomed { cursor: grab; }
 .image-lightbox__image-shell.is-dragging { cursor: grabbing; }
 

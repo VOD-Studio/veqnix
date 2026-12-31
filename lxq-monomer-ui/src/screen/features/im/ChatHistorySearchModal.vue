@@ -84,7 +84,7 @@
                     </div>
                   </template>
                   <div v-else class="chat-search__media-video">
-                    <video v-if="tile.src" :src="tile.src" muted preload="metadata" playsinline></video>
+                    <VideoCover v-if="tile.src" :src="tile.src" />
                     <div class="chat-search__media-video-mask">
                       <span class="chat-search__media-play"><AppIcon name="play" :size="14" /></span>
                       <span v-if="tile.duration" class="chat-search__media-duration">{{ formatDuration(tile.duration) }}</span>
@@ -194,6 +194,7 @@
 </template>
 
 <script setup>
+import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import { inApp } from '@/screen/shared/native'
 import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -819,7 +820,7 @@ onBeforeUnmount(() => {
   height: 100%;
   background: #14171a;
 }
-.chat-search__media-video video {
+.chat-search__media-video .video-cover {
   width: 100%;
   height: 100%;
   object-fit: cover;

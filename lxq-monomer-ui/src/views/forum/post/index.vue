@@ -146,7 +146,7 @@
                       :preview-src-list="detailImages" :initial-index="index" preview-teleported hide-on-click-modal />
           </div>
           <div v-for="video in detailVideos" :key="video.url" class="detail-videos">
-            <video :src="video.url" controls preload="metadata" playsinline></video>
+            <VideoPlayer :src="video.url" />
           </div>
 
           <div class="detail-divider">全部评论</div>
@@ -196,6 +196,7 @@
 </template>
 
 <script setup name="ForumPost">
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import feedback from '@/utils/feedback'
 import { ElMessageBox } from 'element-plus'
 import { deletePost, getEditablePost, getPost, listPost, listPostComments, updatePost } from '@/api/forum/post'
@@ -589,7 +590,7 @@ function loadMoreComments() {
   border: 1px solid var(--el-border-color-lighter);
 }
 
-.detail-videos video {
+.detail-videos .chat-video {
   width: 100%;
   max-height: 380px;
   border-radius: 6px;

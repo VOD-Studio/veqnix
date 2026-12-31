@@ -136,8 +136,8 @@
                   <audio controls preload="none" :src="mediaUrl(msg.content)" />
                 </div>
                 <!-- 6 视频 -->
-                <video v-else-if="msg.msgType === 6 && mediaUrl(msg.content)" class="msg-video"
-                       controls playsinline preload="metadata" :src="mediaUrl(msg.content)"></video>
+                <VideoPlayer v-else-if="msg.msgType === 6 && mediaUrl(msg.content)" class="msg-video"
+                       :src="mediaUrl(msg.content)" />
                 <!-- 4 已撤回 -->
                 <span v-else-if="msg.msgType === 4" class="msg-text muted">[已撤回]</span>
                 <!-- 5 引用回复 -->
@@ -161,6 +161,7 @@
 </template>
 
 <script setup name="ImChatlog">
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import { listUsers, listConversations, listMessages } from '@/api/im/chatlog'
 import { adminAvatar, adminPreview, adminOriginal } from '@/utils/adminImage'
 import { useDevice } from '@/composables/useDevice'
