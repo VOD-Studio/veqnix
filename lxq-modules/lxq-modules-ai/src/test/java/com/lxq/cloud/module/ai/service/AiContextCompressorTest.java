@@ -113,6 +113,15 @@ class AiContextCompressorTest
         verify(sessions, never()).updateSummary(any(), anyString());
     }
 
+    @Test
+    void privateCommandsAndRedirectedGroupWritesDoNotBecomeFutureTopicEvidence()
+    {
+        when(messages.recentContext(5L, 4, 7L)).thenReturn(List.of(
+                message(1, "记住群规：禁止发广告"), message(2, "请在目标群里告诉机器人。这里没有修改群记忆。"),
+                message(3, "记住我的项目代号叫星桥"), message(4, "记住了，项目代号为星桥。")));
+        assertTrue(compressor.history(session, 7L, messages, attachments, settings).isEmpty());
+    }
+
     private AiMessage message(long id, String content)
     {
         AiMessage message = new AiMessage();

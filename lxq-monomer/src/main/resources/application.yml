@@ -152,15 +152,13 @@ ai:
     # embedding 调用做语义门控（约 100~300ms），仅 embedding 可用时生效
     gate-use-embedding: false
     gate-vector-threshold: 0.55
-  # 意图兜底（2026-11-15）：关键词（查询/写意图正则与老三域修改正则）全部未命中时，
-  # 让模型自己做一次轻量意图判断再决定挂不挂工具——只改触发层，数据边界仍在工具内服务端强制；
-  # 老三域（资料/邮件/简历）由模型把口语改写成规范句式后仍走确定性正则解析。分类失败自动按常规问答降级。
+  # 结合当前会话判断意图和相关话题，工具仍在服务端做身份和权限校验。
   intent-fallback:
     enabled: true
     # 随分类器送入的最近历史条数：识别“张三”这类只在上一轮语境里有含义的补答
-    history-messages: 4
-    # 分类器输入的问题截断（字符）
-    max-question-chars: 500
+    history-messages: 12
+    # 超过长度上限的请求跳过分类，避免截掉原文最后的限制条件。
+    max-question-chars: 4000
   # NL2SQL 只读池（单条 platform，只读账号需授予 monomer-lxq-cloud 的 SELECT 权限）
   datasources:
     platform:

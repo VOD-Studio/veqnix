@@ -31,13 +31,13 @@ class ImGlobalBotGroupMemoryMysqlTest
             sql.execute("CREATE TEMPORARY TABLE im_group(id BIGINT, status CHAR(1), del_flag CHAR(1))");
             sql.execute("CREATE TEMPORARY TABLE im_federation_room(group_id BIGINT, role VARCHAR(20), kind VARCHAR(20), archived BOOLEAN, federation_room_id VARCHAR(20))");
             sql.execute("CREATE TEMPORARY TABLE im_group_member(group_id BIGINT,user_id BIGINT,role INT,status CHAR(1),muted BOOLEAN,federation_muted_until DATETIME,join_message_id BIGINT)");
-            sql.execute("CREATE TEMPORARY TABLE im_group_message(id BIGINT,group_id BIGINT,sender_id BIGINT,del_flag CHAR(1),sender_hidden BOOLEAN,msg_type INT)");
+            sql.execute("CREATE TEMPORARY TABLE im_group_message(id BIGINT,group_id BIGINT,sender_id BIGINT,del_flag CHAR(1),sender_hidden BOOLEAN,msg_type INT,content TEXT)");
             sql.execute("CREATE TEMPORARY TABLE im_group_message_hidden(message_id BIGINT,user_id BIGINT)");
             sql.execute("CREATE TEMPORARY TABLE im_federation_message(message_id BIGINT,group_id BIGINT,seq BIGINT,federation_id VARCHAR(20),edited BOOLEAN)");
             sql.execute("INSERT INTO im_group VALUES (1,'0','0'),(2,'0','0')");
             sql.execute("INSERT INTO im_federation_room VALUES (1,'owner','group',0,'hub')");
             sql.execute("INSERT INTO im_group_member VALUES (1,3,1,'0',0,NULL,1),(1,4,3,'0',1,NULL,3)");
-            sql.execute("INSERT INTO im_group_message VALUES (3,1,3,'0',0,1),(4,1,3,'0',0,1),(5,1,3,'0',0,1),(6,1,3,'0',0,1),(7,1,3,'1',0,1)");
+            sql.execute("INSERT INTO im_group_message VALUES (3,1,3,'0',0,1,''),(4,1,3,'0',0,1,''),(5,1,3,'0',0,1,'no voice'),(6,1,3,'0',0,1,''),(7,1,3,'1',0,1,'')");
             sql.execute("INSERT INTO im_group_message_hidden VALUES (4,4)");
             sql.execute("INSERT INTO im_federation_message VALUES (5,1,20,'visible',0),(6,1,21,'edited',1)");
             var mapper = session.getMapper(ImGlobalBotGroupMemoryMapper.class);
@@ -47,6 +47,12 @@ class ImGlobalBotGroupMemoryMysqlTest
             assertNull(mapper.activeRole(1L,4L));
             var ids = List.of(3L,4L,5L,6L,7L);
             assertEquals(List.of(5L), mapper.visibleSources(1L, ids, true, 3L));
+            var source = mapper.declarationSource(1L, 5L);
+            assertEquals(3L, source.getSenderId());
+            assertEquals(1, source.getMsgType());
+            assertEquals("no voice", source.getContent());
+            assertNull(mapper.declarationSource(2L, 5L));
+            assertNull(mapper.declarationSource(1L, 7L));
             assertTrue(mapper.visibleSources(1L, ids, false, 4L).isEmpty());
             assertEquals(2, mapper.visibleSources(1L, ids, false, null).size());
 
@@ -68,8 +74,14 @@ class ImGlobalBotGroupMemoryMysqlTest
             next.setGroupRules("");
             next.setMemoryTags("");
             next.setKeyFacts("v2");
+            next.setPendingSamples(1);
             next.setUpdateTime(before.getUpdateTime());
             assertEquals(1, mapper.applyAnalysis(next, before));
+            try (var count = sql.executeQuery("SELECT pending_samples FROM im_global_bot_group_memory WHERE group_id=1"))
+            {
+                assertTrue(count.next());
+                assertEquals(1, count.getInt(1));
+            }
             assertEquals(0, mapper.applyAnalysis(next, before), "同一毫秒内也不能覆盖新内容");
             session.rollback();
         }

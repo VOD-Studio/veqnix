@@ -117,6 +117,7 @@ public class ImGlobalBotTriggerService
 
     /** Redis 不可用或单元测试环境下的内存级防刷屏与监听兜底。 */
     private final ConcurrentHashMap<Long, Long> localCooldownUntil = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Long> localProbeUntil = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Long> localProactiveLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Deque<Long>> localWindowTimestamps = new ConcurrentHashMap<>();
     private record Participant(long groupId, long userId)
@@ -538,17 +539,10 @@ public class ImGlobalBotTriggerService
 
         if (hitDirectJudge)
         {
-            // 直呼机器人昵称或平台调用词且含操作/求助语境时，进入完整工具调用链（支持直接开游戏房发卡片、查资料等）
-            boolean directTool = calledBotName || hasQuestionOrDiscuss
-                    || text.contains("开房") || text.contains("游戏") || text.contains("链接")
-                    || text.contains("五子棋") || text.contains("斗地主") || text.contains("麻将")
-                    || text.contains("狼人杀") || text.contains("牛马杀") || text.contains("记住")
-                    || text.contains("投票") || text.contains("任务");
-            return new TriggerDecision(true, "ai_proactive", directTool ? "明确意图直连工具响应" : "明确意图主动响应", 90,
-                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, directTool,
-                    directTool
-                            ? "命中调用词或直呼机器人昵称，进入完整对话与工具链响应（支持发游戏卡片、记群规与查资料）。"
-                            : "命中调用词组且存在明确协助意图，进入主动判断并按需回复。");
+            // 讨论里提到机器人或某个功能，不等于把一项操作委托给它。
+            return new TriggerDecision(true, "ai_proactive", calledBotName ? "直呼机器人" : "交由模型判断", 90,
+                    new ArrayList<>(matchedWords), new ArrayList<>(matchedGroups), false, calledBotName,
+                    calledBotName ? "直呼机器人昵称，进入对话与工具判断。" : "调用词仅提供线索，由模型判断说话对象和意图。");
         }
 
         if (hitQuestionOrDiscuss)
@@ -589,14 +583,11 @@ public class ImGlobalBotTriggerService
                     "仅普通提及 AI 话题且未提问，当前关闭了主动发表观点，静默跳过且不写日志。");
         }
 
-        if (isActiveMode && hasQuestionOrDiscuss && text.length() >= 12)
-        {
-            return new TriggerDecision(true, "ai_proactive", "高活跃模式主动判断", 72,
-                    List.of("高活跃语境"), List.of("高活跃参与"), false, false,
-                    "当前处于「高活跃参与讨论」模式，检测到明确提问或求助，尝试提供有价值补充。");
-        }
-
-        return silent("普通日常闲聊，未命中任何启用词组或明确调用，静默跳过且不记录日志。");
+        // 即使没有词组命中，也允许语义判断。只排除空白、表情和过短的片段，日常插话由模型选择静默。
+        if (text.length() <= 1200 && text.codePoints().filter(Character::isLetterOrDigit).limit(4).count() >= 4)
+            return new TriggerDecision(true, "ai_proactive", "待语义判断", 55, List.of(), List.of(), false, false,
+                    "没有命中词组。按群限频，结合实际发言者、引用及近期讨论判断是否值得回应，日常闲聊通常静默。");
+        return silent("没有足够的有效文字或内容过长，不主动接话。");
     }
 
     private static TriggerDecision silent(String reason)
@@ -623,6 +614,29 @@ public class ImGlobalBotTriggerService
         if (groupId == null || groupId <= 0) return true;
         ImGlobalBotConfig cfg = globalBotService.currentConfig();
         return checkRateLimitStatus(groupId, resolveCooldownSeconds(cfg), resolveWindowMaxReplies(cfg));
+    }
+
+    /** 未命中词组的额外判断单独限频，不消耗实际回复额度。管理者与普通成员互不挤占。 */
+    public boolean trySemanticProbe(Long groupId, Integer role)
+    {
+        if (groupId == null || groupId <= 0) return false;
+        boolean manager = Integer.valueOf(1).equals(role) || Integer.valueOf(2).equals(role);
+        String key = "im:gbot:probe:" + groupId + (manager ? ":manager" : ":member");
+        int seconds = manager ? 6 : MODE_ACTIVE.equals(globalBotService.currentConfig().getTriggerMode()) ? 10 : 30;
+        if (redis != null)
+        {
+            try { return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, "1", Duration.ofSeconds(seconds))); }
+            catch (RuntimeException ignored) { /* Redis 断开时保留本地频控 */ }
+        }
+        long now = System.currentTimeMillis();
+        if (localProbeUntil.size() > 512) localProbeUntil.values().removeIf(until -> until <= now);
+        boolean[] acquired = {false};
+        localProbeUntil.compute(key, (k, until) -> {
+            if (until != null && until > now) return until;
+            acquired[0] = true;
+            return now + seconds * 1000L;
+        });
+        return acquired[0];
     }
 
     /** 主动接话短期并发互斥锁（防止同一秒多条消息同时调大模型重复接话）。 */
@@ -929,7 +943,8 @@ public class ImGlobalBotTriggerService
         GlobalBotSimulateResultVO vo = new GlobalBotSimulateResultVO();
         vo.setShouldReply(decision.shouldReply() && rateOk);
         vo.setTriggerType(vo.isShouldReply() ? decision.triggerType() : "silent");
-        vo.setVerdictLabel(vo.isShouldReply() ? decision.verdictLabel()
+        boolean evaluateContext = vo.isShouldReply() && !isExplicitOrFollowup && !decision.directToolInvoke();
+        vo.setVerdictLabel(evaluateContext ? "待语义判断" : vo.isShouldReply() ? decision.verdictLabel()
                 : (decision.shouldReply() ? "命中规则但被频控暂缓" : decision.verdictLabel()));
         vo.setConfidence(decision.confidence());
         vo.setMatchedKeywords(decision.matchedKeywords());
@@ -937,34 +952,13 @@ public class ImGlobalBotTriggerService
         vo.setRateLimitPassed(rateOk);
         vo.setRateLimitNote(rateNote);
         vo.setReason(decision.reason());
-        vo.setPredictedReply(vo.isShouldReply() ? buildPredictedReplyPreview(msg, decision.triggerType(), botName) : "");
+        // 沙盒不读取真实聊天，也不调用模型。不能按词组拼出一条看似已生成的回复。
+        if (evaluateContext)
+            vo.setPredictedReply("实际群聊会结合发言人、引用和上下文判断。没有明确求助或有价值的补充时会保持安静。模拟不调用模型，也不写入群记忆。");
+        else if (vo.isShouldReply())
+            vo.setPredictedReply("将交给机器人结合当前提问和可见消息处理。模拟仅检查触发策略，不调用模型或执行操作。");
+        else vo.setPredictedReply("");
         return vo;
-    }
-
-    private static String buildPredictedReplyPreview(String msg, String triggerType, String botName)
-    {
-        if ("risk_alert".equals(triggerType))
-        {
-            return "提醒一下：这个问题涉及模型异常或安全权限风险，建议先核对对应日志与权限配置，执行变更前务必人工确认。需要我帮你列一份排查步骤吗？";
-        }
-        if ("followup".equals(triggerType))
-        {
-            return "接着刚才说的继续补充：我可以帮你进一步展开细节、查资料或直接发游戏房卡片，聊完不用管我，几句无关消息后我会自动退下。";
-        }
-        if ("mention".equals(triggerType) && SUMMARY_REQUEST_PATTERN.matcher(msg).find())
-        {
-            return "收到，按你的要求把刚才这段讨论整理成简洁要点：1) 核心结论先对齐；2) 关键风险与兼容项单列；3) 待办同步到群任务。";
-        }
-        String lower = msg.toLowerCase(Locale.ROOT);
-        if (lower.contains("rag") || lower.contains("agent") || msg.contains("知识库"))
-        {
-            return "如果优先解决资料检索准确性，建议先跑通 RAG 检索链路；涉及多步调用工具再叠加 Agent，见效最快也最稳。需要我按你们场景拆个落地清单吗？";
-        }
-        if (lower.contains("ai") || msg.contains("大模型") || msg.contains("人工智能") || msg.contains("模型"))
-        {
-            return "确实，这阵子模型和多模态迭代特别快，以前要拆好几个接口的活现在一条链路就能接住，具体想用在哪个场景可以一起聊聊。";
-        }
-        return "在的！我是" + botName + "，这个问题我可以直接帮你拆解思路或查资料，按需简明答复，需要展开随时说。";
     }
 
     // ---- 关键词分组 CRUD（真实空表返回空列表，不再复活假 ID） ----

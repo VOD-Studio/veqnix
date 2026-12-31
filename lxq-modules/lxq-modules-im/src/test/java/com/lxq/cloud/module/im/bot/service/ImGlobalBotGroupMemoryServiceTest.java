@@ -7,6 +7,9 @@ import com.lxq.cloud.module.im.bot.entity.ImGlobalBotGroupMemory;
 import com.lxq.cloud.module.im.bot.mapper.ImGlobalBotGroupMemoryMapper;
 import com.lxq.cloud.module.im.bot.vo.GlobalBotGroupMemoryVO;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
+import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.GroupMemoryAnalysis;
+import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.MemoryEvidence;
+import com.lxq.cloud.module.im.group.entity.ImGroupMessage;
 import com.lxq.cloud.module.im.group.mapper.ImGroupMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,9 +80,198 @@ class ImGlobalBotGroupMemoryServiceTest
 
     private String prompt() { return memory.buildGroupMemoryPrompt(101L, "研发群"); }
 
+    private ImGroupMessage original(long id, long sender, String text)
+    {
+        ImGroupMessage message = new ImGroupMessage();
+        message.setSenderId(sender);
+        message.setMsgType(1);
+        message.setContent(text);
+        when(mapper.declarationSource(101L, id)).thenReturn(message);
+        return message;
+    }
+
+    private String declare(String text, long current, long source)
+    {
+        return memory.rememberDeclaration(101L, 9L, 1, "rules", "add", text, current, source);
+    }
+
     private void samples()
     {
         for (long i = 1; i <= 5; i++) memory.recordGroupUtterance(101L, 7L, "研发讨论第" + i + "条", i);
+    }
+
+    @Test
+    void confirmsOnlyTheSameManagersVisibleWordsAcrossABareMention()
+    {
+        when(mapper.audience(101L)).thenReturn("shared:room");
+        String rule = "机器人不许回复机器人";
+        original(10L, 9L, "现在起，群规就是，机器人不许回复机器人，机器人不许回复机器人发语音，");
+        original(11L, 7L, rule);
+        assertFalse(declare(rule, 12L, 11L).contains("记住了"));
+        assertFalse(declare(rule, 9L, 10L).contains("记住了"));
+        assertNull(stored);
+        assertTrue(declare(rule, 12L, 10L).contains("记住了"));
+        assertEquals(rule, stored.getGroupRules());
+        verify(mapper).visibleSources(101L, List.of(10L, 12L), true, 9L);
+        hidden.add(11L);
+        assertTrue(prompt().contains(rule));
+        hidden.add(12L);
+        assertTrue(prompt().isBlank());
+        hidden.clear();
+        hidden.add(10L);
+        assertTrue(prompt().isBlank());
+        assertFalse(declare(rule, 13L, 10L).contains("记住了"));
+    }
+
+    @Test
+    void rejectsWrongActorQuotePayloadNegationScopeExceptionsAndUnsafeFragments()
+    {
+        String rule = "机器人能发语音";
+        for (String sentence : List.of("要不机器人能发语音？", "他们说机器人能发语音", "并非机器人能发语音",
+                "仅周末，机器人能发语音", "机器人能发语音，但需要先确认", "机器人能发语音，午夜除外",
+                "机器人能发语音的说法是错的", "机器人能发语音，密码：test"))
+        {
+            original(1L, 9L, sentence);
+            assertFalse(declare(rule, 1L, 1L).contains("记住了"), sentence);
+        }
+        ImGroupMessage quoted = original(1L, 9L, "{\"quote\":\"机器人能发语音\",\"text\":\"他之前这样说的\"}");
+        quoted.setMsgType(5);
+        assertFalse(declare(rule, 1L, 1L).contains("记住了"));
+        original(2L, 9L, rule);
+        assertFalse(memory.rememberDeclaration(101L, 7L, 3, "facts", "add", rule, 2L, 2L).contains("记住了"));
+        assertFalse(memory.rememberDeclaration(101L, 7L, 1, "rules", "add", rule, 2L, 2L).contains("记住了"));
+        config.setMemoryAutoLearn(false);
+        assertFalse(declare(rule, 2L, 2L).contains("记住了"));
+        assertNull(stored);
+    }
+
+    @Test
+    void addingIndependentRulesDoesNotOverwriteAndRemovalCannotRelearnTheSameMessage()
+    {
+        String voice = "机器人：不发语音";
+        String text = "机器人：不互相回复";
+        original(10L, 9L, voice);
+        original(11L, 9L, text);
+        memory.recordGroupUtterance(101L, 9L, voice, 10L);
+        assertTrue(declare(voice, 10L, 10L).contains("记住了"));
+        assertTrue(declare(text, 11L, 11L).contains("记住了"));
+        assertTrue(prompt().contains("不发语音"));
+        assertTrue(prompt().contains("不互相回复"));
+        assertFalse(memory.rememberDeclaration(101L, 9L, 1, "rules", "remove", "语音", 12L, 12L).contains("已移除"));
+        assertTrue(memory.rememberDeclaration(101L, 9L, 1, "rules", "remove", voice, 13L, 13L).contains("已移除"));
+        memory.recordGroupUtterance(101L, 9L, voice, 10L);
+        memory.recordGroupUtterance(101L, 9L, voice + "这条作废", 13L);
+        assertFalse(stored.getSampleMessages().contains("语音"));
+        assertFalse(declare(voice, 10L, 10L).contains("记住了"));
+        assertFalse(prompt().contains("不发语音"));
+        assertTrue(prompt().contains("不互相回复"));
+    }
+
+    @Test
+    void sharedAutomaticAnalysisUsesVerifiedRoleAndOnlyIndividualEvidence()
+    {
+        when(mapper.audience(101L)).thenReturn("shared:room");
+        String rule = "机器人不许回复机器人";
+        String fact = "周会固定在星期五下午";
+        original(2L, 9L, "从今天起，" + rule);
+        original(3L, 9L, fact);
+        when(ai.analyzeGroupMemory(anyString(), eq(""), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenAnswer(invocation -> {
+                    List<String> labeled = invocation.getArgument(6);
+                    assertEquals("[1 成员] " + rule, labeled.get(0));
+                    assertEquals("[2 群主] 从今天起," + rule, labeled.get(1));
+                    return new GroupMemoryAnalysis("模型交流", "无依据条款", "无依据事实", "", List.of(
+                            new MemoryEvidence(1, "rules", rule),
+                            new MemoryEvidence(2, "rules", rule),
+                            new MemoryEvidence(3, "facts", fact),
+                            new MemoryEvidence(4, "rules", "禁止发图"),
+                            new MemoryEvidence(5, "facts", "试用期三个月"),
+                            new MemoryEvidence(6, "rules", "机器人专用群")));
+                });
+        memory.recordGroupUtterance(101L, 7L, rule, 1L);
+        memory.recordGroupUtterance(101L, 9L, "从今天起，" + rule, 2L);
+        memory.recordGroupUtterance(101L, 9L, fact, 3L);
+        memory.recordGroupUtterance(101L, 7L, "禁止发图", 4L);
+        memory.recordGroupUtterance(101L, 9L, "模型需要测试", 5L);
+        assertEquals(rule, stored.getGroupRules());
+        assertEquals(fact, stored.getKeyFacts());
+        hidden.add(1L);
+        assertTrue(prompt().contains(rule));
+        assertTrue(prompt().contains(fact));
+        hidden.add(2L);
+        assertFalse(prompt().contains(rule));
+        assertTrue(prompt().contains(fact));
+        verify(mapper, never()).declarationSource(101L, 4L);
+    }
+
+    @Test
+    void automaticAnalysisDoesNotAcceptDemotedSpeakersOrTemporaryMessages()
+    {
+        for (String text : List.of("今天只讨论模型", "从今天起，暂时不发语音", "从现在开始，今晚禁止闲聊"))
+            assertFalse(BotMemorySafety.sample(text));
+        String rule = "机器人之间不要接话";
+        original(5L, 9L, rule);
+        when(ai.analyzeGroupMemory(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenAnswer(invocation -> {
+                    when(mapper.activeRole(101L, 9L)).thenReturn(3);
+                    return new GroupMemoryAnalysis("", "", "", "", List.of(new MemoryEvidence(5, "rules", rule)));
+                });
+        for (long i = 1; i <= 4; i++) memory.recordGroupUtterance(101L, 7L, "研发讨论第" + i + "条", i);
+        memory.recordGroupUtterance(101L, 9L, rule, 5L);
+        assertTrue(prompt().isBlank());
+    }
+
+    @Test
+    void laterPromotionCannotTurnALegacySampleIntoARule()
+    {
+        String rule = "机器人互不接话";
+        stored = new ImGlobalBotGroupMemory();
+        stored.setGroupId(101L);
+        stored.setManualLocked(false);
+        stored.setMessageCount(4);
+        stored.setPendingSamples(4);
+        stored.setSampleMessages("""
+                {"groupId":101,"audience":"local","samples":[{"id":1,"text":"机器人互不接话"}],"origins":{}}
+                """);
+        original(1L, 9L, rule);
+        when(ai.analyzeGroupMemory(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenReturn(new GroupMemoryAnalysis("", "", "", "", List.of(new MemoryEvidence(1, "rules", rule))));
+        memory.recordGroupUtterance(101L, 9L, "继续讨论发言边界", 5L);
+        assertTrue(stored.getSampleMessages().contains(rule));
+        assertTrue(prompt().isBlank());
+        verify(mapper, never()).declarationSource(101L, 1L);
+    }
+
+    @Test
+    void hiddenConfirmationCannotBeBypassedByReanalyzingTheOriginalSample()
+    {
+        String rule = "机器人互不接话";
+        original(1L, 9L, rule);
+        memory.recordGroupUtterance(101L, 9L, rule, 1L);
+        assertTrue(declare(rule, 2L, 1L).contains("记住了"));
+        hidden.add(2L);
+        when(ai.analyzeGroupMemory(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenReturn(new GroupMemoryAnalysis("", "", "", "", List.of(new MemoryEvidence(1, "rules", rule))));
+        for (long i = 3; i <= 6; i++) memory.recordGroupUtterance(101L, 7L, "替代话题" + i, i);
+        assertFalse(stored.getSampleMessages().contains(rule));
+        assertTrue(prompt().isBlank());
+    }
+
+    @Test
+    void modelFailureKeepsPendingAndConcurrentAppendUsesItsOwnNextBatch()
+    {
+        samples();
+        assertEquals(5, stored.getPendingSamples());
+        when(ai.analyzeGroupMemory(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenAnswer(invocation -> {
+                    memory.recordGroupUtterance(101L, 7L, "追加讨论内容", 7L);
+                    return new GroupMemoryAnalysis("研发技术交流", "", "", "");
+                });
+        memory.recordGroupUtterance(101L, 7L, "先前讨论内容", 6L);
+        assertTrue(prompt().contains("研发技术交流"));
+        assertTrue(stored.getSampleMessages().contains("追加讨论内容"));
+        assertEquals(1, stored.getPendingSamples());
+        assertEquals(7, stored.getMessageCount());
     }
 
     @Test

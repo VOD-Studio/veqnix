@@ -22,6 +22,15 @@ public interface ImGroupBotAiGateway
 
     String passive(String instruction, String context);
 
+    /** 主动发言只候选一次。direct 仅请求转入具备独立授权校验的正式调用。 */
+    default ProactiveReply proactive(BotRequest request, String instruction, String groupMemoryPrompt)
+    {
+        return new ProactiveReply(passive(instruction, groupMemoryPrompt + "\n"
+                + request.conversationHistory() + "\n" + request.currentTurn()), false);
+    }
+
+    record ProactiveReply(String text, boolean direct) {}
+
     /** 1v1 全局机器人私聊回复（共享全站公共能力、联网/天气、媒体生成、开游戏房与风格镜像）。 */
     default String generateDirectReply(DirectBotRequest request, DirectScopeTools tools)
     {
@@ -85,13 +94,20 @@ public interface ImGroupBotAiGateway
     {
     }
 
+    record MemoryEvidence(int sample, String section, String content) {}
+
     record GroupMemoryAnalysis(
             String groupSummary,
             String groupRules,
             String keyFacts,
-            String memoryTags
+            String memoryTags,
+            List<MemoryEvidence> evidence
     )
     {
+        public GroupMemoryAnalysis(String groupSummary, String groupRules, String keyFacts, String memoryTags)
+        {
+            this(groupSummary, groupRules, keyFacts, memoryTags, List.of());
+        }
     }
 
     record DirectBotRequest(
@@ -165,9 +181,21 @@ public interface ImGroupBotAiGateway
             boolean fromBot,
             String speakerName,
             String timeLabel,
-            String content
+            String content,
+            Long messageId,
+            Long senderId,
+            Integer senderRole,
+            Set<Long> mentioned,
+            Long replyToMessageId,
+            Long replyToUserId,
+            String relation,
+            Long secondsAgo
     )
     {
+        public ConversationTurn(boolean fromBot, String speakerName, String timeLabel, String content)
+        {
+            this(fromBot, speakerName, timeLabel, content, null, null, null, Set.of(), null, null, null, null);
+        }
     }
 
     record BotRequest(
@@ -180,9 +208,19 @@ public interface ImGroupBotAiGateway
             String quotedSummary,
             List<ConversationTurn> conversationHistory,
             ImGroupBotCapability.BotActionContext actionContext,
-            List<ImGroupBotCapability> capabilities
+            List<ImGroupBotCapability> capabilities,
+            ConversationTurn currentTurn,
+            boolean bareMention,
+            String triggerType
     )
     {
+        public BotRequest(Long groupId, String groupName, String botName, Long triggerUserId, String triggerUserName,
+                          String userPrompt, String quotedSummary, List<ConversationTurn> conversationHistory,
+                          ImGroupBotCapability.BotActionContext actionContext, List<ImGroupBotCapability> capabilities)
+        {
+            this(groupId, groupName, botName, triggerUserId, triggerUserName, userPrompt, quotedSummary,
+                    conversationHistory, actionContext, capabilities, null, false, "mention");
+        }
     }
 
     /**

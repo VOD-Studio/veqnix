@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lxq.cloud.module.im.bot.entity.ImGlobalBotGroupMemory;
 import com.lxq.cloud.module.im.bot.vo.GlobalBotGroupMemoryVO;
+import com.lxq.cloud.module.im.group.entity.ImGroupMessage;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -34,6 +35,15 @@ public interface ImGlobalBotGroupMemoryMapper extends BaseMapper<ImGlobalBotGrou
             """)
     Integer activeRole(@Param("groupId") Long groupId, @Param("userId") Long userId);
 
+    /** 仅用于核对已经过 visibleSources 筛选的声明；引用消息只取本人写的 text。 */
+    @Select("""
+            SELECT m.sender_id AS senderId, m.msg_type AS msgType, m.content
+              FROM im_group_message m
+             WHERE m.group_id=#{groupId} AND m.id=#{messageId} AND m.msg_type IN (1,5)
+               AND m.del_flag='0' AND m.sender_hidden=0
+            """)
+    ImGroupMessage declarationSource(@Param("groupId") Long groupId, @Param("messageId") Long messageId);
+
     /** 记忆可影响全群回复。只有全体现有成员仍可见的文字才可继续作为依据。 */
     @Select("""
             <script>
@@ -57,7 +67,7 @@ public interface ImGlobalBotGroupMemoryMapper extends BaseMapper<ImGlobalBotGrou
     @Update("""
             UPDATE im_global_bot_group_memory
                SET group_summary=#{row.groupSummary}, group_rules=#{row.groupRules}, key_facts=#{row.keyFacts},
-                   memory_tags=#{row.memoryTags}, sample_messages=#{row.sampleMessages}, pending_samples=0,
+                   memory_tags=#{row.memoryTags}, sample_messages=#{row.sampleMessages}, pending_samples=#{row.pendingSamples},
                    last_analyzed_at=#{row.lastAnalyzedAt}, update_time=#{row.updateTime}
              WHERE group_id=#{row.groupId} AND manual_locked=0
                AND update_time=#{before.updateTime} AND BINARY sample_messages <=> BINARY #{before.sampleMessages}

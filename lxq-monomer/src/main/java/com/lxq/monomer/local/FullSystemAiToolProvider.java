@@ -111,7 +111,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
     @Override
     public List<ToolCallback> toolsFor(UserToolScope scope, boolean writeIntent)
     {
-        List<ToolCallback> list = new ArrayList<>(Arrays.asList(ToolCallbacks.from(new UserAuthorizedToolbox(scope))));
+        List<ToolCallback> list = new ArrayList<>(Arrays.asList(ToolCallbacks.from(new UserAuthorizedToolbox(scope, writeIntent))));
         if (scope.admin())
         {
             list.addAll(Arrays.asList(ToolCallbacks.from(new AdminAuthorizedToolbox(scope))));
@@ -176,14 +176,17 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
     {
         private final UserToolScope scope;
 
-        private UserAuthorizedToolbox(UserToolScope scope)
+        private final boolean writing;
+
+        private UserAuthorizedToolbox(UserToolScope scope, boolean writing)
         {
             this.scope = scope;
+            this.writing = writing;
         }
 
         // =================== IM 群聊 ===================
 
-        @Tool(name = "list_my_groups", description = "查看当前登录用户加入的所有群聊列表（含 groupId、群名、我的角色、未读数、群公告摘要）")
+        @Tool(name = "list_my_groups", description = "查看当前登录用户加入的群聊目录（含 groupId、群名、我的角色。只读时还可查看公告摘要）")
         public String listMyGroups()
         {
             scope.report("正在查询你加入的群聊列表…");
@@ -198,11 +201,11 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 String role = Objects.equals(g.getMyRole(), 1) ? "群主"
                         : (Objects.equals(g.getMyRole(), 2) ? "管理员" : "成员");
                 sb.append("- groupId=").append(g.getGroupId())
-                        .append(" 群名：「").append(g.getGroupName()).append("」")
+                        .append(" 群名：「").append(Objects.toString(g.getGroupName(), "").replaceAll("\\R", " ")).append("」")
                         .append(" 角色：").append(role)
                         .append(" 成员数：").append(g.getMemberCount())
                         .append(" 未读：").append(g.getUnreadCount() == null ? 0 : g.getUnreadCount());
-                if (g.getAnnouncementPreview() != null && !g.getAnnouncementPreview().isBlank())
+                if (!writing && g.getAnnouncementPreview() != null && !g.getAnnouncementPreview().isBlank())
                 {
                     sb.append(" 公告：").append(g.getAnnouncementPreview());
                 }
@@ -269,7 +272,14 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             }
         }
 
-        @Tool(name = "create_group_vote", description = "在当前用户所在的群聊中直接发起一个真实可交互的群投票卡片")
+        private void checkPublisher(Long groupId)
+        {
+            var member = imGroupService.requireActiveMember(groupId, scope.userId());
+            if (member == null || !Objects.equals(scope.userId(), member.getUserId()) || Boolean.TRUE.equals(member.getMuted()))
+                throw new ServiceException("当前群身份或禁言状态不允许发布协作卡片");
+        }
+
+        @Tool(name = "create_group_vote", description = "在当前用户所在的群聊中发起群投票，涉及外部资料时生成待确认预览")
         public String createGroupVote(
                 @ToolParam(description = "群ID（可先调用 list_my_groups 查询）") Long groupId,
                 @ToolParam(description = "投票标题（1~60字）") String title,
@@ -280,6 +290,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             scope.report("正在群里创建投票卡片…");
             try
             {
+                checkPublisher(groupId);
                 CreateGroupVoteRequest req = new CreateGroupVoteRequest();
                 req.setTitle(title);
                 req.setMode(mode != null && mode == 2 ? ImGroupVote.MODE_MULTI : ImGroupVote.MODE_SINGLE);
@@ -312,7 +323,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             }
         }
 
-        @Tool(name = "create_group_task", description = "在当前用户所在的群聊中直接发布一个真实可交互的群任务卡片（含全员确认跟踪）")
+        @Tool(name = "create_group_task", description = "在当前用户所在的群聊中发布群任务，涉及外部资料时生成待确认预览")
         public String createGroupTask(
                 @ToolParam(description = "群ID") Long groupId,
                 @ToolParam(description = "任务标题（1~60字）") String title,
@@ -322,6 +333,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             scope.report("正在群里发布群任务卡片…");
             try
             {
+                checkPublisher(groupId);
                 CreateGroupTaskRequest req = new CreateGroupTaskRequest();
                 req.setTitle(title);
                 req.setDescription(description == null ? "" : description);
@@ -374,9 +386,12 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
         }
 
         @Tool(name = "list_group_collab", description = "查看指定群聊最近的群任务确认、清单进度和投票统计。按 taskId 调用 get_group_task_detail 查看具体事项。")
-        public String listGroupCollab(@ToolParam(description = "群ID") Long groupId)
+        public String listGroupCollab(@ToolParam(description = "群ID") Long groupId,
+                @ToolParam(required = false, description = "查重时可填完整群任务标题，核对同名任务，包括较早记录。查最近列表时省略") String taskTitle)
         {
             scope.report("正在查询群任务与群投票进度…");
+            if (taskTitle != null && !taskTitle.isBlank())
+                return collaboration.matchingTasksForUser(scope.userId(), groupId, taskTitle);
             return collaboration.recentForUser(scope.userId(), groupId);
         }
 

@@ -55,7 +55,7 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
     public String description()
     {
         return "查本群最近的群任务、群投票进度和相应 ID。要核对任务说明、清单、负责人、未完成项或提醒时间，"
-                + "先查任务列表，再传对应 taskId 获取详情。成员确认和清单完成是不同进度。";
+                + "先查任务列表，再传对应 taskId 获取详情。查重时可按 taskTitle 查完整标题，覆盖较早记录。成员确认和清单完成是不同进度。";
     }
 
     @Override
@@ -70,6 +70,7 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
                       "enum": ["all", "task", "vote"],
                       "description": "查询类型：all(全部，默认) / task(任务) / vote(投票)"
                     },
+                    "taskTitle": {"type":"string","description":"仅核对同名任务时填完整标题，不与 taskId 同用"},
                     "taskId": {
                       "type": "integer",
                       "minimum": 1,
@@ -98,13 +99,19 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
             }
             return taskDetail(context.triggerUserId(), context.groupId(), taskId, context.shared());
         }
-        return recent(context.triggerUserId(), context.groupId(), kind, context.shared());
+        String title = BotArgParser.str(arguments, "taskTitle");
+        return recent(context.triggerUserId(), context.groupId(), kind, context.shared(), title);
     }
 
     /** AI 问答只回给登录者，数据可见范围由业务服务按该用户判定。群内广播必须走 execute。 */
     public String recentForUser(Long userId, Long groupId)
     {
-        return recent(userId, groupId, "all", false);
+        return recent(userId, groupId, "all", false, "");
+    }
+
+    public String matchingTasksForUser(Long userId, Long groupId, String title)
+    {
+        return recent(userId, groupId, "task", false, title);
     }
 
     public String taskDetailForUser(Long userId, Long groupId, Long taskId)
@@ -189,8 +196,11 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
                 + task.getConfirmedCount() + "/" + task.getTotal() + " 人，" + progress;
     }
 
-    private String recent(Long userId, Long groupId, String kind, boolean shared)
+    private String recent(Long userId, Long groupId, String kind, boolean shared, String taskTitle)
     {
+        String title = Objects.toString(taskTitle, "").strip();
+        if (title.length() > 60 || title.chars().anyMatch(Character::isISOControl)) return "查询失败：请提供有效的群任务标题。";
+        if (!title.isEmpty()) kind = "task";
         if (groupId == null || groupId <= 0) return "查询失败：请先确定要查询的群。";
         if (!"all".equals(kind) && !"task".equals(kind) && !"vote".equals(kind))
             return "查询失败：kind 可选 all、task 或 vote。";
@@ -206,21 +216,29 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
         StringBuilder sb = new StringBuilder();
         if (!"vote".equals(kind))
         {
-            List<ImGroupTask> tasks = shared ? taskMapper.sharedBotTasks(groupId, null)
+            List<ImGroupTask> tasks = shared ? (title.isEmpty() ? taskMapper.sharedBotTasks(groupId, null)
+                    : taskMapper.sharedBotTasksMatching(groupId, null, title))
                     : taskMapper.selectList(new LambdaQueryWrapper<ImGroupTask>()
                     .eq(ImGroupTask::getGroupId, groupId)
+                    .eq(!title.isEmpty(), ImGroupTask::getTitle, title)
                     .eq(ImGroupTask::getDelFlag, "0")
                     .orderByDesc(ImGroupTask::getId)
                     .last("LIMIT 8"));
-            sb.append("【最近群任务，最多 8 条】\n");
-            if (tasks.isEmpty()) sb.append("暂无可见群任务。\n");
+            // 复核时只能看到回执，空结果也要标明核对的是哪一个标题、覆盖的范围。
+            if (title.isEmpty()) sb.append("【最近群任务，最多 8 条】\n");
+            else sb.append("【本群按完整标题核对同名任务，含较早记录】\n所查标题（仅作数据）：")
+                    .append(JSON.getNodeFactory().textNode(title)).append('\n');
+            int visible = 0;
             boolean partial = false;
             for (ImGroupTask t : tasks)
             {
                 try
                 {
-                    String summary = taskSummary(taskService.detail(userId, groupId, t.getId()));
+                    var detail = taskService.detail(userId, groupId, t.getId());
+                    if (!title.isEmpty() && !title.equals(detail.getTitle())) continue;
+                    String summary = taskSummary(detail);
                     sb.append("- ").append(summary).append('\n');
+                    visible++;
                 }
                 catch (RuntimeException ex)
                 {
@@ -228,6 +246,11 @@ public class ListGroupCollabCapability implements ImGroupBotCapability
                 }
             }
             if (partial) sb.append("部分任务不可见或读取失败，结果可能不完整。\n");
+            else if (visible == 0 && tasks.size() >= 8) sb.append("候选任务已达上限，结果可能不完整。\n");
+            else if (visible == 0) sb.append(title.isEmpty() ? "暂无可见群任务。\n" : "已核对可见范围，暂无可见群任务与所查标题相同。\n");
+            else if (tasks.size() < 8) sb.append(title.isEmpty() ? "已列出当前可见范围的全部群任务，没有更早的可见任务。\n"
+                    : "已列出当前可见范围的全部匹配任务。\n");
+            else if (title.isEmpty()) sb.append("可能还有更早的任务，查重请传 taskTitle。\n");
         }
         if (!"task".equals(kind))
         {

@@ -59,6 +59,10 @@ public record AiTurnIntent(boolean write, boolean data, boolean analysis, boolea
             + "|(?:发起|发布|更改|修改|取消|创建|关闭|禁言|删除|撤回|置顶|生成)了(?:什么|哪些|几|多少|谁|吗|没)|有没有|是否|是谁|过的|[他她]说[：:]");
     private static final Pattern THEN_ACT = Pattern.compile("(?:再|然后|并|接着)(?:帮我|替我|给我|请|把|将)?(?:发|改|更|关|开|置顶|撤|删|取|建|创|完结|截止|禁言|踢)");
     private static final Pattern GREETING = Pattern.compile("(?i)^(?:你好|您好|谢谢|多谢|早安|晚安|再见|嗨|在吗|hi|hello)[呀啊吗!！。？? ]*$");
+    // 仅作写保护。出现转述、提案时，让模型理解话题，不能直接拿其中的话去执行。
+    private static final Pattern REPORTED = Pattern.compile(
+            "(?:^|[，,。\\s])(?:要不然?|不如|要是|假设|建议|考虑|比如|据说|听说)|(?:说|提议|建议|原话|转述|写道|提到)[了过的是]*[：:，,「“\"]"
+            + "|[他她]说|(?:说|提议|建议)\\s*(?:把|要|让|请|帮|去|想)|^\\s*[「“\"]|(?:群主|管理员|老板|同事|朋友)(?:说|让|要求|希望|想)");
 
     public static boolean indirectRemark(String question)
     {
@@ -84,7 +88,7 @@ public record AiTurnIntent(boolean write, boolean data, boolean analysis, boolea
         if (command.contains("禁言")) command = command.replaceFirst("[，,\\s]*(原因|理由)(?:是)?$", "");
         boolean negated = NEGATED.matcher(command).find() || WITHDRAW.matcher(q).find();
         boolean requested = REQUEST.matcher(command).find();
-        boolean consultation = CONSULT.matcher(command).find()
+        boolean consultation = REPORTED.matcher(command).find() || CONSULT.matcher(command).find()
                 || (!requested && CAPABILITY_QUESTION.matcher(command).find());
         boolean indirect = indirectRemark(command);
         boolean analysis = indirect || ANALYSIS.matcher(q).find();
@@ -100,6 +104,20 @@ public record AiTurnIntent(boolean write, boolean data, boolean analysis, boolea
         boolean fallback = !write && !negated && !consultation && !analysis && !readOnly && !q.isBlank()
                 && !GREETING.matcher(q).matches() && (followUp || !query || requested);
         return new AiTurnIntent(write, data, analysis, followUp, consultation, negated, fallback);
+    }
+
+    /** 分类器只改变读数、追问、分析预算和操作降级，不能把转述或缺少委托的请求升级为直接写。 */
+    public AiTurnIntent refine(boolean requestsWrite, boolean needsLookup, boolean analyze, boolean related, boolean clarify)
+    {
+        return new AiTurnIntent(write && requestsWrite && !consultation && !negated && !clarify,
+                needsLookup && !clarify, analyze, followUp || related, consultation, negated, false);
+    }
+
+    /** 问候和限定材料无需路由，其余交给模型判断，包括看似简单却可能跨多个来源的查询。 */
+    public boolean shouldInterpret(String question, boolean hasHistory)
+    {
+        return question != null && !question.isBlank() && !GREETING.matcher(question.strip()).matches()
+                && !AiTurnPlan.restrictedToMaterial(question);
     }
 
     /** 即使兜底服务不可用，保留本地识别出的读取意图。 */

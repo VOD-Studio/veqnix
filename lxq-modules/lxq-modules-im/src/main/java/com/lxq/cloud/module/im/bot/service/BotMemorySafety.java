@@ -35,6 +35,7 @@ public final class BotMemorySafety
     private static final Pattern TEMPORARY = Pattern.compile(
             "今天|今日|刚才|刚刚|今晚|今早|昨天|昨日|昨晚|明早|明天|后天|这周|本周|下周|上周|本月|下个月|待会儿|一会儿|临时|暂时|目前还有|已过期|已作废|已失效|已取消"
             + "|(?:已|还没|未|待)确认\\s*\\d+|\\d+\\s*人(?:已|还没|未|待)确认|^.{0,10}(?:暂定|待定|可能是|听说|据说)");
+    private static final Pattern EFFECTIVE_FROM = Pattern.compile("^(?:从|自)?(?:今天|今日|现在|即日)(?:开始|起)[ ,:]*");
     private static final Pattern DATE = Pattern.compile("(?<!\\d)(20\\d\\d)[年./-](\\d{1,2})[月./-](\\d{1,2})(?!\\d)");
     private static final Pattern RULE = Pattern.compile(
             "群规|群内规定|群管理权限|发言规则|全员必须|所有人必须|禁止|严禁|不允许发|不得发|不准发|机器人必须|机器人不得");
@@ -72,10 +73,14 @@ public final class BotMemorySafety
     public static boolean sample(String value)
     {
         String text = normalized(value);
-        return text.length() >= 3 && text.length() <= 200 && durable(text) && !REQUEST.matcher(text).find()
+        String body = declarationBody(text);
+        return body.length() >= 3 && text.length() <= 200 && durable(body) && !REQUEST.matcher(text).find()
                 && !MEMORY_MESSAGE.matcher(text).find()
                 && !text.endsWith("?") && !text.matches("(?i)^(?:好|好的|收到|谢谢|哈哈|嗯|哦|ok|[\\p{Punct}])+[!。]*$");
     }
+
+    // 仅移除明确的持续生效引言，正文仍须通过完整的时效与隐私检查。
+    static String declarationBody(String text) { return EFFECTIVE_FROM.matcher(text).replaceFirst(""); }
 
     public static boolean personalMemoryMessage(String value) { return MEMORY_MESSAGE.matcher(normalized(value)).find(); }
 

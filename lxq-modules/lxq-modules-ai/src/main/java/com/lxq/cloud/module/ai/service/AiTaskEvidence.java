@@ -21,7 +21,12 @@ record AiTaskEvidence(String taskId, String groupId, String title, String item, 
         AiTaskEvidence only = null;
         for (var r : reads)
         {
-            if (!r.tool().equals("list_group_collab") && !r.tool().equals("get_group_task_detail")) continue;
+            if (!r.tool().equals("list_group_collab") && !r.tool().equals("get_group_task_detail"))
+            {
+                // 只有任务本身、定位群和群内讨论可交给单项状态模板，其他来源必须保留给综合回答。
+                if (!r.tool().equals("list_my_groups") && !r.tool().endsWith("group_messages")) return null;
+                continue;
+            }
             if (!r.result().startsWith("{")) continue;
             try
             {
@@ -61,7 +66,7 @@ record AiTaskEvidence(String taskId, String groupId, String title, String item, 
         String dependency = dependency(reads);
         if (dependency != null)
             return count + fact + owner + "之前提过要等" + dependency + "，建议先确认现在还受不受影响。";
-        return count + fact + "实际进度还需向" + owner + "核实，可能只是没更新清单。";
+        return count + fact + (followUp ? "" : "实际进度还需向" + owner + "核实。");
     }
 
     private String dependency(List<AiToolRun.Receipt> reads)
