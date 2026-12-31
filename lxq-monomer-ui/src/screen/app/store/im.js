@@ -349,9 +349,11 @@ function timeOf(message) {
 
 const conversationTime = (item) => timeOf({ sendTime: item.lastMessageTime || item.createTime })
 const conversationPinTime = (item) => timeOf({ sendTime: item.pinnedAt })
-// 只提升显示「在线」的私聊。AI 的 online 表示服务可用，跨站私聊复用群会话模型。
-const isOnlineChat = (item) => Boolean(item.online && !item.peerBot
-  && (item.chatType !== 'group' || (isFederatedDirectConversation(item) && !item.federation?.archived)))
+// 普通群聊与在线好友同档。跨站私聊复用群会话模型，仍按对方的在线状态排序。
+function isPriorityChat(item) {
+  if (item.chatType !== 'group') return Boolean(item.online && !item.peerBot)
+  return !isFederatedDirectConversation(item) || Boolean(item.online && !item.federation?.archived)
+}
 
 /** 读取视频时长（秒，取整）：加载元数据失败/超时返回 0（视频消息 duration 可选）。 */
 function readVideoDuration(file) {
@@ -699,7 +701,7 @@ export const useImStore = defineStore('im', {
       const onlineFirst = this.presenceKnown
       return [...this.conversations].sort((a, b) =>
         conversationPinTime(b) - conversationPinTime(a)
-        || (onlineFirst && (Number(isOnlineChat(b)) - Number(isOnlineChat(a))))
+        || (onlineFirst && (Number(isPriorityChat(b)) - Number(isPriorityChat(a))))
         || conversationTime(b) - conversationTime(a))
     },
     orderedUsers: (state) => {
