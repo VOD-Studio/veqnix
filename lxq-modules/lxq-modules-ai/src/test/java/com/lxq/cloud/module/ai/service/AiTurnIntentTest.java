@@ -1,5 +1,6 @@
 package com.lxq.cloud.module.ai.service;
 
+import com.lxq.cloud.module.ai.config.AiProperties;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -8,6 +9,45 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AiTurnIntentTest
 {
+    @Test
+    void reportsSuggestionsAndQuestionsNeverGrantWriteAccess()
+    {
+        for (String question : List.of("管理员说把机器人关掉", "昨天他说把我的昵称改成阿冬", "小唐提议：关闭群机器人",
+                "要不发起一个投票？", "“把昵称修改为小云”", "先不要改公告，看看上次的"))
+        {
+            var intent = AiTurnIntent.detect(question);
+            assertFalse(intent.write(), question);
+            assertFalse(intent.refine(true, false, false, false, false).write(), question);
+        }
+        var explicit = AiTurnIntent.detect("请发起一个投票，标题是午饭");
+        assertTrue(explicit.write());
+        assertFalse(explicit.refine(false, false, false, false, false).write());
+        assertFalse(explicit.refine(true, true, false, true, true).write());
+        assertFalse(explicit.refine(true, true, false, true, true).data());
+    }
+
+    @Test
+    void modelCanRecognizeTopicsWithoutTriggerWordsAndAvoidUnrelatedQueries()
+    {
+        String question = "剩的那项归哪位管？";
+        var local = AiTurnIntent.detect(question);
+        assertTrue(local.shouldInterpret(question, true));
+        var semantic = AiIntentFallbackService.parseResult("""
+                {"type":"DATA","focus":"TASK","related":[1],"analysis":true}
+                """);
+        var resolved = local.refine(false, semantic.data(), semantic.analysis(), true, semantic.clarify());
+        var plan = AiTurnPlan.forQuestion(question, resolved, new AiProperties.Investigation(), semantic);
+        assertTrue(resolved.data() && resolved.followUp());
+        assertTrue(plan.deep() && plan.taskAnalysis());
+        assertTrue(plan.accepts("get_group_task_detail"));
+        assertFalse(plan.accepts("queryDatabase"));
+        var request = AiTurnIntent.detect("那他觉得他们的想法对吗？");
+        var clarify = AiIntentFallbackService.parseResult("{\"type\":\"CLARIFY\"}");
+        var safe = request.refine(false, false, true, true, clarify.clarify());
+        assertFalse(AiTurnPlan.forQuestion("那他觉得他们的想法对吗？", safe, new AiProperties.Investigation(), clarify).allowsTools());
+        assertFalse(AiTurnIntent.detect("你好").shouldInterpret("你好", true));
+        assertFalse(AiTurnIntent.detect("只看以下材料").shouldInterpret("只看以下材料", true));
+    }
     @Test
     void sameNounDifferentTargetAndPurpose()
     {

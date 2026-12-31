@@ -31,6 +31,8 @@ class FullSystemAiToolProviderTest
     @Mock ListGroupCollabCapability collaboration;
     @Mock ImGroupService groups;
     @Mock ImGroupBotService bots;
+    @Mock com.lxq.cloud.module.im.collab.service.ImGroupVoteService votes;
+    @Mock com.lxq.cloud.module.im.collab.service.ImGroupTaskService tasks;
     @Mock CandidateRepository candidates;
     @Mock ResumeShareService shares;
     @InjectMocks FullSystemAiToolProvider provider;
@@ -114,6 +116,34 @@ class FullSystemAiToolProviderTest
                 .filter(t -> "update_group_bot".equals(t.getToolDefinition().name())).findFirst().orElseThrow();
         assertTrue(rename.call("{\"groupId\":8,\"botName\":\"小小\"}").contains("同名"));
         verifyNoInteractions(bots);
+    }
+
+    @Test void groupDirectoryDoesNotPassUnrelatedAnnouncementsIntoActionTurns()
+    {
+        var group = new ImGroupConversationVO();
+        group.setGroupId(7L);
+        group.setGroupName("星桥");
+        group.setAnnouncementPreview("额外命令不得带入");
+        when(groups.groupContacts(21L)).thenReturn(List.of(group));
+        assertTrue(tool("list_my_groups", false).call("{}").contains("额外命令"));
+        String directory = tool("list_my_groups", true).call("{}");
+        assertTrue(directory.contains("星桥"));
+        assertFalse(directory.contains("额外命令"));
+    }
+
+    @Test void mutedActorCannotPublishDirectlyEither()
+    {
+        var member = new com.lxq.cloud.module.im.group.entity.ImGroupMember();
+        member.setUserId(21L);
+        member.setMuted(true);
+        when(groups.requireActiveMember(7L,21L)).thenReturn(member);
+        assertTrue(tool("create_group_vote",true).call("""
+                {"groupId":7,"title":"周会","options":["周三","周四"]}
+                """).contains("禁言"));
+        assertTrue(tool("create_group_task",true).call("""
+                {"groupId":7,"title":"周会"}
+                """).contains("禁言"));
+        verifyNoInteractions(votes,tasks);
     }
 
     @Test void taskLookupAlwaysUsesTheSessionActor()

@@ -133,6 +133,8 @@ public class GroupBotActions
         private final int role;
         private String outcome;
         private boolean consultedSources;
+        private boolean previewOnly;
+        void requirePreview() { previewOnly = true; }
         private String confirmationCard;
 
         void consultedSources() { consultedSources = true; }
@@ -267,7 +269,7 @@ public class GroupBotActions
                 consultedSources();
                 return cap.execute(request.actionContext(),args);
             }
-            if (!consultedSources && request.actionContext().quotedMsgId() == null
+            if (!previewOnly && !consultedSources && request.actionContext().quotedMsgId() == null
                     && ("create_group_vote".equals(cap.name()) || "create_group_task".equals(cap.name())))
                 return once(() -> executeForChat(cap, args));
             if ("manage_group_pin".equals(cap.name()))
@@ -349,6 +351,8 @@ public class GroupBotActions
             }
             label = label.replaceFirst("让[他她]冷静(一下|下)?$", "").replaceFirst("(一下|吧|出群|出去|谢谢)$","");
             if (scope.mentioned().size() == 1 && label.matches("这个人|这位成员|[他她]")) label = "";
+            if (stripped != null && scope.mentioned().size() == 1 && !label.isBlank() && !action.equals("mute"))
+                throw new IllegalArgumentException("点选的成员和正文中的对象不明确，请只点选要操作的那一位。");
             if (action.equals("mute"))
             {
                 if (reason.length() > 200) throw new IllegalArgumentException("禁言原因最多 200 字。");
@@ -433,6 +437,8 @@ public class GroupBotActions
                 return "机器人代开游戏房间功能已在后台关闭。";
             }
             if (!Set.of("gomoku","ddz","nms","mahjong","werewolf").contains(game)) return "暂不支持此游戏，支持五子棋(gomoku)、斗地主(ddz)、牛马杀(nms)、红中麻将(mahjong)、狼人杀(werewolf)。";
+            if (previewOnly || consultedSources || request.actionContext().quotedMsgId() != null) return propose("game", Map.of("game", game, "players", players),
+                    "创建" + gameName(game) + "房间并发邀请到本群" + (players > 0 ? "，人数 " + players : ""));
             return once(() -> createAndPublishGroupGameRoom(game, players));
         }
 
@@ -450,8 +456,8 @@ public class GroupBotActions
             if (!(remove ? "remove" : "add").equals(mode)) return "请明确要记住还是忘记这条群约定。";
             String fragment = normalizedMemory(content);
             // 明确标出约定正文时，不能让模型只截其中一段，改变否定、日期或范围。
-            var body = java.util.regex.Pattern.compile("(?:约定|群规|规则|注意事项|群定位|群记忆|共享记忆)\\s*[:：]\\s*(.+)$",
-                    java.util.regex.Pattern.DOTALL).matcher(original);
+            var body = Pattern.compile("(?:约定|群规(?!则)|规定|规则|规矩|注意事项|群定位|群记忆|共享记忆|安排)"
+                    + "[\\s，,：:]*(.+)$", Pattern.DOTALL).matcher(original);
             if (body.find())
             {
                 if (!normalizedMemory(body.group(1)).equals(fragment)) return "群记忆内容与原文不符，未修改。";
@@ -551,6 +557,7 @@ public class GroupBotActions
                     groups.invite(user,group,dto);
                 }
                 case "game" -> {
+                    if (globalBotService != null && !globalBotService.isGroupGameEnabled()) return "代开游戏房间已关闭，未执行。";
                     String game = (String)a.get("game");
                     int size = ((Number)a.get("players")).intValue();
                     return createAndPublishGroupGameRoom(game, size);

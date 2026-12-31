@@ -54,6 +54,46 @@ class GroupBotToolsTest
                 .filter(t -> t.getToolDefinition().name().equals(name)).findFirst().orElseThrow();
     }
 
+    @Test @SuppressWarnings("unchecked")
+    void writtenPreviewCannotStandInForTheConfirmationCard()
+    {
+        ReflectionTestUtils.setField(gateway, "aiProperties", new AiProperties());
+        ReflectionTestUtils.setField(gateway, "actions", actions);
+        var model = mock(BotChatModel.class);
+        when(models.botChat()).thenReturn(model);
+        when(model.client()).thenReturn(vision);
+        when(vision.prompt().system(anyString()).user(anyString()).call().content()).thenReturn("{\"kind\":\"ACT\"}");
+        when(scope.replyStyleMode()).thenReturn("adaptive");
+        when(scope.members()).thenReturn("群名片");
+        var vote = mock(com.lxq.cloud.module.im.group.bot.ImGroupBotCapability.class);
+        when(vote.name()).thenReturn("create_group_vote");
+        when(vote.description()).thenReturn("发起投票");
+        when(vote.inputSchemaJson()).thenReturn("{\"type\":\"object\"}");
+        var actor = new ImGroupMember();
+        actor.setRole(3);
+        when(groups.requireActiveMember(8L,6L)).thenReturn(actor);
+        ValueOperations<String,String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        when(ops.setIfAbsent(anyString(),anyString(),any(Duration.class))).thenReturn(true);
+        String text = "午饭吃面条还是米饭？替咱们群把这两个选项做成能点的投票，标题就叫午饭。";
+        var req = new BotRequest(8L,"群","助手",6L,"群名片",text,"",List.of(),
+                new BotActionContext(8L,"群",6L,"群名片",3,109L,null),List.of(vote),
+                new ConversationTurn(false,"群名片","12:00",text,109L,6L,3,Set.of(),null,null,"self",0L),false,"mention");
+        String written = "投票预览：午饭，面条或米饭。请确认后发布。";
+        when(model.reply(anyString(), anyString(), anyList(), any(), anyList(), eq(true)))
+                .thenReturn(written, written, written).thenAnswer(call -> {
+                    List<ToolCallback> tools = call.getArgument(2);
+                    return tools.stream().filter(t -> "create_group_vote".equals(t.getToolDefinition().name()))
+                            .findFirst().orElseThrow().call("{\"title\":\"午饭\",\"options\":[\"面条\",\"米饭\"]}");
+                });
+        assertEquals("没有生成可确认的操作卡片，本次未执行。", gateway.generateReply(req,scope));
+        verifyNoInteractions(redis);
+        assertTrue(gateway.generateReply(req,scope).startsWith("@@IM_BOT_CONFIRM_CARD@@"));
+        verify(model,times(4)).reply(anyString(),anyString(),anyList(),any(),anyList(),eq(true));
+        verify(ops).set(anyString(),anyString(),eq(Duration.ofMinutes(3)));
+        verify(vote,never()).execute(any(),any());
+    }
+
     @Test void exhaustedReadBudgetUsesReceiptsWithoutRestartingTools()
     {
         var settings = new AiProperties();
@@ -103,6 +143,19 @@ class GroupBotToolsTest
         verify(scope,times(2)).remember("author",32);
         verify(forum,times(2)).page(32L,1,10,"");
         verifyNoMoreInteractions(forum);
+    }
+
+    @Test void explicitQuoteTakesPrecedenceOverRememberedAuthor()
+    {
+        ReflectionTestUtils.setField(gateway, "forumPostService", forum);
+        when(scope.mentioned()).thenReturn(Set.of());
+        when(scope.active(32)).thenReturn(true);
+        when(scope.previous("author")).thenReturn(18L);
+        when(forum.page(32L, 1, 10, "")).thenReturn(new ForumPageResult<>(List.of(), 0, 1, 10, false));
+        var inspection = gateway.new Inspection(scope, 32L);
+        inspection.posts(-1L, "", 1);
+        verify(forum).page(32L, 1, 10, "");
+        verify(scope, never()).previous("author");
     }
 
     @Test void foreignOrAmbiguousAccountCannotSilentlyFallBackToAllPosts()
@@ -157,6 +210,8 @@ class GroupBotToolsTest
         assertTrue(turn.rememberGroupMemory("facts","remove","例会时间：周五").contains("忘记"));
         assertTrue(turn.rememberGroupMemory("facts","add","例会时间：周六").contains("未修改"));
         assertTrue(turn.rememberGroupMemory("facts","add","周五").contains("未修改"));
+        var noColon = actions.turn(request(1, 110, "记住群规机器人不许回复机器人"), scope);
+        assertTrue(noColon.rememberGroupMemory("rules", "add", "回复机器人").contains("未修改"));
         verifyNoInteractions(groups, memory, redis);
         var actor = new ImGroupMember();
         actor.setRole(3);
@@ -192,14 +247,15 @@ class GroupBotToolsTest
         var vote = mock(com.lxq.cloud.module.im.group.bot.ImGroupBotCapability.class);
         when(vote.name()).thenReturn("create_group_vote");
         when(vote.execute(any(),any())).thenReturn("群投票已成功发布到群聊！voteId=123，标题：「投票」");
-        for (long id : List.of(100L,101L))
+        for (long id : List.of(99L,100L,101L))
         {
             var req = new BotRequest(8L,"群","助手",6L,"群名片","发投票","",List.of(),
                     new BotActionContext(8L,"群",6L,"群名片",3,id,null),List.of(vote));
             var turn = actions.turn(req,scope);
-            if (id == 100)
+            if (id <= 100)
             {
-                turn.consultedSources();
+                if (id == 99) turn.requirePreview();
+                else turn.consultedSources();
                 assertTrue(turn.invoke(vote,Map.of("title","投票")).contains("待确认"));
                 verify(vote,never()).execute(any(),any());
             }
@@ -210,6 +266,23 @@ class GroupBotToolsTest
                 verify(vote).execute(eq(req.actionContext()),eq(Map.of("title","投票")));
             }
         }
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    void gameChosenFromRetrievedDataCannotBePublishedWithoutApproval()
+    {
+        ValueOperations<String,String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        when(ops.setIfAbsent(anyString(),anyString(),any(Duration.class))).thenReturn(true);
+        var member = new ImGroupMember();
+        member.setRole(3);
+        when(groups.requireActiveMember(8L,6L)).thenReturn(member);
+        var turn = actions.turn(request(3,118L,"看刚才大家选的游戏，开一局"),scope);
+        turn.consultedSources();
+        assertTrue(turn.game("gomoku",0).contains("待确认"));
+        String card = turn.result("");
+        assertTrue(card.startsWith("@@IM_BOT_CONFIRM_CARD@@") && card.contains("game"));
+        verify(ops).set(anyString(),anyString(),eq(Duration.ofMinutes(3)));
     }
 
     @Test void moderationRequiresOneTargetAndExplicitConfirmation()
@@ -323,6 +396,21 @@ class GroupBotToolsTest
         var negated = actions.turn(request(1,201,"不要禁言 @小北"),scope);
         assertNull(negated.moderationPreview());
         assertTrue(negated.administer("mute",7,"").contains("明确操作"));
+        verifyNoInteractions(redis, groups);
+    }
+
+    @Test void conflictingNamedAndMentionedMembersDoNotCreateModerationCards()
+    {
+        when(scope.mentioned()).thenReturn(Set.of(7L));
+        for (String action : List.of("移出群", "解禁", "禁言"))
+        {
+            String text = "跟你说一下，把乙" + action;
+            when(scope.textWithoutMentions()).thenReturn(text);
+            var turn = actions.turn(request(1, 203, "@甲 " + text), scope);
+            String preview = turn.moderationPreview();
+            assertNotNull(preview);
+            assertFalse(preview.contains("确认卡") || preview.startsWith("@@IM_BOT_CONFIRM_CARD@@"));
+        }
         verifyNoInteractions(redis, groups);
     }
 

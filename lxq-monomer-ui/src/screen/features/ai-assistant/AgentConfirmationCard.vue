@@ -25,7 +25,7 @@
         <div class="agent-card__diff">
           <span class="is-old"><small>原值</small>{{ display(change.oldValue) }}</span>
           <AppIcon v-if="appPhone" name="arrow-right" /><i v-else class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-          <span class="is-new"><small>新值</small>{{ display(change.newValue) }}</span>
+          <span class="is-new"><small>新值</small>{{ display(change.newValue, change.field) }}</span>
         </div>
       </article>
     </div>
@@ -97,6 +97,8 @@ const domains = {
   FORUM_COMMENT_DELETE: { name: '门户论坛 · 评论', impact: '删除评论。', fields: ['commentId'] },
   IM_SEND: { name: '即时协作 · 收件人', impact: '向预览中的收件人发送所列内容。', fields: ['receiverName', 'receiverId'] },
   IM_REVOKE: { name: '即时协作 · 消息', impact: '从原会话中撤回消息。' },
+  GROUP_VOTE_CREATE: { name: '群投票', impact: '确认后在目标群发布投票，所有群成员可见。', fields: ['groupName'] },
+  GROUP_TASK_CREATE: { name: '群任务', impact: '确认后在目标群发布任务，所有群成员可见。', fields: ['groupName'] },
 }
 const domain = computed(() => domains[props.action.domain])
 const target = computed(() => {
@@ -141,8 +143,12 @@ const statusIcon = computed(() => ({
   EXPIRED: 'fa-solid fa-clock', FAILED: 'fa-solid fa-circle-exclamation'
 }[status.value] || 'fa-solid fa-circle-info'))
 
-function display(value) {
+function display(value, field) {
   if (value === null || value === undefined || value === '') return '未设置'
+  if (props.action.domain === 'GROUP_VOTE_CREATE') {
+    if (field === 'mode' && [1, 2].includes(value)) return value === 2 ? '多选' : '单选'
+    if (field === 'options' && Array.isArray(value)) return value.map((option, i) => `${i + 1}. ${option}`).join('\n')
+  }
   if (typeof value === 'boolean') return value ? '是' : '否'
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
@@ -223,7 +229,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 .agent-card__diff small { display: block; margin-bottom: 2px; color: var(--screen-text-secondary); font-size: 10px; }
 .agent-card__diff i { color: var(--screen-text-placeholder); text-align: center; }
 .agent-card__diff .is-old { background: var(--screen-bg-soft); color: var(--screen-text-secondary); }
-.agent-card__diff .is-new { background: var(--screen-color-success-soft); color: var(--screen-text-primary); }
+.agent-card__diff .is-new { background: var(--screen-color-success-soft); color: var(--screen-text-primary); white-space: pre-wrap; }
 .agent-card__password { display: grid; gap: 6px; padding: 14px; font-size: 12px; }
 .agent-card__password input { min-height: 44px; padding: 0 12px; border: 1px solid var(--screen-border-color); border-radius: 8px; }
 .agent-card__hint, .agent-card__error { padding: 10px 14px; font-size: 11px; }

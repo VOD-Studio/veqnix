@@ -16,9 +16,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.ReflectionTestUtils;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -52,11 +55,14 @@ class AiChatGenerationTest
     private final AiSession session = new AiSession();
     private AiChatServiceImpl chat;
     private final AiUsageService usage = mock(AiUsageService.class);
+    private final AiProperties properties = new AiProperties();
+    private final AiIntentFallbackService routing = mock(AiIntentFallbackService.class);
+    private final AiContextCompressor compressor = mock(AiContextCompressor.class);
+    private final AiModelManager modelManager = mock(AiModelManager.class);
 
     @BeforeEach
     void setUp()
     {
-        AiProperties properties = new AiProperties();
         properties.getIntentFallback().setEnabled(false);
         AiPromptBuilder prompt = mock(AiPromptBuilder.class);
         when(prompt.buildSystemPrompt(null, false, false, false)).thenReturn("系统提示");
@@ -68,12 +74,12 @@ class AiChatGenerationTest
         when(sensitive.filter(anyString())).thenAnswer(call -> call.getArgument(0));
         session.setId(20L);
         chat = new AiChatServiceImpl(model, mock(ChatClient.class), mock(ThreadPoolTaskExecutor.class),
-                properties, mock(AiModelManager.class), mock(AiAttachmentService.class), prompt,
+                properties, modelManager, mock(AiAttachmentService.class), prompt,
                 mock(AiSessionService.class), messages, sensitive, mock(AiSkillService.class),
-                mock(AiUserStatService.class), mock(AiContextCompressor.class), mock(DatabaseQueryTool.class),
+                mock(AiUserStatService.class), compressor, mock(DatabaseQueryTool.class),
                 actions, mock(PortalReadTools.class), mock(PortalWriteTools.class), mock(MusicReadTools.class),
                 mock(KnowledgeSearchService.class), mock(KnowledgeSearchTool.class),
-                mock(AiIntentFallbackService.class), usage, new ObjectMapper());
+                routing, usage, new ObjectMapper());
     }
 
     @Test
@@ -88,6 +94,66 @@ class AiChatGenerationTest
         events.verify(output).content("第一段");
         events.verify(output).content("第二段");
         events.verify(output).status("回答生成完毕，本轮对话结束。");
+    }
+
+    @Test
+    void modelCanVetoKeywordWriteAndRequestClarificationWithoutMountingTools()
+    {
+        properties.getIntentFallback().setEnabled(true);
+        when(output.canSelectAction()).thenReturn(true);
+        String question = "请把那个群的机器人关掉";
+        var snapshot = List.<Message>of(
+                new UserMessage("星桥和海风两个群都开了机器人。"),
+                new AssistantMessage("两个群分别由不同团队管理。"));
+        when(compressor.history(eq(session), eq(30L), any(), any(), any())).thenReturn(snapshot);
+        when(routing.classify(question, snapshot)).thenReturn(AiIntentFallbackService.parseResult("""
+                {"type":"CLARIFY","related":[1],"attribution":false,"focus":"BOT_SETTINGS"}
+                """));
+        when(stream.chatResponse()).thenReturn(Flux.just(chunk("要关星桥群，还是海风群？")));
+        generate(question);
+        verify(output).content("要关星桥群，还是海风群？");
+        verifyNoInteractions(modelManager);
+        verify(actions, never()).preview(any(), anyString(), eq(false), any(), anyString());
+    }
+
+    @Test
+    void failedInterpretationDoesNotExecuteApparentWrite()
+    {
+        properties.getIntentFallback().setEnabled(true);
+        when(output.canSelectAction()).thenReturn(true);
+        when(routing.classify(anyString(), any())).thenReturn(AiIntentFallbackService.Result.unavailable());
+        generate("请把星桥群的机器人关掉");
+        verify(output).content(org.mockito.ArgumentMatchers.contains("尚未执行"));
+        verifyNoInteractions(model, modelManager);
+    }
+
+    @Test
+    void groupAgreementInAssistantCannotChangeGroupOrEnterPrivateMemory()
+    {
+        properties.getIntentFallback().setEnabled(true);
+        when(routing.classify(anyString(), any())).thenReturn(AiIntentFallbackService.parseResult("""
+                {"type":"GROUP_MEMORY"}
+                """));
+        generate("以后这就算星桥群长期的约定，帮我存一下");
+        verify(output).content(org.mockito.ArgumentMatchers.contains("没有修改群记忆"));
+        verifyNoInteractions(model, modelManager, actions);
+    }
+
+    @Test
+    void unrecognizedPersonalCommandsCanOnlyRedirectAndMustKeepSecretsLocal()
+    {
+        properties.getIntentFallback().setEnabled(true);
+        var store = mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        ReflectionTestUtils.setField(chat, "personalMemory", new AiPersonalMemoryService(store));
+        generate("记住我的密码是演示值");
+        verifyNoInteractions(routing);
+        String request = "记一下，今天起在星桥群大家一律不得刷屏";
+        when(routing.classify(request, List.of())).thenReturn(AiIntentFallbackService.parseResult("""
+                {"type":"GROUP_MEMORY"}
+                """));
+        generate(request);
+        verify(output).content(org.mockito.ArgumentMatchers.contains("没有修改群记忆"));
+        verifyNoInteractions(model, modelManager, actions, store, compressor);
     }
 
     @Test

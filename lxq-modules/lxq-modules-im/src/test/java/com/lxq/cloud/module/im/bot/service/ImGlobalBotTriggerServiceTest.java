@@ -102,7 +102,7 @@ class ImGlobalBotTriggerServiceTest
     }
 
     @Test
-    void evaluatesAiTopicOpinionAndSilentCasualChatCorrectly()
+    void evaluatesTopicPolicyAndDefersUnmatchedConversationToModel()
     {
         var groups = triggerService.loadEnabledKeywordGroups();
         LocalTime daytime = LocalTime.of(14, 0);
@@ -124,12 +124,23 @@ class ImGlobalBotTriggerServiceTest
                 10L, "今天刷了一圈 AI 新闻，迭代速度真快", false, false, config, groups, daytime);
         assertFalse(aiSilent.shouldReply());
 
-        // 3. 普通日常闲聊：始终静默
+        // 3. 未命中不再等同于闲聊。只允许低频语义判断，不能直接调用工具。
         config.setAllowAiOpinion(true);
         var casual = triggerService.evaluateWithPolicy(
                 10L, "中午大家准备点哪家外卖？", false, false, config, groups, daytime);
-        assertFalse(casual.shouldReply());
-        assertEquals("silent", casual.triggerType());
+        assertTrue(casual.shouldReply());
+        assertFalse(casual.directToolInvoke());
+        assertTrue(casual.matchedKeywords().isEmpty());
+        assertTrue(triggerService.trySemanticProbe(10L, 3));
+        assertFalse(triggerService.trySemanticProbe(10L, 3));
+        assertTrue(triggerService.trySemanticProbe(10L, 1));
+        assertFalse(triggerService.trySemanticProbe(10L, 2));
+        assertTrue(triggerService.trySemanticProbe(11L, 3));
+        assertTrue(triggerService.canAcquireProactiveQuota(10L));
+        assertFalse(triggerService.evaluateWithPolicy(10L, "哈哈", false, false, config, groups, daytime).shouldReply());
+        var rule = triggerService.evaluateWithPolicy(10L, "打今儿起，本群谢绝刷屏。", false, false, config, groups, daytime);
+        assertTrue(rule.shouldReply());
+        assertFalse(rule.directToolInvoke());
     }
 
     @Test
@@ -298,7 +309,8 @@ class ImGlobalBotTriggerServiceTest
 
         GlobalBotSimulateResultVO sim = triggerService.simulate(req, LocalTime.of(14, 0));
         assertTrue(sim.isShouldReply());
-        assertFalse(sim.getPredictedReply().isBlank());
+        assertEquals("待语义判断", sim.getVerdictLabel());
+        assertTrue(sim.getPredictedReply().contains("不调用模型"));
         assertTrue(sim.getRateLimitNote().contains("无限制"));
 
         GlobalBotSimulateResultVO nightSim = triggerService.simulate(req, LocalTime.of(1, 30));

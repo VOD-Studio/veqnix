@@ -46,7 +46,7 @@ public class AiProperties
     /** 知识库检索与门控 */
     private Knowledge knowledge = new Knowledge();
 
-    /** 意图兜底：关键词未命中时让模型自己做一次轻量意图判断（只决定挂不挂工具，不改数据边界） */
+    /** 问答意图识别。模型可选取同话题历史及缩小操作范围，不决定权限。 */
     private IntentFallback intentFallback = new IntentFallback();
 
     @Data
@@ -131,11 +131,11 @@ public class AiProperties
     @Data
     public static class IntentFallback
     {
-        /** 是否启用（关闭后恢复纯关键词触发；分类调用失败也自动按常规问答降级） */
+        /** 关闭后使用本地判断。识别失败时不自动尝试写操作。 */
         private boolean enabled = true;
 
         /** 随分类器送入的最近历史消息条数（识别“张三”这类跨轮补充答语） */
-        private int historyMessages = 4;
+        private int historyMessages = 12;
 
         /** 分类器输入的问题截断长度（字符） */
         private int maxQuestionChars = 500;

@@ -16,6 +16,11 @@ import java.util.List;
 public interface ImGroupTaskMapper extends BaseMapper<ImGroupTask>
 {
     /** 两端任务主键不同，用卡片绑定本地任务，联邦事件 ID 用于跨站引用。 */
+    default List<ImGroupTask> sharedBotTasks(long groupId, Long taskId)
+    {
+        return sharedBotTasksMatching(groupId, taskId, null);
+    }
+
     @Select("""
             SELECT t.* FROM im_group_task t
               JOIN im_group_message m ON m.group_id=t.group_id AND m.sender_id=t.creator_id
@@ -23,11 +28,13 @@ public interface ImGroupTaskMapper extends BaseMapper<ImGroupTask>
               JOIN im_federation_message f ON f.message_id=m.id AND f.group_id=t.group_id
              WHERE t.group_id=#{groupId} AND t.del_flag='0' AND f.seq IS NOT NULL
                AND f.event_type='x.info.lxq.task.create' AND (#{taskId} IS NULL OR t.id=#{taskId})
+               AND (#{title} IS NULL OR t.title=#{title})
                AND m.id > (SELECT COALESCE(MAX(join_message_id),0) FROM im_group_member
                             WHERE group_id=#{groupId} AND status='0')
              ORDER BY t.id DESC LIMIT 8
             """)
-    List<ImGroupTask> sharedBotTasks(@Param("groupId") long groupId, @Param("taskId") Long taskId);
+    List<ImGroupTask> sharedBotTasksMatching(@Param("groupId") long groupId, @Param("taskId") Long taskId,
+                                             @Param("title") String title);
 
     String HIDDEN = """
               FROM im_group_task t

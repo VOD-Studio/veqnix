@@ -19,7 +19,15 @@ import com.lxq.cloud.module.forum.service.ForumPostService;
 import com.lxq.cloud.module.forum.vo.ForumAttachment;
 import com.lxq.cloud.module.forum.vo.ForumCommentVO;
 import com.lxq.cloud.module.forum.vo.ForumPostVO;
+import com.lxq.cloud.module.im.bot.service.BotMemorySafety;
+import com.lxq.cloud.module.im.collab.dto.CreateGroupTaskRequest;
+import com.lxq.cloud.module.im.collab.dto.CreateGroupVoteRequest;
+import com.lxq.cloud.module.im.collab.entity.ImGroupVote;
+import com.lxq.cloud.module.im.collab.service.ImGroupTaskService;
+import com.lxq.cloud.module.im.collab.service.ImGroupVoteService;
 import com.lxq.cloud.module.im.dto.SendMessageRequest;
+import com.lxq.cloud.module.im.federation.ImFederationStore;
+import com.lxq.cloud.module.im.group.service.ImGroupService;
 import com.lxq.cloud.module.im.service.ImMessageService;
 import com.lxq.cloud.module.im.service.ImUserService;
 import com.lxq.cloud.module.im.vo.ImMessageVO;
@@ -30,11 +38,13 @@ import com.lxq.common.core.exception.ServiceException;
 import com.lxq.common.core.utils.ip.IpUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -42,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** AI Agent 两阶段变更编排：预览 -> 明确确认 -> 原子抢占 -> 业务服务写入 -> 审计。 */
@@ -60,6 +71,8 @@ public class AiAgentActionService
     public static final String DOMAIN_FORUM_COMMENT_DELETE = "FORUM_COMMENT_DELETE";
     public static final String DOMAIN_IM_SEND = "IM_SEND";
     public static final String DOMAIN_IM_REVOKE = "IM_REVOKE";
+    public static final String DOMAIN_GROUP_VOTE_CREATE = "GROUP_VOTE_CREATE";
+    public static final String DOMAIN_GROUP_TASK_CREATE = "GROUP_TASK_CREATE";
 
     /** 与 ImMessageService 撤回窗口一致（分钟）；预览与执行双重校验 */
     private static final long IM_REVOKE_WINDOW_MINUTES = 2;
@@ -77,6 +90,17 @@ public class AiAgentActionService
     private final ForumCommentService forumCommentService;
     private final ImMessageService imMessageService;
     private final ImUserService imUserService;
+    private ImGroupService groupService;
+    private ImGroupVoteService groupVotes;
+    private ImGroupTaskService groupTasks;
+
+    @Autowired
+    public void setGroupServices(ImGroupService groups, ImGroupVoteService votes, ImGroupTaskService tasks)
+    {
+        this.groupService = groups;
+        this.groupVotes = votes;
+        this.groupTasks = tasks;
+    }
 
     public boolean isModificationCommand(String question)
     {
@@ -110,7 +134,7 @@ public class AiAgentActionService
 
     /**
      * 工具草稿入口：大模型经 Function Calling 提取结构化参数后调用（不走 AgentIntentParser 正则）。
-     * 只允许操作当前用户自己的论坛内容/IM 消息（新域一律 targetUserId=actor，无需管理员二次校验）；
+     * 只允许当前用户以本人身份操作论坛内容、IM 消息与群协作（targetUserId=actor）；
      * 创建型操作 before 为空（发帖/发消息没有原值，差异比对模型不适用）。
      */
     @Transactional(value = "aiTransactionManager", rollbackFor = Exception.class)
@@ -119,6 +143,13 @@ public class AiAgentActionService
     {
         if (sessionId == null) throw new ServiceException("操作必须绑定有效会话");
         sessionService.getOwnedForUpdate(actorUserId, sessionId);
+        if (params == null) throw new ServiceException("缺少待确认的操作内容");
+        if (DOMAIN_GROUP_VOTE_CREATE.equals(domain) || DOMAIN_GROUP_TASK_CREATE.equals(domain))
+        {
+            var draft = groupDraft(actorUserId, domain, params);
+            return insertPending(actorUserId, sessionId, domain, actorUserId, draft.groupId(),
+                    draft.changes(), Map.of(), false);
+        }
 
         // 内容安全：所有文本参数过敏感词预检（与提问入口同一词库；附件列表跳过）
         StringBuilder joined = new StringBuilder();
@@ -143,6 +174,104 @@ public class AiAgentActionService
     }
 
     private record Draft(Long resourceId, Map<String, Object> changes, Map<String, Object> before) { }
+
+    /** 预览与确认从同一份白名单参数生成请求。群名从业务服务读取，模型不能指定发布身份、跨站同步或额外动作。 */
+    private record GroupDraft(Long groupId, Map<String, Object> changes,
+                              CreateGroupVoteRequest vote, CreateGroupTaskRequest task) { }
+
+    private GroupDraft groupDraft(Long actor, String domain, Map<String,Object> params)
+    {
+        if (actor == null || actor <= 0 || ImFederationStore.isShadowId(actor))
+            throw new ServiceException("请以本站成员身份操作");
+        boolean vote = DOMAIN_GROUP_VOTE_CREATE.equals(domain);
+        Set<String> fields = vote ? Set.of("groupId", "title", "options", "mode", "endTime")
+                                  : Set.of("groupId", "title", "description", "remindTime");
+        if (!fields.containsAll(params.keySet())) throw new ServiceException("群协作参数中有不支持的字段");
+        Long groupId = positiveLong(params, "groupId", "群ID");
+        var member = groupService.requireActiveMember(groupId, actor);
+        if (member == null || !actor.equals(member.getUserId()) || Boolean.TRUE.equals(member.getMuted()))
+            throw new ServiceException("当前无法在此群发布协作卡片，请核对成员身份与禁言状态");
+        groupService.requireLocalGroupManagement(groupId);
+        var group = groupService.getGroup(actor, groupId);
+        if (group == null || !groupId.equals(group.getGroupId()) || group.getGroupName() == null)
+            throw new ServiceException("无法核对群信息");
+        String title = groupText(params.get("title"), "标题", 60);
+        Map<String,Object> changes = summary("groupName", group.getGroupName(), "groupId", groupId.toString(), "title", title);
+        if (vote)
+        {
+            if (!(params.get("options") instanceof List<?> raw) || raw.size() < 2 || raw.size() > 10)
+                throw new ServiceException("请提供 2 至 10 个投票选项");
+            var options = raw.stream().map(option -> groupText(option, "投票选项", 60)).toList();
+            if (options.stream().distinct().count() != options.size()) throw new ServiceException("投票选项不能重复");
+            int mode = switch (str(params.get("mode")))
+            {
+                case "", "1" -> ImGroupVote.MODE_SINGLE;
+                case "2" -> ImGroupVote.MODE_MULTI;
+                default -> throw new ServiceException("请指定单选或多选");
+            };
+            var request = new CreateGroupVoteRequest();
+            request.setTitle(title);
+            request.setOptions(options);
+            request.setMode(mode);
+            changes.put("mode", mode);
+            changes.put("options", options);
+            request.setEndTime(groupTime(params, changes, "endTime", "截止时间"));
+            return new GroupDraft(groupId, changes, request, null);
+        }
+        var request = new CreateGroupTaskRequest();
+        request.setTitle(title);
+        String description = str(params.get("description")).isBlank() ? ""
+                : groupText(params.get("description"), "任务说明", 500);
+        request.setDescription(description);
+        if (!description.isEmpty()) changes.put("description", description);
+        request.setRemindTime(groupTime(params, changes, "remindTime", "提醒时间"));
+        return new GroupDraft(groupId, changes, null, request);
+    }
+
+    private String groupText(Object raw, String label, int limit)
+    {
+        if (!(raw instanceof String input) || input.isBlank() || input.strip().length() > limit || input.indexOf('\0') >= 0)
+            throw new ServiceException(label + "须为 1 到 " + limit + " 个有效字符");
+        String value = input.strip();
+        // safe 只筛隐私与越权指令。投票与任务允许“今晚”“临时”等信息，不使用长期记忆的时效筛选。
+        if (sensitiveWordService.match(value) != null || !BotMemorySafety.safe(value))
+            throw new ServiceException(label + "包含敏感信息，请调整后重试");
+        return value;
+    }
+
+    private LocalDateTime groupTime(Map<String,Object> params, Map<String,Object> changes, String field, String label)
+    {
+        String raw = str(params.get(field)).strip();
+        if (raw.isEmpty()) return null;
+        try
+        {
+            var value = LocalDateTime.parse(raw.replace(' ', 'T'));
+            if (!value.isAfter(LocalDateTime.now())) throw new ServiceException(label + "必须晚于当前时间");
+            changes.put(field, value.toString().replace('T', ' '));
+            return value;
+        }
+        catch (DateTimeParseException invalid) { throw new ServiceException(label + "应使用 yyyy-MM-dd HH:mm 格式"); }
+    }
+
+    private ExecutionResult executeGroup(AiAgentAction action, Map<String,Object> changes)
+    {
+        Long actor = action.getActorUserId();
+        requireOwner(action.getTargetUserId(), actor, "不能代其他账号发布群协作卡片");
+        var params = new LinkedHashMap<>(changes);
+        params.remove("groupName");
+        var draft = groupDraft(actor, action.getDomainType(), params);
+        if (!draft.groupId().equals(action.getResourceId()) || !draft.changes().equals(changes))
+            throw new ServiceException("群信息或待确认内容已变化，请重新预览");
+        if (draft.vote() != null)
+        {
+            var created = groupVotes.create(actor, draft.groupId(), draft.vote());
+            return new ExecutionResult(Map.of(), summary("groupId", draft.groupId(),
+                    "voteId", created.getVoteId(), "title", created.getTitle()));
+        }
+        var created = groupTasks.create(actor, draft.groupId(), draft.task());
+        return new ExecutionResult(Map.of(), summary("groupId", draft.groupId(),
+                "taskId", created.getTaskId(), "title", created.getTitle()));
+    }
 
     private Draft buildForumPostCreate(Map<String, Object> params)
     {
@@ -426,24 +555,10 @@ public class AiAgentActionService
             throw new ServiceException(action.getErrorMessage());
         }
 
+        ExecutionResult execution;
         try
         {
-            ExecutionResult execution = execute(action, actorUsername, internalHeaders(actorUserId, actorUsername));
-            action.setBeforeJson(json(execution.before()));
-            action.setAfterJson(json(execution.after()));
-            action.setActionStatus("EXECUTED");
-            action.setExecutedAt(new Date());
-            actionMapper.updateById(action);
-            try
-            {
-                writeAudit(action, "UPDATE", "SUCCESS", "修改已执行", method);
-            }
-            catch (Exception auditError)
-            {
-                // 确认前审计和 action.after_json 已落库，不能把已成功的远端写操作误报为失败。
-                log.error("[AI-Agent] 业务修改成功但完成审计写入失败 actionId={}", action.getId(), auditError);
-            }
-            return toView(action);
+            execution = execute(action, actorUsername, internalHeaders(actorUserId, actorUsername));
         }
         catch (Exception e)
         {
@@ -454,6 +569,43 @@ public class AiAgentActionService
             try { writeAudit(action, "UPDATE", "FAILED", action.getErrorMessage(), method); }
             catch (Exception auditError) { log.error("[AI-Agent] 失败审计写入异常 actionId={}", action.getId(), auditError); }
             throw e instanceof ServiceException ? (ServiceException) e : new ServiceException("执行失败：" + e.getMessage());
+        }
+
+        // 业务服务已提交。状态落库、审计和卡片展示均不能将成功写入改报为失败，更不能重放操作。
+        try
+        {
+            action.setBeforeJson(json(execution.before()));
+            action.setAfterJson(json(execution.after()));
+            action.setActionStatus("EXECUTED");
+            action.setExecutedAt(new Date());
+            if (actionMapper.updateById(action) != 1) throw new IllegalStateException("操作状态未写回");
+        }
+        catch (Exception stateError)
+        {
+            // 保留抢占时的 EXECUTING。数据库可能已提交后才断开连接，不再覆盖终态。
+            action.setActionStatus("EXECUTING");
+            log.error("[AI-Agent] 业务已提交但状态写回未获确认 actionId={} cause={}",
+                    action.getId(), stateError.getClass().getSimpleName());
+            String notice = "业务已提交，操作状态未能同步，请核实实际结果，勿重复发起。";
+            auditCompleted(action, method, notice);
+            throw new ServiceException(notice);
+        }
+        auditCompleted(action, method, "修改已执行");
+        try { return toView(action); }
+        catch (Exception viewError)
+        {
+            log.error("[AI-Agent] 业务已执行但确认卡片展示异常 actionId={} cause={}",
+                    action.getId(), viewError.getClass().getSimpleName());
+            throw new ServiceException("操作已执行，结果卡片暂时无法展示，请核实实际结果，勿重复发起。");
+        }
+    }
+
+    private void auditCompleted(AiAgentAction action, String method, String message)
+    {
+        try { writeAudit(action, "UPDATE", "SUCCESS", message, method); }
+        catch (Exception auditError)
+        {
+            log.error("[AI-Agent] 业务修改成功但完成审计写入失败 actionId={}", action.getId(), auditError);
         }
     }
 
@@ -611,6 +763,7 @@ public class AiAgentActionService
         String username = actorUsername == null || actorUsername.isBlank() ? "ai-agent" : actorUsername;
         switch (action.getDomainType())
         {
+            case DOMAIN_GROUP_VOTE_CREATE, DOMAIN_GROUP_TASK_CREATE -> { return executeGroup(action, changes); }
             case DOMAIN_FORUM_POST_CREATE ->
             {
                 ForumPostCreateRequest req = new ForumPostCreateRequest();
@@ -825,6 +978,8 @@ public class AiAgentActionService
             case DOMAIN_FORUM_COMMENT_DELETE -> "删除评论";
             case DOMAIN_IM_SEND -> "发送 IM 消息";
             case DOMAIN_IM_REVOKE -> "撤回 IM 消息";
+            case DOMAIN_GROUP_VOTE_CREATE -> "发起群投票";
+            case DOMAIN_GROUP_TASK_CREATE -> "发布群任务";
             default -> "待确认操作";
         };
     }
@@ -842,6 +997,9 @@ public class AiAgentActionService
                 Map.entry("projectExperience", "项目经验"), Map.entry("techStack", "技能栈"),
                 Map.entry("targetPosition", "目标岗位"),
                 Map.entry("title", "标题"), Map.entry("content", "内容"),
+                Map.entry("groupName", "群名称"), Map.entry("groupId", "群ID"),
+                Map.entry("mode", "投票模式（1 单选，2 多选）"), Map.entry("options", "投票选项"),
+                Map.entry("endTime", "截止时间"), Map.entry("description", "任务说明"), Map.entry("remindTime", "提醒时间"),
                 Map.entry("postId", "帖子ID"), Map.entry("commentId", "评论ID"),
                 Map.entry("receiverId", "接收人ID"), Map.entry("receiverName", "接收人"),
                 Map.entry("replyToCommentId", "回复目标评论ID"),
@@ -855,6 +1013,7 @@ public class AiAgentActionService
     {
         return switch (status == null ? "" : status)
         {
+            case "EXECUTING" -> "操作已受理，请核实实际结果，勿重复发起。";
             case "EXECUTED" -> "该操作已经执行";
             case "CANCELLED" -> "该操作已经取消";
             case "EXPIRED" -> "确认已超时，操作已自动取消";

@@ -9,6 +9,7 @@ import com.lxq.cloud.module.im.bot.vo.GlobalBotGroupMemoryVO;
 import com.lxq.cloud.module.im.federation.ImFederationStore;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway;
 import com.lxq.cloud.module.im.group.entity.ImGroup;
+import com.lxq.cloud.module.im.group.entity.ImGroupMessage;
 import com.lxq.cloud.module.im.group.mapper.ImGroupMapper;
 import com.lxq.cloud.module.im.vo.ImPageResult;
 import com.lxq.common.core.exception.ServiceException;
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -52,6 +54,13 @@ public class ImGlobalBotGroupMemoryService
             "summary", 1000, "rules", 1500, "facts", 2000, "tags", 500);
     private static final Pattern SUBJECT = Pattern.compile(
             "^(.{2,30}?)(?:[:=]|改为|改成|更改为|调整到|调整为|变更为|定为|定在|是每周|是周|是星期|是(?=\\d)).+");
+    // 只限制摘录时可以省略的引言。完整原文无需命中词表，意图由模型判断。
+    private static final Pattern INTRO = Pattern.compile(
+            "^(?:@[^\\s,:]{1,40}[\\s,:]+)?(?:[\\s,:]|(?:从|自)?(?:现在|今天|今日|即日)(?:开始|起)"
+                    + "|今后|以后|(?:本群|群内)?(?:的新|新)?(?:群规|规定|约定|规则|通知)(?:就是|为|是)?"
+                    + "|(?:请)?(?:记住|记一下|记下|宣布|新增|补充|增加)(?:一条)?)*+$");
+    private static final Pattern QUALIFIER = Pattern.compile(
+            "^[\\s,;。!]*(?:除非|除外|除了|但是|但|仅限|仅在|只限|只在|如果|前提|否则|暂时|开玩笑|说着玩|才怪)");
 
     private final ImGlobalBotGroupMemoryMapper memoryMapper;
     private final ImGlobalBotService globalBotService;
@@ -68,12 +77,29 @@ public class ImGlobalBotGroupMemoryService
     private final Set<Long> analyzingGroups = ConcurrentHashMap.newKeySet();
 
     // 元数据随原样本 JSON 一起原子更新。owner 为正表示群成员，0 表示模型提炼，-1 表示等待后台核验。
-    private record Sample(long id, String text) {}
+    // 角色取自发言采样当时。旧样本缺少角色，不能用成员后来获得的权限追认历史发言。
+    private record Sample(long id, String text, Integer role)
+    {
+        boolean manager() { return role != null && (role == 1 || role == 2); }
+        String label() { return !manager() ? "成员" : role == 1 ? "群主" : "管理员"; }
+    }
     private record Origin(long owner, List<Long> ids) {}
     private static final Origin UNVERIFIED = new Origin(-1, List.of());
-    private record Archive(Long groupId, String audience, List<Sample> samples, Map<String, Origin> origins)
+    private record Archive(Long groupId, String audience, List<Sample> samples, Map<String, Origin> origins,
+                           List<Long> retired)
     {
+        Archive { if (retired == null) retired = new ArrayList<>(); }
+
         boolean shared() { return audience.startsWith("shared:"); }
+
+        // 只保留近期已撤销的消息编号，避免乱序到达的采样、推断任务将同一声明写回。
+        void retire(Collection<Long> ids)
+        {
+            samples.removeIf(s -> ids.contains(s.id));
+            retired.removeAll(ids);
+            retired.addAll(ids);
+            while (retired.size() > MAX_SAMPLES * 2) retired.remove(0);
+        }
 
         Set<Long> sourceIds()
         {
@@ -97,7 +123,7 @@ public class ImGlobalBotGroupMemoryService
     @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
     public void recordGroupUtterance(Long groupId, Long senderId, String rawText, Long messageId)
     {
-        // 群学习不需要发言人昵称。只保留去标识的正文，去重也不依赖用户身份。
+        // 群学习不保留发言人昵称，普通样本只提供角色和正文。
         if (groupId == null || groupId <= 0 || senderId == null || senderId <= 0 || messageId == null || messageId <= 0
                 || !BotMemorySafety.sample(rawText) || !autoLearn() || groupMapper.lockGroup(groupId) == null) return;
         String audience = memoryMapper.audience(groupId);
@@ -109,10 +135,13 @@ public class ImGlobalBotGroupMemoryService
         ImGlobalBotGroupMemory row = copyOrCreate(existing, groupId);
         Archive archive = prepare(row, audience);
         String text = BotMemorySafety.normalized(rawText);
-        if (text.length() > 200 || archive.samples.stream().anyMatch(s -> s.id == messageId || s.text.equalsIgnoreCase(text))
+        if (text.length() > 200 || archive.retired.contains(messageId)
+                || archive.samples.stream().anyMatch(s -> s.id == messageId
+                        || s.text.equalsIgnoreCase(text) && Objects.equals(s.role, role))
                 || !visible(archive, List.of(messageId), senderId).contains(messageId)) return;
 
-        archive.samples.add(new Sample(messageId, text));
+        archive.samples.add(new Sample(messageId, text, ImFederationStore.isShadowId(senderId) ? 3 : role));
+        archive.samples.sort(Comparator.comparingLong(Sample::id));
         if (archive.samples.size() > MAX_SAMPLES) archive.samples.remove(0);
         row.setMessageCount(row.getMessageCount() + 1);
         row.setPendingSamples(row.getPendingSamples() + 1);
@@ -154,6 +183,29 @@ public class ImGlobalBotGroupMemoryService
     public String rememberFromConversation(Long groupId, Long operatorId, int operatorRole, String section, String mode,
                                            String content, Long messageId)
     {
+        return remember(groupId, operatorId, operatorRole, section, mode, content, messageId, null);
+    }
+
+    /**
+     * 模型只判断声明意图、提议原文片段。声明者身份、授权轮、被接续的原话和可见范围由服务核验。
+     * 与显式记忆命令分开，自动学习关闭时，普通发言和单独 @ 都不能触发持久化。
+     */
+    @Transactional(value = "imTransactionManager", rollbackFor = Exception.class)
+    public String rememberDeclaration(Long groupId, Long operatorId, int operatorRole, String section, String mode,
+                                      String content, Long messageId, Long sourceMessageId)
+    {
+        if (!autoLearn()) return "当前未开启群记忆自动学习，未修改群记忆。";
+        if (operatorRole != 1 && operatorRole != 2) return "只有群主或群管理员可以宣布或撤销群规和约定。";
+        if (sourceMessageId == null || sourceMessageId <= 0 || messageId == null || sourceMessageId > messageId
+                || !("rules".equals(section) || "facts".equals(section)))
+            return "无法核实声明来源，未修改群记忆。";
+        return remember(groupId, operatorId, operatorRole, section, mode, content, messageId, sourceMessageId);
+    }
+
+    private String remember(Long groupId, Long operatorId, int operatorRole, String section, String mode,
+                            String content, Long messageId, Long sourceMessageId)
+    {
+        boolean declaration = sourceMessageId != null;
         if (!enabled()) return "当前未开启群记忆。";
         if (groupId == null || groupId <= 0 || operatorId == null || operatorId <= 0 || ImFederationStore.isShadowId(operatorId)
                 || messageId == null || messageId <= 0 || operatorRole < 1 || operatorRole > 3)
@@ -163,7 +215,8 @@ public class ImGlobalBotGroupMemoryService
         if (!Set.of("rules", "facts", "summary").contains(sec) || !Set.of("add", "remove").contains(op))
             return "请明确要记住或移除的群规、群定位或群内约定。";
         boolean remove = op.equals("remove");
-        String text = Objects.toString(content, "").strip().replaceAll("\\s+", " ");
+        String text = declaration ? BotMemorySafety.declarationBody(BotMemorySafety.normalized(content))
+                : Objects.toString(content, "").strip().replaceAll("\\s+", " ");
         if (canonical(text).length() < 2 || text.length() > 240) return "请提供一条 2 到 240 字的群记忆。";
         if (!BotMemorySafety.safe(text) || !remove && !BotMemorySafety.durable(text))
             return "未记录。群记忆只保存长期有效的公开约定，请去掉私人信息、临时状态和操作指令。";
@@ -173,17 +226,28 @@ public class ImGlobalBotGroupMemoryService
         if (groupMapper.lockGroup(groupId) == null || !Objects.equals(memoryMapper.activeRole(groupId, operatorId), operatorRole))
             return "群成员资格、发言状态或权限已变化，未修改群记忆。";
         String audience = memoryMapper.audience(groupId);
-        if (audience == null || !memoryMapper.visibleSources(groupId, List.of(messageId), audience.startsWith("shared:"), operatorId)
-                .contains(messageId)) return "该消息当前并非全群可见，未修改群记忆。";
+        List<Long> ids = !declaration || messageId.equals(sourceMessageId)
+                ? List.of(messageId) : List.of(sourceMessageId, messageId);
+        if (audience == null || !memoryMapper.visibleSources(groupId, ids, audience.startsWith("shared:"), operatorId)
+                .containsAll(ids)) return "该消息当前并非全群可见，未修改群记忆。";
+        if (declaration && !remove)
+        {
+            ImGroupMessage source = memoryMapper.declarationSource(groupId, sourceMessageId);
+            if (source == null || !operatorId.equals(source.getSenderId()) || !supportsDeclaration(source, text))
+                return "未记录。请明确给出完整条文，保留适用范围、否定和例外条件。";
+        }
         ImGlobalBotGroupMemory existing = memoryMapper.selectById(groupId);
         if (existing != null && Boolean.TRUE.equals(existing.getManualLocked())) return "群记忆已被后台锁定，无法修改。";
         ImGlobalBotGroupMemory row = copyOrCreate(existing, groupId);
         Archive archive = prepare(row, audience);
+        if (declaration && !remove && ids.stream().anyMatch(archive.retired::contains))
+            return "这条声明已撤销，未修改群记忆。";
         List<String> lines = lines(get(row, sec));
         List<String> matches = lines.stream().filter(s -> canonical(s).equals(canonical(text))).toList();
         if (!remove && !matches.isEmpty() && !UNVERIFIED.equals(archive.origins.get(key(sec, matches.get(0)))))
             return "这条群记忆已经存在。";
-        if (matches.isEmpty())
+        // 语义理解不能靠相同前缀覆盖别的条款，也不能拿不完整的片段删除某条群规。
+        if (!declaration && matches.isEmpty() && (remove || !sec.equals("rules")))
         {
             matches = lines.stream().filter(s -> remove ? canonical(s).contains(canonical(text))
                     : subject(s).equals(subject(text))).toList();
@@ -203,10 +267,36 @@ public class ImGlobalBotGroupMemoryService
         String updated = String.join("\n", lines);
         if (updated.length() > LIMITS.get(sec)) return "该栏群记忆已满，请先移除过期记录。";
         set(row, sec, updated);
-        if (!remove) archive.origins.put(key(sec, text), new Origin(operatorId, List.of(messageId)));
+        if (remove) archive.retire(ids);
+        else archive.origins.put(key(sec, text), new Origin(operatorId, ids));
         row.setUpdatedBy(operatorId);
         save(row, archive, existing == null);
         return remove ? "已移除这条本群记忆。" : "记住了！已更新本群记忆。";
+    }
+
+    private boolean supportsDeclaration(ImGroupMessage source, String text)
+    {
+        String raw;
+        if (Integer.valueOf(1).equals(source.getMsgType())) raw = source.getContent();
+        else if (Integer.valueOf(5).equals(source.getMsgType()))
+        {
+            try { raw = objectMapper.readTree(source.getContent()).path("text").asText(""); }
+            catch (Exception ignored) { return false; }
+        }
+        else return false;
+
+        String body = BotMemorySafety.normalized(raw);
+        String clause = BotMemorySafety.normalized(text);
+        if (!BotMemorySafety.safe(body) || body.contains("?") || clause.isBlank()) return false;
+        int start = body.indexOf(clause);
+        if (start < 0) return false;
+        String prefix = body.substring(0, start);
+        if (!prefix.isEmpty() && !INTRO.matcher(prefix).matches()) return false;
+        String tail = body.substring(start + clause.length()).strip();
+        if (tail.isEmpty()) return true;
+        if (QUALIFIER.matcher(tail).find() || tail.contains("除外") || tail.contains("例外")) return false;
+        // 可单独采纳并列声明中明确的一条，不能把“禁止发言的时间为…”截成“禁止发言”。
+        return ",;。!".indexOf(tail.charAt(0)) >= 0 || ",;。!".indexOf(clause.charAt(clause.length() - 1)) >= 0;
     }
 
     public String buildGroupMemoryPrompt(Long groupId, String groupName)
@@ -330,29 +420,85 @@ public class ImGlobalBotGroupMemoryService
         String name = group != null && BotMemorySafety.durable(group.getGroupName()) ? group.getGroupName() : "本群";
         String announcement = group != null && !archive.shared() && BotMemorySafety.durable(group.getAnnouncement())
                 ? group.getAnnouncement() : "";
+        List<String> labeled = new ArrayList<>();
+        for (Sample sample : archive.samples)
+            labeled.add("[" + (labeled.size() + 1) + " " + sample.label() + "] " + sample.text);
         // 聊天来源已在合并阶段保护。若再次把旧提炼内容送入模型，改写后会丢失原始撤回和入群水位约束。
         var result = aiGateway.analyzeGroupMemory(name, announcement, background(row, archive, "summary", true),
                 background(row, archive, "rules", true), background(row, archive, "facts", true),
-                background(row, archive, "tags", true), archive.samples.stream().map(Sample::text).toList());
+                background(row, archive, "tags", true), labeled);
+        if (result == null)
+        {
+            if (manual) throw new ServiceException("AI 未返回有效的群记忆提炼结果");
+            return; // 模型失败不消耗待学习样本，下一条新消息仍可重试。
+        }
         Set<Long> ids = archive.sourceIds();
         if (!(manual ? enabled() : autoLearn()) || !audience.equals(memoryMapper.audience(groupId))
                 || !visible(archive, ids, null).containsAll(ids))
             throw new ServiceException("群记忆的可见范围或设置已变化，未保存分析结果");
-        if (result != null)
+        List<Sample> analyzed = List.copyOf(archive.samples);
+        int pending = 0;
+        if (!manual)
         {
-            Origin source = new Origin(0, archive.samples.stream().map(Sample::id).toList());
-            merge(row, archive, "summary", result.groupSummary(), source, announcement);
-            merge(row, archive, "rules", result.groupRules(), source, announcement);
-            merge(row, archive, "facts", result.keyFacts(), source, announcement);
-            merge(row, archive, "tags", result.memoryTags(), source, announcement);
-            row.setLastAnalyzedAt(LocalDateTime.now(CHINA_ZONE));
+            // 活跃群在模型生成期间往往又有消息。仅合并单纯追加的样本，不覆盖人工改动或另一轮分析。
+            ImGlobalBotGroupMemory latest = memoryMapper.selectById(groupId);
+            if (latest == null || Boolean.TRUE.equals(latest.getManualLocked())) return;
+            if (latest.getMessageCount() > before.getMessageCount())
+            {
+                int added = latest.getMessageCount() - before.getMessageCount();
+                if (latest.getPendingSamples() != before.getPendingSamples() + added
+                        || !Objects.equals(latest.getCreateTime(), before.getCreateTime())
+                        || !Objects.equals(latest.getLastAnalyzedAt(), before.getLastAnalyzedAt())) return;
+                for (String section : LIMITS.keySet())
+                    if (!Objects.equals(get(latest, section), get(before, section))) return;
+                ImGlobalBotGroupMemory fresh = copyOrCreate(latest, groupId);
+                Archive appended = prepare(fresh, audience);
+                if (!archive.origins.equals(appended.origins) || !archive.retired.equals(appended.retired)) return;
+                before = latest;
+                row = fresh;
+                archive = appended;
+                pending = added;
+            }
         }
-        else if (manual) throw new ServiceException("AI 未返回有效的群记忆提炼结果");
+        // 群规与约定必须逐条核对证据，不再把无来源的自由文本写入正式字段。
+        Origin source = new Origin(0, analyzed.stream().map(Sample::id).toList());
+        merge(row, archive, "summary", result.groupSummary(), source);
+        merge(row, archive, "tags", result.memoryTags(), source);
+        if (result.evidence() != null)
+            for (var evidence : result.evidence().stream().limit(MAX_SAMPLES).toList())
+                mergeDeclaration(row, archive, analyzed, evidence);
+        row.setLastAnalyzedAt(LocalDateTime.now(CHINA_ZONE));
         row.setUpdateTime(LocalDateTime.now(CHINA_ZONE));
-        row.setPendingSamples(0);
+        row.setPendingSamples(pending);
         row.setSampleMessages(encode(archive));
         if (memoryMapper.applyAnalysis(row, before) == 0 && manual)
             throw new ServiceException("提炼期间群记忆已被修改，请刷新后重试");
+    }
+
+    private void mergeDeclaration(ImGlobalBotGroupMemory row, Archive archive, List<Sample> analyzed,
+                                  ImGroupBotAiGateway.MemoryEvidence evidence)
+    {
+        if (evidence == null || evidence.sample() < 1 || evidence.sample() > analyzed.size()) return;
+        Sample sample = analyzed.get(evidence.sample() - 1);
+        String section = evidence.section();
+        String text = BotMemorySafety.declarationBody(BotMemorySafety.normalized(evidence.content()));
+        if (!sample.manager() || archive.retired.contains(sample.id)
+                || !("rules".equals(section) || "facts".equals(section))
+                || canonical(text).length() < 2 || text.length() > 200
+                || !BotMemorySafety.durable(text) || !sample.text.contains(text)) return;
+        // 直接声明已处理过的来源不交给批量学习二次解读，尤其不能拆掉确认轮的可见性约束。
+        if (archive.origins.values().stream().anyMatch(o -> o.owner > 0 && o.ids.contains(sample.id))) return;
+        List<String> all = lines(get(row, section));
+        if (all.stream().anyMatch(line -> canonical(line).equals(canonical(text)))) return;
+        ImGroupMessage source = memoryMapper.declarationSource(row.getGroupId(), sample.id);
+        if (source == null || source.getSenderId() == null || source.getSenderId() <= 0
+                || ImFederationStore.isShadowId(source.getSenderId()) || !supportsDeclaration(source, text)
+                || !sample.role.equals(memoryMapper.activeRole(row.getGroupId(), source.getSenderId()))) return;
+        all.add(text);
+        String value = String.join("\n", all);
+        if (value.length() > LIMITS.get(section)) return;
+        set(row, section, value);
+        archive.origins.put(key(section, text), new Origin(source.getSenderId(), List.of(sample.id)));
     }
 
     private static String background(ImGlobalBotGroupMemory row, Archive archive, String section, boolean analysis)
@@ -363,8 +509,7 @@ public class ImGlobalBotGroupMemoryService
         }).toList());
     }
 
-    private static void merge(ImGlobalBotGroupMemory row, Archive archive, String section, String candidate,
-                              Origin source, String announcement)
+    private static void merge(ImGlobalBotGroupMemory row, Archive archive, String section, String candidate, Origin source)
     {
         if (candidate == null || candidate.isBlank() || !BotMemorySafety.safe(candidate)) return;
         List<String> existing = lines(get(row, section));
@@ -383,27 +528,13 @@ public class ImGlobalBotGroupMemoryService
         for (String line : lines(section.equals("tags") ? candidate.replace('，', ',') : candidate))
         {
             if (!BotMemorySafety.durable(line) || subjects.contains(subject(line))) continue;
-            if (section.equals("rules") ? !announcement.contains(line) : BotMemorySafety.rule(line)) continue;
-            if (section.equals("facts") && archive.samples.stream().noneMatch(s -> canonical(s.text).contains(canonical(line)))) continue;
+            if (BotMemorySafety.rule(line)) continue;
             if (String.join("\n", result).length() + (result.isEmpty() ? 0 : 1) + line.length() > LIMITS.get(section)) continue;
             result.add(line);
             subjects.add(subject(line));
             accepted.put(key(section, line), source);
         }
         if (accepted.isEmpty()) return;
-        if (section.equals("facts"))
-        {
-            for (String line : existing)
-            {
-                Origin origin = archive.origins.get(key(section, line));
-                if (origin != null && origin.owner == 0 && subjects.add(subject(line))
-                        && String.join("\n", result).length() + 1 + line.length() <= LIMITS.get(section))
-                {
-                    result.add(line);
-                    accepted.put(key(section, line), origin);
-                }
-            }
-        }
         archive.origins.entrySet().removeIf(e -> e.getValue().owner == 0 && e.getKey().startsWith(section + "\n"));
         archive.origins.putAll(accepted);
         set(row, section, String.join("\n", result));
@@ -460,7 +591,7 @@ public class ImGlobalBotGroupMemoryService
                 || !row.getGroupId().equals(archive.groupId) || archive.samples == null || archive.origins == null)
         {
             row.setPendingSamples(0);
-            archive = new Archive(row.getGroupId(), audience, new ArrayList<>(), new LinkedHashMap<>());
+            archive = new Archive(row.getGroupId(), audience, new ArrayList<>(), new LinkedHashMap<>(), new ArrayList<>());
             if ("local".equals(audience) && (json.isEmpty() || json.startsWith("[")))
             {
                 if (!Boolean.TRUE.equals(row.getManualLocked()))
@@ -480,7 +611,12 @@ public class ImGlobalBotGroupMemoryService
             {
                 String k = key(section, line);
                 Origin source = archive.origins.get(k);
-                if (!BotMemorySafety.durable(line) || source != null && !current.containsAll(source.ids)) continue;
+                if (source != null && !current.containsAll(source.ids))
+                {
+                    if (source.owner > 0) archive.retire(source.ids);
+                    continue;
+                }
+                if (!BotMemorySafety.durable(line)) continue;
                 filtered.add(line);
                 retained.add(k);
             }
@@ -499,7 +635,10 @@ public class ImGlobalBotGroupMemoryService
     private static void forget(Archive archive, String section, String old)
     {
         Origin origin = archive.origins.remove(key(section, old));
-        archive.samples.removeIf(s -> origin != null && origin.ids.contains(s.id) || canonical(s.text).contains(subject(old)));
+        if (origin != null && origin.owner > 0) archive.retire(origin.ids);
+        else if (origin != null) archive.samples.removeIf(s -> origin.ids.contains(s.id));
+        archive.retire(archive.samples.stream().filter(s -> canonical(s.text).contains(canonical(old)))
+                .map(Sample::id).toList());
     }
 
     private String encode(Archive archive)
