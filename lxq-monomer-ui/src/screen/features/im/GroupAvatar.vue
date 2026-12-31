@@ -18,6 +18,7 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { avatarPreviewUrl } from '@/screen/shared/media/avatarUrl'
 import { computed, ref, watch } from 'vue'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
@@ -45,8 +46,9 @@ watch(() => props.src, () => {
   singleLoaded.value = false
 })
 
+const yundu = useYundu()
 const tiles = computed(() =>
-  (props.members || []).filter(Boolean).slice(0, 9))
+  (props.members || []).filter(Boolean).slice(0, yundu.value ? 3 : 9))
 
 // 微信式网格：1 张单图（放大）；2-4 张 2 列；5-9 张 3 列
 const cols = computed(() => {

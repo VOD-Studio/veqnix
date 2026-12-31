@@ -1,6 +1,7 @@
 <template>
   <div class="hr-page candidates">
     <header class="candidates__header">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="crane" />
       <div>
         <h1>候选人</h1>
         <p>查看投递信息、筛选进度与评估结果</p>
@@ -166,6 +167,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'

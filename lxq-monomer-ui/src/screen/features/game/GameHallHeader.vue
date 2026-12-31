@@ -11,6 +11,7 @@
       <div class="hall-actions"><slot /></div>
     </div>
     <div class="hall-summary">
+      <GamePortraits mine :size="46" caption="我的战绩" />
       <dl class="hall-overview__stats" :aria-label="entry.name + '战绩'">
         <div><dt>总场数</dt><dd>{{ stats?.totalGames ?? '—' }}</dd></div>
         <div><dt>{{ game === 'mahjong' ? '胡牌场次' : '胜场数' }}</dt><dd>{{ stats?.winGames ?? '—' }}</dd></div>
@@ -23,6 +24,7 @@
 </template>
 
 <script setup>
+import GamePortraits from './GamePortraits.vue'
 import { computed } from 'vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import GameHallBackLink from '@/screen/shared/ui/GameHallBackLink.vue'

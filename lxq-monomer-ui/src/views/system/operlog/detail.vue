@@ -31,7 +31,7 @@
         <div class="detail-card-title"><el-icon><User /></el-icon> 操作人员</div>
         <el-row class="detail-row">
           <el-col :span="12">
-            <div class="detail-item"><span class="detail-label">操作人员</span><span class="detail-value">{{ form.operName }}</span></div>
+            <div class="detail-item"><span class="detail-label">操作人员</span><span class="detail-value"><YunduAvatar v-if="form.operName" :src="form.avatar" :name="form.operName" :account="form.operName" />{{ form.operName }}</span></div>
           </el-col>
           <el-col :span="12" v-if="form.deptName">
             <div class="detail-item"><span class="detail-label">所属部门</span><span class="detail-value">{{ form.deptName }}</span></div>
@@ -112,6 +112,7 @@
 </template>
 
 <script setup>
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
 import { useDevice } from '@/composables/useDevice'

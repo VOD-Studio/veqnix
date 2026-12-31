@@ -24,7 +24,9 @@
     </el-form>
     <el-table v-loading="loading" :data="userList" size="small" stripe height="340px">
       <el-table-column type="index" label="序号" width="55" align="center" />
-      <el-table-column label="登录名称" prop="userName" align="center" :show-overflow-tooltip="true" />
+      <el-table-column label="登录名称" prop="userName" align="center" :show-overflow-tooltip="true">
+               <template #default="{ row }"><YunduAvatar v-if="row.userName != null" :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.userName }}</template>
+            </el-table-column>
       <el-table-column label="用户名称" prop="nickName" align="center" :show-overflow-tooltip="true" />
       <el-table-column label="所属部门" prop="deptName" align="center" :show-overflow-tooltip="true" />
       <el-table-column label="手机号码" prop="phonenumber" align="center" width="120" />
@@ -46,6 +48,7 @@
 </template>
 
 <script setup name="ReadUsers">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { Search } from "@element-plus/icons-vue"
 import { listNoticeReadUsers } from "@/api/system/notice"
 import { useDevice } from '@/composables/useDevice'

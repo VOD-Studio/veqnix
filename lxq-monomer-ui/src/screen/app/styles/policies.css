@@ -1,4 +1,5 @@
 /* 独立阅读页，不依赖门户脚本、远程字体或登录态。 */
+@import './yundu-tokens.css';
 :root {
   color-scheme: light dark;
   --paper: #fcfcfe;
@@ -153,4 +154,25 @@ footer { min-height: 96px; border-top: 1px solid var(--line); }
   .layout { display: block; }
   .wrap { width: 100%; }
   h2, dt { break-after: avoid; }
+}
+
+html[data-yundu] {
+  --paper: var(--yd-paper); --ink: var(--yd-ink); --body: var(--yd-ink); --muted: var(--yd-muted);
+  --line: var(--yd-line); --accent: var(--yd-jade); color-scheme: light;
+}
+html[data-yundu][data-resolved-appearance=dark] { color-scheme: dark; }
+html[data-yundu] body { background: var(--yd-fiber) var(--paper); }
+html[data-yundu] .heading { position: relative; isolation: isolate; background: var(--paper); }
+html[data-yundu] .heading::after {
+  content: ''; position: absolute; inset: 0 0 0 auto; width: min(42vw,330px); z-index: -1; opacity: .6;
+  background: url('/images/yundu/a.webp') 50% 100% / 300% 300% no-repeat;
+  mask-image: linear-gradient(90deg,transparent,#000 18%,#000 94%,transparent); mix-blend-mode: multiply;
+}
+html[data-yundu] .heading h1 { font-family: var(--yd-brush); font-weight: 400; }
+html[data-yundu] :is(.brand,h2) { font-family: var(--yd-serif); }
+html[data-yundu] .contents a:hover { color: var(--yd-red); }
+html[data-yundu][data-resolved-appearance=dark] .heading::after { filter: invert(1); mix-blend-mode: screen; }
+html[data-yundu][data-resolved-appearance=dark] .brand img { filter: invert(1); }
+@media (max-width: 720px) {
+  html[data-yundu] .heading::after { opacity: .18; }
 }

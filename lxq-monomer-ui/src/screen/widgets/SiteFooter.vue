@@ -1,5 +1,9 @@
 <template>
-  <footer ref="footer" class="site-footer" :class="{ 'site-footer--visible': visible, 'site-footer--home': onHome, 'site-footer--cloud': cloud }">
+  <footer v-if="yundu" class="yd-footer">
+    <router-link to="/" class="yd-brand"><img src="/images/yundu/cat.svg" width="36" height="30" alt="">云门户</router-link>
+    <nav aria-label="服务与隐私"><router-link to="/download">下载应用</router-link><a href="/privacy">隐私政策</a><a href="/terms">用户服务协议</a><router-link to="/admin">管理后台</router-link></nav>
+  </footer>
+  <footer v-else ref="footer" class="site-footer" :class="{ 'site-footer--visible': visible, 'site-footer--home': onHome, 'site-footer--cloud': cloud }">
     <span class="site-footer__trace" aria-hidden="true"></span>
     <div v-home-arrival="homeArrival" class="site-footer__inner">
       <div class="site-footer__brand">
@@ -52,6 +56,8 @@ import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useThemeStore()
+import { useYundu } from '@/screen/shared/theme/yundu'
+const yundu = useYundu()
 const cloud = computed(() => !inApp && theme.isCloud)
 const onHome = computed(() => route.name === 'Home')
 const homeArrival = computed(() => onHome.value ? { order: 1, paused: theme.ambientPaused } : undefined)

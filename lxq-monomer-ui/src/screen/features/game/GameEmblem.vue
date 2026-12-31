@@ -1,5 +1,6 @@
 <template>
-  <img v-if="cover && !failed" class="game-emblem" :src="cover" :width="size || 88" :height="size || 76"
+  <GameScene v-if="yundu" :game="game" class="game-emblem" />
+  <img v-else-if="cover && !failed" class="game-emblem" :src="cover" :width="size || 88" :height="size || 76"
        alt="" decoding="async" @error="failed = true" />
   <svg v-else class="game-emblem" aria-hidden="true" :width="size || 88" :height="size || 76" viewBox="0 0 104 86" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="51" cy="44" r="38" stroke-opacity=".22" stroke-dasharray="2 5" />
@@ -24,6 +25,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import GameScene from './GameScene.vue'
 import { computed, ref, watch } from 'vue'
 import { gameCatalog } from './gameRegistry'
 
@@ -31,6 +34,7 @@ const props = defineProps({
   game: { type: String, required: true },
   size: Number
 })
+const yundu = useYundu()
 const failed = ref(false)
 const cover = computed(() => gameCatalog[props.game]?.cover)
 watch(cover, () => { failed.value = false })

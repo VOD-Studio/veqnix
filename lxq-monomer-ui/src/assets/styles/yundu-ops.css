@@ -1,0 +1,679 @@
+/* 云渡只接管 Web 水墨后台，沿用现有工作台尺寸、弹层与表格变量。 */
+html[data-yundu].admin-editorial-shell,
+html[data-yundu].admin-editorial-shell.admin-workbench-shell[data-resolved-appearance] {
+  --admin-bg: var(--yd-paper);
+  --admin-surface: var(--yd-sheet);
+  --admin-overlay: var(--yd-sheet);
+  --admin-header: color-mix(in srgb, var(--yd-mist) 76%, var(--yd-sheet));
+  --admin-hover: color-mix(in srgb, var(--yd-jade) 7%, var(--yd-sheet));
+  --admin-striped: color-mix(in srgb, var(--yd-mist) 32%, var(--yd-sheet));
+  --admin-selected: color-mix(in srgb, var(--yd-jade) 12%, var(--yd-sheet));
+  --admin-text: var(--yd-ink);
+  --admin-muted: var(--yd-muted);
+  --admin-border: var(--yd-line);
+  --admin-control-border: var(--yd-line);
+  --admin-divider: color-mix(in srgb, var(--yd-line) 62%, transparent);
+  --admin-accent: var(--yd-jade);
+  --admin-action: var(--yd-jade);
+  --admin-action-hover: var(--yd-ink);
+  --admin-on-color: var(--yd-sheet);
+  --admin-rail: #203f3b;
+  --admin-rail-active: #f7f7ef;
+  --admin-rail-text: #ebf3ee;
+  --admin-rail-marker: #a43d2d;
+  --admin-panel-shadow: 0 3px 15px #102c2305;
+  --el-color-success: var(--yd-jade);
+  --el-color-danger: var(--yd-red);
+  --el-color-error: var(--yd-red);
+  --el-border-radius-base: 7px;
+  --el-dialog-border-radius: 14px;
+}
+html[data-yundu][data-resolved-appearance=dark].admin-editorial-shell.admin-workbench-shell { --admin-rail: #0e1e1b; }
+html[data-yundu] .admin-editorial.admin-workbench {
+  --admin-nav-inset: 0px;
+  --admin-nav-gap: 0px;
+  --admin-rail-width: 78px;
+  --admin-directory-width: clamp(190px, 15vw, 232px);
+  --admin-workspace-gutter: clamp(18px, 2.3vw, 40px);
+}
+html[data-yundu] #app .admin-editorial.admin-workbench > .main-container {
+  margin: 0 0 0 var(--admin-nav-width);
+  background: linear-gradient(138deg, color-mix(in srgb, var(--yd-mist) 75%, transparent), transparent 60%), var(--yd-paper);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 100dvh;
+}
+html[data-yundu] .admin-workbench .workspace-rail {
+  padding: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 0 0, #6b8a8040, transparent 55%), linear-gradient(#0e272320, #05171345), var(--admin-rail);
+}
+html[data-yundu] .workspace-rail .workspace-rail__links {
+  --workspace-rail-item-radius: 9px;
+  --sliding-highlight-background: #fcfff824;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+html[data-yundu] .workspace-rail__links .workspace-rail__divider { display: none; }
+html[data-yundu] .workspace-rail .workspace-rail__item {
+  flex: 0 0 clamp(50px, 7dvh, 66px);
+  width: calc(100% - 18px);
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--admin-rail-text);
+}
+html[data-yundu] .workspace-rail__item .yundu-art,
+html[data-yundu] .yd-admin-brand .yundu-art {
+  width: 30px;
+  height: 30px;
+  mix-blend-mode: normal;
+}
+html[data-yundu][data-resolved-appearance=dark] .workspace-rail .yundu-art::before { filter: none; }
+/* 用印章的亮度抠去白纸，即使滚动容器隔离混合层，深底也只保留笔触。 */
+html[data-yundu] .workspace-rail__item:not(.is-current) .yundu-art::before,
+html[data-yundu] .yd-admin-brand .yundu-art::before {
+  background: #fff;
+  mask-image: linear-gradient(#000, #000), url('/images/yundu/marks.webp');
+  mask-mode: alpha, luminance;
+  mask-composite: subtract;
+  mask-size: cover, 462% 462%;
+  mask-position: 0 0, var(--yd-x) var(--yd-y);
+  mask-repeat: no-repeat;
+}
+html[data-yundu] .workspace-rail__item.is-current {
+  color: #213d38;
+  background: var(--admin-rail-active);
+}
+html[data-yundu] .workspace-rail__item.is-current .yundu-art { mix-blend-mode: multiply; }
+html[data-yundu] .workspace-rail__item.is-current::before { left: 4px; }
+html[data-yundu] .workspace-rail__item.is-highlighted:not(.is-current) { color: #fff; }
+html[data-yundu] :is(.yd-admin-brand, .yd-admin-profile) {
+  display: grid;
+  place-items: center;
+  height: 68px;
+  flex: none;
+  width: 58%;
+  color: inherit;
+}
+html[data-yundu] .yd-admin-brand { border-bottom: 1px solid #ffffff38; }
+html[data-yundu] .yd-admin-brand .yundu-art { width: 43px; height: 43px; }
+html[data-yundu] .yd-admin-profile { border-top: 1px solid #ffffff38; }
+html[data-yundu] .workspace-nav .workspace-directory {
+  background: linear-gradient(var(--admin-striped), var(--yd-paper) 50%, var(--admin-striped));
+  border-right: 1px solid var(--admin-border);
+  border-radius: 0;
+}
+html[data-yundu] .workspace-directory .workspace-directory__section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0 12px 12px;
+}
+html[data-yundu] .workspace-directory .yd-admin-title {
+  display: flex;
+  align-items: center;
+  height: 68px;
+  flex: none;
+  font: 400 30px/1.3 var(--yd-brush);
+  padding-left: 10px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--admin-divider);
+}
+html[data-yundu] .workspace-directory .yd-admin-directory-art {
+  position: absolute;
+  z-index: -1;
+  bottom: 8%;
+  left: -25%;
+  width: 150%;
+  opacity: .26;
+  mask-image: linear-gradient(transparent 4%, #000 45%, #000 76%, transparent);
+}
+html[data-yundu] .workspace-directory__section:has(.workspace-directory__link:nth-of-type(9)) .yd-admin-directory-art { opacity: .11; }
+html[data-yundu] .workspace-directory .workspace-directory__heading {
+  padding: 0 0 0 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+html[data-yundu] .workspace-directory__heading > div { display: flex; align-items: center; gap: 8px; }
+html[data-yundu] .workspace-directory__heading h2 { font: 700 17px/1.4 var(--yd-serif); }
+html[data-yundu] .workspace-directory__heading p { font-size: 11px; white-space: nowrap; }
+html[data-yundu] .workspace-directory .workspace-directory__list { scrollbar-width: thin; }
+html[data-yundu] .workspace-directory .workspace-directory__link {
+  gap: 11px;
+  min-height: 42px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+html[data-yundu] .workspace-directory__link .svg-icon { color: var(--yd-jade); width: 17px; height: 17px; }
+html[data-yundu] .workspace-directory__link.is-current::after {
+  content: "";
+  width: 6px;
+  height: 7px;
+  margin-left: auto;
+  flex: none;
+  background: var(--yd-red);
+  border-radius: 43% 46% 51% 42%;
+}
+html[data-yundu] .workspace-directory .workspace-directory__quick {
+  padding: 14px 3px 0;
+  background: transparent;
+  border-top: 1px solid var(--admin-divider);
+  border-radius: 0;
+}
+html[data-yundu] .workspace-directory .workspace-directory__label {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html[data-yundu] .workspace-directory__label::after { content: ""; height: 1px; background: var(--admin-divider); flex: 1; }
+html[data-yundu] .admin-workbench .workspace-header .navbar.workspace-toolbar {
+  height: 68px;
+  background: color-mix(in srgb, var(--yd-paper) 90%, transparent);
+  border-bottom: 1px solid var(--admin-divider);
+  padding-inline: var(--admin-workspace-gutter);
+}
+html[data-yundu] .yd-admin-spaces {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--yd-ink);
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+  font: 700 18px/1.4 var(--yd-serif);
+  white-space: nowrap;
+}
+html[data-yundu] .yd-admin-spaces .el-icon { font-size: 15px; }
+html[data-yundu] .yd-admin-symbol { width: 27px; height: 27px; margin-right: 8px; }
+html[data-yundu] .yd-admin-cat { width: 33px; height: 33px; }
+html[data-yundu] .admin-editorial .admin-account__name { font: 700 15px/1.35 var(--yd-serif); }
+html[data-yundu] .admin-editorial .admin-account__button { gap: 8px; }
+html[data-yundu] .admin-editorial .header-search-trigger { border-radius: 22px; background: var(--yd-sheet); }
+html[data-yundu] .admin-editorial .overview-heading h1 { font: 700 16px/1.4 var(--yd-serif); letter-spacing: .04em; }
+
+/* 页头的插画由路由名选择，筛选栏与滚动区域保留组件原有高度约束。 */
+html[data-yundu] .yd-admin-mast,
+html[data-yundu] .yd-admin-welcome,
+html[data-yundu] .admin-editorial .page-shell__heading {
+  display: flex;
+  position: relative;
+  align-items: center;
+  isolation: isolate;
+  min-height: 95px;
+  gap: 18px;
+}
+html[data-yundu] .yd-admin-mast { margin: 0 var(--admin-workspace-gutter); min-height: 114px; }
+html[data-yundu] .app-main:has(.page-shell) .yd-admin-mast { display: none; }
+html[data-yundu] .yd-admin-mast h1,
+html[data-yundu] .admin-editorial .page-shell__title,
+html[data-yundu] .yd-admin-welcome p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--yd-ink);
+  font: 400 clamp(32px, 3vw, 47px)/1.3 var(--yd-brush);
+  letter-spacing: .045em;
+}
+html[data-yundu] :is(.yd-admin-mast h1, .admin-editorial .page-shell__title, .yd-admin-welcome p)::after {
+  content: "管";
+  border: 1.5px solid var(--yd-red);
+  padding: 2px;
+  color: var(--yd-red);
+  transform: rotate(-6deg);
+  font: 17px/1 var(--yd-brush);
+  border-radius: 3px 2px;
+}
+html[data-yundu] .admin-editorial .yd-admin-welcome p::after { content: "云"; }
+html[data-yundu] .yd-admin-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
+}
+html[data-yundu][data-resolved-appearance=dark] .yd-admin-scene { mix-blend-mode: screen; }
+html[data-yundu] .yd-admin-scene .yundu-art {
+  width: min(48%, 435px);
+  right: 1%;
+  top: 50%;
+  transform: translateY(-50%);
+  position: absolute;
+  opacity: .8;
+  mask-image: linear-gradient(90deg,transparent,#000 31%,#000 86%,transparent);
+}
+html[data-yundu] .page-shell__heading:has(.page-shell__actions) .yd-admin-scene .yundu-art {
+  right: 26%;
+  opacity: .46;
+  width: min(36%, 360px);
+}
+html[data-yundu] .admin-editorial .page-shell__header { background: var(--yd-paper); }
+html[data-yundu] .page-shell__header[data-scrolled=true] { border-bottom-color: var(--yd-line); }
+html[data-yundu] .admin-editorial .page-shell__actions { gap: 8px; }
+html[data-yundu] .admin-editorial .page-shell__actions .el-button { background: var(--yd-sheet); color: var(--yd-ink); border-color: var(--yd-line); }
+html[data-yundu] .admin-editorial .page-shell__actions .el-button--primary { background: var(--yd-jade); color: var(--yd-sheet); border-color: var(--yd-jade); }
+html[data-yundu] .admin-editorial .page-shell__actions .el-button:not(:disabled):hover { color: var(--yd-sheet); background: var(--yd-ink); }
+html[data-yundu] .admin-editorial .page-shell__title .cloud-users__count {
+  font: 13px/1.6 var(--admin-sans);
+  letter-spacing: .03em;
+  color: var(--yd-muted);
+}
+html[data-yundu] .yd-admin-welcome { margin-top: -6px; min-height: 145px; padding-inline: 5px; }
+html[data-yundu] .yd-admin-welcome time { display: block; font-size: 14px; color: var(--yd-muted); margin-top: 6px; }
+html[data-yundu] .yd-admin-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  background: var(--yd-sheet);
+  border: 1px solid var(--admin-divider);
+  padding: 14px 0;
+  border-radius: 13px;
+}
+html[data-yundu] .yd-admin-shortcuts a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  font: 700 15px/1.45 var(--yd-serif);
+  color: var(--yd-ink);
+  text-align: center;
+}
+html[data-yundu] .yd-admin-shortcuts a + a { border-left: 1px solid var(--admin-divider); }
+html[data-yundu] .yd-admin-shortcuts .yundu-art { width: 36px; height: 36px; transition: transform var(--motion-duration-240ms) var(--motion-ease-standard); }
+html[data-yundu] .yd-admin-shortcuts a:hover .yundu-art { transform: translateY(-3px) rotate(-4deg); }
+html[data-yundu] .admin-editorial .overview-card { border-radius: 13px; box-shadow: var(--admin-panel-shadow); }
+html[data-yundu] .overview-card .overview-card-heading h2 { font: 700 17px/1.4 var(--yd-serif); }
+html[data-yundu] .admin-overview .overview-metric { position: relative; overflow: hidden; isolation: isolate; background: var(--admin-striped); }
+html[data-yundu] .overview-metrics .overview-metric:nth-child(2) { background: color-mix(in srgb, var(--yd-red) 5%, var(--yd-sheet)); }
+html[data-yundu] .overview-metrics .overview-metric:nth-child(3) { background: color-mix(in srgb, #b7975e 8%, var(--yd-sheet)); }
+html[data-yundu] .overview-metric .yd-admin-metric-art { width: 45%; position: absolute; bottom: 0; right: -3%; z-index: -1; opacity: .24; }
+html[data-yundu] .overview-reading strong { font-family: Georgia,var(--yd-serif); }
+html[data-yundu] .distribution-user .yd-admin-avatar { margin-right: 6px; }
+
+/* 表格的名字和账号共享头像，详情只显示当前列表已有的字段。 */
+html[data-yundu] .yd-admin-avatar {
+  width: var(--yd-avatar-size);
+  height: var(--yd-avatar-size);
+  display: inline-grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+  border-radius: 50%;
+  overflow: hidden;
+  outline: 1px solid var(--yd-line);
+  background: var(--yd-mist);
+  color: var(--yd-jade);
+  font: calc(var(--yd-avatar-size) * .55)/1 var(--yd-brush);
+}
+html[data-yundu] .yd-admin-photo-edit { display: block; border-radius: 50%; background: none; border: 0; padding: 0; cursor: pointer; }
+html[data-yundu] .yd-admin-avatar img { width: 100%; height: 100%; object-fit: cover; }
+html[data-yundu] :is(.el-table, .el-dialog, .detail-drawer, .el-descriptions, .el-drawer, .el-dropdown-menu, .form-header) .yd-admin-avatar { margin-inline: 1px 8px; }
+html[data-yundu] .admin-editorial .app-container { background-color: transparent; min-width: 0; }
+html[data-yundu] .admin-editorial :is(.el-card, .admin-table-state, .el-table) {
+  --el-card-border-color: var(--admin-divider);
+  border-radius: 12px;
+  box-shadow: var(--admin-panel-shadow);
+}
+html[data-yundu] .admin-editorial .el-table {
+  --el-table-header-bg-color: var(--admin-header);
+  --el-table-header-text-color: var(--yd-muted);
+  --el-table-current-row-bg-color: var(--admin-selected);
+  --el-table-row-hover-bg-color: var(--admin-hover);
+  --el-table-border-color: var(--admin-divider);
+  --el-table-bg-color: var(--yd-sheet);
+  --el-table-tr-bg-color: var(--yd-sheet);
+  --el-table-text-color: var(--yd-ink);
+}
+html[data-yundu] .admin-editorial .el-table .el-table__cell { padding-block: 11px; }
+html[data-yundu] .admin-editorial .el-table th.el-table__cell { font-weight: 500; font-size: 13px; }
+html[data-yundu] .admin-editorial .el-table .el-avatar { margin-right: 9px; }
+html[data-yundu] .admin-editorial .el-avatar {
+  vertical-align: middle;
+  outline: 1px solid var(--yd-line);
+  background: var(--yd-mist);
+  color: var(--yd-jade);
+  font: 20px/1 var(--yd-brush);
+}
+html[data-yundu] .yd-users .tree-sidebar-manage-wrap {
+  display: block;
+  min-height: 0;
+  height: auto;
+  padding-inline: var(--admin-workspace-gutter) !important;
+  overflow: visible;
+}
+html[data-yundu] .yd-users .tree-sidebar-content,
+html[data-yundu] .yd-users .tree-sidebar-content .content-inner { height: auto; padding: 0; overflow: visible; background: transparent; }
+html[data-yundu] .yd-users .content-inner {
+  border: 1px solid var(--admin-divider);
+  border-radius: 13px;
+}
+html[data-yundu] .yd-users .content-inner > .el-form--inline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 0;
+  padding: 17px;
+  border-radius: 13px 13px 0 0;
+  background: var(--yd-sheet);
+}
+html[data-yundu] .yd-users .el-form--inline .el-form-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: auto !important;
+  min-width: 0;
+  margin: 0;
+}
+html[data-yundu] .yd-users .el-form--inline .el-form-item:nth-last-child(-n+2) { grid-column: span 2; }
+html[data-yundu] .yd-users .el-form--inline .el-form-item__label {
+  width: auto !important;
+  height: auto;
+  line-height: 20px;
+  margin: 0 0 5px;
+  justify-content: flex-start;
+  color: var(--yd-muted);
+  font-size: 13px;
+}
+html[data-yundu] .yd-users .el-form--inline .el-form-item__content { min-width: 0; margin: 0 !important; }
+html[data-yundu] .yd-users .el-form--inline :is(.el-input, .el-select, .el-date-editor) { width: 100% !important; min-width: 0; }
+html[data-yundu] .yd-users .cloud-users__heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 17px 13px;
+  color: var(--yd-muted);
+  background: var(--yd-sheet);
+  font-size: 13px;
+}
+html[data-yundu] .yd-users .cloud-users__heading h2 { margin: 0; font: 700 18px/1.4 var(--yd-serif); color: var(--yd-ink); }
+html[data-yundu] .yd-users .cloud-users__heading label { display: inline-flex; align-items: center; gap: 6px; }
+html[data-yundu] .yd-users .cloud-users__heading > :last-child { margin-left: auto; }
+html[data-yundu] .yd-users .admin-table-state {
+  padding: 0 16px 14px;
+  border-radius: 0 0 13px 13px;
+  background: var(--yd-sheet);
+  border: 0;
+  box-shadow: none;
+}
+html[data-yundu] .yd-users .el-table .el-table__cell .cell { padding-inline: 7px; }
+html[data-yundu] .yd-users .el-table tbody tr { cursor: pointer; }
+html[data-yundu] .yd-user-name {
+  display: inline-grid;
+  max-width: calc(100% - 45px);
+  vertical-align: middle;
+  color: var(--yd-ink);
+  text-align: left;
+  font: inherit;
+  line-height: 1.55;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+html[data-yundu] .yd-user-name > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-yundu] .yd-user-name small { color: var(--yd-muted); font-size: 12px; }
+html[data-yundu] .yd-user-status { margin-left: 6px; font-size: 13px; color: var(--yd-muted); }
+html[data-yundu] .yd-users .cloud-users__cards { display: grid; grid-template-columns: minmax(0, 1fr); }
+html[data-yundu] .yd-users .cloud-user { padding: 14px 3px 6px; border-top: 1px solid var(--admin-divider); min-width: 0; cursor: pointer; }
+html[data-yundu] .yd-users .cloud-user.is-selected { background: var(--admin-selected); }
+html[data-yundu] .yd-users .cloud-user :is(header, footer) { display: flex; gap: 8px; align-items: center; }
+html[data-yundu] .yd-users .cloud-user :is(.el-avatar, .el-switch) { flex: none; }
+html[data-yundu] .yd-users .cloud-user__name { display: grid; flex: 1; min-width: 0; gap: 4px; }
+html[data-yundu] .yd-users .cloud-user__name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-yundu] .yd-users .cloud-user__name :is(button, strong) {
+  font: 700 16px/1.4 var(--yd-serif);
+  text-align: left;
+  color: var(--yd-ink);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+html[data-yundu] .yd-users .cloud-user:first-child { margin-top: 6px; }
+html[data-yundu] .yd-users .cloud-user p { margin: 9px 0; color: var(--yd-muted); font-size: 13px; overflow-wrap: anywhere; }
+html[data-yundu] .yd-users .cloud-user summary { line-height: 40px; color: var(--yd-jade); cursor: pointer; }
+html[data-yundu] .yd-users .cloud-user footer { gap: 4px; flex-wrap: wrap; }
+html[data-yundu] .yd-users .cloud-user footer .el-button { min-width: 35px; height: 40px; margin: 0; font-size: 17px; }
+html[data-yundu] .yd-users .cloud-user footer details { flex: 1; }
+html[data-yundu] .yd-users .cloud-user footer details[open] { flex: 1 0 100%; }
+html[data-yundu] .yd-users input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--yd-jade); }
+html[data-yundu].admin-editorial-shell :is(.el-drawer, .el-dialog) { --el-bg-color: var(--yd-sheet); color: var(--yd-ink); }
+html[data-yundu].admin-editorial-shell :is(.el-drawer__title, .el-dialog__title) { color: var(--yd-ink); font: 400 28px/1.35 var(--yd-brush); }
+html[data-yundu] .yd-admin-preview .el-drawer__header { margin-bottom: 0; }
+html[data-yundu] .yd-admin-preview header,
+html[data-yundu] :is(.yd-admin-turn, .yd-admin-subject) { display: flex; align-items: center; gap: 10px; }
+html[data-yundu] .yd-admin-preview .el-drawer__body > header {
+  position: relative;
+  min-height: 122px;
+  isolation: isolate;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+html[data-yundu] .yd-admin-preview .yd-admin-water {
+  position: absolute;
+  right: 0;
+  width: 65%;
+  z-index: -1;
+  opacity: .28;
+}
+html[data-yundu] .yd-admin-subject { min-width: 0; }
+html[data-yundu] .yd-admin-subject strong { display: block; font: 700 21px/1.5 var(--yd-serif); overflow-wrap: anywhere; }
+html[data-yundu] .yd-admin-subject small { color: var(--yd-muted); }
+html[data-yundu] .yd-admin-preview dl { margin: 12px 0 0; }
+html[data-yundu] .yd-admin-preview dl > div {
+  padding: 13px 0;
+  display: grid;
+  grid-template-columns: minmax(80px, 28%) minmax(0, 1fr);
+  gap: 14px;
+  border-bottom: 1px solid var(--admin-divider);
+}
+html[data-yundu] .yd-admin-preview dt { color: var(--yd-muted); }
+html[data-yundu] .yd-admin-preview dd { margin: 0; color: var(--yd-ink); overflow-wrap: anywhere; }
+
+/* 账号保护与站内错误页使用自己的可读背景。 */
+html[data-yundu] .lock-container {
+  --admin-bg: var(--yd-paper);
+  --admin-surface: var(--yd-sheet);
+  --admin-text: var(--yd-ink);
+  --admin-accent: var(--yd-jade);
+  --admin-muted: var(--yd-muted);
+  --admin-divider: var(--yd-line);
+  --admin-header: var(--yd-mist);
+  background: var(--yd-paper);
+  overflow-y: auto;
+  justify-content: safe center;
+  padding: 20px 0;
+}
+html[data-yundu] .lock-container .yd-lock-art {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  opacity: .57;
+  mask-image: linear-gradient(transparent, #000 80%);
+}
+html[data-yundu] .lock-time { font-family: Georgia, var(--yd-serif); }
+html[data-yundu] .lock-container .lock-username { font: 400 27px/1.4 var(--yd-brush); }
+html[data-yundu] .lock-container .lock-icon { color: var(--yd-red); }
+html[data-yundu] .lock-container .lock-card { background: color-mix(in srgb, var(--yd-sheet) 93%, transparent); box-shadow: 0 10px 60px #1c443014; }
+html[data-yundu] .cloud-error.yd-admin-error {
+  position: relative;
+  isolation: isolate;
+  background: var(--yd-paper);
+  color: var(--yd-ink);
+  padding: 32px 15px;
+}
+html[data-yundu] .yd-admin-error section {
+  width: min(100%, 610px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 12px;
+}
+html[data-yundu] .yd-admin-error .yundu-art { width: min(94%, 390px); margin: auto; display: block; }
+html[data-yundu] .yd-admin-error section strong { color: var(--yd-red); font: 400 58px/1.3 var(--yd-brush); text-shadow: none; }
+html[data-yundu] .yd-admin-error section h1 { font: 400 36px/1.4 var(--yd-brush); }
+html[data-yundu] .yd-admin-error section p { color: var(--yd-muted); }
+html[data-yundu] .yd-admin-error section nav > * { background: var(--yd-sheet); color: var(--yd-ink); border: 1px solid var(--yd-line); box-shadow: none; border-radius: 8px; }
+html[data-yundu] .yd-admin-error section nav a { background: var(--yd-jade); border-color: var(--yd-jade); color: var(--yd-sheet); }
+
+/* 小屏底栏负责打开工作台目录，目录仍复用权限树与高亮选择逻辑。 */
+@media (max-width: 1210px) {
+  html[data-yundu] .admin-editorial.admin-workbench {
+    --admin-rail-width: 68px;
+    --admin-directory-width: 186px;
+    --admin-workspace-gutter: 17px;
+  }
+  html[data-yundu] .workspace-toolbar .admin-account__name,
+  html[data-yundu] .workspace-toolbar .admin-account__button > .el-icon { display: none; }
+  html[data-yundu] .workspace-toolbar .admin-account__button { padding: 2px; }
+  html[data-yundu] .workspace-toolbar .right-menu { gap: 5px; }
+  html[data-yundu] .workspace-directory .workspace-directory__heading > div { gap: 5px; }
+  html[data-yundu] .yd-users .content-inner > .el-form--inline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-yundu] .yd-users .el-form--inline .el-form-item:last-child { grid-column: span 1; }
+  html[data-yundu] .yd-admin-shortcuts { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
+}
+@media (max-width: 1010px) {
+  html[data-yundu] .workspace-toolbar .navbar__appearance-options,
+  html[data-yundu] .workspace-toolbar .header-search-label,
+  html[data-yundu] .workspace-toolbar .header-search-shortcut { display: none; }
+  html[data-yundu] .workspace-toolbar .navbar__breadcrumb { max-width: 16vw; }
+  html[data-yundu] .yd-users .content-inner > .el-form--inline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-yundu] .yd-users .el-form--inline .el-form-item:last-child { grid-column: span 2; }
+  html[data-yundu] .yd-admin-shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+  html[data-yundu] .yd-admin-shortcuts a:nth-child(3n+1) { border-left: 0; }
+}
+@media (max-width: 767px) {
+  html[data-yundu] .admin-editorial.admin-workbench {
+    --admin-rail-width: 73px;
+    --admin-directory-width: min(227px, calc(100vw - 102px));
+    --admin-workspace-gutter: 14px;
+    --yd-admin-dock-height: calc(65px + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-yundu] #app .admin-editorial.admin-workbench > .main-container {
+    margin-left: 0;
+    min-height: 0;
+    padding-bottom: var(--yd-admin-dock-height);
+  }
+  html[data-yundu] .admin-workbench .workspace-header .navbar.workspace-toolbar {
+    height: 58px;
+    gap: 4px;
+    padding-inline: 12px;
+  }
+  html[data-yundu] .workspace-toolbar .navbar__context { gap: 5px; }
+  html[data-yundu] .workspace-toolbar .right-menu { gap: 1px; }
+  html[data-yundu] .workspace-toolbar .header-search,
+  html[data-yundu] .workspace-toolbar .navbar__breadcrumb { display: none; }
+  html[data-yundu] .workspace-toolbar .admin-account .yd-admin-avatar { width: 32px; height: 32px; }
+  html[data-yundu] .workspace-toolbar .overview-heading { gap: 2px; }
+  html[data-yundu] .workspace-toolbar .overview-heading h1 { font-size: 14px; }
+  html[data-yundu] .yd-admin-spaces { font-size: 16px; gap: 4px; }
+  html[data-yundu] .yd-admin-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0,1fr));
+    gap: 2px;
+    position: fixed;
+    z-index: 13;
+    inset: auto 0 0;
+    min-height: var(--yd-admin-dock-height);
+    background: color-mix(in srgb, var(--yd-paper) 96%, transparent);
+    padding: 5px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--yd-line);
+  }
+  html[data-yundu] .yd-admin-dock > * {
+    min-width: 0;
+    color: var(--yd-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    font: 500 12px/1.4 var(--admin-sans);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  html[data-yundu] .yd-admin-dock > .router-link-exact-active,
+  html[data-yundu] .admin-workbench-page .yd-admin-dock button[aria-controls] { color: var(--yd-jade); font-weight: 600; }
+  html[data-yundu] .yd-admin-dock .el-icon { font-size: 22px; }
+  html[data-yundu] .yd-admin-dock .yd-admin-symbol { height: 30px; width: 30px; margin: 0; }
+  html[data-yundu] .yd-admin-scrim { position: fixed; inset: 0; background: #1130295e; backdrop-filter: blur(4px); z-index: 95; border: 0; }
+  html[data-yundu] .admin-workbench .workspace-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    padding: 0;
+    z-index: 96;
+    transform: translateX(-102%);
+    pointer-events: none;
+    transition: transform var(--motion-duration-240ms) var(--motion-ease-standard);
+  }
+  html[data-yundu] .admin-workbench .workspace-nav.yd-admin-open { pointer-events: auto; transform: none; }
+  html[data-yundu] .workspace-nav .workspace-rail {
+    flex: 0 0 var(--admin-rail-width);
+    flex-direction: column;
+    width: var(--admin-rail-width);
+  }
+  html[data-yundu] .workspace-rail .workspace-rail__links { flex-direction: column; }
+  html[data-yundu] .workspace-rail .workspace-rail__item.is-current::before { inset: 11px auto 11px 4px; width: 3px; height: auto; }
+  html[data-yundu] .workspace-nav .workspace-directory.is-floating {
+    position: static;
+    max-height: 100dvh;
+    width: var(--admin-directory-width);
+  }
+  html[data-yundu] .workspace-directory__close svg { transform: none; }
+  html[data-yundu] .admin-editorial .page-shell__heading { gap: 8px; min-height: 70px; }
+  html[data-yundu] .admin-editorial .page-shell__actions { gap: 6px; }
+  html[data-yundu] .admin-editorial .page-shell__actions .el-button { padding-inline: 11px; }
+  html[data-yundu] .yd-admin-mast { min-height: 85px; }
+  html[data-yundu] .yd-admin-welcome { gap: 12px; padding: 12px 0; min-height: 105px; }
+  html[data-yundu] .yd-admin-welcome .yd-admin-avatar { width: 46px; height: 46px; }
+  html[data-yundu] .yd-admin-welcome > div:last-child { min-width: 0; }
+  html[data-yundu] .yd-admin-welcome time { font-size: 12px; }
+  html[data-yundu] .yd-admin-welcome p,
+  html[data-yundu] .yd-admin-mast h1,
+  html[data-yundu] .admin-editorial .page-shell__title { font-size: 28px; gap: 7px; overflow-wrap: anywhere; }
+  html[data-yundu] .yd-admin-scene .yundu-art,
+  html[data-yundu] .page-shell__heading:has(.page-shell__actions) .yd-admin-scene .yundu-art { width: 48%; right: -5%; opacity: .56; }
+  html[data-yundu] .yd-admin-welcome .yd-admin-scene .yundu-art { opacity: .28; }
+  html[data-yundu] .yd-admin-shortcuts a { font-size: 13px; }
+  html[data-yundu] .yd-admin-shortcuts .yundu-art { width: 31px; height: 31px; }
+  html[data-yundu] .yd-users .content-inner > .el-form--inline { padding: 12px; gap: 9px; }
+  html[data-yundu] .yd-users .cloud-users__heading { gap: 6px; padding: 11px; }
+  html[data-yundu] .yd-users .cloud-users__heading h2 { font-size: 16px; }
+  html[data-yundu] .yd-users .admin-table-state { padding: 0 11px 12px; }
+  html[data-yundu] .yd-users .cloud-users__heading label { white-space: nowrap; }
+  html[data-yundu] .yd-admin-preview .el-drawer__footer { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 427px) {
+  html[data-yundu] .workspace-toolbar .yd-admin-cat { display: none; }
+  html[data-yundu] .workspace-toolbar .navbar__context { gap: 3px; }
+  html[data-yundu] .workspace-toolbar .navbar__context > a:first-child { display: none; }
+  html[data-yundu] .workspace-toolbar .navbar__button { width: 30px; padding-inline: 1px; }
+}
+@media (max-width: 353px) {
+  html[data-yundu] .workspace-toolbar .yd-admin-spaces { font-size: 14px; }
+  html[data-yundu] .workspace-toolbar .overview-heading h1 { position: absolute; clip-path: inset(50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-yundu] :is(.workspace-nav, .yd-admin-shortcuts .yundu-art) { transition: none; }
+}

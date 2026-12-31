@@ -37,6 +37,7 @@
     <template v-else-if="room">
       <div class="table-room__body ddz-room__body" :class="{ 'has-chat': chatOpen && !compact && !expanded }">
         <div class="ddz-room__table" @click="clearOnTable" :class="{ 'four-seats': room.playerMode === 4 }">
+          <YunduArt v-if="yundu" class="game-table-art" scene="pavilion" />
           <div class="ddz-room__felt" aria-hidden="true">
             <svg viewBox="0 0 160 100">
               <path d="M46 57 25 12 62 32 80 4 98 32 135 12 114 57ZM48 66H112L108 75H52Z"/>
@@ -55,6 +56,7 @@
             <div v-else-if="isBidding" class="ddz-room__bids">
               <strong>叫分</strong>
               <span v-for="(bid, index) in room.bids" :key="index">
+                <GamePortraits :seats="room.seats" :seat-no="bid.seatNo" :size="21" />
                 {{ seatName(bid.seatNo) }} · {{ bidText(bid.score) }}{{ bidMark(bid) }}
               </span>
             </div>
@@ -81,7 +83,7 @@
                  :class="'is-' + seatPositions[seat.seatNo]">
               <template v-if="lastActionOf(seat.seatNo)">
                 <DdzCards v-if="!lastActionOf(seat.seatNo).pass" :key="lastActionOf(seat.seatNo).cards?.join(',')" table :cards="lastActionOf(seat.seatNo).cards" size="mini" />
-                <span v-else class="ddz-room__pass">不出</span>
+                <span v-else class="ddz-room__pass"><GamePortraits :player="seat" :size="22" />不出</span>
               </template>
             </div>
           </div>
@@ -93,6 +95,7 @@
               <template v-else><AppIcon name="clock" :size="16" /><span>等待加入…</span></template>
             </button>
             <p class="ddz-room__waiting-tip">
+              <GamePortraits mine :size="30" />
               {{ isOwner ? '可邀请好友，房间也在大厅展示，人齐自动开局' : '等待房主邀请或更多玩家入座，人齐自动开局' }}
             </p>
           </div>
@@ -183,6 +186,7 @@
             </div>
           </div>
           <div class="ddz-room__chat-form match-composer">
+            <GamePortraits mine :size="25" />
             <textarea v-model="chatInput" rows="1" maxlength="200" placeholder="发送消息（Enter 发送）"
                       @keydown.enter.exact="onSendKey"></textarea>
             <button type="button" class="is-primary" :disabled="!chatInput.trim() || sendingChat" @click="sendChat">发送</button>
@@ -236,6 +240,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import './match-stage.css'
 import { chatTime } from './chatTime'
 import { matchText, rematchText, totalText } from './matchRounds'
@@ -274,6 +281,7 @@ import {
 
 const { compact, expanded, chatOpen, unread } = useTableRoom(scrollChat)
 const route = useRoute()
+const yundu = useYundu()
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()

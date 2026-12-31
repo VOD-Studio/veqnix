@@ -4,7 +4,46 @@ import { createShore } from './shore.js'
 import { makeGame } from './game.js'
 import { makeAudio } from './audio.js'
 import { makeHUD, $ } from './hud.js'
+import { readAppearancePreferences, resolveAppearance, SYSTEM_DARK_QUERY } from '../../../shared/theme/appearance.js'
+
+// 共享同一个着色器参数，跟随系统亮暗变化时无需暂停或重建场景。
+const ink = { value: 0 }
+const native = /\bYunmenhuApp\b/.test(navigator.userAgent)
+const system = matchMedia(SYSTEM_DARK_QUERY)
+
+function syncAppearance() {
+  const preference = readAppearancePreferences()
+  const enabled = preference.theme === 'ink'
+  const resolved = resolveAppearance(preference, system.matches)
+  const dark = enabled && resolved === 'dark'
+  const root = document.documentElement
+  root.toggleAttribute('data-yundu', enabled)
+  root.dataset.resolvedAppearance = resolved
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#162423' : enabled ? '#faf9f5' : '#141d37'
+  $('ink-title').hidden = !enabled
+  ink.value = enabled ? dark ? -1 : 1 : 0
+  return { enabled, dark }
+}
+
+function bindAppearance(scene, sky, sun, bounce) {
+  if (native) return
+  function sync() {
+    const { enabled, dark } = syncAppearance()
+    scene.fog.color.setHex(dark ? 0x69807e : enabled ? 0xe7ebe1 : 0xfff2e5)
+    scene.fog.density = enabled ? 0.0039 : 0.00307
+    sky.color.setHex(dark ? 0xbecec9 : enabled ? 0xf2f5ee : 0xfffbfc)
+    sky.groundColor.setHex(enabled ? 0xc2c7b7 : 0xffe2df)
+    sky.intensity = dark ? 1.24 : 1.8
+    sun.color.setHex(dark ? 0xd4e7e8 : enabled ? 0xfff5d9 : 0xffefc9)
+    sun.intensity = dark ? 1.35 : 2.31
+    bounce.color.setHex(enabled ? 0xc4d6cf : 0xbcddff)
+  }
+  sync()
+  window.addEventListener('storage', sync)
+  system.addEventListener('change', sync)
+}
 async function start() {
+  if (!native) syncAppearance()
   await Promise.all(
     ['Race', 'Wave', 'Label', 'Body', 'Slant', 'Hei', 'Fun'].map((font) =>
       document.fonts.load('52px ' + font, '鹈鹕狂飙北')
@@ -62,6 +101,7 @@ async function start() {
   sun.shadow.bias = -0.00028
   sun.shadow.radius = 2
   scene.add(sun, sun.target, sky, bounce)
+  bindAppearance(scene, sky, sun, bounce)
   const obstacles = []
   function box(x, z, w, d, h = 3) {
     obstacles.push({ x1: x - w * 0.5, x2: x + w * 0.5, z1: z - d * 0.5, z2: z + d * 0.5, h })
@@ -69,7 +109,7 @@ async function start() {
   box(-62, -104.9, 64, 0.23, 1.4)
   box(-62, -95.1, 64, 0.23, 1.4)
   box(-93.85, -100, 0.25, 10, 1.4)
-  const world = createWorld(scene, box),
+  const world = createWorld(scene, box, ink),
     shore = createShore(scene, box)
   const audio = makeAudio(),
     hud = makeHUD(),

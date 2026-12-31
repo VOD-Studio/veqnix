@@ -8,7 +8,8 @@
   </div>
   <router-view v-else />
   <ChatWorkspace v-if="chatRequested && auth.token" :key="'chat-' + sessionRevision" :outlet="chatOutlet" />
-  <SiteMotionScene v-if="!inApp" />
+  <YunduCanvas v-if="yundu" />
+  <SiteMotionScene v-else-if="!inApp" />
   <FeedbackHost />
   <ImNotifyHost v-if="desktopAlerts" />
   <ReleaseNotesHost />
@@ -38,6 +39,9 @@ import { setupViewportAnimationPause } from '@/screen/shared/utils/viewportAnima
 
 const ImNotifyHost = defineAsyncComponent(() => import('@/screen/features/im/ImNotifyHost.vue'))
 const ReleaseNotesHost = defineAsyncComponent(() => import('@/screen/features/release/ReleaseNotesHost.vue'))
+import { useYundu } from '@/screen/shared/theme/yundu'
+const yundu = useYundu()
+const YunduCanvas = defineAsyncComponent(() => import('@/screen/widgets/ink/YunduCanvas.vue'))
 const SiteMotionScene = defineAsyncComponent(() => import('@/screen/widgets/SiteMotionScene.vue'))
 
 // 门户和招聘工作台可在管理后台组件库加载之前独立打开。

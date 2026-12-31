@@ -1,7 +1,8 @@
 <template>
-  <main class="cloud-error">
+  <main class="cloud-error" :class="{ 'yd-admin-error': yundu }">
     <section>
-      <img src="/images/cloud/sky-cat.svg" width="146" height="88" alt="" />
+      <YunduArt v-if="yundu" :scene="code === 401 ? 'pagoda' : 'boats'" />
+      <img v-else src="/images/cloud/sky-cat.svg" width="146" height="88" alt="" />
       <strong>{{ code }}</strong>
       <h1>{{ code === 401 ? '没有访问权限' : '找不到这个页面' }}</h1>
       <p>{{ code === 401 ? '当前账号无法访问这里，请联系管理员确认权限。' : '页面可能已经移动或删除，请检查链接是否完整。' }}</p>
@@ -14,8 +15,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { useRoute } from 'vue-router'
 defineProps({ code: { type: Number, required: true } })
+const yundu = useYundu()
 const route = useRoute()
 const canGoBack = Boolean(window.history.state?.back && !route.query.noGoBack)
 </script>

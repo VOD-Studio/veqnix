@@ -3,7 +3,7 @@
   <section class="music-page page-container" v-swipe-tabs="'.music-page__tabs'">
     <header class="music-page__head">
       <div>
-        <h1>云音乐<CloudGlyph v-if="cloud" name="music" :size="43" /><span v-else aria-hidden="true">.</span></h1>
+        <h1>云音乐<InkSeal v-if="yundu" text="乐" :size="28" /><CloudGlyph v-else-if="cloud" name="music" :size="43" /><span v-else aria-hidden="true">.</span></h1>
       </div>
       <form class="music-page__search" data-search-field role="search" @submit.prevent="runSearch(true)">
         <AppIcon name="search" :size="16" />
@@ -16,6 +16,7 @@
       </form>
     </header>
 
+    <YunduArt v-if="yundu && serviceState !== 'available'" scene="guqin" class="yd-music-empty" />
     <div v-if="serviceState === 'loading'" class="music-page__notice" role="status">正在加载云音乐…</div>
     <div v-else-if="serviceState === 'disabled'" class="music-page__notice">云音乐服务暂未开放，请稍后再来。</div>
     <div v-else-if="serviceState === 'error'" class="music-page__notice" role="alert">
@@ -25,9 +26,10 @@
       <div class="music-page__layout">
         <aside class="music-page__playing" aria-label="播放器和音乐账号">
           <MusicNowPlaying />
-          <details ref="accountDetails" class="music-page__account" :open="!cloud || !startCompact || showAccountBinding">
+          <details ref="accountDetails" class="music-page__account" :open="yundu ? showAccountBinding : !cloud || !startCompact || showAccountBinding">
             <summary>
-              <AppIcon name="music" :size="16" />
+              <AppAvatar v-if="yundu && auth.isLoggedIn" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="30" />
+              <AppIcon v-else name="music" :size="16" />
               <span>{{ account?.bound ? `已绑定${account.providerName || '音乐账号'}` : '绑定音乐平台账号' }}</span>
               <AppIcon name="chevron-down" :size="16" />
             </summary>
@@ -52,9 +54,11 @@
             <div v-if="detail.kind === 'playlist'" class="music-page__detail-head">
               <img v-if="detail.data?.cover" :src="imageVariant(detail.data.cover)" alt="" referrerpolicy="no-referrer" />
               <img v-else-if="cloud && !detail.loading" src="/images/cloud/music.webp" alt="" />
+              <YunduArt v-else-if="yundu" scene="guqin" class="yd-music-detail" />
               <div>
                 <h2>{{ detail.data?.name || detail.title }}</h2>
                 <p v-if="detail.data?.creator || detail.data?.trackCount != null">
+                  <AppAvatar v-if="yundu && detail.data.creator" :name="detail.data.creator" :size="26" />
                   {{ [detail.data.creator, detail.data.trackCount != null && `${detail.data.trackCount} 首`].filter(Boolean).join(' · ') }}
                 </p>
                 <button type="button" class="music-page__primary" :disabled="!detail.data?.tracks?.length" @click="playAll(detail.data)">
@@ -114,7 +118,7 @@
             <p v-if="!bound" class="music-page__hint">绑定{{ account?.providerName || '平台' }}账号后，这里会显示你的歌单与每日推荐。</p>
             <div v-else-if="mineLoading" class="music-page__hint">加载中…</div>
             <template v-else>
-              <h2 class="music-page__section-title">我的歌单</h2>
+              <h2 class="music-page__section-title">我的歌单<AppAvatar v-if="yundu" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="30" /></h2>
               <div v-if="myPlaylists.length" class="music-page__grid">
                 <PlaylistCard v-for="(pl, index) in myPlaylists" :key="pl.id" v-content-arrival="index"
                               :playlist="pl" @open="openPlaylist" @play="playAll" />
@@ -137,6 +141,10 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import InkSeal from '@/screen/widgets/ink/InkSeal.vue'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -170,6 +178,8 @@ import {
 const PAGE_SIZE = 30
 const route = useRoute()
 const theme = useThemeStore()
+const yundu = useYundu()
+const playlistScenes = ['guqin', 'boats', 'moon', 'lotus', 'willow', 'pine']
 const cloud = computed(() => !inApp && theme.isCloud)
 // 仅决定首次展开，后续旋转或调整窗口时保持访客的选择。
 const startCompact = window.matchMedia('(max-width: 767px)').matches
@@ -190,6 +200,10 @@ const PlaylistCard = defineComponent({
   },
   emits: ['open', 'play'],
   setup(props, { emit }) {
+    const subtitle = computed(() => [
+      props.playlist.creator,
+      props.playlist.trackCount != null ? `${props.playlist.trackCount} 首` : null
+    ].filter(Boolean).join(' · '))
     return () => h('article', { class: 'music-card' }, [
       h('button', {
         type: 'button', class: 'music-card__open',
@@ -203,10 +217,14 @@ const PlaylistCard = defineComponent({
               alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
               'data-fx-art': props.featured ? '' : undefined
             })
-            : h('span', { class: 'music-card__placeholder' }, [h(AppIcon, { name: 'music', size: 28 })])
+            : yundu.value
+              ? h(YunduArt, { scene: playlistScenes[(Number(String(props.playlist.id).slice(-2)) || 0) % playlistScenes.length], class: 'yd-playlist-art' })
+              : h('span', { class: 'music-card__placeholder' }, [h(AppIcon, { name: 'music', size: 28 })])
         ]),
         h('strong', props.playlist.name),
-        h('small', [props.playlist.creator, props.playlist.trackCount != null ? `${props.playlist.trackCount} 首` : null].filter(Boolean).join(' · '))
+        h('small', yundu.value && props.playlist.creator
+          ? [h(AppAvatar, { name: props.playlist.creator, size: 23 }), h('span', subtitle.value)]
+          : subtitle.value)
       ]),
       h('button', {
         type: 'button', class: 'music-card__play', 'aria-label': '播放歌单',

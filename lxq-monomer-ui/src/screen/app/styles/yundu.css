@@ -1,0 +1,215 @@
+/* Scoped to the web edition. Keep teleported panels and body-level notices on the same paper. */
+html:root[data-yundu][data-resolved-appearance] {
+  --portal-bg: var(--yd-paper);
+  --portal-surface: var(--yd-sheet);
+  --portal-soft: var(--yd-mist);
+  --portal-border: var(--yd-line);
+  --portal-control-border: color-mix(in srgb,var(--yd-muted) 70%,var(--yd-paper));
+  --portal-hairline: color-mix(in srgb,var(--yd-line) 75%,transparent);
+  --portal-text: var(--yd-ink);
+  --portal-muted: var(--yd-muted);
+  --portal-placeholder: var(--yd-muted);
+  --portal-accent: var(--yd-red);
+  --portal-accent-soft: color-mix(in srgb,var(--yd-red) 9%,var(--yd-paper));
+  --portal-primary: var(--yd-ink);
+  --portal-primary-hover: var(--yd-jade);
+  --portal-on-primary: var(--yd-paper);
+  --portal-ember: var(--yd-red);
+  --portal-signature: var(--yd-ink);
+  --portal-paper-texture: var(--yd-fiber);
+  --portal-ink-wash: linear-gradient(150deg,var(--yd-wash),transparent 48%);
+  --portal-shadow: var(--yd-sheet-shadow);
+  --portal-serif: var(--yd-serif);
+  --portal-brush: var(--yd-brush);
+  --portal-sans: 'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',system-ui,sans-serif;
+  --screen-bg-page: var(--yd-paper);
+  --screen-bg-card: var(--yd-sheet);
+  --screen-text-primary: var(--yd-ink);
+  --screen-text-regular: var(--yd-ink);
+  --screen-text-secondary: var(--yd-muted);
+  --screen-text-tertiary: var(--yd-muted);
+  --screen-bg-soft: var(--yd-mist);
+  --screen-bg-wash: var(--yd-mist);
+  --screen-color-primary: var(--yd-ink);
+  --screen-color-cinnabar: var(--yd-red);
+  --screen-color-accent: var(--yd-red);
+  --screen-color-indigo: var(--yd-jade);
+  --screen-border-color: var(--yd-line);
+  --screen-text-on-primary: var(--yd-paper);
+  --lxq-boot-bg: var(--yd-paper);
+  --lxq-boot-fg: var(--yd-ink);
+}
+html[data-yundu] body { isolation: isolate; background: var(--yd-paper); color: var(--yd-ink); }
+html[data-yundu] :is(.screen-scope,.portal-overlay,.im-overlay,.floating-ai-root) {
+  --screen-font-calligraphy: var(--yd-brush);
+  --screen-font-sans: var(--portal-sans);
+  --screen-font-serif: var(--yd-serif);
+  --screen-radius-sm: 3px;
+  --screen-radius-md: 6px;
+  --screen-radius-lg: 10px;
+}
+html[data-yundu] ::selection { background: var(--yd-jade); color: var(--yd-paper); }
+html[data-yundu] :focus-visible { outline-color: var(--yd-jade); }
+html[data-yundu] .yd-defs { position: fixed; pointer-events: none; }
+html[data-yundu] .yd-canvas {
+  pointer-events: none; position: fixed; inset: 0; z-index: -1; overflow: hidden;
+  background: var(--yd-fiber); isolation: isolate;
+}
+html[data-yundu] .yd-canvas .yundu-art {
+  position: absolute; right: -3vw; bottom: -4vw; width: clamp(380px,48vw,1000px); opacity: .115;
+}
+html[data-yundu] .yd-mountains {
+  position: absolute; inset: auto 0 0; height: min(36vh,420px); opacity: .35;
+  width: 100%;
+}
+html[data-yundu][data-resolved-appearance=dark] .yd-mountains { filter: invert(1) hue-rotate(180deg); }
+html[data-yundu] .yd-canvas--quiet .yd-mountains { display: none; }
+html[data-yundu] #app { position: relative; }
+html[data-yundu] body #app .site-layout.screen-scope { background: var(--yd-fiber); }
+html[data-yundu] .site-header .site-header__inner > :is(.site-header__workspace,.site-header__center,.site-header__actions) {
+  border: none; border-radius: 0; background: transparent; box-shadow: none; padding: 0;
+}
+html[data-yundu] .site-header .site-header__inner .yd-links { column-gap: clamp(24px,3.1vw,55px); }
+html[data-yundu] .site-header .site-header__inner .yd-links a::after { border-radius: 0; }
+html[data-yundu] .floating-ai-root button.floating-ai-orb { background: var(--yd-paper); border: 1px solid var(--yd-jade); box-shadow: var(--yd-sheet-shadow); }
+html[data-yundu] .floating-ai-root button.floating-ai-orb::before, html[data-yundu] .floating-ai-root button.floating-ai-orb::after { display: none; }
+html[data-yundu] .floating-ai-root .floating-ai-msg.is-user .app-avatar { order: 2; flex: none; }
+html[data-yundu] :is(.app-icon,.svg-icon,.el-icon, .fa-solid) { filter: url(#yd-stroke); }
+html[data-yundu] .app-avatar { outline: 1px solid color-mix(in srgb,var(--yd-ink) 14%,transparent); outline-offset: -1px; }
+html[data-yundu] .empty-state .empty-state__icon:has(.empty-state__boats) { width: min(200px,70%); height: auto; background: none; border: none; }
+html[data-yundu] .empty-state .empty-state__boats { width: 100%; }
+html[data-yundu] :is(.app-modal,.portal-overlay,.im-overlay,.floating-ai-panel,.el-dialog,.el-drawer,.notification-toast) {
+  --el-bg-color: var(--yd-sheet); --el-bg-color-overlay: var(--yd-sheet); --el-color-primary: var(--yd-jade);
+}
+html[data-yundu] :is(.app-modal__panel,.floating-ai-panel,.el-dialog,.yun-note__panel,.el-message-box) {
+  color: var(--yd-ink); background: var(--yd-fiber),var(--yd-sheet);
+  box-shadow: var(--yd-sheet-shadow); border-color: var(--yd-line); border-radius: 8px;
+}
+html[data-yundu] :is(.app-modal__title,.el-dialog__title,.el-drawer__title) { font-family: var(--yd-brush); font-weight: normal; font-size: 25px; }
+html[data-yundu] .floating-ai-root .floating-ai-orb { border: 1px solid var(--yd-line); background: var(--yd-sheet); box-shadow: var(--yd-sheet-shadow); }
+html[data-yundu] .floating-ai-orb .yundu-art { width: 84%; }
+html[data-yundu] :is(.yd-brand,.yd-footer,.yd-footer nav,.yd-links,.yd-links a) {
+  display: flex; align-items: center; gap: 10px; color: var(--yd-ink); text-decoration: none; white-space: nowrap;
+}
+html[data-yundu] .yd-brand { font: 700 25px var(--yd-serif); letter-spacing: .05em; }
+html[data-yundu][data-resolved-appearance=dark] .yd-brand img { filter: brightness(0) invert(1); }
+html[data-yundu] .yd-footer {
+  width: min(92%,1600px); margin: auto; padding: 34px 0 calc(36px + var(--portal-dock-space,0px));
+  flex-wrap: wrap; justify-content: space-between;
+}
+html[data-yundu] .yd-footer nav { flex-wrap: wrap; font-size: 14px; gap: 8px 19px; }
+html[data-yundu] .yd-footer nav a { color: var(--yd-muted); text-decoration: none; }
+html[data-yundu] .yd-footer nav a:hover { color: var(--yd-red); }
+html[data-yundu] .site-header .site-header__bar { background: var(--yd-paper); border: 0; box-shadow: none; }
+html[data-yundu] .site-header .site-header__inner {
+  display: flex; width: min(92%,1600px); min-height: clamp(60px,5.25vw,76px);
+  gap: clamp(12px,1.5vw,28px); margin: auto; border-bottom: 1px solid var(--yd-line);
+}
+html[data-yundu] .site-header .site-header__center { flex: 1; justify-content: flex-start; gap: 1.2vw; min-width: 0; }
+html[data-yundu] .site-header .site-header__actions { gap: .85vw; }
+html[data-yundu] .site-header :is(.site-header__profile-name,.site-header__assistant,.site-header__indicator) { display: none; }
+html[data-yundu] .yd-links,html[data-yundu] .site-header .site-header__menu-button {
+  font: 600 clamp(16px,1.23vw,20px)/1.5 var(--yd-serif); color: var(--yd-ink); padding: 0; background: transparent; border: 0;
+}
+html[data-yundu] .yd-links { margin: 0 1.9vw 0 3.7vw; gap: clamp(23px,3vw,54px); }
+html[data-yundu] .yd-links a { min-height: 40px; gap: 5px; position: relative; letter-spacing: .05em; }
+html[data-yundu] .yd-links a:is(:hover,[aria-current]) { color: var(--yd-red); }
+html[data-yundu] .yd-links a:is(:hover,[aria-current])::after {
+  position: absolute; content: ''; bottom: -5px; left: -9%; width: 120%; height: 6px;
+  background: var(--yd-red); clip-path: polygon(0 64%,9% 32%,15% 54%,35% 11%,100% 7%,76% 33%,92% 34%,20% 78%,4% 95%);
+}
+html[data-yundu] .yd-dot { transform: translateY(-6px); }
+html[data-yundu] .site-header .yun-note-trigger { margin-left: auto; background: transparent; border: 0; box-shadow: none; }
+html[data-yundu] .site-header .site-header__profile-btn { display: flex; gap: 7px; padding-left: 16px; border-radius: 0; border-left: 1px solid var(--yd-line); }
+html[data-yundu] .site-header__profile-info .app-avatar { float: left; margin-right: 12px; }
+html[data-yundu] .site-header :is(.site-header__mobile,.site-header__profile-menu,.site-header__notify-panel) { background: var(--yd-sheet); box-shadow: var(--yd-sheet-shadow); border-radius: 4px; }
+html[data-yundu] .site-header .site-header__dock { background: var(--yd-paper); border-color: var(--yd-line); }
+html[data-yundu] .site-header__dock .site-header__dock-item.is-active { color: var(--yd-red); }
+@media(max-width:1100px) {
+  html[data-yundu] .yd-links { margin: 0 12px; gap: 22px; }
+  html[data-yundu] .site-header .yun-note-trigger :is(span,kbd) { display: none; }
+}
+@media(max-width:979px) {
+  html[data-yundu] .site-header .site-header__menu-button { order: 2; }
+  html[data-yundu] .site-header .site-header__inner { gap: 5px; }
+  html[data-yundu] .site-header .site-header__center { gap: 4px; justify-content: end; }
+  html[data-yundu] .site-header .yd-brand { font-size: 19px; gap: 6px; }
+  html[data-yundu] .site-header .yd-brand img { width: 34px; }
+  html[data-yundu] .site-header .site-header__profile-btn { padding-left: 5px; }
+  html[data-yundu] .site-header .site-header__actions { gap: 1px; }
+  html[data-yundu] .site-header .site-header__center .yun-note-trigger { display: inline-flex; width: 32px; min-width: 0; padding: 0; }
+}
+.yd-ripple {
+  position: fixed; pointer-events: none; z-index: 4000; width: 14px; height: 14px;
+  border: 1px solid var(--yd-jade); border-radius: 49% 51%; box-shadow: 0 0 0 5px var(--yd-wash);
+  animation: ydRipple var(--motion-duration-700ms) ease-out both;
+}
+@keyframes ydRipple { from { transform: translate(-50%,-50%) scale(.2); opacity: .58; } to { transform: translate(-50%,-50%) scale(4,2.6); opacity: 0; } }
+@media(prefers-reduced-motion:no-preference) {
+  html[data-yundu]:not([data-yd-paused]) .yd-links a::after { animation: ydWrite var(--motion-sheet) both; }
+  html[data-yundu]:not([data-yd-paused]) .yundu-art--mark { transition: transform var(--motion-page-in); }
+  html[data-yundu]:not([data-yd-paused]) :is(a,button):hover .yundu-art--mark { transform: translateY(-2px) rotate(-3deg); }
+}
+
+/* Workspaces and reading surfaces retain their own form and table layouts. */
+html[data-yundu] :is(.hr-layout,.share-page,.hr-login,.invite-landing,.auth-frame) {
+  background: transparent; color: var(--yd-ink);
+}
+html[data-yundu] .hr-layout :is(.hr-layout__topbar,.hr-layout__workspace,.hr-layout__segmented,.hr-layout__actions) {
+  background: var(--yd-paper); border-radius: 0; box-shadow: none; border-color: transparent;
+}
+html[data-yundu] .hr-layout .hr-layout__topbar { border-bottom: 1px solid var(--yd-line); }
+html[data-yundu] :is(.app-logo,.invite-landing > img) { object-fit: contain; border-radius: 0; }
+html[data-yundu][data-resolved-appearance=dark] :is(.app-logo,.invite-landing > img) { filter: invert(1); }
+html[data-yundu] .invite-landing a.open-app { background: var(--yd-jade); color: var(--yd-paper); border-radius: 3px; }
+html[data-yundu] :is(.hr-page,.screening-flow,.job-detail,.share-sheet) h1,
+html[data-yundu] .download-page h1,html[data-yundu] .invite-landing h1 { font-family: var(--yd-serif); color: var(--yd-ink); }
+html[data-yundu] .hr-page :is(.workbench__heading,.rule-manage__masthead,.position-manage__masthead,.candidates__header) h1 {
+  font: 400 clamp(32px,3.2vw,48px)/1.25 var(--yd-brush); margin: 0 0 6px;
+}
+html[data-yundu] :is(.workbench__heading,.rule-manage__masthead,.position-manage__masthead,.candidates__header,
+.flow-result__cover,.position-list__intro-inner,.job-detail__head,.screening-flow__overview,.progress-query__card,
+.apply-success__card,.resumes-page__header,.share-sheet__head,.download-page > header) {
+  position: relative; isolation: isolate; background-color: var(--yd-paper);
+}
+html[data-yundu] .screen-scope .position-list .position-list__intro { background: var(--yd-paper); }
+html[data-yundu] .yd-page-art {
+  position: absolute; inset: 0 0 0 auto; z-index: -1; height: 100%; width: min(40%,350px); opacity: .42;
+}
+html[data-yundu] :is(.position-list__intro-inner,.progress-query__card,.apply-success__card) .yd-page-art { opacity: .22; }
+html[data-yundu] :is(.progress-query__card,.apply-success__card) .yd-page-art { height: min(42%,180px); }
+html[data-yundu] .hr-page .yd-page-art { right: 16%; width: 26%; opacity: .72; }
+html[data-yundu] :is(.workbench__heading,.screening-flow__title,#job-apply-title) .app-avatar { vertical-align: middle; margin-right: 9px; }
+html[data-yundu] .auth-frame .auth-frame__edition { display: flex; align-items: center; background: transparent; }
+html[data-yundu] .auth-frame .yd-auth-art { width: 100%; align-self: center; }
+html[data-yundu] .auth-frame .auth-frame__body { background-color: var(--yd-sheet); border-radius: 4px; }
+html[data-yundu] .site-header .site-header__bar,
+html[data-yundu] .site-header .site-header__dock { background-color: var(--yd-paper); }
+html[data-yundu]:not([data-yd-paused]) .yd-links a:is(:hover,[aria-current])::after { animation-fill-mode: none; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-yundu]:not([data-yd-paused]) .auth-frame .yd-auth-art { animation: ydUnroll var(--motion-duration-900ms) var(--motion-ease); }
+}
+@keyframes ydUnroll { from { clip-path: inset(0 100% 0 0); opacity: 0; } to { clip-path: inset(0); opacity: 1; } }
+@media (max-width: 767px) {
+  html[data-yundu] .auth-frame .auth-frame__edition { display: none; }
+  html[data-yundu] .auth-frame .auth-frame__body { background-color: transparent; }
+  html[data-yundu] .hr-page .yd-page-art,html[data-yundu] .yd-page-art { right: 0; width: 34%; opacity: .21; }
+  html[data-yundu] .position-list__intro-inner .yd-page-art { top: 0; height: 42%; }
+}
+
+html[data-yundu] .featured-carousel__cover:has(.yd-cover-art) { background: var(--yd-sheet); border: 1px solid var(--yd-line); border-radius: 4px; }
+html[data-yundu] .yd-cover-art { width: 100%; height: 100%; }
+html[data-yundu] .yd-cover-art::before { width: max(100cqw,150cqh); left: 50%; transform: translate(-50%, -50%); }
+html[data-yundu] .yd-cover-art + .featured-carousel__veil { background: transparent; }
+html[data-yundu] .yd-cover-art ~ .featured-carousel__rank { color: var(--yd-sheet); background: var(--yd-red); }
+html[data-yundu] .site-layout .auth-frame.auth-frame--mobile { --auth-surface: transparent; background: transparent; }
+html[data-yundu] .site-layout .auth-frame.auth-frame--mobile .auth-frame__body { background: transparent; }
+html[data-yundu] .auth-frame--mobile .auth-frame__heading { position: relative; isolation: isolate; background: var(--yd-paper); }
+html[data-yundu] .yd-auth-small { width: 41%; position: absolute; z-index: -1; right: 0; top: -5%; height: 110%; opacity: .58; }
+
+html[data-yundu] .bot-card { border-radius: 5px; background: var(--yd-fiber) var(--yd-sheet); }
+html[data-yundu] dialog.media-forward,html[data-yundu] dialog.media-forward .confirm {
+  --paper: var(--yd-sheet); --canvas: var(--yd-paper); --ink: var(--yd-ink); --sub: var(--yd-muted);
+  --on: var(--yd-jade); --line: var(--yd-line); background: var(--yd-fiber) var(--yd-paper); color: var(--yd-ink);
+}
+html[data-yundu] dialog.media-forward :is(header strong,h3) { font-family: var(--yd-serif); }

@@ -9,6 +9,7 @@
             {{ room.myWinner ? '胜' : '负' }}
           </span>
           <span class="ddz-history__info">
+            <GamePortraits :room="room" />
             <strong>
               {{ room.resultLabel }} · {{ room.playerMode === 4 ? '4 人局' : '3 人局' }}
               <template v-if="room.multiplier">· {{ room.multiplier }} 倍</template>
@@ -25,11 +26,18 @@
           <template v-else>
             <div v-for="move in moves" :key="move.moveNo" class="ddz-history__move">
               <span class="ddz-history__move-no">{{ move.moveNo }}</span>
-              <span class="ddz-history__move-label">{{ moveLabel(move) }}</span>
+              <span class="ddz-history__move-label">
+                <GamePortraits v-if="move.action !== 'DEAL' && move.action !== 'SETTLE'"
+                               :player="room.seats?.find(seat => seat.seatNo === move.seatNo) || move" :size="24" />
+                {{ moveLabel(move) }}
+              </span>
               <DdzCards v-if="move.action === 'PLAY' && move.cards?.length" :cards="move.cards" size="mini" />
               <span v-else-if="move.action === 'DEAL' && move.dealHands" class="ddz-history__deal">
                 <span v-for="(hand, seatNo) in move.dealHands" :key="seatNo" class="ddz-history__deal-seat">
-                  <small>{{ seatName(room, Number(seatNo)) }}：</small>
+                  <small>
+                    <GamePortraits :player="room.seats?.find(seat => seat.seatNo === Number(seatNo))" :size="23" />
+                    {{ seatName(room, Number(seatNo)) }}：
+                  </small>
                   <DdzCards :cards="hand" size="mini" />
                 </span>
               </span>
@@ -43,6 +51,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 

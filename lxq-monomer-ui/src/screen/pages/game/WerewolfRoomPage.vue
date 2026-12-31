@@ -41,6 +41,7 @@
                         :capacity="rulePlayerCount" :add-bot="addWerewolfBot" :start="startWerewolfGame" @state="applyState" />
           <!-- 对局中：阶段横幅 -->
           <div v-if="isPlaying" :key="room.phase" class="wf-banner" :class="{ 'is-night': isNightPhase }">
+            <YunduArt v-if="yundu" class="game-table-art" :scene="isNightPhase ? 'moon' : 'pavilion'" />
             <span class="wf-banner__day">{{ dayLabel }}</span>
             <span class="wf-banner__phase">{{ room.phaseName }}</span>
             <span v-if="countDown !== null" class="wf-banner__clock" :class="{ 'is-urgent': countDown <= 5 }">{{ countDown }}s</span>
@@ -81,23 +82,24 @@
           <!-- 我的身份 + 行动面板 -->
           <div v-if="isPlaying && mySeatNo >= 0" class="wf-me">
             <div class="wf-role">
+              <GamePortraits mine :size="35" />
               <span class="wf-role__badge" :class="`is-${(room.myRole || '').toLowerCase()}`">{{ myRoleLabel }}</span>
               <span class="wf-role__camp">{{ campLabel }}</span>
               <span v-if="myRoleText" class="wf-role__desc">{{ myRoleText }}</span>
             </div>
             <div class="wf-spec">
               <template v-if="isMyRole('WEREWOLF') && options.wolfMates?.length">
-                <span>同伴：<b v-for="mate in options.wolfMates" :key="mate">{{ mate + 1 }}号</b></span>
+                <span>同伴：<b v-for="mate in options.wolfMates" :key="mate"><GamePortraits :seats="seatViews" :seat-no="mate" :size="22" /> {{ mate + 1 }}号</b></span>
               </template>
               <template v-if="isMyRole('SEER')">
-                <span>查验：<template v-if="seerEntries.length"><b v-for="item in seerEntries" :key="item.seat">{{ item.seat + 1 }}号{{ item.wolf ? '狼' : '好' }}</b></template><i v-else>暂无</i></span>
+                <span>查验：<template v-if="seerEntries.length"><b v-for="item in seerEntries" :key="item.seat"><GamePortraits :seats="seatViews" :seat-no="item.seat" :size="22" /> {{ item.seat + 1 }}号{{ item.wolf ? '狼' : '好' }}</b></template><i v-else>暂无</i></span>
               </template>
               <template v-if="isMyRole('WITCH')">
                 <span>解药 <b :class="{ 'is-used': options.witchSaveUsed }">{{ options.witchSaveUsed ? '已用' : '可用' }}</b></span>
                 <span>毒药 <b :class="{ 'is-used': options.witchPoisonUsed }">{{ options.witchPoisonUsed ? '已用' : '可用' }}</b></span>
               </template>
               <template v-if="isMyRole('GUARD') && options.guardBlockedSeat != null && options.guardBlockedSeat >= 0">
-                <span>昨晚守了 {{ options.guardBlockedSeat + 1 }}号,今晚不可重复</span>
+                <span>昨晚守了 <GamePortraits :seats="seatViews" :seat-no="options.guardBlockedSeat" :size="22" /> {{ options.guardBlockedSeat + 1 }}号,今晚不可重复</span>
               </template>
             </div>
             <div class="wf-acts">
@@ -105,17 +107,17 @@
               <p v-else class="wf-acts__tip is-dim">{{ idleTip }}</p>
               <!-- 守卫 -->
               <template v-if="hasAction('GUARD')">
-                <button type="button" class="is-primary" :disabled="acting || selectedTarget === null" @click="doAct('GUARD', selectedTarget)">守护{{ targetLabel }}</button>
+                <button type="button" class="is-primary" :disabled="acting || selectedTarget === null" @click="doAct('GUARD', selectedTarget)">守护<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('GUARD', null)">今晚空守</button>
               </template>
               <!-- 狼人 -->
               <template v-if="hasAction('WOLF_KILL')">
-                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('WOLF_KILL', selectedTarget)">袭击{{ targetLabel }}</button>
+                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('WOLF_KILL', selectedTarget)">袭击<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('WOLF_KILL', null)">今晚空刀</button>
               </template>
               <!-- 预言家 -->
               <template v-if="hasAction('SEER_CHECK')">
-                <button type="button" class="is-primary" :disabled="acting || selectedTarget === null" @click="doAct('SEER_CHECK', selectedTarget)">查验{{ targetLabel }}</button>
+                <button type="button" class="is-primary" :disabled="acting || selectedTarget === null" @click="doAct('SEER_CHECK', selectedTarget)">查验<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('SEER_SKIP', null)">跳过</button>
               </template>
               <!-- 女巫 -->
@@ -123,7 +125,7 @@
                 <p v-if="options.witchKnownVictim != null" class="wf-acts__hint">今晚 {{ options.witchKnownVictim + 1 }}号 被袭击</p>
                 <p v-else-if="room.phase === 'WITCH'" class="wf-acts__hint">今晚是空刀(无人被袭击)</p>
                 <button v-if="hasAction('WITCH_SAVE')" type="button" class="is-primary" :disabled="acting" @click="doAct('WITCH_SAVE', null)">使用解药</button>
-                <button v-if="hasAction('WITCH_POISON')" type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('WITCH_POISON', selectedTarget)">毒杀{{ targetLabel }}</button>
+                <button v-if="hasAction('WITCH_POISON')" type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('WITCH_POISON', selectedTarget)">毒杀<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('WITCH_SKIP', null)">不用药</button>
               </template>
               <!-- 发言 -->
@@ -137,12 +139,12 @@
               </template>
               <!-- 投票 -->
               <template v-if="hasAction('VOTE')">
-                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('VOTE', selectedTarget)">放逐{{ targetLabel }}</button>
+                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('VOTE', selectedTarget)">放逐<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('VOTE_ABSTAIN', null)">弃票</button>
               </template>
               <!-- 猎人 -->
               <template v-if="hasAction('HUNTER_SHOT')">
-                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('HUNTER_SHOT', selectedTarget)">开枪带走{{ targetLabel }}</button>
+                <button type="button" class="is-danger" :disabled="acting || selectedTarget === null" @click="doAct('HUNTER_SHOT', selectedTarget)">开枪带走<GamePortraits v-if="selectedTarget !== null" :seats="seatViews" :seat-no="selectedTarget" :size="22" />{{ targetLabel }}</button>
                 <button type="button" :disabled="acting" @click="doAct('HUNTER_SKIP', null)">放弃开枪</button>
               </template>
             </div>
@@ -150,11 +152,12 @@
             <div v-if="hasAction('WOLF_CHAT')" class="wf-wolfchat">
               <div ref="wolfBoxRef" class="wf-wolfchat__list">
                 <p v-for="chat in wolfChats" :key="chat.no" class="wf-wolfchat__item">
-                  <b>{{ wolfChatName(chat.seat) }}：</b>{{ chat.text }}
+                  <GamePortraits :seats="seatViews" :seat-no="chat.seat" :size="23" /> <b>{{ wolfChatName(chat.seat) }}：</b>{{ chat.text }}
                 </p>
                 <p v-if="!wolfChats.length" class="wf-wolfchat__empty">与同伴密谋的发言只有狼人可见</p>
               </div>
               <div class="wf-wolfchat__row match-composer">
+            <GamePortraits mine :size="25" />
                 <input v-model="wolfChatText" maxlength="200" placeholder="狼频道发言（仅同伴可见）"
                   @keydown.enter="onWolfChatEnter" />
                 <button type="button" :disabled="acting || !wolfChatText.trim()" @click="sendWolfChat">发送</button>
@@ -190,10 +193,12 @@
           <div v-else class="werewolf-room__chat" ref="logBoxRef">
             <p v-if="!room.logs?.length" class="werewolf-room__chat-empty">暂无战报</p>
             <p v-for="log in room.logs" :key="log.no" class="werewolf-room__log" :class="{ 'is-system': log.seat < 0 }">
+              <GamePortraits v-if="log.seat >= 0" :seats="seatViews" :seat-no="log.seat" :size="23" />
               <i v-if="log.seat >= 0">{{ log.seat + 1 }}号</i>{{ log.text }}
             </p>
           </div>
           <div v-if="!showLogs && mySeatNo >= 0" class="werewolf-room__chat-input match-composer">
+            <GamePortraits mine :size="25" />
             <QuickMessagePicker :messages="quickMessages" :loading="quickMessagesLoading" :disabled="sendingChat" @select="sendQuickMessage" />
             <input v-model="chatInput" maxlength="500" placeholder="说点什么…" @keydown.enter="onChatEnter" />
             <button type="button" :disabled="sendingChat || !chatInput.trim()" @click="sendChat">发送</button>
@@ -211,6 +216,7 @@
               <div v-for="entry in room.over.entries" :key="entry.seatNo" class="wf-over__seat"
                 :class="{ 'is-winner': entry.winner, 'is-me': mySeatNo === entry.seatNo }">
                 <span class="wf-over__no">{{ entry.seatNo + 1 }}号</span>
+                <GamePortraits :player="seatViews.find(s => s.seatNo === entry.seatNo) || entry" :size="30" />
                 <b>{{ entry.nickName }}<i v-if="entry.bot"> AI</i></b>
                 <em>{{ ROLE_LABELS[entry.role] || entry.role }}</em>
                 <span class="wf-over__state">{{ entry.alive ? '存活' : '出局' }} · {{ entry.winner ? '胜' : '负' }}</span>
@@ -233,6 +239,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import './match-stage.css'
 import '@/screen/features/im/chat-appearance.css'
 import { chatTime } from './chatTime'
@@ -270,6 +279,7 @@ import {
 } from '@/screen/entities/game/werewolf'
 
 const route = useRoute()
+const yundu = useYundu()
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()

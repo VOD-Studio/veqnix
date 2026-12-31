@@ -1,6 +1,7 @@
 <template>
   <div class="page-container progress-query">
     <div class="progress-query__card">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="boats" />
       <ServiceIcon v-if="appPhone" name="chart" />
       <InkPageTitle class="progress-query__title" seal="阅">查询投递进度</InkPageTitle>
       <p class="progress-query__desc">
@@ -44,6 +45,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import ServiceIcon from '@/screen/shared/ui/ServiceIcon.vue'
 import { useAppPhone } from '@/screen/shared/composables/useAppPhone'
 import { nextTick, ref } from 'vue'

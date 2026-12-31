@@ -19,7 +19,7 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="skillList">
+    <el-table @row-click="previewYunduRow" v-loading="loading" :data="skillList">
       <el-table-column label="编号" prop="id" width="70" />
       <el-table-column label="名称" prop="name" :show-overflow-tooltip="true" />
       <el-table-column label="类型" width="90">
@@ -29,7 +29,7 @@
       </el-table-column>
       <el-table-column label="归属用户" width="110">
         <template #default="{ row }">
-          <el-tag v-if="row.userId" size="small" effect="plain">{{ row.nickName || ('ID:' + row.userId) }}</el-tag>
+          <YunduAvatar v-if="row.userId" :name="row.nickName || row.userId" :src="row.avatar" /><el-tag v-if="row.userId" size="small" effect="plain">{{ row.nickName || ('ID:' + row.userId) }}</el-tag>
           <span v-else>—</span>
         </template>
       </el-table-column>
@@ -84,6 +84,8 @@
 </template>
 
 <script setup name="AiSkill">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import feedback from '@/utils/feedback'
 import { listSkill, getSkill, updateSkill, changeSkillStatus, delSkill } from '@/api/ai/skill'
 import { ElMessageBox } from 'element-plus'
@@ -163,6 +165,12 @@ function handleDelete(row) {
     getList()
   })
 }
+
+const previewYunduRow = useYunduRows({
+  rows: () => skillList.value,
+  fields: { 名称: 'name', 命中次数: 'hitCount', 更新时间: 'updateTime' },
+  detail: () => handleDetail,
+})
 </script>
 
 <style scoped>

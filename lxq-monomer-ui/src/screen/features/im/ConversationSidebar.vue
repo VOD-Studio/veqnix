@@ -2,7 +2,10 @@
   <aside ref="sidebarRoot" v-swipe-tabs="'.chat-sidebar__tabs'" class="chat-sidebar" aria-label="即时协作列表">
     <header class="chat-sidebar__header">
       <div>
-        <h1 ref="listHeading" tabindex="-1">{{ phoneList ? '消息' : '即时协作' }}</h1>
+        <h1 ref="listHeading" tabindex="-1">
+          <AppAvatar v-if="yundu && auth.isLoggedIn" :name="auth.displayName" :src="auth.userInfo?.avatar" :size="31" />
+          {{ phoneList ? '消息' : '即时协作' }}
+        </h1>
         <span v-if="unreadTotal" class="chat-sidebar__total" :aria-label="`${unreadTotal} 条未读消息`">
           <span :key="unreadTotal" class="chat-sidebar__count">{{ badge(unreadTotal) }}</span><span class="chat-sidebar__total-label"> 条未读</span>
         </span>
@@ -195,6 +198,7 @@
       </template>
     </div>
 
+    <YunduArt v-if="yundu" scene="river" class="yd-chat-river" />
     <Teleport v-if="menu && menuItem" :to="menu.document.body">
       <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="portal-overlay conversation-menu" role="menu" tabindex="-1"
            :aria-label="`${conversationName(menuItem)}的会话操作`" :style="menuStyle" @keydown="onMenuKeydown">
@@ -235,6 +239,10 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import { useAuthStore } from '@/screen/app/store/auth'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import AppModal from '@/screen/shared/ui/AppModal.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { canInvite } from './qqInvite'
@@ -294,6 +302,8 @@ const props = defineProps({
 const emit = defineEmits(['appearance', 'settings', 'search', 'select', 'start', 'start-group', 'more-users', 'tab', 'contact-kind', 'create-group', 'profile',
   'group-profile', 'retry-conversations', 'retry-group-contacts', 'pin-conversation', 'mute-conversation', 'delete-conversation', 'favorites'])
 const imAppearance = useImAppearanceStore()
+const auth = useAuthStore()
+const yundu = useYundu()
 const im = useImStore()
 
 const quickTrigger = ref(null)

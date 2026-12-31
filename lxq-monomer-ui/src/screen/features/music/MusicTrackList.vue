@@ -19,6 +19,7 @@
           </strong>
           <small>
             <template v-for="(artist, i) in track.artists" :key="artist.id || i">
+              <AppAvatar v-if="yundu && artist.name" :name="artist.name" :size="22" />
               <button v-if="artist.id && artist.id !== '0'" type="button" class="music-track__artist"
                       :data-music-origin="`artist-${track.id}-${artist.id}`"
                       @click="$emit('artist', artist, $event.currentTarget)">{{ artist.name }}</button>
@@ -45,11 +46,14 @@ import { useThemeStore } from '@/screen/app/store/theme'
 import { onBeforeUnmount, ref } from 'vue'
 import feedback from '@/utils/feedback'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import { getLxqMusicPlayer, playTrack } from '@/screen/features/music-player/musicSource'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 
 const theme = useThemeStore()
+const yundu = useYundu()
 defineProps({
   tracks: { type: Array, default: () => [] },
   emptyText: { type: String, default: '暂无歌曲' },

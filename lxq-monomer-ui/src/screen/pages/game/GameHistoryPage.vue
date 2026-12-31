@@ -7,6 +7,7 @@
         <button type="button" class="game-history__row" :aria-expanded="expanded === record.roomId" @click="toggle(record.roomId)">
           <span class="game-history__result" :class="resultClass(record)">{{ resultBadge(record) }}</span>
           <span class="game-history__vs">
+            <GamePortraits :room="record" :size="30" />
             <strong>{{ playerName(record, record.blackPlayerId) }}<em>黑</em></strong>
             <i>对</i>
             <strong>{{ playerName(record, record.whitePlayerId) }}<em class="is-white">白</em></strong>
@@ -23,6 +24,7 @@
             <GomokuBoard :board="replayBoard(record)" :last-move="replayLastMove" fit-room portal-appearance />
           </div>
           <div class="game-history__panel">
+            <GamePortraits :room="record" :size="34" />
             <p class="game-history__sub">{{ resultText(record) }}</p>
             <p v-if="loadingMoves" role="status">正在加载棋谱…</p>
             <button v-else-if="failed" class="replay-retry" type="button" @click="load(record.roomId)">重试加载棋谱</button>
@@ -51,6 +53,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { vContentArrival } from '@/screen/features/content-motion/arrival'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { computed, ref, watch } from 'vue'

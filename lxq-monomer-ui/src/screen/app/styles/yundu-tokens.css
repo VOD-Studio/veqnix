@@ -1,0 +1,32 @@
+/* Only the web ink edition owns these variables. */
+@font-face {
+  font-family: YunduBrush;
+  src: url('/images/yundu/brush.woff2') format('woff2');
+  font-display: swap;
+}
+html[data-yundu] {
+  --yd-paper: #faf9f5;
+  --yd-sheet: #fffefa;
+  --yd-ink: #1a2523;
+  --yd-muted: #53635f;
+  --yd-line: #c3cdc6;
+  --yd-red: #9e3828;
+  --yd-jade: #35635b;
+  --yd-mist: #e7efeb;
+  --yd-serif: "Songti SC",STSong,SimSun,"Noto Serif SC","Noto Serif CJK SC",serif;
+  --yd-brush: YunduBrush,"Ma Shan Zheng",KaiTi,var(--yd-serif);
+  --yd-wash: color-mix(in srgb, var(--yd-jade) 7%, transparent);
+  --yd-sheet-shadow: 0 12px 46px #0826231c;
+  --yd-fiber: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22156%22%20height%3D%22156%22%3E%3Cfilter%20id%3D%22paper%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.68%22%20numOctaves%3D%223%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23paper)%22%20opacity%3D%22.052%22%2F%3E%3C%2Fsvg%3E");
+}
+html[data-yundu][data-resolved-appearance=dark] {
+  --yd-paper: #162423;
+  --yd-sheet: #1b2d2a;
+  --yd-ink: #f6f3e9;
+  --yd-muted: #c1ccc6;
+  --yd-line: #495f5b;
+  --yd-red: #ff9880;
+  --yd-jade: #99d4c5;
+  --yd-mist: #243e3b;
+  --yd-sheet-shadow: 0 12px 46px #0616136b;
+}

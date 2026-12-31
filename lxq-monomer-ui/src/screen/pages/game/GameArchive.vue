@@ -1,11 +1,13 @@
 <template>
   <section class="screen-scope game-archive" :data-game="game" :style="{ '--archive-art': `url(${entry.scene})` }">
     <header class="archive-cover">
+      <YunduArt v-if="yundu" class="game-archive__landscape" :scene="entry.inkScene" aria-hidden="true" />
       <nav aria-label="游戏导航" v-sliding-highlight="{ items: 'a' }">
         <router-link :to="entry.hallPath"><AppIcon name="arrow-left" :size="15" />返回大厅</router-link>
         <router-link to="/game">游戏中心</router-link>
       </nav>
       <h1>{{ entry.name }}战绩</h1>
+      <GamePortraits mine :size="43" :caption="entry.name + '战绩'" />
       <dl v-if="stats?.totalGames != null">
         <div><dt>总场次</dt><dd>{{ stats.totalGames }}</dd></div>
         <div><dt>{{ mahjong ? '胡牌场次' : '胜场' }}</dt><dd>{{ stats.winGames ?? '—' }}</dd></div>
@@ -34,6 +36,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { computed, onMounted, ref } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { gameOf } from '@/screen/features/game/gameRegistry'
@@ -42,6 +47,7 @@ import GameEmblem from '@/screen/features/game/GameEmblem.vue'
 import GameRoomListFeedback from '@/screen/features/game/GameRoomListFeedback.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 
+const yundu = useYundu()
 const props = defineProps({
   game: { type: String, required: true },
   fetchStats: { type: Function, required: true },

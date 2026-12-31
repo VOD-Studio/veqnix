@@ -8,12 +8,12 @@
   <kite-player v-if="ready && showPlayer" :key="identityRevision" ref="playerEl"
                class="site-music-player" :data-portal-surface="theme.isPorcelain || cloud ? '' : undefined"
                :playlists="playlists" position="left" collapse="none"
-               :theme="theme.isTech || (cloud && theme.isDark) ? 'dark' : 'light'"
+               :theme="theme.isTech || ((cloud || yundu) && theme.isDark) ? 'dark' : 'light'"
                :initial="compact && !restoredFromDock ? 'orb' : 'bar'"></kite-player>
   <MusicPanelTools v-if="ready && playerEl" :key="`tools-${identityRevision}`" :player-el="playerEl"
                    @dock="setDocked(true)" />
   <button v-if="ready && showFloating && !showPlayer" ref="dockEl" type="button" class="site-music-dock"
-          :class="{ 'is-shortcut': shortcut }" :style="discStyle"
+          :class="{ 'is-shortcut': shortcut, 'is-positioned': yundu && shortcut && position }" :style="discStyle"
           :aria-label="hasTrack ? '恢复音乐播放器' : '打开云音乐'" :title="title || '云音乐'"
           @pointerdown="grab" @pointermove="drag" @pointerup="drop" @pointercancel="drop" @click="openDisc">
     <span class="site-music-disc" :class="{ 'is-playing': playing }">
@@ -27,6 +27,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import '@violetjs/kite-player/element'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useThemeStore } from '@/screen/app/store/theme'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { inApp } from '@/screen/shared/native'
 import { useRouter } from 'vue-router'
 import { createLxqMusicSource, getLxqMusicPlayer, guardIdentity, MUSIC_IDENTITY_KEY, resetMusicSource, setQualityCap } from './musicSource'
@@ -37,6 +38,7 @@ const emit = defineEmits(['expanded'])
 const props = defineProps({ config: { type: Object, default: null }, suppressed: Boolean, shortcut: Boolean })
 const auth = useAuthStore()
 const theme = useThemeStore()
+const yundu = useYundu()
 const cloud = computed(() => !inApp && theme.isCloud)
 const ready = ref(false)
 const hasTrack = ref(false)

@@ -1,6 +1,7 @@
 <template>
   <div class="hr-page hr-page--article rule-manage">
     <header class="rule-manage__masthead">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="bamboo" />
       <h1>筛选规则</h1>
       <p class="rule-manage__lede">管理新发起的简历筛选流程所使用的规则</p>
     </header>
@@ -65,6 +66,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'

@@ -6,11 +6,11 @@
       </el-col>
     </el-row>
 
-    <el-table v-loading="logLoading" :data="logList">
+    <el-table @row-click="previewYunduRow" v-loading="logLoading" :data="logList">
       <el-table-column label="编号" align="center" prop="id" width="60" />
       <el-table-column label="收件邮箱" align="center" prop="email" :show-overflow-tooltip="true">
         <template #default="scope">
-          <span class="email-text">{{ scope.row.email }}</span>
+          <YunduAvatar :name="scope.row.name || scope.row.email" :src="scope.row.avatar" /><span class="email-text">{{ scope.row.email }}</span>
         </template>
       </el-table-column>
       <el-table-column label="主题" align="center" prop="subject" :show-overflow-tooltip="true" />
@@ -40,6 +40,8 @@
 </template>
 
 <script setup name="EmailLogs">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { listLogs } from "@/api/email/index"
 
 const logList = ref([])
@@ -69,6 +71,12 @@ function formatSendTime(time) {
 }
 
 onMounted(getLogs)
+
+const previewYunduRow = useYunduRows({
+  rows: () => logList.value,
+  fields: { 收件邮箱: 'email', 主题: 'subject', 失败原因: 'errorMsg' },
+  person: row => ({ name: row.name || row.email, src: row.avatar }),
+})
 </script>
 
 <style scoped lang="scss">

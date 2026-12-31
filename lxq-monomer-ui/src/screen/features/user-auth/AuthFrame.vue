@@ -20,7 +20,8 @@
       <div v-if="theme.isPorcelain" :key="sceneRevision" class="auth-frame__scene auth-frame__scene--porcelain">
 
       </div>
-      <div v-if="!theme.isPorcelain" :key="sceneRevision" class="auth-frame__scene" :class="{ 'is-replaying': sceneReplaying }">
+      <YunduArt v-if="yundu" :key="sceneRevision" class="yd-auth-art" :scene="wide ? 'crane' : workLogin ? 'pagoda' : featured ? 'bamboo' : 'willow'" />
+      <div v-else-if="!theme.isPorcelain" :key="sceneRevision" class="auth-frame__scene" :class="{ 'is-replaying': sceneReplaying }">
         <img class="auth-frame__landscape" src="/images/lxq-ink-landscape.webp" alt=""
              width="1440" height="960" decoding="async" loading="lazy" />
         <span class="auth-frame__mist auth-frame__ambient" @animationend="sceneReplaying = false"></span>
@@ -35,7 +36,7 @@
           <span v-if="featured" class="auth-frame__blueprint-orbit auth-frame__ambient" @animationend="sceneReplaying = false"></span>
         </div>
       </div>
-      <div class="auth-frame__caption">
+      <div v-if="!yundu" class="auth-frame__caption">
         <span v-if="theme.isPorcelain" class="auth-frame__eyebrow">个人服务与协作平台</span>
         <div class="auth-frame__signature">
           <AppLogo :size="44" alt="" />
@@ -46,6 +47,7 @@
     </aside>
     <section class="auth-frame__body" :aria-labelledby="title ? headingId : undefined">
       <header v-if="title" class="auth-frame__heading">
+        <YunduArt v-if="yundu && phone" class="yd-auth-small" :scene="wide ? 'crane' : workLogin ? 'pagoda' : featured ? 'bamboo' : 'willow'" />
         <AppLogo v-if="inApp || phone" class="auth-frame__mark" :size="42" alt="" />
         <div class="auth-frame__title-line">
           <InkPageTitle :id="headingId">{{ title }}</InkPageTitle>
@@ -86,6 +88,9 @@ import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import InkPageTitle from '@/screen/widgets/ink/InkPageTitle.vue'
 import AppLogo from '@/screen/shared/ui/AppLogo.vue'
 import CloudAuthFrame from './CloudAuthFrame.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
+const yundu = useYundu()
 
 defineProps({
   title: { type: String, default: '' },

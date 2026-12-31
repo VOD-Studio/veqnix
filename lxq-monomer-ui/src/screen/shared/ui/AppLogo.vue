@@ -1,7 +1,7 @@
 <template>
   <img
     class="app-logo"
-    :src="portalLogo"
+    :src="yundu ? '/images/yundu/cat.svg' : portalLogo"
     :width="size"
     :height="size"
     alt="云门户"
@@ -10,6 +10,9 @@
 
 <script setup>
 import { portalLogo } from '@/screen/shared/brand'
+import { useYundu } from '@/screen/shared/theme/yundu'
+
+const yundu = useYundu()
 
 defineProps({
   size: { type: Number, default: 32 }

@@ -51,6 +51,7 @@ export default defineConfig(({ mode, command }) => {
         input: {
           index: path.resolve(__dirname, 'index.html'),
           privacy: path.resolve(__dirname, 'privacy.html'),
+          unsupportedBrowser: path.resolve(__dirname, 'html/ie.html'),
           terms: path.resolve(__dirname, 'terms.html'),
           pelican: path.resolve(__dirname, 'pelican.html')
         },

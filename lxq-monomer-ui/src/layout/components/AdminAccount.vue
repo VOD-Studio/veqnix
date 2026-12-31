@@ -3,7 +3,8 @@
                popper-class="admin-account-popper" @command="handleCommand">
     <button ref="trigger" type="button" class="admin-account__button" :class="{ 'is-rail': rail }"
             aria-label="账号菜单" :title="user.nickName || '账号菜单'" @keydown.esc="closeMenu">
-      <img :src="adminAvatar(user.avatar)" alt="" class="admin-account__avatar" />
+      <YunduAvatar v-if="yundu" :src="user.avatar" :name="user.nickName || user.name" :size="36" />
+      <img v-else :src="adminAvatar(user.avatar)" alt="" class="admin-account__avatar" />
       <span v-if="rail" class="admin-account__dot" aria-hidden="true" />
       <template v-else>
         <span class="admin-account__name">{{ user.nickName || '账号' }}</span>
@@ -13,7 +14,12 @@
     <template #dropdown>
       <div @keydown.esc.stop.prevent="closeMenu">
         <el-dropdown-menu class="admin-sliding-dropdown" v-sliding-highlight="adminDropdownHighlight">
-          <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+          <el-dropdown-item command="profile">
+            <YunduAvatar v-if="yundu" :src="user.avatar" :name="user.nickName || user.name" />
+            {{ yundu ? '后台个人中心' : '个人中心' }}
+          </el-dropdown-item>
+          <el-dropdown-item v-if="yundu" command="space">我的空间</el-dropdown-item>
+          <el-dropdown-item v-if="yundu" command="hr">招聘工作台</el-dropdown-item>
           <el-dropdown-item v-if="settings.showSettings" command="layout">布局设置</el-dropdown-item>
           <el-dropdown-item command="portal">打开门户</el-dropdown-item>
           <el-dropdown-item command="lock">锁定屏幕</el-dropdown-item>
@@ -25,6 +31,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { adminAvatar } from '@/utils/adminImage'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
@@ -38,6 +46,7 @@ defineProps({ rail: Boolean })
 const emit = defineEmits(['setLayout'])
 const route = useRoute()
 const router = useRouter()
+const yundu = useYundu()
 const user = useUserStore()
 const settings = useSettingsStore()
 const dropdown = ref(null)
@@ -52,6 +61,8 @@ function handleCommand(command) {
   switch (command) {
     case 'profile': return router.push('/admin/user/profile')
     case 'layout': return emit('setLayout', trigger.value)
+    case 'space': return router.push('/me')
+    case 'hr': return router.push('/hr')
     case 'portal': return router.push('/')
     case 'lock':
       useLockStore().lockScreen(route.fullPath)

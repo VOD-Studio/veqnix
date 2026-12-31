@@ -1,6 +1,6 @@
 <template>
   <div v-swipe-tabs="'.forum-page__tabs'" class="forum-page">
-    <ForumMasthead v-if="!phone || cloud">
+    <ForumMasthead v-if="!phone || cloud || yundu">
       <template #action>
         <button v-if="auth.isLoggedIn" type="button" class="forum-page__publish" @click="composerOpen = true">
           <AppIcon name="edit" :size="14" />
@@ -15,7 +15,8 @@
     </ForumMasthead>
 
     <div v-if="!phone" class="page-container forum-page__featured">
-      <ForumHotPosts ref="hotPosts" :post-location="detailLocation" :ranked-list="cloud" @open="remember(null, $event)" />
+      <ForumHotPosts ref="hotPosts" :post-location="detailLocation" :ranked-list="cloud || yundu" @open="remember(null, $event)" />
+      <YunduArt v-if="yundu" scene="tea" class="yd-forum-aside" />
       <aside v-if="cloud && topics.length" class="forum-topics" aria-label="大家在聊">
         <h2><span aria-hidden="true">#</span> 大家在聊</h2>
         <div>
@@ -28,7 +29,7 @@
 
     <section class="page-container forum-page__content" aria-label="帖子列表">
       <div class="forum-page__tools">
-        <component :is="auth.isLoggedIn ? 'button' : 'router-link'" v-if="phone && !cloud" class="forum-page__publish"
+        <component :is="auth.isLoggedIn ? 'button' : 'router-link'" v-if="phone && !cloud && !yundu" class="forum-page__publish"
                    :to="auth.isLoggedIn ? undefined : publishLogin" :aria-label="auth.isLoggedIn ? '发布新帖' : '登录后发帖'"
                    @click="auth.isLoggedIn && (composerOpen = true)">
           <AppIcon name="edit" :size="17" />发帖
@@ -92,12 +93,14 @@
               </router-link>
               <MediaGrid :attachments="post.attachments" :shared-cover="sharedCover(post)"
                          compact @preview="openPreview(post, $event)" />
+              <YunduArt v-if="yundu && !post.attachments?.length" class="yd-forum-scene"
+                        :scene="postScene(post.postId)" />
               <div class="forum-card__foot">
                 <router-link :to="detailLocation(post)" class="forum-card__comments" @click.capture="remember(post, $event)">
                   <AppIcon name="message" :size="inApp && phone ? 17 : 14" />
                   <span>{{ post.commentCount || 0 }} 条评论</span>
                 </router-link>
-                <button v-if="cloud" type="button" class="forum-card__share" aria-label="复制帖子链接" @click="sharePost(post)">
+                <button v-if="cloud || yundu" type="button" class="forum-card__share" aria-label="复制帖子链接" @click="sharePost(post)">
                   <AppIcon name="share" :size="16" /> 分享
                 </button>
               </div>
@@ -126,6 +129,8 @@
 
 <script setup>
 import { inApp } from '@/screen/shared/native'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import { vSwipeTabs } from '@/screen/shared/swipeTabs'
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
@@ -165,6 +170,11 @@ const auth = useAuthStore()
 const remarks = useRemarkStore()
 const theme = useThemeStore()
 const cloud = computed(() => !inApp && theme.isCloud)
+const yundu = useYundu()
+const postScenes = ['willow', 'books', 'plum', 'tea', 'boats', 'bridge', 'lotus']
+function postScene(id) {
+  return postScenes[(Number(String(id).slice(-3)) || 0) % postScenes.length]
+}
 const { confirmState, confirm, settle } = useConfirm()
 
 const hotPosts = ref(null)
@@ -188,12 +198,12 @@ const topics = computed(() => {
   return [...tags]
 })
 const tab = computed(() => {
-  if ((phone.value || cloud.value) && route.query.scope === 'hot' && !route.query.kw) return 'hot'
+  if ((phone.value || cloud.value || yundu.value) && route.query.scope === 'hot' && !route.query.kw) return 'hot'
   return auth.isLoggedIn && route.query.scope === 'mine' ? 'mine' : 'latest'
 })
 const scopes = computed(() => [
   { value: 'latest', label: '最新' },
-  ...(phone.value || cloud.value ? [{ value: 'hot', label: '热帖' }] : []),
+  ...(phone.value || cloud.value || yundu.value ? [{ value: 'hot', label: '热帖' }] : []),
   ...(auth.isLoggedIn ? [{ value: 'mine', label: '我的' }] : [])
 ])
 const pageNum = ref(1)

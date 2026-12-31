@@ -1,6 +1,6 @@
 <template>
   <main class="invite-landing" :class="{ 'in-qq': qq }">
-    <img src="/apple-touch-icon.png" width="78" height="78" alt="云门户" />
+    <img :src="yundu ? '/images/yundu/cat.svg' : '/apple-touch-icon.png'" width="78" height="78" alt="云门户" />
     <h1>好友邀请你来云门户聊天</h1>
     <p>登录后会打开与邀请人的对话。</p>
     <a class="open-app" :href="qq ? scheme : intent" :aria-busy="opening" @click="launch">
@@ -30,6 +30,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+const yundu = useYundu()
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { appDownload } from '@/screen/shared/config/appDownload'

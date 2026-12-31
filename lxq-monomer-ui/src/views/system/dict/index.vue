@@ -101,7 +101,7 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
          <el-table-column label="字典编号" align="center" prop="dictId" />
          <el-table-column label="字典名称" align="center" prop="dictName" :show-overflow-tooltip="true"/>
@@ -181,6 +181,7 @@
 </template>
 
 <script setup name="Dict">
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import DictDataDrawer from './detail'
 import useDictStore from '@/store/modules/dict'
 import { listType, getType, delType, addType, updateType, refreshCache } from "@/api/system/dict/type"
@@ -351,4 +352,10 @@ function handleRefreshCache() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => typeList.value,
+  fields: { 字典编号: 'dictId', 字典名称: 'dictName', 字典类型: 'dictType', 备注: 'remark', 创建时间: 'createTime' },
+  detail: () => handleViewData,
+})
 </script>

@@ -15,8 +15,26 @@
 
   <div class="admin-overview">
     <div class="overview-content">
+      <template v-if="yundu">
+        <section class="yd-admin-welcome" aria-label="工作台">
+          <YunduAdminScene />
+          <RouterLink to="/admin/user/profile" aria-label="后台个人中心">
+            <YunduAvatar :src="user.avatar" :name="user.nickName || user.name" :size="68" />
+          </RouterLink>
+          <div>
+            <p>{{ greeting }}，{{ user.nickName || user.name }}</p>
+            <time :datetime="today">{{ dayLabel }}</time>
+          </div>
+        </section>
+        <nav v-if="shortcuts.length" class="yd-admin-shortcuts" aria-label="常用功能">
+          <RouterLink v-for="item in shortcuts" :key="item.path" :to="item.path">
+            <YunduArt :mark="item.mark" />{{ item.title }}
+          </RouterLink>
+        </nav>
+      </template>
       <section class="overview-metrics" aria-label="核心指标">
-        <article v-for="metric in metrics" :key="metric.label" class="overview-card overview-metric">
+        <article v-for="(metric, index) in metrics" :key="metric.label" class="overview-card overview-metric">
+          <YunduArt v-if="yundu" :scene="['mountain', 'crane', 'books'][index % 3]" class="yd-admin-metric-art" />
           <header class="overview-card-heading">
             <el-icon aria-hidden="true"><component :is="metric.icon" /></el-icon>
             <h2><RouterLink v-if="metric.link" :to="metric.link">{{ metric.label }}</RouterLink><template v-else>{{ metric.label }}</template></h2>
@@ -167,6 +185,11 @@
 </template>
 
 <script setup name="Index">
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import useUserStore from '@/store/modules/user'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import YunduAdminScene from '@/layout/components/YunduAdminScene.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Clock, Connection, DataAnalysis, Document, Files, Monitor, PieChart, RefreshRight, Right, Timer, TrendCharts } from '@element-plus/icons-vue'
@@ -182,6 +205,8 @@ import { addDays, auditLimit, numeric, previousDays, rankingLimit, stamp, useOve
 
 const route = useRoute()
 const router = useRouter()
+const yundu = useYundu()
+const user = useUserStore()
 const permissions = usePermissionStore()
 const { sources, busy, today, updatedAt, refresh } = useOverviewData()
 const chartRange = ref(30)
@@ -198,6 +223,23 @@ onMounted(refresh)
 watch(today, (day) => { selectedDate.value = focusedDate.value = day })
 
 const menuPaths = computed(() => Array.from(collectMenuItems(permissions.defaultRoutes).values(), item => item.path))
+const greeting = computed(() => {
+  const hour = (updatedAt.value || new Date()).getHours()
+  return hour < 6 ? '夜深了' : hour < 12 ? '上午好' : hour < 18 ? '下午好' : '晚上好'
+})
+const dayLabel = computed(() => new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long',
+}).format(new Date(today.value + 'T00:00:00+08:00')))
+const shortcuts = computed(() => {
+  const menus = [...collectMenuItems(permissions.defaultRoutes).values()]
+  return [
+    ['/system/user', 'scroll'], ['/system/notice', 'letter'], ['/monitor/online', 'fan'],
+    ['/resume/manage/records', 'case'], ['/ai/knowledge', 'book'], ['/im/chatlog', 'talk'],
+  ].flatMap(([suffix, mark]) => {
+    const item = menus.find(menu => menu.path.startsWith('/admin/') && menu.path.endsWith(suffix) && !menu.query)
+    return item ? [{ path: item.path, title: item.title.at(-1), mark }] : []
+  })
+})
 const documentPath = computed(() => {
   if (!auth.hasPermi('kb:doc:list')) return undefined
   return menuPaths.value.find(path => /\/(ai|forum)\/(knowledge|ai\/knowledge)$/.test(path)

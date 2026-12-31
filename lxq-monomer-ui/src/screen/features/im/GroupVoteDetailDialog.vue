@@ -11,7 +11,10 @@
             <div class="vote-detail__meta">
               <em class="vote-detail__chip">{{ vote.mode === 2 ? '多选' : '单选' }}</em>
               <em class="vote-detail__chip" :class="closed ? 'is-muted' : 'is-active'">{{ closed ? '已截止' : '投票中' }}</em>
-              <span>{{ participantName(vote.creatorId, vote.creatorName) }} 发起</span>
+              <span>
+                <AppAvatar v-if="yundu" :name="participantName(vote.creatorId, vote.creatorName)" :src="members.get(String(vote.creatorId))?.avatar" :size="27" />
+                {{ participantName(vote.creatorId, vote.creatorName) }} 发起
+              </span>
               <span v-if="vote.endTime">截止 {{ shortTime(vote.endTime) }}</span>
               <span>{{ vote.totalVoters }} 人已投</span>
               <em v-if="vote.federated" class="vote-detail__chip">跨站投票</em>
@@ -80,6 +83,7 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { inApp } from '@/screen/shared/native'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
@@ -106,6 +110,7 @@ const emit = defineEmits(['close'])
 const im = useImStore()
 const remarks = useRemarkStore()
 const members = computed(() => new Map((im.groupMembers[props.groupId] || []).map(member => [String(member.userId), member])))
+const yundu = useYundu()
 
 function participantName(userId, fallback) {
   const member = members.value.get(String(userId))

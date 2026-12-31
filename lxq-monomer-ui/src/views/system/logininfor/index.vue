@@ -93,10 +93,12 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table ref="logininforRef" v-loading="loading" :data="logininforList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
+      <el-table @row-click="previewYunduRow" ref="logininforRef" v-loading="loading" :data="logininforList" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
          <el-table-column type="selection" width="55" align="center" />
          <el-table-column label="访问编号" align="center" prop="infoId" />
-         <el-table-column label="用户名称" align="center" prop="userName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']" />
+         <el-table-column label="用户名称" align="center" prop="userName" :show-overflow-tooltip="true" sortable="custom" :sort-orders="['descending', 'ascending']">
+               <template #default="{ row }"><YunduAvatar v-if="row.userName != null" :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.userName }}</template>
+            </el-table-column>
          <el-table-column label="登录状态" align="center" prop="status">
             <template #default="scope">
                <dict-tag :options="sys_common_status" :value="scope.row.status" />
@@ -121,6 +123,8 @@
 </template>
 
 <script setup name="Logininfor">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { list, delLogininfor, cleanLogininfor, unlockLogininfor } from "@/api/system/logininfor"
 
 const { proxy } = getCurrentInstance()
@@ -226,4 +230,10 @@ function handleExport() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => logininforList.value,
+  fields: { 访问编号: 'infoId', 状态: row => String(row.status) === '0' ? '成功' : '失败', 描述: 'msg', 访问时间: 'accessTime' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+})
 </script>

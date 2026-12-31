@@ -13,7 +13,7 @@
     <p v-else-if="error" class="cand-detail__error" role="alert">{{ error }}</p>
     <div v-else-if="detail" class="cand-detail">
       <header class="cand-detail__head">
-        <AppAvatar :name="detail.name" :size="52" />
+        <AppAvatar :name="detail.name" :src="yundu ? detail.avatarUrl || detail.avatar || '' : ''" :size="52" />
         <div class="cand-detail__identity">
           <h3>{{ detail.name || '未命名候选人' }}</h3>
           <p>
@@ -68,6 +68,10 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+
+const yundu = useYundu()
+
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { fetchCandidateDetail, fetchResumeAttachment } from '@/screen/entities/candidate/api'

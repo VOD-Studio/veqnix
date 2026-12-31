@@ -21,7 +21,7 @@
           @pointerenter="hovered = item" @focus="focusItem(item, $event)" @blur="focused = null" @click="toggle(item)"
         >
           <span class="distribution-key" :data-tone="item.tone" aria-hidden="true"></span>
-          <span class="distribution-user" :title="item.label">{{ item.label }}</span>
+          <span class="distribution-user" :title="item.label"><YunduAvatar v-if="yundu && item.key !== 'other'" :src="item.avatar" :name="item.label" :account="item.label" :size="23" />{{ item.label }}</span>
           <span class="distribution-value">{{ formatCount(item.count) }}</span>
           <span class="distribution-percent">{{ formatShare(item.count) }}</span>
         </button>
@@ -32,6 +32,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { computed, shallowRef, watch } from 'vue'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
 import { numeric } from './data'
@@ -41,6 +43,7 @@ const props = defineProps({
   description: { type: String, default: '暂无调用记录' }
 })
 
+const yundu = useYundu()
 const colors = ['ink', 'accent', 'jade']
 const countFormat = new Intl.NumberFormat('zh-CN')
 const shareFormat = new Intl.NumberFormat('zh-CN', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -54,7 +57,7 @@ const activeItem = computed(() => hovered.value || focused.value || selectedItem
 const items = computed(() => {
   const sorted = (props.rows ?? []).filter(row => numeric(row.callCount) > 0).slice().sort((a, b) => b.callCount - a.callCount)
   const ranks = sorted.slice(0, 3).map((row, index) => ({
-    key: row.userId ?? index, label: row.userName || `用户 ${row.userId ?? index + 1}`, count: Number(row.callCount), tone: colors[index]
+    key: row.userId ?? index, avatar: row.avatar, label: row.userName || `用户 ${row.userId ?? index + 1}`, count: Number(row.callCount), tone: colors[index]
   }))
   const other = sorted.slice(3)
   if (other.length) ranks.push({ key: 'other', label: `其他 ${other.length} 位`, count: other.reduce((sum, row) => sum + Number(row.callCount), 0), tone: 'other' })

@@ -90,7 +90,7 @@
             <el-empty v-if="!selectedUser" :image-size="56" description="选择用户后管理头衔" />
             <template v-else>
               <header class="title-grant-panel__header">
-                <h3>{{ selectedUser.nickName || selectedUser.userName }}</h3>
+                <h3><YunduAvatar :src="selectedUser.avatar" :name="selectedUser.nickName || selectedUser.userName" :account="selectedUser.userName" /> {{ selectedUser.nickName || selectedUser.userName }}</h3>
                 <span v-if="grantsReady">已授予 {{ heldTitles.length }} 枚</span>
               </header>
               <div v-if="grantError || grantCatalogError" class="title-grant-panel__notice" role="alert">
@@ -171,6 +171,7 @@
 </template>
 
 <script setup>
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { addTitle, delTitle, grantTitles, listTitles, listUserGrants, revokeTitle, searchTitleUsers, updateTitle } from '@/api/im/title'
 import auth from '@/plugins/auth'

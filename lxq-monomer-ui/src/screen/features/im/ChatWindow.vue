@@ -117,6 +117,7 @@
                             :preview="conversation.announcementPreview" :unread="conversation.announcementUnread"
                             @open="emit('open-announcement', $event)" />
       <div class="chat-window__history-area">
+      <YunduArt v-if="yundu && windowMode === 'full'" scene="bamboo" class="yd-chat-bamboo" />
       <!-- 科技主题动态赛博遥测光效层（pointer-events: none，不遮挡任何消息与交互） -->
       <div class="chat-window__tech-stage" aria-hidden="true">
         <span class="chat-window__tech-grid"></span>
@@ -143,7 +144,8 @@
 
         <div v-if="loading && !messages.length" class="chat-window__loading tech-loading">历史消息同步中…</div>
         <div v-else-if="!messageRows.length" class="chat-window__empty">
-          <span><AppIcon name="message" :size="28" :stroke-width="1.6" /></span>
+          <YunduArt v-if="yundu && windowMode === 'full'" scene="boats" class="yd-chat-first" />
+          <span v-else><AppIcon name="message" :size="28" :stroke-width="1.6" /></span>
           <strong>还没有消息</strong>
         </div>
 
@@ -462,6 +464,7 @@
       <div v-if="windowMode === 'full' && !narrowScreen" class="chat-window__idle-tools">
         <slot name="header-actions" />
       </div>
+      <YunduArt v-if="yundu && windowMode === 'full'" scene="bridge" class="yd-chat-welcome" />
       <div class="chat-window__welcome-mark">
         <button v-if="!reducedMotion" type="button" data-no-scene-pulse aria-label="重播即时协作图标动效" title="重播图标动效"
                 @click="welcomeMarkReplay += 1">
@@ -512,6 +515,8 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
 import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
@@ -672,6 +677,7 @@ watch(headerMenuOpen, (open, _, cleanup) => {
 watch([compactHeader, () => props.conversation?.conversationId], () => { headerMenuOpen.value = false })
 useBackLayer(headerMenuOpen, closeHeaderMenu)
 const theme = useThemeStore()
+const yundu = useYundu()
 const cloud = computed(() => !inApp && theme.isCloud && props.windowMode === 'full')
 const useAlbum = computed(() => phoneComposer.value || (inApp && props.windowMode === 'full'))
 const toolsOpen = ref(false)

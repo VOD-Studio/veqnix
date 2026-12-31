@@ -76,6 +76,7 @@
         } catch (e) { /* Use the defaults. */ }
       }
       var dark = theme === 'tech' || mode === 'dark' || (mode === 'system' && systemDark);
+      if (theme === 'ink') root.setAttribute('data-yundu', '');
       if (theme === 'ink') root.removeAttribute('data-portal-theme');
       else root.setAttribute('data-portal-theme', theme);
       root.setAttribute('data-appearance', mode);

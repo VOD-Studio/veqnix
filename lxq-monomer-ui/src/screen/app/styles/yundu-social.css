@@ -1,0 +1,950 @@
+/* 《云渡》门户社区。保持读取顺序、原有抽屉层级、滚动容器及对话框焦点管理。 */
+html[data-yundu] :is(.forum-page,.post-detail,.moments-page,.profile-page,.subscribe,.music-page,.chat-page,.assistant-page) {
+  --portal-text: var(--yd-ink);
+  --portal-muted: var(--yd-muted);
+  --portal-serif: var(--yd-serif);
+  --portal-border: var(--yd-line);
+  --portal-hairline: var(--yd-line);
+  --portal-surface: var(--yd-sheet);
+  --portal-soft: var(--yd-mist);
+  --portal-accent: var(--yd-red);
+  --portal-bg: var(--yd-paper);
+  color: var(--yd-ink);
+}
+html[data-yundu] :is(.forum-page,.music-page.page-container,.subscribe.page-container,.profile-page) {
+  width: min(88%,1152px);
+  max-width: 1152px;
+  margin-inline: auto;
+  padding: clamp(20px,3vw,46px) 0 88px;
+  background: none;
+}
+html[data-yundu] :is(.forum-page,.post-detail,.moments-page,.subscribe,.profile-page,.music-page,.assistant-page,.chat-page,.composer) :is(h1,h2,h3,p) {
+  overflow-wrap: anywhere;
+}
+html[data-yundu] :is(.forum-page,.post-detail,.moments-page,.subscribe,.profile-page,.music-page,.assistant-page,.chat-page) :is(h1,h2,h3) {
+  text-wrap: balance;
+}
+html[data-yundu] :is(.forum-page,.post-detail,.profile-page,.subscribe,.music-page,.assistant-page,.chat-page,.moments-page,.composer) :is(input,textarea,select) {
+  accent-color: var(--yd-jade);
+}
+html[data-yundu] :is(.forum-page,.subscribe,.music-page,.profile-page,.post-detail,.composer) :is(.forum-page__search,.subscribe__input,.profile-form input,.music-page__search,.composer__title,.composer__content,.comment-input__row textarea) {
+  color: var(--yd-ink);
+  background: color-mix(in srgb,var(--yd-sheet) 75%,transparent);
+  border: 1px solid var(--yd-line);
+  border-radius: 4px;
+  font-size: 15px;
+}
+html[data-yundu] :is(.forum-page,.subscribe,.music-page,.profile-page,.post-detail,.composer) :is(.forum-page__search,.subscribe__input,.profile-form input,.music-page__search,.composer__title,.composer__content,.comment-input__row textarea):focus-within {
+  box-shadow: 0 0 0 2px var(--yd-mist);
+  border-color: var(--yd-jade);
+}
+html[data-yundu] :is(.forum-page,.post-detail,.composer,.music-page,.moments-page,.assistant-page,.chat-page,.profile-page,.subscribe) :is(.forum-page__publish,.composer__submit,.comment-input__send,.music-page__primary,.music-page__search button,.moments-hero__actions .is-primary,.chat-window__send,.assistant-page__new,.chat-sidebar__empty-action) {
+  background: var(--yd-ink);
+  color: var(--yd-paper);
+  border-radius: 4px;
+  border-color: transparent;
+  font-weight: 500;
+}
+html[data-yundu] :is(.forum-page,.post-detail,.composer,.music-page,.moments-page,.assistant-page,.chat-page) :is(.forum-page__publish,.composer__submit,.comment-input__send,.music-page__primary,.moments-hero__actions .is-primary,.chat-window__send,.assistant-page__new,.chat-sidebar__empty-action):hover:not(:disabled) {
+  background: var(--yd-red);
+  color: var(--yd-paper);
+}
+
+/* 云端漫谈：左侧阅读栏，右侧热帖按评论数排序。 */
+html[data-yundu] .forum-page {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0,1fr) 27%;
+  grid-template-areas: 'heading heading' 'feed ranking';
+  gap: 30px clamp(38px,5.5vw,84px);
+}
+html[data-yundu] .forum-page > .forum-masthead { grid-area: heading; background: transparent; }
+html[data-yundu] .forum-page > .forum-page__featured { grid-area: ranking; border-left: 1px solid var(--yd-line); }
+html[data-yundu] .forum-page > .forum-page__content { grid-area: feed; }
+html[data-yundu] .forum-page .page-container:is(.forum-masthead__inner,.forum-page__content,.forum-page__featured) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+html[data-yundu] .forum-page .page-container.forum-page__featured { padding-inline-start: clamp(20px,2.6vw,44px); }
+html[data-yundu] .forum-page .page-container.forum-masthead__inner {
+  min-height: clamp(225px,23vw,302px);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  padding: 20px 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--yd-line);
+}
+/* 插画位于独立堆叠上下文内，混合时需要一层和页面相同的纸色。 */
+html[data-yundu] .forum-page .forum-masthead .forum-masthead__inner,
+html[data-yundu] .profile-page .profile-hero .profile-hero__inner,
+html[data-yundu] .moments-page .moments-hero__profile,
+html[data-yundu] .subscribe .subscribe__header,
+html[data-yundu] .assistant-page .assistant-page__workspace :is(.assistant-page__welcome,.assistant-page__history),
+html[data-yundu] .chat-page:not(.is-floating) :is(.chat-window__welcome,.chat-window__history-area) {
+  background:var(--yd-fiber),var(--yd-paper);
+}
+html[data-yundu] .forum-page .yd-forum-pavilion,
+html[data-yundu] .subscribe .yd-subscribe-pagoda,
+html[data-yundu] .profile-page .yd-profile-cranes,
+html[data-yundu] .moments-page .yd-moments-lotus {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(47%,452px);
+  height: 100%;
+  z-index: -1;
+  mask-image: linear-gradient(to right,transparent,#000 16%);
+}
+html[data-yundu] .forum-page .yd-forum-pavilion {
+  right: 4%;
+  width: min(52%,485px);
+  transform: scaleX(-1);
+  mask-image: linear-gradient(to left,transparent,#000 16%);
+}
+html[data-yundu] .forum-page .forum-masthead .forum-masthead__title,
+html[data-yundu] .subscribe .subscribe__title .ink-page-title__words,
+html[data-yundu] .music-page .music-page__head h1 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 400 clamp(44px,5vw,72px)/1.15 var(--yd-brush);
+  letter-spacing: .025em;
+}
+html[data-yundu] .forum-masthead .forum-masthead__heading p,
+html[data-yundu] .subscribe .subscribe__subtitle {
+  font: 400 17px/1.7 var(--yd-serif);
+  color: var(--yd-muted);
+}
+html[data-yundu] .forum-masthead .forum-masthead__seal { display: inline-flex; }
+html[data-yundu] .forum-page .forum-page__content .forum-page__tools {
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 12px;
+  background: transparent;
+  border-top: 0;
+  padding: 0 0 10px;
+}
+html[data-yundu] .forum-page .forum-page__search { width: min(50%,260px); min-height: 42px; }
+html[data-yundu] .forum-page .forum-page__tabs { margin: 0; }
+html[data-yundu] .forum-page .forum-page__tabs .app-segmented__item,
+html[data-yundu] .music-page .music-page__tabs button {
+  font: 500 17px/1.35 var(--yd-serif);
+  padding: 10px;
+}
+html[data-yundu] .forum-page .forum-card {
+  grid-template-columns: minmax(0,1fr);
+  padding: 22px 0;
+  gap: 10px;
+  border-bottom: 1px solid var(--yd-line);
+  background: transparent;
+}
+html[data-yundu] .forum-page .forum-card + .forum-card::after { display: none; }
+html[data-yundu] .forum-page .forum-card__author { display: flex; align-items: baseline; gap: 12px; flex: 1; }
+html[data-yundu] .forum-card .forum-card__author strong { font-size: 14px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+html[data-yundu] .forum-card .forum-card__author time { font-size: 13px; white-space: nowrap; }
+html[data-yundu] .forum-page .forum-card__entry { grid-template-columns: minmax(0,1fr); align-items: start; gap: 10px 28px; }
+html[data-yundu] .forum-page .forum-card__entry:has(> :is(.media-grid,.yd-forum-scene)) { grid-template-columns: minmax(0,1fr) min(30%,206px); }
+html[data-yundu] .forum-card .forum-card__entry > :is(.media-grid,.yd-forum-scene) {
+  grid-area: 1/2/3/3;
+  align-self: center;
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-yundu] .forum-page .forum-card__body { min-width: 0; align-content: start; gap: 6px; }
+html[data-yundu] .forum-page .forum-card__body h2 { font: 650 22px/1.52 var(--yd-serif); }
+html[data-yundu] .forum-page .forum-card__body p { color: var(--yd-muted); font-size: 15px; line-height: 1.8; -webkit-line-clamp: 2; }
+html[data-yundu] .forum-page .forum-card__foot { display: flex; gap: 20px; flex-wrap: wrap; }
+html[data-yundu] .forum-card :is(.forum-card__comments,.forum-card__share) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 6px;
+  color: var(--yd-muted);
+  font-size: 13px;
+}
+html[data-yundu] .forum-page :is(.forum-ranking a,.forum-card__comments,.forum-card__share,.forum-ranking button):hover { color: var(--yd-red); }
+html[data-yundu] .forum-page .forum-ranking header { display:flex; align-items:center; justify-content:space-between; padding-bottom:14px; border-bottom:1px solid var(--yd-line); }
+html[data-yundu] .forum-page .forum-ranking h2 { font:600 22px/1.4 var(--yd-serif); }
+html[data-yundu] .forum-page .forum-ranking button { display:inline-flex; gap:5px; align-items:center; min-height:32px; font-size:13px; color:var(--yd-muted); }
+html[data-yundu] .forum-page .forum-ranking ol { list-style:none; padding:0; margin-top:12px; }
+html[data-yundu] .forum-ranking li > a {
+  display: grid;
+  grid-template-columns: 26px minmax(0,1fr);
+  gap: 6px 10px;
+  padding: 12px 0;
+  align-items: start;
+  font: 500 16px/1.6 var(--yd-serif);
+  color: var(--yd-ink);
+}
+html[data-yundu] .forum-ranking li > a > b { grid-row:span 2; color:var(--yd-red); font:italic 20px/1.4 Georgia,serif; }
+html[data-yundu] .forum-ranking li > a > span { overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+html[data-yundu] .forum-ranking li small { display:flex; align-items:center; gap:6px; white-space:nowrap; color:var(--yd-muted); font:400 12px/1.5 var(--portal-sans); }
+html[data-yundu] .forum-ranking li small > span:not(.app-avatar) { overflow:hidden; text-overflow:ellipsis; }
+html[data-yundu] .forum-page .yd-forum-aside { margin-top:20px; opacity:.86; }
+
+/* 正文、评论及发帖框。 */
+html[data-yundu] .post-detail .post-detail__content { max-width:880px; padding-block:32px 88px; }
+html[data-yundu] .post-detail .post-detail__back { margin-bottom:18px; color:var(--yd-muted); font-size:14px; }
+html[data-yundu] .post-detail .post-detail__title { font:700 clamp(28px,3.1vw,43px)/1.45 var(--yd-serif); }
+html[data-yundu] .post-detail .post-detail__head { border-bottom:1px solid var(--yd-line); padding-bottom:20px; }
+html[data-yundu] .post-detail .post-detail__text { color:var(--yd-ink); font:400 18px/2.05 var(--yd-serif); }
+html[data-yundu] .post-detail .post-detail__divider { font:600 24px/1.5 var(--yd-serif); }
+html[data-yundu] .post-detail .floor { padding:14px 0; background:none; border-radius:0; border-bottom:1px solid var(--yd-line); }
+html[data-yundu] .post-detail :is(.floor__text,.reply__text) { font-size:15px; line-height:1.85; }
+html[data-yundu] .post-detail .floor__replies { border-radius:4px; background:var(--yd-wash); }
+html[data-yundu] .post-detail .comment-input { background:none; padding-inline:0; }
+html[data-yundu] .post-detail .comment-input__row:has(> .app-avatar) { grid-template-columns:auto minmax(0,1fr); gap:10px; }
+html[data-yundu] .post-detail .comment-input__row > .app-avatar { margin-top:5px; }
+html[data-yundu] .post-detail .comment-input__row:has(> .app-avatar) .comment-input__actions { grid-column:2; }
+html[data-yundu] .composer .yd-forum-writer { display:flex; min-width:0; align-items:center; gap:12px; }
+html[data-yundu] .composer .yd-forum-writer strong { font:600 17px/1.4 var(--yd-serif); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+html[data-yundu] .composer .yd-forum-writer .yundu-art { width:min(35%,145px); height:74px; margin-left:auto; }
+html[data-yundu] .composer .composer__title { font-family:var(--yd-serif); font-weight:600; font-size:18px; }
+html[data-yundu] .composer .composer__content { line-height:1.9; }
+
+/* 个人资料、我的服务、动态和订阅。 */
+html[data-yundu] .profile-page .profile-hero,
+html[data-yundu] .moments-page .moments-hero { display:block; background:none; border-bottom:1px solid var(--yd-line); }
+html[data-yundu] .profile-page .profile-hero .profile-hero__inner,
+html[data-yundu] .moments-page .moments-hero__profile,
+html[data-yundu] .subscribe .subscribe__header {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  width:100%;
+  align-items:center;
+  min-height:clamp(184px,16vw,235px);
+  margin:0;
+  padding-block:24px;
+  gap:22px;
+  overflow:hidden;
+}
+html[data-yundu] .profile-hero .profile-hero__copy,
+html[data-yundu] .moments-page .moments-hero__copy {
+  flex:0 1 auto;
+  min-width:0;
+  max-width:38%;
+  padding:0;
+  text-align:left;
+}
+html[data-yundu] .profile-page .profile-hero .profile-hero__copy h1,
+html[data-yundu] .moments-page .moments-hero__copy h1 {
+  margin:0;
+  color:var(--yd-ink);
+  font:400 clamp(33px,3.6vw,50px)/1.34 var(--yd-brush);
+  letter-spacing:0;
+  overflow-wrap:anywhere;
+}
+html[data-yundu] .profile-hero .profile-hero__copy p.yd-profile-signature,
+html[data-yundu] .moments-page .moments-hero__copy p {
+  color:var(--yd-muted);
+  font:400 17px/1.7 var(--yd-serif);
+  letter-spacing:0;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  margin:2px 0;
+}
+html[data-yundu] .profile-page .profile-hero__avatar { margin:0; align-self:center; }
+html[data-yundu] .profile-page .profile-hero__avatar .app-avatar,
+html[data-yundu] .moments-page .moments-hero__portrait {
+  width:clamp(78px,8vw,104px)!important;
+  height:clamp(78px,8vw,104px)!important;
+  border:1px solid var(--yd-line);
+}
+html[data-yundu] .profile-page .yd-profile-edit {
+  position:absolute;
+  bottom:1%;
+  right:1%;
+  display:grid;
+  place-items:center;
+  width:27px;
+  height:27px;
+  border:2px solid var(--yd-paper);
+  border-radius:50%;
+  background:var(--yd-jade);
+  color:var(--yd-paper);
+}
+html[data-yundu] .profile-hero .profile-hero__side,
+html[data-yundu] .moments-page .moments-hero__actions {
+  display:flex;
+  align-items:start;
+  justify-content:start;
+  gap:8px;
+  margin:0;
+  padding:0;
+  flex-direction:column;
+}
+html[data-yundu] .profile-page :is(.yd-profile-moments,.profile-hero__admin),
+html[data-yundu] .moments-hero .moments-hero__actions > :not(.is-primary) {
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  justify-content:center;
+  border:1px solid var(--yd-line);
+  background:color-mix(in srgb,var(--yd-paper) 92%,transparent);
+  color:var(--yd-ink);
+  border-radius:4px;
+  padding:6px 14px;
+  min-height:40px;
+  font-size:14px;
+}
+html[data-yundu] .profile-page :is(.yd-profile-moments,.profile-hero__admin,.yd-profile-logout):hover { color:var(--yd-red); }
+html[data-yundu] .profile-page .profile-page__body { width:100%; padding:34px 0 0; gap:clamp(28px,5vw,84px); grid-template-columns:22% minmax(0,1fr); }
+html[data-yundu] .profile-page .profile-tabs {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  --sliding-highlight-radius:4px;
+  --sliding-highlight-background:var(--yd-wash);
+  --sliding-selected-background:var(--yd-mist);
+  --sliding-selected-shadow:none;
+  border:0;
+  border-right:1px solid var(--yd-line);
+  background:none;
+  padding:0 clamp(16px,2vw,32px) 0 0;
+  border-radius:0;
+}
+html[data-yundu] .profile-page .profile-tabs button {
+  display:flex;
+  min-width:0;
+  padding:12px 16px;
+  align-items:center;
+  gap:13px;
+  justify-content:start;
+  font:500 17px/1.5 var(--yd-serif);
+  letter-spacing:0;
+  border-radius:4px;
+  color:var(--yd-ink);
+  text-align:left;
+}
+html[data-yundu] .profile-page .profile-tabs button.is-active { color:var(--yd-red); background:var(--yd-wash); }
+html[data-yundu] .profile-page .yd-profile-logout {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  color:var(--yd-muted);
+  margin:22px auto 0;
+  font-size:15px;
+}
+html[data-yundu] .profile-page .profile-tabs .yd-profile-logout { margin:18px 0 0; border-top:1px solid var(--yd-line); color:var(--yd-muted); }
+html[data-yundu] .profile-page .profile-content .profile-panel {
+  margin:0;
+  padding:0;
+  background:none;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+html[data-yundu] .profile-page .profile-content .profile-panel > header,
+html[data-yundu] .subscribe .subscribe__columns h2 {
+  position:static;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  clip-path:none;
+  height:auto;
+  width:auto;
+  gap:8px;
+  margin:0 0 22px;
+  padding:0 0 16px;
+  border-bottom:1px solid var(--yd-line);
+}
+html[data-yundu] .profile-page .profile-panel > header h2,
+html[data-yundu] .subscribe .subscribe__columns h2,
+html[data-yundu] .moments-main .moments-main__heading h2 { color:var(--yd-ink); font:600 24px/1.45 var(--yd-serif); }
+html[data-yundu] .profile-page .profile-form__grid { gap:22px 26px; }
+html[data-yundu] .profile-page .profile-form__grid :is(label,.profile-form__choice-field) { gap:7px; }
+html[data-yundu] .profile-page .profile-form__grid :is(label,.profile-form__choice-field) > span,
+html[data-yundu] .subscribe .subscribe__label { font-size:14px; font-weight:500; color:var(--yd-ink); }
+html[data-yundu] .profile-page .profile-form :is(input,.profile-form__choices),
+html[data-yundu] .subscribe .subscribe__input { min-height:45px; border-radius:4px; }
+html[data-yundu] .profile-form .profile-form__choices button { border-radius:3px; font-size:14px; }
+html[data-yundu] .profile-page .service-grid { gap:0 32px; }
+html[data-yundu] .profile-page .service-grid > a { min-height:78px; padding:12px 0; gap:14px; border:0; border-radius:0; border-bottom:1px solid var(--yd-line); background:none; }
+html[data-yundu] .profile-page .service-grid .yd-service-mark { display:inline-block; width:42px; height:42px; flex:none; }
+html[data-yundu] .profile-page .service-grid strong { font:600 17px/1.5 var(--yd-serif); }
+html[data-yundu] .profile-page .service-grid small { font-size:13px; color:var(--yd-muted); }
+html[data-yundu] .profile-page .service-grid > a:hover strong { color:var(--yd-red); }
+html[data-yundu] .moments-page .moments-hero__inner { padding-block:20px 0; }
+html[data-yundu] .moments-page .moments-hero__back { font-size:14px; padding:0; background:none; }
+html[data-yundu] .moments-page .moment-card__head { justify-content:start; gap:10px; font-size:13px; }
+html[data-yundu] .moments-page .moment-card__title h3 { font:600 22px/1.5 var(--yd-serif); }
+html[data-yundu] .moments-page .moment-card__text { font-size:15px; line-height:1.85; }
+html[data-yundu] .moments-page .moment-card__foot a { font-size:13px; }
+html[data-yundu] .subscribe.page-container .subscribe__header {
+  min-height:clamp(190px,20vw,272px);
+  align-items:flex-start;
+  flex-direction:column;
+  justify-content:center;
+  gap:10px;
+  border-bottom:1px solid var(--yd-line);
+}
+html[data-yundu] .subscribe .subscribe__subtitle { margin:0; max-width:55%; }
+html[data-yundu] .subscribe .subscribe__title { align-items:center; }
+html[data-yundu] .subscribe .subscribe__field:has(> .app-avatar) { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:12px; }
+html[data-yundu] .subscribe .subscribe__field:has(> .app-avatar) label { grid-column:1/-1; }
+html[data-yundu] .subscribe .subscribe__item-main { flex:1 1 130px; overflow-wrap:anywhere; }
+html[data-yundu] .subscribe .subscribe__item-actions { margin-left:auto; }
+html[data-yundu] .subscribe .subscribe__list { border-top:0; }
+html[data-yundu] .subscribe .yd-subscribe-cranes { display:block; width:min(84%,365px); margin:26px auto 0; opacity:.8; }
+@media(min-width:890px) {
+  html[data-yundu] .subscribe .subscribe__columns { grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(34px,4vw,66px); padding-top:36px; }
+  html[data-yundu] .subscribe .subscribe__list-card { border-left:1px solid var(--yd-line); padding-left:clamp(34px,4vw,66px); }
+}
+
+/* 即时协作。保留原消息滚动层、浮窗和用户选择的个性气泡。 */
+html[data-yundu] .im-workspace[data-mode=full] .chat-page,
+html[data-yundu] .assistant-page {
+  width:min(92%,1510px);
+  margin-inline:auto;
+  background:transparent;
+  border-block:1px solid var(--yd-line);
+}
+html[data-yundu] .im-workspace .chat-page:not(.is-compact,.is-floating) { grid-template-columns:clamp(294px,23vw,338px) minmax(0,1fr); }
+html[data-yundu] .chat-page:not(.is-floating) .chat-sidebar,
+html[data-yundu] .assistant-page .assistant-page__sidebar {
+  position:relative;
+  isolation:isolate;
+  background:linear-gradient(to left,color-mix(in srgb,var(--yd-mist) 32%,transparent),transparent),var(--yd-fiber),var(--yd-paper);
+  border-right:1px solid var(--yd-line);
+}
+html[data-yundu] .chat-sidebar .chat-sidebar__header { padding:13px 12px 6px; }
+html[data-yundu] .chat-sidebar .chat-sidebar__header h1,
+html[data-yundu] .assistant-page .assistant-page__sidebar-head h2 {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--yd-ink);
+  font:400 clamp(22px,1.9vw,29px)/1.32 var(--yd-brush);
+  letter-spacing:0;
+}
+html[data-yundu] .chat-sidebar .chat-sidebar__header h1::after { display:none; }
+html[data-yundu] .chat-sidebar .chat-sidebar__header-actions { gap:0; }
+html[data-yundu] .chat-sidebar .chat-sidebar__header-actions .chat-sidebar__tool { width:32px; min-width:32px; }
+html[data-yundu] .chat-sidebar .chat-sidebar__search,
+html[data-yundu] .assistant-page .assistant-page__session-search,
+html[data-yundu] :is(.message-favorites,.chat-search,.group-roster) :is(.message-favorites__search,.chat-search__bar,.group-roster__search) {
+  background:color-mix(in srgb,var(--yd-sheet) 80%,transparent);
+  border:1px solid var(--yd-line);
+  border-radius:4px;
+}
+html[data-yundu] .chat-sidebar .chat-sidebar__tabs { padding:0; background:transparent; --sliding-highlight-radius:4px; }
+html[data-yundu] .chat-sidebar .chat-sidebar__tabs button { font:500 16px/1.5 var(--yd-serif); border-radius:4px; min-height:40px; }
+html[data-yundu] .chat-sidebar .chat-sidebar__tabs button.is-active { color:var(--yd-red); }
+html[data-yundu] .chat-sidebar .chat-sidebar__content {
+  --sliding-highlight-radius:4px;
+  --sliding-selected-background:var(--yd-mist);
+  --sliding-selected-shadow:inset 3px 0 var(--yd-red);
+  --sliding-highlight-background:var(--yd-wash);
+}
+html[data-yundu] .chat-sidebar .chat-sidebar__content :is(.conversation-entry,.conversation-item,.contact-item) { border-radius:4px; }
+html[data-yundu] .chat-sidebar .conversation-entry.is-active { background:var(--yd-mist); box-shadow:inset 3px 0 var(--yd-red); }
+html[data-yundu] .chat-sidebar :is(.conversation-item,.contact-item) strong { font:600 16px/1.45 var(--yd-serif); }
+html[data-yundu] .chat-sidebar .conversation-item.is-active strong { color:var(--yd-red); }
+html[data-yundu] .chat-sidebar :is(.conversation-item time,.conversation-item__bottom,.contact-item__copy small) { font-size:12px; }
+html[data-yundu] .chat-sidebar .yd-chat-river,
+html[data-yundu] .assistant-page .yd-assistant-mountain {
+  display:block;
+  width:93%;
+  max-height:20dvh;
+  flex:0 1 170px;
+  min-height:0;
+  margin:6px auto;
+  opacity:.8;
+}
+html[data-yundu] .chat-sidebar .chat-sidebar__content:has(.conversation-entry:nth-of-type(n+6),.contact-row:nth-of-type(n+6)) ~ .yd-chat-river,
+html[data-yundu] .chat-page.is-floating .yd-chat-river,
+html[data-yundu] .assistant-page__sidebar:has(.assistant-page__session:nth-child(n+7)) .yd-assistant-mountain { display:none; }
+html[data-yundu] .chat-page.is-floating .chat-sidebar h1 > .app-avatar { display:none; }
+html[data-yundu] .chat-page:not(.is-floating) .chat-window { --conversation-width:1120px; background:transparent; }
+html[data-yundu] .chat-page:not(.is-floating,.is-compact) .chat-window__header { min-height:72px; }
+html[data-yundu] .chat-page .chat-window__identity strong { font:600 18px/1.4 var(--yd-serif); }
+html[data-yundu] .chat-page .chat-window__header { border-color:var(--yd-line); }
+html[data-yundu] .chat-page .chat-window__history-area { isolation:isolate; }
+html[data-yundu] .chat-page .yd-chat-bamboo {
+  position:absolute;
+  inset:0 0 auto auto;
+  z-index:-1;
+  width:min(66%,610px);
+  max-height:95%;
+  opacity:.39;
+  transform:scaleX(-1);
+  mask-image:linear-gradient(transparent,#000 5%,#000 72%,transparent);
+}
+html[data-yundu] .chat-page .chat-window__history-area:has(.chat-window__empty) .yd-chat-bamboo { opacity:.12; }
+html[data-yundu] .chat-page .chat-window__welcome { isolation:isolate; }
+html[data-yundu] .chat-page .chat-window :is(.yd-chat-welcome,.yd-chat-first) { display:block; background:none; border:0; border-radius:0; box-shadow:none; transform:none; }
+html[data-yundu] .chat-page .yd-chat-welcome { width:min(76%,440px); height:min(32vh,285px); }
+html[data-yundu] .chat-page .yd-chat-first { width:min(60%,225px); height:min(17vh,145px); }
+html[data-yundu] .chat-window .chat-window__welcome:has(.yd-chat-welcome) .chat-window__welcome-mark { margin-top:-18px; }
+html[data-yundu] .chat-window .chat-window__welcome h2 { font:400 clamp(26px,2.9vw,40px)/1.4 var(--yd-brush); letter-spacing:0; }
+html[data-yundu] .chat-page:not(.is-floating) .chat-window__composer { background:var(--yd-paper); border-top:1px solid var(--yd-line); }
+html[data-yundu] .chat-page:not(.is-floating) .chat-window__input:not(.is-disabled) { border-color:transparent; background:none; box-shadow:none; border-radius:4px; }
+html[data-yundu] .chat-page:not(.is-floating) .chat-window__input:focus-within { outline:1px solid var(--yd-line); }
+html[data-yundu] .chat-page .chat-window__send:not(:disabled) { background:var(--yd-ink); color:var(--yd-paper); border-radius:4px; }
+html[data-yundu] .chat-page .message-row:not(.is-bot) .message-row__bubble:not([data-bubble-theme],.is-big-emoji),
+html[data-yundu] .assistant-page .assistant-message__bubble {
+  background:color-mix(in srgb,var(--yd-sheet) 95%,transparent);
+  color:var(--yd-ink);
+  border:1px solid color-mix(in srgb,var(--yd-line) 78%,transparent);
+  border-radius:2px 10px 10px;
+  box-shadow:none;
+  font-size:15px;
+  line-height:1.75;
+}
+html[data-yundu] .chat-page .message-row.is-mine .message-row__bubble:not([data-bubble-theme],.is-big-emoji),
+html[data-yundu] .assistant-page .assistant-message.is-user .assistant-message__bubble {
+  background:color-mix(in srgb,var(--yd-jade) 13%,var(--yd-paper));
+  border-color:color-mix(in srgb,var(--yd-jade) 25%,var(--yd-paper));
+  border-radius:10px 2px 10px 10px;
+}
+html[data-yundu] .chat-page .message-row :is(.message-row__collab-card,.message-row__game-card,.message-row__file:not([data-bubble-theme])) { background:var(--yd-sheet); border:1px solid var(--yd-line); border-radius:6px; }
+html[data-yundu] .chat-page .chat-window__history { font-size:12px; color:var(--yd-muted); }
+
+/* 组合头像仅在没有自定义群头像时使用。 */
+html[data-yundu] .group-avatar.group-avatar--grid.is-2:has(> .group-avatar__tile:nth-child(2)) {
+  position:relative;
+  display:block;
+  overflow:visible;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+  padding:0;
+}
+html[data-yundu] .group-avatar.group-avatar--grid.is-2 .group-avatar__tile {
+  position:absolute;
+  inset:auto auto 0 0;
+  width:57%;
+  height:57%;
+  border-radius:50%;
+  outline:1.5px solid var(--yd-paper);
+}
+html[data-yundu] .group-avatar.group-avatar--grid.is-2 .group-avatar__tile:first-child { inset:0 auto auto 21.5%; }
+html[data-yundu] .group-avatar.group-avatar--grid.is-2 .group-avatar__tile:last-child { left:auto; right:0; }
+html[data-yundu] .group-avatar.group-avatar--grid.is-2:not(:has(> :nth-child(3))) .group-avatar__tile { width:66%; height:66%; }
+html[data-yundu] .group-avatar.group-avatar--grid.is-2:not(:has(> :nth-child(3))) .group-avatar__tile:first-child { left:0; }
+html[data-yundu] :is(.conversation-menu,.profile-card,.group-profile-card,.group-drawer,.assistant-page__session-ops,.chat-window__action-list[role=menu]) {
+  background-color:var(--yd-paper);
+  color:var(--yd-ink);
+  border-color:var(--yd-line);
+  box-shadow:var(--yd-sheet-shadow);
+}
+html[data-yundu] :is(.profile-card,.group-profile-card,.group-drawer,.group-create,.chat-search,.message-favorites,.group-roster) :is(h2,h3) { font-family:var(--yd-serif); }
+html[data-yundu] :is(.profile-card__head,.group-profile-card__head,.group-drawer__header) { background-color:var(--yd-mist); border-color:var(--yd-line); }
+html[data-yundu] :is(.vote-detail__head,.task-detail__head) h3 { font:600 21px/1.5 var(--yd-serif); }
+html[data-yundu] :is(.vote-detail__meta,.task-detail__meta,.task-detail__items) .app-avatar { margin-right:5px; vertical-align:middle; }
+html[data-yundu] :is(.task-detail__items,.vote-detail__options,.group-create,.group-drawer,.message-favorites) :is(input,select,textarea) { accent-color:var(--yd-jade); }
+html[data-yundu][data-resolved-appearance=dark] .chat-page .yd-chat-bamboo { opacity:.24; }
+
+/* 智能问数。滚动、抽屉、键盘高度仍由工作区组件管理。 */
+html[data-yundu] .assistant-page {
+  --assistant-text:var(--yd-ink);
+  --assistant-muted:var(--yd-muted);
+  --assistant-edge:var(--yd-line);
+  --assistant-sheet:var(--yd-sheet);
+  --assistant-accent:var(--yd-jade);
+  --assistant-sidebar-width:clamp(278px,23vw,338px);
+  --assistant-content-width:760px;
+}
+html[data-yundu] .assistant-page .assistant-page__drawer { background:var(--yd-paper); }
+html[data-yundu] .assistant-page .assistant-page__sidebar-head h2 { font-size:28px; }
+html[data-yundu] .assistant-page .assistant-page__new { min-height:42px; font-size:15px; }
+html[data-yundu] .assistant-page .assistant-page__new i { color:inherit; }
+html[data-yundu] .assistant-page .assistant-page__sessions { --sliding-highlight-radius:4px; --sliding-selected-background:var(--yd-mist); }
+html[data-yundu] .assistant-page .assistant-page__session-main { font:500 16px/1.55 var(--yd-serif); }
+html[data-yundu] .assistant-page .assistant-page__topbar { background:none; border-bottom:1px solid var(--yd-line); min-height:62px; }
+html[data-yundu] .assistant-page .assistant-page__title strong { font:600 18px/1.4 var(--yd-serif); }
+html[data-yundu] .assistant-page .assistant-page__workspace.is-start .assistant-page__welcome {
+  display:grid;
+  position:relative;
+  isolation:isolate;
+  grid-template-columns:max-content auto;
+  justify-content:start;
+  align-content:center;
+  margin:auto auto 14px;
+  min-height:clamp(178px,26vh,255px);
+  gap:6px 10px;
+  text-align:left;
+}
+html[data-yundu] .assistant-page .yd-assistant-greeting,
+html[data-yundu] .assistant-page .yd-assistant-sign { display:flex; align-items:center; gap:10px; min-width:0; font:600 16px/1.45 var(--yd-serif); }
+html[data-yundu] .assistant-page .yd-assistant-greeting { grid-area:1/1/2/-1; max-width:82%; }
+html[data-yundu] .assistant-page .yd-assistant-greeting > span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-yundu] .assistant-page .yd-assistant-desk {
+  position:absolute;
+  z-index:-1;
+  width:43%;
+  height:100%;
+  right:0;
+  top:0;
+  mask-image:linear-gradient(to right,transparent,#000 18%);
+}
+html[data-yundu] .assistant-page .assistant-page__welcome h1 {
+  grid-area:2/1;
+  font:400 clamp(32px,3.2vw,48px)/1.55 var(--yd-brush);
+  margin:0;
+  letter-spacing:0;
+}
+html[data-yundu] .assistant-page .assistant-page__welcome .assistant-page__seal {
+  grid-area:2/2;
+  color:var(--yd-red);
+  width:28px;
+  height:30px;
+}
+html[data-yundu] .assistant-page .assistant-page__seal > :is(button,span:not(.assistant-page__seal-wake)) {
+  color:var(--yd-red);
+  font:400 18px/1 var(--yd-brush);
+  width:26px;
+  height:30px;
+  border:1.5px solid currentColor;
+  border-radius:4px 2px 4px 3px;
+  background:none;
+  rotate:-4deg;
+}
+html[data-yundu] .assistant-page .assistant-page__welcome > p {
+  grid-area:3/1/4/-1;
+  max-width:clamp(280px,35vw,430px);
+  font:400 16px/1.7 var(--yd-serif);
+  color:var(--yd-muted);
+  text-wrap:balance;
+}
+html[data-yundu] .assistant-page .assistant-page__workspace .assistant-page__input {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  padding:12px 16px;
+  border:1px solid var(--yd-line);
+  border-radius:8px;
+  background:color-mix(in srgb,var(--yd-sheet) 90%,transparent);
+  box-shadow:0 6px 25px rgb(18 36 30 / .035);
+}
+html[data-yundu] .assistant-page .assistant-page__workspace .assistant-page__input:focus-within { border-color:var(--yd-jade); }
+html[data-yundu] .assistant-page .assistant-page__workspace .assistant-page__input textarea { min-height:56px; padding:6px; font-size:16px; }
+html[data-yundu] .assistant-page .assistant-page__input-actions button[aria-label=发送消息] { color:var(--yd-paper); background:var(--yd-ink); }
+html[data-yundu] .assistant-page .assistant-page__examples { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; }
+html[data-yundu] .assistant-page .assistant-page__examples button { display:flex; align-items:center; gap:14px; min-height:46px; background:none; color:var(--yd-ink); font-size:14px; border:0; padding:8px 13px; border-radius:4px; text-align:left; }
+html[data-yundu] .assistant-page .assistant-page__examples button > span { flex:1; }
+html[data-yundu] .assistant-page .assistant-page__examples button:hover { background:var(--yd-wash); }
+html[data-yundu] .assistant-page .assistant-message.is-user { gap:12px; align-items:start; }
+html[data-yundu] .assistant-page .assistant-message.is-user .assistant-message__bubble { max-width:calc(100% - 50px); min-width:0; }
+html[data-yundu] .assistant-page .yd-assistant-sign { margin-bottom:8px; }
+html[data-yundu] .assistant-page .assistant-message__body { padding-inline-start:37px; line-height:1.9; }
+html[data-yundu] .assistant-page .assistant-page__history { isolation:isolate; }
+html[data-yundu] .assistant-page .assistant-page__history::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:auto 0 0 auto;
+  width:min(56%,450px);
+  aspect-ratio:1.5;
+  background:url('/images/yundu/b.webp') 100% 50% / 300% 300% no-repeat;
+  mix-blend-mode:multiply;
+  opacity:.11;
+  mask-image:radial-gradient(ellipse,#000 40%,transparent 74%);
+  pointer-events:none;
+}
+html[data-yundu][data-resolved-appearance=dark] .assistant-page .assistant-page__history::before { filter:invert(1); mix-blend-mode:screen; }
+
+/* 云音乐。优先展示平台返回的真实专辑封面，无封面用古琴小景。 */
+html[data-yundu] .music-page .music-page__head h1 { font-size:clamp(42px,4vw,58px); }
+html[data-yundu] .music-page .music-page__head { padding:10px 0 28px; border-bottom:1px solid var(--yd-line); }
+html[data-yundu] .music-page .music-page__layout { grid-template-columns:minmax(245px,32%) minmax(0,1fr); gap:clamp(30px,5vw,82px); padding-top:28px; }
+html[data-yundu] .music-page .yd-music-empty { display:block; width:min(86%,392px); margin:clamp(18px,7vh,84px) auto 0; }
+html[data-yundu] .music-page .yd-music-detail { width:min(44%,224px); }
+html[data-yundu] .music-page .music-page__section-title { font:600 22px/1.45 var(--yd-serif); display:flex; align-items:center; justify-content:space-between; gap:12px; }
+html[data-yundu] .music-page .music-page__grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; }
+html[data-yundu] .music-page .music-card .music-card__cover { border-radius:4px; border:0; aspect-ratio:1.45; background:var(--yd-wash); box-shadow:none; }
+html[data-yundu] .music-page .music-card .music-card__cover img { width:100%; height:100%; object-fit:cover; }
+html[data-yundu] .music-page .music-card .music-card__play {
+  top:7px;
+  right:7px;
+  width:34px;
+  height:34px;
+  background:color-mix(in srgb,var(--yd-paper) 90%,transparent);
+  border:1px solid var(--yd-line);
+  color:var(--yd-ink);
+  opacity:1;
+  transform:none;
+}
+html[data-yundu] .music-page .music-card .music-card__play:hover { color:var(--yd-paper); background:var(--yd-ink); }
+html[data-yundu] .music-page .music-card strong { margin-top:10px; color:var(--yd-ink); font:600 17px/1.45 var(--yd-serif); }
+html[data-yundu] .music-page .music-card small { display:flex; min-width:0; gap:5px; align-items:center; font-size:13px; color:var(--yd-muted); }
+html[data-yundu] .music-page .music-card small > span:last-child { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+html[data-yundu] .music-page .music-now[aria-labelledby] { border:0; border-radius:0; background:none; padding:0; gap:14px; box-shadow:none; }
+html[data-yundu] .music-page .music-now__aura { display:none; }
+html[data-yundu] .music-page .music-now .music-now__main { grid-template-columns:minmax(0,1fr); justify-items:center; gap:16px; }
+html[data-yundu] .music-page .music-now .music-now__main .music-now__cover {
+  width:min(88%,32vh,306px);
+  height:auto;
+  isolation:isolate;
+  aspect-ratio:1;
+  margin:5px auto 10px;
+  background:repeating-radial-gradient(circle closest-side,#26352f 0,#26352f 1px,#152320 2px,#273731 3px);
+  box-shadow:0 15px 30px rgb(18 32 28 / .14);
+  border-radius:50%;
+}
+html[data-yundu] .music-page .music-now .music-now__cover::before {
+  position:absolute;
+  inset:13%;
+  opacity:1;
+  z-index:-1;
+  border-radius:50%;
+  background:var(--yd-paper);
+  box-shadow:0 0 0 1px #182722,0 0 0 4px #ffffff2b;
+  animation:none;
+}
+html[data-yundu] .music-page .music-now .music-now__cover::after {
+  content:"";
+  position:absolute;
+  width:3%;
+  aspect-ratio:1;
+  inset:0;
+  margin:auto;
+  border-radius:50%;
+  border:0;
+  background:#172722;
+  box-shadow:0 0 0 2px var(--yd-paper);
+}
+html[data-yundu] .music-page .music-now .music-now__cover img { width:73%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:50%; }
+html[data-yundu] .music-page .music-now .yd-music-instrument { width:68%; }
+html[data-yundu] .music-page .music-now .music-now__copy { width:100%; text-align:center; }
+html[data-yundu] .music-page .music-now .music-now__copy h2 { font:400 30px/1.5 var(--yd-brush); }
+html[data-yundu] .music-page .music-now__copy p { color:var(--yd-muted); font-size:14px; }
+html[data-yundu] .music-page :is(.music-tracks__main,.music-now__copy,.music-page__detail-head) .app-avatar { margin-right:5px; vertical-align:middle; }
+html[data-yundu] .music-page .music-page__account > summary > .app-avatar { flex:none; }
+html[data-yundu] .music-page .music-tracks__main strong { font:600 16px/1.45 var(--yd-serif); }
+html[data-yundu] .music-page .music-tracks__row.is-current strong { color:var(--yd-red); }
+html[data-yundu] .music-page .music-tracks__index { color:var(--yd-muted); font:italic 16px/1.5 Georgia,serif; }
+html[data-yundu] .music-page .music-tracks__cover { border-radius:4px; }
+@media(prefers-reduced-motion:no-preference) {
+  html[data-yundu] .music-page .music-now__cover.is-playing.in-view > :is(img,.yd-music-instrument) { animation:yd-social-disc var(--motion-duration-38000ms) linear infinite; }
+}
+@keyframes yd-social-disc { to { rotate:360deg; } }
+
+/* 全站播放器。保留曲目封面、拖动位置和进度环，默认位置避开正文与会话头像。 */
+html[data-yundu] .site-layout .site-music-player {
+  --kite-accent:var(--yd-red);
+  --kite-blob:var(--yd-jade);
+  --kite-blob-icon:var(--yd-paper);
+  --kite-fg:var(--yd-ink);
+  --kite-muted:var(--yd-muted);
+  --kite-line:var(--yd-line);
+  --kite-chip:var(--yd-mist);
+  --kite-sheet:var(--yd-sheet);
+  --kite-glass:var(--yd-sheet);
+  --kite-sheet-glass:var(--yd-sheet);
+  --kite-glass-rim:var(--yd-line);
+  --kite-font:var(--yd-serif);
+}
+html[data-yundu] .site-layout .site-music-player::part(bar) {
+  background:var(--yd-fiber),var(--yd-sheet);
+  border:1px solid var(--yd-line);
+  box-shadow:var(--yd-sheet-shadow);
+}
+html[data-yundu] .site-layout .site-music-dock {
+  width:46px;
+  height:46px;
+  left:clamp(4px,calc(2vw - 23px),24px);
+  color:var(--yd-jade);
+  background:conic-gradient(var(--yd-red) var(--played),var(--yd-paper) 0);
+  border:1px solid var(--yd-line);
+  box-shadow:0 4px 12px rgb(17 41 35 / .16);
+}
+html[data-yundu] .site-layout .site-music-dock:hover { border-color:var(--yd-jade); }
+html[data-yundu] .site-music-dock .site-music-disc {
+  background:radial-gradient(circle,var(--yd-sheet) 0 6%,var(--yd-red) 7% 26%,var(--yd-paper) 27% 30%,transparent 31%),
+             repeating-radial-gradient(circle,#354943 0 1px,#162722 2px 3px);
+}
+@media(max-width:767px) {
+  html[data-yundu] .site-layout .site-music-dock:not(.is-positioned) {
+    width:44px;
+    height:44px;
+    z-index:101;
+    left:calc(4px + env(safe-area-inset-left,0px));
+    bottom:calc(7px + env(safe-area-inset-bottom,0px));
+    box-shadow:none;
+  }
+  html[data-yundu] .site-layout--dock:has(> .site-music-dock:not(.is-positioned)) .site-header__dock {
+    padding-inline-start:calc(52px + env(safe-area-inset-left,0px));
+  }
+  html[data-yundu] .site-layout:not(.site-layout--dock) > .site-music-dock:not(.is-positioned) {
+    bottom:calc(3px + env(safe-area-inset-bottom,0px));
+  }
+  html[data-yundu] .site-layout:not(.site-layout--dock):has(> .site-music-dock:not(.is-positioned)) .chat-page .chat-window:not(.is-floating) .chat-window__composer {
+    padding-inline-start:calc(48px + env(safe-area-inset-left,0px));
+  }
+}
+
+/* 缩窄双栏后再切成手机单栏，输入区不遮挡安全区。 */
+@media(max-width:1100px) {
+  html[data-yundu] :is(.forum-page,.music-page.page-container,.subscribe.page-container,.profile-page) { width:91%; }
+  html[data-yundu] .forum-page { grid-template-columns:minmax(0,1fr) 26%; column-gap:32px; }
+  html[data-yundu] .forum-page .forum-ranking li > a { gap:6px; grid-template-columns:22px minmax(0,1fr); }
+  html[data-yundu] .profile-page .profile-page__body { grid-template-columns:200px minmax(0,1fr); gap:36px; }
+  html[data-yundu] .profile-page .profile-hero__inner .yd-profile-cranes,
+  html[data-yundu] .moments-page .moments-hero__profile .yd-moments-lotus { width:38%; }
+  html[data-yundu] .music-page .music-page__grid { gap:14px; }
+  html[data-yundu] .assistant-page .assistant-page__workspace.is-start .assistant-page__welcome {
+    grid-template-columns:max-content minmax(0,1fr);
+    gap:6px;
+    padding:16px 0 8px;
+  }
+  html[data-yundu] .assistant-page .assistant-page__welcome h1 { font-size:32px; }
+  html[data-yundu] .assistant-page .assistant-page__welcome > p { max-width:55%; min-height:84px; display:flex; align-items:center; }
+  html[data-yundu] .assistant-page .yd-assistant-desk { top:auto; bottom:0; height:50%; width:43%; mask-image:none; }
+}
+@media(max-width:900px) {
+  html[data-yundu] .forum-page { grid-template-columns:minmax(0,1fr); grid-template-areas:'heading' 'feed' 'ranking'; gap:20px; }
+  html[data-yundu] .forum-page .page-container.forum-page__featured { padding:0; border:0; }
+  html[data-yundu] .forum-page .forum-ranking ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 28px; }
+  html[data-yundu] .forum-page .yd-forum-aside { display:none; }
+}
+@media(max-width:780px) {
+  html[data-yundu] .music-page .music-page__layout { grid-template-columns:minmax(0,1fr); gap:16px; padding-top:22px; }
+  html[data-yundu] .music-page .music-page__head { align-items:stretch; padding:12px 0 16px; gap:16px; }
+  html[data-yundu] .music-page .music-now .music-now__main { grid-template-columns:minmax(76px,32%) minmax(0,1fr) auto; gap:10px; }
+  html[data-yundu] .music-page .music-now .music-now__main .music-now__cover { margin:0; width:min(100%,160px); }
+  html[data-yundu] .music-page .music-now .music-now__copy h2 { font-size:clamp(22px,6.4vw,27px); }
+  html[data-yundu] .music-page .music-page__account { margin-top:12px; border-top:0; }
+  html[data-yundu] .music-page .music-page__grid { gap:12px; }
+  html[data-yundu] .music-page .music-card strong { margin-top:7px; font-size:16px; }
+  html[data-yundu] .music-page .music-card small { font-size:12px; }
+  html[data-yundu] .music-page .music-card .music-card__play { width:30px; height:30px; inset:4px 4px auto auto; }
+}
+@media(max-width:767px) {
+  html[data-yundu] :is(.forum-page,.music-page.page-container,.subscribe.page-container,.profile-page) { width:calc(100% - 36px); padding-block:12px calc(84px + env(safe-area-inset-bottom,0px)); }
+  html[data-yundu] .forum-page .page-container.forum-masthead__inner { min-height:200px; gap:14px; }
+  html[data-yundu] .forum-page .yd-forum-pavilion { right:0; }
+  html[data-yundu] .composer:has(> .yd-forum-writer) { grid-template-rows:auto auto minmax(120px,1fr) auto; }
+  html[data-yundu] .forum-page .forum-masthead .forum-masthead__title,
+  html[data-yundu] .subscribe .subscribe__title .ink-page-title__words,
+  html[data-yundu] .music-page .music-page__head h1 { font-size:clamp(27px,8.4vw,38px); gap:7px; }
+  html[data-yundu] .forum-page .forum-masthead__heading p,
+  html[data-yundu] .subscribe .subscribe__subtitle { font-size:14px; text-wrap:balance; }
+  html[data-yundu] .forum-page .forum-masthead .forum-page__publish { min-height:42px; padding-inline:14px; border-radius:4px; }
+  html[data-yundu] .forum-page .forum-card { padding:16px 0; gap:8px; }
+  html[data-yundu] .forum-page .forum-card__entry { gap:6px 12px; }
+  html[data-yundu] .forum-page .forum-card__body h2 { font-size:clamp(16px,4.4vw,18px); }
+  html[data-yundu] .forum-page .forum-card__body p { font-size:14px; line-height:1.7; }
+  html[data-yundu] .forum-page .forum-card__author { gap:8px; justify-content:start; }
+  html[data-yundu] .forum-page .forum-card__author time { font-size:12px; }
+  html[data-yundu] .forum-page .forum-card__foot { gap:12px; }
+  html[data-yundu] .post-detail .post-detail__content { width:calc(100% - 36px); padding:12px 0 80px; }
+  html[data-yundu] .post-detail .post-detail__title { font-size:27px; }
+  html[data-yundu] .post-detail .post-detail__text { font-size:16px; }
+  html[data-yundu] .post-detail .comment-input__row textarea { font-size:16px; }
+  html[data-yundu] .profile-page .profile-hero .profile-hero__inner,
+  html[data-yundu] .moments-page .moments-hero__profile {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    min-height:166px;
+    gap:9px 13px;
+    padding:16px 0;
+  }
+  html[data-yundu] .profile-page .profile-hero__avatar,
+  html[data-yundu] .moments-page .moments-hero__portrait { grid-area:1/1; }
+  html[data-yundu] .profile-page .profile-hero__avatar .app-avatar,
+  html[data-yundu] .moments-page .moments-hero__portrait { width:62px!important; height:62px!important; }
+  html[data-yundu] .profile-page .yd-profile-edit { width:22px; height:22px; right:-1px; bottom:-1px; }
+  html[data-yundu] .profile-page .profile-hero .profile-hero__copy,
+  html[data-yundu] .moments-page .moments-hero__copy { grid-area:1/2; max-width:100%; padding:0; }
+  html[data-yundu] .profile-page .profile-hero .profile-hero__copy h1,
+  html[data-yundu] .moments-page .moments-hero__copy h1 { font-size:32px; }
+  html[data-yundu] .profile-page .profile-hero .profile-hero__copy p.yd-profile-signature,
+  html[data-yundu] .moments-page .moments-hero__copy p { font-size:15px; max-width:75%; }
+  html[data-yundu] .profile-page .profile-hero__inner .yd-profile-cranes,
+  html[data-yundu] .moments-page .moments-hero__profile .yd-moments-lotus { width:43%; height:90%; opacity:.46; top:15%; right:-4%; }
+  html[data-yundu] .profile-hero .profile-hero__side,
+  html[data-yundu] .moments-page .moments-hero__actions { grid-area:2/2; flex-direction:row; flex-wrap:wrap; gap:6px; justify-content:start; }
+  html[data-yundu] .profile-page :is(.yd-profile-moments,.profile-hero__admin),
+  html[data-yundu] .moments-hero .moments-hero__actions > :is(a,button) { min-height:36px; padding:4px 10px; font-size:13px; gap:5px; }
+  html[data-yundu] .profile-page .profile-page__body { display:block; width:100%; margin:0; padding:0; }
+  html[data-yundu].portal-shell .profile-page .profile-page__body .profile-tabs {
+    position:relative;
+    top:auto;
+    display:flex;
+    flex-direction:row;
+    gap:0;
+    padding:0;
+    margin-block:10px 22px;
+    border:0;
+    border-bottom:1px solid var(--yd-line);
+    background:none;
+    overflow:visible;
+  }
+  html[data-yundu] .profile-page .profile-page__body .profile-tabs button[data-profile-tab] {
+    display:flex;
+    flex:1 1 0;
+    flex-direction:column;
+    padding:10px 0;
+    border:0;
+    justify-content:center;
+    gap:4px;
+    white-space:nowrap;
+    font:500 clamp(12px,3.5vw,15px)/1.5 var(--yd-serif);
+    min-height:56px;
+  }
+  html[data-yundu] .profile-page .profile-tabs button.is-active { box-shadow:inset 0 -2px var(--yd-red); }
+  html[data-yundu] .profile-page .profile-content .profile-panel > header { flex-direction:row; margin-bottom:14px; padding-bottom:12px; }
+  html[data-yundu].portal-shell .profile-page .profile-page__body .profile-content .profile-panel { padding:0; background:none; }
+  html[data-yundu] .profile-page .profile-panel > header h2,
+  html[data-yundu] .subscribe .subscribe__columns h2,
+  html[data-yundu] .moments-main .moments-main__heading h2 { font-size:21px; }
+  html[data-yundu] .profile-page .profile-form__grid { grid-template-columns:minmax(0,1fr); gap:16px; }
+  html[data-yundu] .profile-page .profile-form .profile-form__grid :is(label,.profile-form__choice-field) { grid-template-columns:minmax(0,1fr); gap:7px; border:0; }
+  html[data-yundu].portal-shell .profile-page .profile-form .profile-form__grid input:not(:focus) {
+    background:color-mix(in srgb,var(--yd-sheet) 75%,transparent);
+    border:1px solid var(--yd-line);
+    padding-inline:12px;
+    text-align:left;
+  }
+  html[data-yundu] .profile-page .service-grid { grid-template-columns:minmax(0,1fr); }
+  html[data-yundu] .subscribe.page-container .subscribe__header { min-height:160px; }
+  html[data-yundu] .subscribe .subscribe__input { font-size:16px; }
+  html[data-yundu] .subscribe .subscribe__item { gap:8px; }
+  html[data-yundu] .subscribe .subscribe__item-main { flex-basis:110px; }
+  html[data-yundu] .im-workspace[data-mode=full] .chat-page,
+  html[data-yundu] .assistant-page { width:100%; border:0; }
+  html[data-yundu] .chat-page .chat-sidebar .chat-sidebar__search input { font-size:16px; }
+  html[data-yundu] .chat-page .yd-chat-bamboo { top:18px; width:74%; opacity:.24; }
+  html[data-yundu] .chat-sidebar .yd-chat-river { width:70%; }
+  html[data-yundu] .chat-page .chat-window__identity strong { font-size:17px; }
+  html[data-yundu] .assistant-page .assistant-page__topbar { min-height:54px; }
+  html[data-yundu] .assistant-page .assistant-page__workspace.is-start .assistant-page__welcome { min-height:178px; }
+  html[data-yundu] .assistant-page .assistant-page__welcome h1 { font-size:clamp(26px,7.6vw,35px); }
+  html[data-yundu] .assistant-page .assistant-page__welcome > p { font-size:14px; }
+  html[data-yundu] .assistant-page .assistant-page__workspace .assistant-page__composer { margin:0; padding:7px 16px calc(7px + env(safe-area-inset-bottom,0px)); background:var(--yd-paper); }
+  html[data-yundu] .assistant-page .assistant-page__workspace.is-start .assistant-page__composer { order:0; background:none; }
+  html[data-yundu] .assistant-page .assistant-page__workspace .assistant-page__input { padding:8px 10px; }
+  html[data-yundu] .assistant-page .assistant-page__examples button { padding:8px 3px; gap:8px; }
+  html[data-yundu] .assistant-page .assistant-message__body { padding-inline-start:0; }
+}
+@media(max-width:550px) {
+  html[data-yundu] .forum-page .forum-page__content .forum-page__tools { flex-direction:column; gap:4px; align-items:stretch; padding-bottom:3px; }
+  html[data-yundu] .forum-page .forum-page__search { width:100%; }
+  html[data-yundu] .forum-page .forum-page__tabs { align-self:start; }
+  html[data-yundu] .music-page .music-page__search input { font-size:16px; }
+  html[data-yundu] .music-page .music-card small .app-avatar { margin:0; }
+}
+@media(max-width:365px) {
+  html[data-yundu] .music-page .music-page__grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html[data-yundu] .chat-page .chat-sidebar .chat-sidebar__header-actions .chat-sidebar__tool { min-width:29px; width:29px; }
+  html[data-yundu] .profile-page .profile-page__body .profile-tabs button[data-profile-tab] { font-size:11px; }
+  html[data-yundu] .forum-page .forum-card__foot { grid-column:1/-1; }
+}
+@media(max-height:660px) {
+  html[data-yundu] .chat-sidebar .yd-chat-river,
+  html[data-yundu] .assistant-page .yd-assistant-mountain,
+  html[data-yundu] .chat-page .chat-window .yd-chat-welcome { display:none; }
+  html[data-yundu] .assistant-page .assistant-page__workspace.is-start .assistant-page__welcome { min-height:0; padding-top:6px; }
+  html[data-yundu] .assistant-page .assistant-page__workspace.is-start:focus-within .yd-assistant-desk { display:none; }
+}

@@ -1,0 +1,662 @@
+/* 云渡 · 游戏中心。切换主题时移除根属性，恢复原有大厅、房间和 App 规则。 */
+html[data-yundu][data-game-shell] {
+  --game-shell-bg: var(--yd-paper);
+  --game-surface: var(--yd-sheet);
+  --game-surface-elevated: var(--yd-mist);
+  --game-border: var(--yd-line);
+  --game-text-1: var(--yd-ink);
+  --game-text-2: var(--yd-muted);
+  --game-accent: var(--yd-jade);
+  --game-on-accent: var(--yd-paper);
+  --game-mine: var(--yd-wash);
+  --yg-faint: color-mix(in srgb,var(--yd-sheet) 76%,transparent);
+  --yg-rule: color-mix(in srgb,var(--yd-ink) 17%,transparent);
+  --yg-primary: polygon(0 6%,12% 4%,33% 6%,54% 0,96% 4%,100% 0,99% 34%,100% 96%,86% 94%,71% 99%,41% 96%,35% 100%,3% 96%,0 99%,2% 65%);
+}
+html.portal-shell[data-yundu][data-game-shell] :is(body,.site-layout,#portal-main) {
+  background: transparent;
+}
+html.portal-shell[data-yundu][data-game-shell] .site-layout.screen-scope {
+  background: var(--yd-paper) var(--yd-fiber);
+}
+html.portal-shell[data-yundu][data-game-shell] :is(
+  .screen-scope.lobby,.screen-scope.game-center,.screen-scope.lobby__focus-mask,.game-archive,.match-stage,
+  .opponent-picker__mask,.quick-message-popover,.game-group-picker__mask,
+  .game-room__over-mask,.ddz-room__over-mask,.mahjong-room__mask,.nms-room__mask,.wf-over,.nms-room__skill-pop,.nms-card-pop
+) {
+  color-scheme: inherit;
+  color: var(--yd-ink);
+  --lobby-base: var(--yd-paper);
+  --lobby-card: var(--yd-sheet);
+  --lobby-gold: var(--yd-jade);
+  --lobby-muted: var(--yd-muted);
+  --lobby-line: var(--yg-rule);
+  --lobby-serif: var(--yd-serif);
+  --portal-accent: var(--yd-jade);
+  --portal-primary: var(--yd-ink);
+  --portal-primary-hover: var(--yd-red);
+  --portal-text: var(--yd-ink);
+  --portal-muted: var(--yd-muted);
+  --portal-surface: var(--yd-sheet);
+  --portal-accent-soft: var(--yd-wash);
+  --portal-soft: var(--yd-mist);
+  --portal-border: var(--yg-rule);
+  --portal-hairline: var(--yg-rule);
+  --portal-danger: var(--yd-red);
+  --portal-success: var(--yd-jade);
+  --portal-info: var(--yd-jade);
+  --portal-warning: var(--yd-red);
+  --screen-paper-noise: var(--yd-fiber);
+  --screen-text-primary: var(--yd-ink);
+  --screen-text-regular: var(--yd-ink);
+  --screen-text-secondary: var(--yd-muted);
+  --screen-text-muted: var(--yd-muted);
+  --screen-text-placeholder: var(--yd-muted);
+  --screen-text-on-primary: var(--yd-paper);
+  --screen-color-cinnabar: var(--yd-red);
+  --screen-color-primary: var(--yd-ink);
+  --screen-color-accent: var(--yd-jade);
+  --screen-color-indigo: var(--yd-jade);
+  --screen-color-jade: var(--yd-jade);
+  --screen-color-danger: var(--yd-red);
+  --screen-color-warning: var(--yd-red);
+  --screen-color-success: var(--yd-jade);
+  --screen-color-gold: var(--yd-jade);
+  --screen-color-indigo-soft: var(--yd-mist);
+  --screen-color-cinnabar-soft: color-mix(in srgb,var(--yd-red) 9%,transparent);
+  --screen-color-success-soft: var(--yd-mist);
+  --screen-color-danger-soft: var(--screen-color-cinnabar-soft);
+  --screen-color-warning-soft: var(--screen-color-cinnabar-soft);
+  --screen-bg-wash: var(--yd-mist);
+  --screen-bg-soft: var(--yd-wash);
+  --screen-bg-hover: var(--yd-wash);
+  --screen-bg-card: var(--yd-sheet);
+  --screen-border-base: var(--yg-rule);
+  --screen-border-hairline: var(--yg-rule);
+  --screen-border-color: var(--yd-line);
+  --screen-border-light: var(--yg-rule);
+  --screen-border-color-light: var(--yg-rule);
+  --screen-shadow-elevated: var(--yd-sheet-shadow);
+  --sliding-highlight-background: var(--yd-wash);
+  --sliding-selected-background: var(--yd-wash);
+  --sliding-highlight-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-yundu][data-game-shell] :is(.match-stage,.match-result)[data-game] {
+  --stage-ink: var(--yd-paper);
+  --stage-art: none;
+  --stage-serif: var(--yd-serif);
+  --stage-gold: var(--yd-jade);
+  --stage-line: var(--yg-rule);
+  --stage-white: var(--yd-ink);
+}
+html[data-yundu][data-game-shell] :is(.lobby,.game-center,.match-stage,.game-archive,.match-result,.lobby__focus-mask,.opponent-picker) :focus-visible {
+  outline: 2px solid var(--yd-jade);
+  outline-offset: 3px;
+}
+
+/* 头像沿用门户的原图、加载和失败回退，不替换玩家自己的照片。 */
+html[data-yundu][data-game-shell] .game-portraits {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex: none;
+  max-width: 100%;
+  gap: 10px;
+  line-height: 1.4;
+  text-align: start;
+}
+html[data-yundu][data-game-shell] .game-portraits__faces { display: inline-flex; flex: none; flex-wrap: wrap; max-width: 100%; row-gap: 5px; }
+html[data-yundu][data-game-shell] .game-portraits__faces .app-avatar { position: relative; box-shadow: 0 0 0 1.5px var(--yd-paper),0 1px 3px #14292318; }
+html[data-yundu][data-game-shell] .game-portraits__faces .app-avatar + .app-avatar { margin-left: -6px; }
+html[data-yundu][data-game-shell] .game-portraits__faces .app-avatar:hover { z-index: 2; }
+html[data-yundu][data-game-shell] .game-portraits__label { min-width: 0; display: grid; gap: 3px; }
+html[data-yundu][data-game-shell] .game-portraits__label strong { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--yd-ink); font: 600 17px/1.35 var(--yd-serif); }
+html[data-yundu][data-game-shell] .game-portraits__label small { color: var(--yd-muted); line-height: 1.5; font-size: 13px; font-weight: 400; }
+
+/* 六幅题图。棋局使用完整松弈图，其余题图叠加游戏专属笔形。 */
+html[data-yundu][data-game-shell] .game-scene {
+  inset: 0 -2% 0 auto; width: 63%; container-type: inline-size;
+  background: var(--yd-paper) var(--yd-fiber);
+  mask-image: radial-gradient(ellipse 67% 80% at 52% 50%,#000 60%,transparent 100%);
+}
+html[data-yundu][data-game-shell] .game-scene::after { content: none; }
+html[data-yundu][data-game-shell] .game-scene__landscape {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 100%; height: 100%; mask-image: linear-gradient(90deg,transparent,#000 30%);
+}
+html[data-yundu][data-game-shell] .game-scene:has(.game-ink-motif) .game-scene__landscape { opacity: .73; }
+html[data-yundu][data-game-shell] .game-ink-motif {
+  position: absolute; top: 50%; left: 54%; transform: translate(-50%,-50%);
+  display: flex; align-items: center; justify-content: center; width: 49%; filter: none;
+}
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=werewolf] { width: 36%; }
+html[data-yundu][data-game-shell] .game-ink-motif svg { width: 100%; height: auto; }
+html[data-yundu][data-game-shell] .game-ink-motif > i {
+  display: grid; position: relative; place-items: center;
+  width: 33%; aspect-ratio: .7; border-radius: 5%; border: 1px solid #999f93;
+  background: linear-gradient(120deg,#f3efdf,#fffff9 48%,#f0e9d4);
+  color: #23302e; font: normal 7cqw/1 Georgia,serif; box-shadow: 1px 2px 4px #21322b30;
+}
+html[data-yundu][data-game-shell] .game-ink-motif > i:first-child { transform: translate(19%,8%) rotate(-16deg); }
+html[data-yundu][data-game-shell] .game-ink-motif > i:nth-child(2) { z-index: 1; transform: translateY(-7%) rotate(-3deg); color: #a53929; }
+html[data-yundu][data-game-shell] .game-ink-motif > i:last-child { transform: translate(-19%,8%) rotate(15deg); }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=ddz] b { position: absolute; top: 5%; left: 7%; font-size: .61em; }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=ddz] b:last-child { inset: auto 7% 5% auto; transform: rotate(180deg); }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=mahjong] > i { width: 28%; box-shadow: 0 .45cqw #d4caac,0 1cqw #395f54,0 1.4cqw 1cqw #21322b44; font: 11cqw/1 var(--yd-brush); }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=mahjong] svg { width: 88%; }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=nms] > i { color: #26342e; place-items: end center; padding-bottom: 5%; outline: 1px solid #b6b7a1; outline-offset: -.65cqw; }
+html[data-yundu][data-game-shell] .game-ink-motif[data-game=nms] b { position: absolute; top: 10%; left: 13%; font: 4.1cqw/1.1 var(--yd-brush); writing-mode: vertical-rl; }
+html[data-yundu][data-resolved-appearance=dark] .game-ink-motif .yundu-art { mix-blend-mode: multiply; }
+html[data-yundu][data-resolved-appearance=dark] .game-ink-motif .yundu-art::before { filter: none; }
+html[data-yundu][data-game-shell] .game-scene.game-emblem { position: relative; inset: auto; width: 108px; height: 76px; z-index: 0; }
+html[data-yundu][data-game-shell] .game-scene.game-emblem .game-scene__landscape { mask-image: none; }
+
+/* 游戏中心与大厅首屏 */
+html[data-yundu][data-game-shell] .screen-scope:is(.lobby,.game-center) { max-width: 1390px; width: 91%; margin-inline: auto; padding: 26px 0 70px; background: none; }
+html[data-yundu] .game-center .game-center__head { margin: 0; }
+html[data-yundu] .game-center .game-center__head h1 { color: var(--yd-ink); font: 600 clamp(24px,2vw,32px)/1.35 var(--yd-serif); }
+html[data-yundu][data-game-shell] :is(.hall-overview,.game-feature) { background: none; border: 0; border-radius: 0; box-shadow: none; }
+html[data-yundu][data-game-shell] :is(.hall-cover,.game-feature) { padding: 25px 0 36px 2%; min-height: clamp(318px,28vw,436px); border-bottom: 1px solid var(--yg-rule); gap: 12px; }
+html[data-yundu] .screen-scope.lobby .hall-cover { padding-left: 1%; min-height: clamp(305px,24vw,388px); }
+html[data-yundu] .screen-scope.lobby .hall-cover .hall-back__link { color: var(--yd-jade); text-shadow: none; font-family: var(--yd-serif); }
+html[data-yundu][data-game-shell] :is(.hall-copy,.game-feature__copy) { max-width: 56%; display: flex; flex-direction: column; align-items: flex-start; }
+html[data-yundu][data-game-shell] .screen-scope :is(.hall-copy h1,.game-feature h2) {
+  order: -1; color: var(--yd-ink); font: 400 clamp(45px,5.35vw,82px)/1.25 var(--yd-brush);
+  text-shadow: none; letter-spacing: .075em; margin: 5px 0 12px;
+}
+html[data-yundu][data-game-shell] :is(.hall-copy h1,.game-feature h2,.archive-cover h1)::after {
+  content: '弈'; display: inline-grid; place-items: center; width: 1.35em; height: 1.48em;
+  margin-inline-start: .48em; transform: rotate(-5deg); border-radius: 15% 8%; border: 1px solid;
+  outline: 1px solid; outline-offset: -3px; color: var(--yd-red); font: clamp(15px,1.4vw,22px)/1 var(--yd-brush);
+}
+html[data-yundu] .screen-scope.lobby .hall-copy h1::after { content: '聚'; }
+html[data-yundu][data-game-shell] .screen-scope .game-eyebrow { color: var(--yd-jade); text-shadow: none; font: 600 15px/1.5 var(--yd-serif); }
+html[data-yundu][data-game-shell] .game-eyebrow::before { content: none; }
+html[data-yundu][data-game-shell] .game-eyebrow i { background: none; transform: none; width: auto; height: auto; }
+html[data-yundu][data-game-shell] .game-eyebrow i::before { content: '/'; }
+html[data-yundu][data-game-shell] :is(.game-feature__copy,.hall-copy) p { color: var(--yd-ink); font: 500 clamp(16px,1.35vw,20px)/1.72 var(--yd-serif); text-shadow: none; margin: 11px 0 0; letter-spacing: .025em; }
+html[data-yundu][data-game-shell] .feature-actions { margin-top: 24px; }
+html[data-yundu][data-game-shell] .feature-actions span { text-shadow: none; }
+html[data-yundu][data-game-shell] .game-feature__archive { display: inline-flex; gap: 9px; align-items: center; color: var(--yd-jade); font: 600 15px var(--yd-serif); }
+html[data-yundu][data-game-shell] .game-feature__archive:hover { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .feature-arrows button { color: var(--yd-ink); border: 1px solid var(--yd-line); border-radius: 49% 52%; background: var(--yg-faint); width: 43px; height: 43px; }
+html[data-yundu][data-game-shell] .feature-arrows button:hover { color: var(--yd-red); border-color: currentColor; }
+html[data-yundu][data-game-shell] :is(.lobby .hall-actions button,.game-center .game-feature__enter) {
+  color: var(--yd-jade); background: var(--yg-faint); border: 1px solid var(--yg-rule); box-shadow: none;
+  border-radius: 3px; min-height: 46px; min-width: 0; padding: 8px 22px; font: 600 17px var(--yd-serif);
+}
+html[data-yundu][data-game-shell] :is(.lobby .hall-actions button.is-primary,.game-center .game-feature__enter,.lobby__focus-mask .is-primary,
+.opponent-picker .opponent-picker__submit,.game-group-picker__submit,.archive-empty a) {
+  color: var(--yd-paper); background: var(--yd-ink); border: 0; text-shadow: none; box-shadow: none; clip-path: var(--yg-primary);
+}
+html[data-yundu][data-game-shell] :is(.lobby .hall-actions button.is-primary,.game-center .game-feature__enter,.lobby__focus-mask .is-primary,
+.opponent-picker .opponent-picker__submit,.game-group-picker__submit,.archive-empty a):not(:disabled):hover {
+  color: var(--yd-paper); background: var(--yd-red);
+}
+html[data-yundu] .game-center .game-shelf { margin: 20px 0 0; gap: clamp(10px,1.4vw,24px); }
+html[data-yundu] .game-center .game-entry {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  min-height: auto; padding: 0 6px 13px; background: none; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--yg-rule); color: var(--yd-muted); box-shadow: none;
+}
+html[data-yundu] .game-center .game-entry::before { content: none; }
+html[data-yundu] .game-center .game-entry .game-scene { position: relative; inset: auto; grid-column: 1/-1; width: 100%; aspect-ratio: 1.62; margin-bottom: 7px; z-index: auto; }
+html[data-yundu] .game-center .game-entry .game-scene__landscape { width: 100%; mask-image: none; }
+html[data-yundu] .game-center .game-entry .game-ink-motif { width: 58%; }
+html[data-yundu] .game-center .game-entry strong { color: var(--yd-ink); font: 600 clamp(17px,1.42vw,21px)/1.45 var(--yd-serif); text-shadow: none; }
+html[data-yundu] .game-center .game-entry small { color: var(--yd-muted); font-size: 13px; text-shadow: none; }
+html[data-yundu] .game-center .game-entry:is([data-active=true],:hover) { color: var(--yd-red); box-shadow: inset 0 -2px currentColor; border-color: currentColor; }
+html[data-yundu] .game-center .game-entry:is([data-active=true],:hover) strong { color: var(--yd-red); }
+html[data-yundu] .game-center .game-center__demo { padding-inline: 0; background: none; border: 0; color: var(--yd-ink); --demo-surface: #efe1bf; --demo-grid: #9b8b6b; }
+html[data-yundu] .game-center .gomoku-demo figcaption { color: var(--yd-muted); }
+html[data-yundu] .game-center .gomoku-demo__replay { color: var(--yd-jade); }
+
+/* 战绩、房间名册与邀请 */
+html[data-yundu] .screen-scope.lobby .hall-summary {
+  gap: clamp(14px,2vw,32px); padding: 17px 0; border: 0; border-bottom: 1px solid var(--yg-rule); background: none;
+}
+html[data-yundu] .screen-scope.lobby .hall-summary a { padding: 0; background: none; border: 0; border-radius: 0; color: var(--yd-jade); font: 600 15px var(--yd-serif); }
+html[data-yundu] .screen-scope.lobby .hall-summary a:hover { color: var(--yd-red); }
+html[data-yundu] .screen-scope.lobby .hall-overview__stats div { border-inline-start: 1px solid var(--yg-rule); padding-inline-start: clamp(12px,2.5vw,38px); }
+html[data-yundu] .screen-scope.lobby .hall-overview__stats dd { color: var(--yd-ink); }
+html[data-yundu] .screen-scope.lobby .hall-overview__stats div:last-child dd { color: var(--yd-red); }
+html[data-yundu] .screen-scope.lobby .lobby__layout { margin-top: 27px; color: var(--yd-ink); column-gap: clamp(28px,5.2vw,82px); }
+html[data-yundu] .screen-scope.lobby .lobby__panel { padding: 0; border: 0; border-radius: 0; background: none; --sliding-highlight-background: var(--yd-wash); --sliding-highlight-radius: 2px; }
+html[data-yundu] .screen-scope.lobby .lobby__panel-head { padding-bottom: 13px; border-bottom: 1px solid var(--yg-rule); margin-bottom: 0; }
+html[data-yundu] .screen-scope.lobby .lobby__panel-head h2 { color: var(--yd-ink); line-height: 1.4; }
+html[data-yundu] .screen-scope.lobby .lobby__panel-head h2::before { content: none; }
+html[data-yundu] .screen-scope.lobby :is(.lobby__empty,.lobby__loading,.lobby__rank-error,.lobby__empty.is-compact) { background: none; color: var(--yd-muted); }
+html[data-yundu] .screen-scope.lobby :is(.lobby__empty,.lobby__rank-row,.lobby__room,.lobby__live,.lobby__invite) strong { color: var(--yd-ink); font: 600 16px/1.45 var(--yd-serif); }
+html[data-yundu] .screen-scope.lobby :is(.lobby__rank-row,.lobby__layout,.lobby__live-copy i) { color: var(--yd-ink); }
+html[data-yundu] .screen-scope.lobby :is(.lobby__room,.lobby__live,.lobby__invite) { background: none; margin: 0; padding: 13px 0; border: 0; border-bottom: 1px solid var(--yg-rule); border-radius: 0; }
+html[data-yundu] .screen-scope.lobby :is(.lobby__room-info,.lobby__live-copy) { display: flex; flex-wrap: wrap; gap: 5px 13px; align-items: center; }
+html[data-yundu] .screen-scope.lobby :is(.lobby__room-info,.lobby__live-copy) > :is(div,strong) { order: -1; }
+html[data-yundu] .screen-scope.lobby .lobby__room-info > span:not(.game-portraits), html[data-yundu] .screen-scope.lobby .lobby__live-copy > small { flex-basis: 100%; }
+html[data-yundu] .screen-scope.lobby .lobby__room-mark, html[data-yundu] .game-archive :is(.game-history__result,.ddz-history__result,.result-seal) {
+  color: var(--yd-jade); background: none; border: 1px solid currentColor; border-radius: 10% 6% 12% 8%;
+  font: 22px/1 var(--yd-brush); transform: rotate(-4deg); outline: 1px solid currentColor; outline-offset: -4px;
+}
+html[data-yundu] .screen-scope.lobby:not(.game-hall) .lobby__room-mark { min-width: 38px; height: 39px; font-size: 18px; }
+html[data-yundu] .screen-scope.lobby.game-hall .lobby__room-mark { border-radius: 50%; outline: 0; }
+html[data-yundu] .screen-scope.lobby .lobby__live:has(.game-portraits) .lobby__live-stones { display: none; }
+html[data-yundu] .screen-scope.lobby .lobby__room:is(.is-playing,.is-bidding) .lobby__room-mark { color: var(--yd-red); }
+html[data-yundu] .screen-scope.lobby .lobby__panel button:not([role=tab],.app-avatar), html[data-yundu] .screen-scope.lobby .lobby__panel .lobby__refresh:not([role=tab],.is-primary) {
+  padding-inline: 5px; border: 0; color: var(--yd-jade); border-radius: 2px; background: none;
+  box-shadow: none; font: 600 14px/1.4 var(--yd-serif);
+}
+html[data-yundu] .screen-scope.lobby .lobby__panel button:not([role=tab],.app-avatar):enabled:hover { color: var(--yd-red); }
+html[data-yundu] .screen-scope.lobby .lobby__join { margin: 14px 0 0; border-bottom: 1px solid var(--yg-rule); }
+html[data-yundu] .screen-scope.lobby .lobby__join input { border: 0; border-radius: 0; background: transparent; color: var(--yd-ink); }
+html[data-yundu] .screen-scope.lobby :is(.lobby__rank-row.is-podium,.lobby__rank-row.is-podium:nth-of-type(n)) em {
+  color: var(--yd-red); background: none; font: 20px/1.35 var(--yd-brush); padding: 0; clip-path: none;
+}
+html[data-yundu] .screen-scope.lobby .game-rank-sort { --sliding-selected-background: none; --sliding-selected-shadow: inset 0 -2px var(--yd-red); background: none; }
+html[data-yundu] .screen-scope.lobby .game-rank-sort button[aria-selected=true] { color: var(--yd-red); }
+html[data-yundu] .screen-scope.lobby :is(.lobby__mine,.lobby__rank-mine) { align-items: center; gap: 8px; flex-wrap: wrap; }
+html[data-yundu] .screen-scope.lobby :is(.lobby__mine,.lobby__rank-mine) > :last-child { margin-left: auto; }
+
+/* 弹层使用与对局相同的宣纸，选中与危险状态仍有边框和文字。 */
+html[data-yundu][data-game-shell] :is(.lobby__focus-mask,.opponent-picker__mask,.game-group-picker__mask,.wf-over,
+.game-room__over-mask,.ddz-room__over-mask,.mahjong-room__mask,.nms-room__mask) {
+  background: #10292350; backdrop-filter: blur(4px);
+}
+html[data-yundu][data-game-shell] :is(.lobby__create,.lobby__focus,.opponent-picker__mask .opponent-picker,.game-group-picker,
+.nms-room__trade,.match-result[data-game],.quick-message-popover,.nms-room__skill-pop,.nms-card-pop) {
+  color: var(--yd-ink); border: 1px solid var(--yd-line); outline: 1px solid var(--yg-rule);
+  outline-offset: -7px; box-shadow: var(--yd-sheet-shadow); border-radius: 4px;
+  background: var(--yd-sheet) var(--yd-fiber);
+}
+html[data-yundu][data-game-shell] :is(.lobby__create,.lobby__create-row,.lobby__details[open],.lobby__focus,.game-group-picker__row,.game-group-picker header,.opponent-picker__header strong) { color: var(--yd-ink); }
+html[data-yundu][data-game-shell] :is(.lobby__create > strong,.opponent-picker__mask .opponent-picker__header strong,.game-group-picker header strong,.nms-room__trade > strong) { color: var(--yd-ink); font: 600 21px/1.45 var(--yd-serif); }
+html[data-yundu][data-game-shell] .lobby__create-modes { --sliding-selected-background: var(--yd-wash); --sliding-selected-shadow: inset 0 -2px var(--yd-red); --sliding-highlight-background: var(--yd-wash); }
+html[data-yundu][data-game-shell] .lobby__create .lobby__create-modes button { color: var(--yd-ink); border: 0; background: none; }
+html[data-yundu][data-game-shell] .lobby__create .lobby__create-modes button[aria-pressed=true] { color: var(--yd-red); }
+html[data-yundu][data-game-shell] :is(.lobby__focus-mask button:not(.is-primary),.opponent-picker__cancel,.game-group-picker__cancel,.game-group-picker header button) { color: var(--yd-jade); background: none; border-color: var(--yd-line); border-radius: 2px; }
+html[data-yundu][data-game-shell] :is(.lobby__create input[type=number],.opponent-picker__search,.opponent-picker__search input,.nms-room__trade select,.nms-room__trade input) { color: var(--yd-ink); border-radius: 2px; border-color: var(--yd-line); background: var(--yd-paper); }
+html[data-yundu][data-game-shell] :is(.lobby__create,.match-stage,.nms-room__trade) input { accent-color: var(--yd-jade); }
+html[data-yundu][data-game-shell] :is(.opponent-picker,.nms-room__trade) > .game-portraits { margin: 6px 0; }
+html[data-yundu][data-game-shell] :is(.opponent-picker,.nms-room__trade) .game-portraits__label { display: flex; align-items: center; gap: 10px; }
+html[data-yundu][data-game-shell] :is(.opponent-picker__user.is-checked,.game-group-picker__row.is-selected,.game-group-picker__row:hover) { background: var(--yd-wash); color: var(--yd-ink); }
+html[data-yundu][data-game-shell] :is(.game-group-picker__hint,.game-group-picker__empty,.game-group-picker__check) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] :is(.game-group-picker__avatar,.game-group-picker__row.is-selected .game-group-picker__check) { background: var(--yd-jade); color: var(--yd-paper); }
+html[data-yundu][data-game-shell] .game-group-picker__name { color: var(--yd-ink); }
+
+/* 战绩与回放 */
+html[data-yundu][data-game-shell] .game-archive[data-game] {
+  --archive-ink: var(--yd-ink); --archive-gold: var(--yd-jade); --archive-serif: var(--yd-serif);
+  width: min(91%,1130px); padding-inline: 0; background: none;
+}
+html[data-yundu] .game-archive .archive-cover {
+  color: var(--yd-ink); grid-template-columns: auto minmax(0,1fr); align-items: center;
+  padding: 0 0 18px; gap: 19px 30px; background: none; border-radius: 0; border-bottom: 1px solid var(--yg-rule); box-shadow: none;
+}
+html[data-yundu] .game-archive .archive-cover::before, html[data-yundu] .game-archive .archive-cover::after { content: none; }
+html[data-yundu] .game-archive .game-archive__landscape { position: absolute; z-index: -1; top: 30%; transform: translateY(-50%); right: 1%; width: 45%; max-height: 95%; mask-image: linear-gradient(#000 46%,transparent 84%); }
+html[data-yundu] .game-archive .archive-cover :is(nav,h1) { grid-column: 1/-1; }
+html[data-yundu] .game-archive .archive-cover nav a { padding: 0 18px 0 0; color: var(--yd-jade); font: 600 15px/1.4 var(--yd-serif); }
+html[data-yundu] .game-archive .archive-cover h1 { color: var(--yd-ink); border-bottom: 1px solid var(--yg-rule); font: 400 clamp(42px,5.1vw,72px)/1.24 var(--yd-brush); text-shadow: none; padding-bottom: 18px; }
+html[data-yundu] .game-archive .archive-cover h1::after { content: '录'; }
+html[data-yundu] .game-archive .archive-cover dl { gap: 0; text-shadow: none; }
+html[data-yundu] .game-archive .archive-cover dl div { flex: 1; flex-direction: column; gap: 6px; padding-left: clamp(12px,2.5vw,35px); border-left: 1px solid var(--yg-rule); }
+html[data-yundu] .game-archive .archive-cover dt { color: var(--yd-muted); }
+html[data-yundu] .game-archive .archive-cover dd { color: var(--yd-ink); font: 600 clamp(18px,2vw,25px)/1.2 var(--yd-serif); }
+html[data-yundu] .game-archive .archive-heading { margin-bottom: 0; padding: 0 0 15px; border-bottom: 1px solid var(--yg-rule); }
+html[data-yundu] .game-archive :is(.game-history__item,.ddz-history__room,.result-line,.archive-empty,.archive-loading,.archive-more) { background: none; border: 0; box-shadow: none; border-radius: 0; margin: 0; border-bottom: 1px solid var(--yg-rule); }
+html[data-yundu] .game-archive .archive-more { margin-inline: auto; color: var(--yd-jade); }
+html[data-yundu] .game-archive :is(.game-history__row,.ddz-history__row,.result-line) { padding: 16px 3px; min-height: 84px; }
+html[data-yundu] .game-archive :is(.game-history__result.is-win,.ddz-history__result.is-win,.is-win .result-seal) { background: transparent; color: var(--yd-red); border-color: currentColor; }
+html[data-yundu] .game-archive :is(.ddz-history__info,.result-copy) { display: flex; flex-flow: row wrap; align-items: center; gap: 6px 13px; min-width: 0; }
+html[data-yundu] .game-archive :is(.ddz-history__info,.result-copy) > strong { order: -1; font: 600 16px/1.4 var(--yd-serif); }
+html[data-yundu] .game-archive .ddz-history__info > small, html[data-yundu] .game-archive .result-copy > span:not(.game-portraits) { flex-basis: 100%; }
+html[data-yundu] .game-archive :is(.game-history__detail,.ddz-history__replay) { background: var(--yd-wash); }
+html[data-yundu] .game-archive .game-history__vs { flex-wrap: wrap; gap: 5px 11px; font-size: 15px; }
+html[data-yundu] .game-archive .game-history__vs strong { max-width: 15em; }
+html[data-yundu] .game-archive .ddz-history__move-no { background: none; color: var(--yd-red); font: 18px/1.5 var(--yd-brush); }
+html[data-yundu] .game-archive .ddz-history__move-label .game-portraits { margin-inline-end: 6px; }
+
+/* 通用桌面。保留原组件的高度、容器查询、抽屉层级和手势热区。 */
+html[data-yundu][data-game-shell] .screen-scope.match-stage[data-game] { background: none; color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .match-bar { border-bottom: 1px solid var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .match-bar h1 { color: var(--yd-ink); font: 600 clamp(18px,1.6vw,24px)/1.35 var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .match-bar :is(.table-room__title,[class$='__head-info']) > span,
+html[data-yundu][data-game-shell] .match-stage .match-bar .nms-room__head-meta > span,
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__waiting .nms-hint-line,.werewolf-room__rule,.game-room__confirm) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .match-bar > button, html[data-yundu][data-game-shell] .match-stage .match-bar .match-tools button:not(.is-primary) {
+  color: var(--yd-jade); background: none; border-color: transparent; border-radius: 3px;
+  font-family: var(--yd-serif);
+}
+html[data-yundu][data-game-shell] .match-stage .match-bar .match-tools button:is(.is-danger,.is-active,[aria-pressed=true]) { color: var(--yd-red); border-color: var(--yg-rule); background: var(--yd-wash); }
+html[data-yundu][data-game-shell] .match-stage .match-bar .match-tools button:not(.is-primary):enabled:hover, html[data-yundu][data-game-shell] .match-stage .match-bar > button:enabled:hover { background: var(--yd-wash); color: var(--yd-red); border-color: var(--yd-line); }
+html[data-yundu][data-game-shell] .match-stage .room-status { color: var(--yd-muted); background: none; }
+html[data-yundu][data-game-shell] .match-stage .room-status :is(.room-status__time.is-urgent,.room-status__action.is-mine) { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .room-status .room-status__connection i:not(.is-pending i) { background: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage .room-status__music { color: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage :is(.game-room__arena,.ddz-room__table,.mahjong-room__table,.mahjong-room__waiting-table,.nms-room__table,.werewolf-room__table),
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__table,.mahjong-room__waiting-table,.werewolf-room__table):has(.waiting-scene) {
+  position: relative; isolation: isolate; border-radius: 0; border-color: transparent;
+  color: var(--yd-ink); background: none; box-shadow: none;
+}
+html[data-yundu][data-game-shell] .match-stage .game-table-art { position: absolute; top: 45%; right: 0; width: min(95%,1100px); transform: translateY(-50%); opacity: .2; z-index: -1; pointer-events: none; }
+html[data-yundu][data-game-shell] .match-stage .nms-room__table > .game-table-art { top: 55%; width: 69%; }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene { color: var(--yd-ink); background: var(--yg-faint); border-radius: 0; border: 0; border-block: 1px solid var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene::before, html[data-yundu][data-game-shell] .match-stage .waiting-scene::after { content: none; }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene :is(span,small,p) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene strong { color: var(--yd-ink); font-family: var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene .waiting-progress i { background: var(--yd-line); }
+html[data-yundu][data-game-shell] .match-stage .waiting-scene .waiting-progress i.is-taken { background: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage :is(.mahjong-room__seatcard,.nms-room__slot,.wf-seat.is-empty,.ddz-room__waiting .ddz-room__slot) {
+  color: var(--yd-muted); background: var(--yg-faint); border-radius: 3px; border-color: var(--yd-line);
+}
+html[data-yundu][data-game-shell] .match-stage :is(.mahjong-room__seatcard,.nms-room__slot,.wf-seat.is-empty,.ddz-room__waiting .ddz-room__slot):enabled:hover { background: var(--yd-wash); color: var(--yd-jade); border-color: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage :is(.game-room__chat,.ddz-room__chat,.nms-room__chat,.nms-room__logs,.werewolf-room__side,.mahjong-room__chat):not(.table-room__drawer) {
+  border: 0; border-left: 1px solid var(--yg-rule); border-radius: 0; box-shadow: none; background: transparent;
+}
+html[data-yundu][data-game-shell] .match-stage .table-room__drawer { background: var(--yd-paper) var(--yd-fiber); color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .match-chat-head { color: var(--yd-ink); background: none; border-color: var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .match-chat-head button { color: var(--yd-muted); border: 0; border-radius: 0; font: 600 14px/1.4 var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .match-chat-head button:is(.is-on,.is-active,[aria-pressed=true],[aria-selected=true]) {
+  color: var(--yd-red); background: none; box-shadow: inset 0 -2px var(--yd-red);
+}
+html[data-yundu][data-game-shell] .match-stage .chat-bubble {
+  color: var(--yd-ink); background: var(--yg-faint); border: 0; border-radius: 0;
+  border-left: 1px solid var(--yd-line); box-shadow: none;
+}
+html[data-yundu][data-game-shell] .match-stage .chat-bubble[data-chat-side=self] {
+  color: var(--yd-ink); background: var(--yd-wash); border-left: 0; border-right: 1px solid var(--yd-jade);
+}
+html[data-yundu][data-game-shell] .match-stage .match-composer { background: var(--yg-faint); border-block: 1px solid var(--yg-rule); border-radius: 0; gap: 6px; }
+html[data-yundu][data-game-shell] .match-stage .match-composer > :is(input,textarea) { background: none; border-radius: 0; border: 0; padding-inline: 3px; }
+html[data-yundu][data-game-shell] .match-stage .match-composer > button { padding-inline: 5px; color: var(--yd-jade); background: none; font: 600 14px var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .match-composer > button:enabled:hover { background: none; color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .match-composer > button:disabled { background: none; color: var(--yd-muted); opacity: .72; }
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__log-list,.werewolf-room__log,.mahjong-room__log-list,.wf-wolfchat__item) .game-portraits { margin-inline-end: 5px; }
+html[data-yundu][data-game-shell] .screen-scope .match-result[data-game] { color: var(--yd-ink); background: var(--yd-sheet) var(--yd-fiber); box-shadow: var(--yd-sheet-shadow); border-radius: 4px; }
+html[data-yundu][data-game-shell] .screen-scope .match-result[data-game] .match-result-title {
+  font: 400 clamp(27px,3vw,37px)/1.35 var(--yd-brush); color: var(--yd-ink);
+  text-shadow: none; background: none; margin-inline: 0; margin-block-start: 0;
+  padding: 7px 31px 15px 2px; border-bottom: 1px solid var(--yg-rule);
+}
+html[data-yundu][data-game-shell] .screen-scope .match-result[data-game] .match-result-title.is-win { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .screen-scope .match-result[data-game] .mahjong-room__over-close { color: var(--yd-jade); background: transparent; }
+
+/* 五子棋。棋盘与坐标沿用共享组件，只改纸木色和落子反馈。 */
+html[data-yundu][data-game-shell] :is(.game-room,.game-archive) .gomoku-board.is-room {
+  --gomoku-grid-line: #726045; --gomoku-star: #443629;
+  border: 1px solid #bdaf8d; border-radius: 1%; background: var(--yd-fiber),linear-gradient(123deg,#efe1bd,#f2e7ca 50%,#e6d4af);
+  box-shadow: inset 0 0 0 4px #f3e8cd,inset 0 0 0 5px #cdbb94,inset 0 0 24px #99673828,0 3px 0 #b6a581,2px 14px 26px #27322920;
+}
+html[data-yundu][data-game-shell] :is(.game-room,.game-archive) .gomoku-board.is-room .gomoku-board__last { background: #b63c25; }
+html[data-yundu][data-game-shell] .match-stage .game-room__player { color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .game-room__portrait .app-avatar { border: 2px solid var(--yd-sheet); box-shadow: 0 0 0 1px var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .game-room__player-info, html[data-yundu][data-game-shell] .match-stage .game-room__player.is-turn .game-room__player-info { background: none; border-color: transparent; color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .game-room__player-info small { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .game-room__player.is-turn .game-room__portrait::after { border-color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .game-room__meta { color: var(--yd-ink); text-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .game-room__meta b { color: var(--yd-red); font-family: var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage .stone-bowl { background: radial-gradient(ellipse,#38443e 56%,#908471 59%,#d5c5a8 64%,#776555 69%,#433e37 70%); box-shadow: 0 4px 0 #705f4d,0 9px 0 -2px #413b33,0 16px 14px #05222226; }
+
+/* 斗地主 */
+html[data-yundu][data-game-shell] .match-stage .ddz-room__felt { background: var(--yd-wash); box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__felt::before, html[data-yundu][data-game-shell] .match-stage .ddz-room__felt svg { display: none; }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__info,.ddz-room__seat,.ddz-room__mine-bar,.ddz-room__seat-copy) {
+  color: var(--yd-ink); background: var(--yg-faint); border-color: transparent; border-radius: 4px; box-shadow: none;
+}
+html[data-yundu][data-game-shell] .match-stage .ddz-room__seat-copy { background: none; }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__seat-copy strong, html[data-yundu][data-game-shell] .match-stage .ddz-room__mine-bar strong { font-family: var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__seat.is-turn,.is-turn .ddz-room__mine-bar) { border-color: var(--yd-jade); box-shadow: 0 0 0 1px var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__portrait .app-avatar { border-color: var(--yd-sheet); }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__seat-copy span,.ddz-room__role,.ddz-room__wait-tip,.ddz-room__waiting-tip) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage :is(.is-landlord .ddz-room__seat-copy span,.ddz-room__role.is-landlord,.ddz-room__landlord b) { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__landlord b { font-family: var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__crown { background: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__count { color: var(--yd-paper); background: var(--yd-red); border: 1px solid var(--yd-paper); box-shadow: none; border-radius: 3px; }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__turn-pill,.ddz-room__seat.is-turn .ddz-room__turn-pill,.ddz-room__pass) { color: var(--yd-red); text-shadow: none; background: var(--yg-faint); font-family: var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__pass .game-portraits { margin-inline-end: 3px; }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__smart { color: var(--yd-muted); background: var(--yd-paper); border-color: var(--yd-line); border-radius: 3px; }
+html[data-yundu][data-game-shell] .match-stage .ddz-room__smart[aria-pressed=true] { background: var(--yd-mist); color: var(--yd-jade); border-color: var(--yd-jade); }
+html[data-yundu][data-game-shell] :is(.match-stage,.game-archive) .ddz-cards .ddz-cards__card {
+  color: #203331; background: linear-gradient(112deg,#fbf9ec,#fffef9 39%,#f3efdf); border-color: #acae9d;
+  border-radius: 5%; box-shadow: 1px 2px 4px #111e1526;
+}
+html[data-yundu][data-game-shell] :is(.match-stage,.game-archive) .ddz-cards .ddz-cards__card.is-red { color: #aa3728; }
+html[data-yundu][data-game-shell] .ddz-room__table .ddz-cards .ddz-cards__card.is-selected {
+  background: linear-gradient(120deg,#fffef5,#f7e5cc); border-color: #a53724; box-shadow: 0 0 0 1px #b83c27,0 4px #b83c27;
+}
+html[data-yundu][data-game-shell] .match-stage .ddz-cards__drop { color: var(--yd-paper); background: var(--yd-ink); border-color: var(--yd-sheet); }
+html[data-yundu][data-game-shell] .match-stage .ddz-cards__drop.is-error { background: var(--yd-red); }
+
+/* 红中麻将 */
+html[data-yundu][data-game-shell] .match-stage .mahjong-room__table::before, html[data-yundu][data-game-shell] .match-stage .mahjong-room__table::after, html[data-yundu][data-game-shell] .match-stage .felt__field::before { content: none; }
+html[data-yundu][data-game-shell] .match-stage .felt { --gold: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .felt :is(.mahjong-room__wall,.mahjong-room__last,.player__badge,.mahjong-room__phase-line) { color: var(--yd-ink); text-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .felt :is(.player__badge small,.mahjong-room__rule) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .felt .player__badge .app-avatar { border-color: var(--yd-sheet); box-shadow: 0 0 0 1px var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage :is(.player.is-turn .player__badge,.game-room__player.is-turn,.ddz-room__seat.is-turn) .app-avatar {
+  border-color: var(--yd-paper); box-shadow: 0 0 0 2px var(--yd-red),0 3px 8px #17231d20;
+}
+html[data-yundu][data-game-shell] .match-stage .player__dealer { color: var(--yd-paper); background: var(--yd-red); border-color: var(--yd-paper); border-radius: 2px; }
+html[data-yundu][data-game-shell] .match-stage .compass { border: 1px solid var(--yd-jade); background: var(--yg-faint); box-shadow: inset 0 0 0 4px var(--yd-paper),inset 0 0 0 5px var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .compass b { color: var(--yd-red); font-family: var(--yd-brush); background: transparent; box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .compass__wind { color: var(--yd-jade); font-family: var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage .compass__wind.is-lit { color: var(--yd-red); background: var(--screen-color-cinnabar-soft); box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .mahjong-room__ting-chip { background: var(--yg-faint); color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .mahjong-room__ting-chip.is-on { background: var(--yd-mist); color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .mjt .mjt__tile--back i { background: linear-gradient(158deg,#688777,#3e6b5d 40%,#255147); }
+html[data-yundu][data-game-shell] .match-stage .mjt .mjt__tile:is(.is-selected,.is-latest) > svg { background: #fff8e9; outline: 2px solid #ac3626; outline-offset: -2px; }
+
+/* 身份牌桌 */
+html[data-yundu][data-game-shell] .match-stage .nms-room__table :is(.nms-room__topbar,.nms-room__plays,.nms-room__mine), html[data-yundu][data-game-shell] .match-stage .werewolf-room__table .wf-me {
+  color: var(--yd-ink); border: 0; border-radius: 0; background: var(--yg-faint); box-shadow: none;
+  border-block: 1px solid var(--yg-rule);
+}
+html[data-yundu][data-game-shell] .match-stage .nms-room__table .nms-room__topbar :is(i,small,.nms-room__piles) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__table .nms-room__topbar b { color: var(--yd-red); font-family: var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__seat,.wf-seat,.wf-me) {
+  --screen-text-primary: var(--yd-ink);
+  --screen-text-secondary: var(--yd-muted);
+  --screen-text-placeholder: var(--yd-muted);
+  --screen-bg-soft: var(--yd-mist);
+  --screen-color-danger: var(--yd-red);
+  --screen-color-success: var(--yd-jade);
+  --screen-color-warning: var(--yd-red);
+  --screen-color-indigo: var(--yd-jade);
+  --screen-color-cinnabar: var(--yd-red);
+  --screen-border-color: var(--yg-rule);
+  color: var(--yd-ink); background: var(--yg-faint); border: 1px solid var(--yg-rule);
+  box-shadow: none; border-radius: 2px 4px 3px 2px;
+}
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__seat.is-me,.wf-seat.is-me,.wf-seat.is-speaking) { background: var(--yd-wash); border-color: var(--yd-jade); box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__seat.is-targetable,.wf-seat.is-pickable) { border-color: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__seat.is-targetable:hover,.wf-seat.is-pickable:hover) { background: var(--yd-mist); border-color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .werewolf-room__table .wf-seat.is-picked, html[data-yundu][data-game-shell] .match-stage .nms-room__table :is(.nms-room__seat.is-turn,.nms-room__mine.is-turn) {
+  outline: 1px solid var(--yd-red); outline-offset: -4px; border-color: var(--yd-red); background: var(--screen-color-cinnabar-soft); box-shadow: none;
+}
+html[data-yundu][data-game-shell] .match-stage .nms-room__table .nms-room__mine.is-turn { outline: 0; background: var(--yg-faint); border-color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__seat :is(.nms-room__crown,.nms-room__bot), html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-tag { color: var(--yd-jade); background: var(--yd-wash); }
+html[data-yundu][data-game-shell] .match-stage .wf-seat :is(.wf-tag.is-owner,.wf-tag.is-speaking) { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__table :is(.nms-room__turn-pill,.nms-room__debt,.nms-room__voted) { color: var(--yd-paper); background: var(--yd-red); border-radius: 2px; }
+html[data-yundu][data-game-shell] .match-stage .nms-room__table .nms-room__voted { background: var(--yd-jade); }
+html[data-yundu][data-game-shell] .match-stage :is(.nms-room__plays-head small,.nms-room__plays-list .nms-hint-line) { color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__play.is-latest { border-color: var(--yd-red); box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage .nms-room__play-who { font: 600 13px var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__play-who .game-portraits { margin-right: 4px; }
+html[data-yundu][data-game-shell] .match-stage .nms-room__myskills i { background: var(--yd-wash); border-color: var(--yd-line); }
+html[data-yundu][data-game-shell] .match-stage .nms-room__log-list p.is-death { color: var(--yd-red); background: var(--screen-color-cinnabar-soft); }
+html[data-yundu][data-game-shell] .nms-cards .nms-cards__card {
+  border-color: #b7a98f; border-radius: 3px; background: var(--yd-fiber),linear-gradient(115deg,#fffdf5,#f5eedb);
+  box-shadow: 0 2px 3px #14281d25; outline: 1px solid #cbbda5; outline-offset: -4px;
+}
+html[data-yundu][data-game-shell] .nms-cards--hand .nms-cards__card::before {
+  content: ''; position: absolute; inset: 17% 4px auto; aspect-ratio: 1.5; pointer-events: none;
+  background: url('/images/yundu/b.webp') 100% 100%/300% 300% no-repeat; opacity: .67; mix-blend-mode: multiply;
+  mask-image: linear-gradient(transparent,#000 28%,#000 77%,transparent);
+}
+html[data-yundu][data-game-shell] .nms-cards--hand .nms-cards__card.is-instant::before { background-image: url('/images/yundu/a.webp'); background-position: 0 50%; }
+html[data-yundu][data-game-shell] .nms-cards--hand .nms-cards__card.is-delay::before { background-position: 50% 100%; }
+html[data-yundu][data-game-shell] .nms-cards--hand .nms-cards__card.is-equipment::before { background-position: 100% 50%; }
+html[data-yundu][data-game-shell] .nms-cards .nms-cards__card .nms-cards__name { color: #243b34; font-family: var(--yd-serif); }
+html[data-yundu][data-game-shell] .nms-cards .nms-cards__card.is-red .nms-cards__name { color: #963424; }
+html[data-yundu][data-game-shell] .nms-cards .nms-cards__card.is-selected { border-color: #ae392a; outline-color: #ae392a; box-shadow: 0 4px #ae392a; }
+html[data-yundu][data-game-shell] .match-stage .werewolf-room__table .wf-banner {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 104px; padding: 15px 3%;
+  color: var(--yd-ink); background: var(--yd-wash); border: 0; border-radius: 0; gap: 12px;
+}
+html[data-yundu][data-game-shell] .match-stage .werewolf-room__table .wf-banner.is-night { background: var(--yd-mist); }
+html[data-yundu][data-game-shell] .match-stage .wf-banner > .game-table-art { width: 56%; top: 50%; right: 7%; opacity: .55; mask-image: linear-gradient(90deg,transparent,#000 36%,#000 57%,transparent 90%); }
+html[data-yundu][data-game-shell] .match-stage .wf-banner .wf-banner__phase { font: 400 clamp(29px,3.3vw,46px)/1.2 var(--yd-brush); letter-spacing: .06em; }
+html[data-yundu][data-game-shell] .match-stage .wf-banner > span:not(.wf-banner__clock) { color: var(--yd-ink); }
+html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__avatar { box-shadow: 0 0 0 1px var(--yg-rule); }
+html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__no { font: 16px var(--yd-brush); }
+html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__name { color: var(--yd-ink); font-family: var(--yd-serif); }
+html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__dead { position: static; color: var(--yd-muted); }
+html[data-yundu][data-game-shell] .match-stage .wf-me .wf-role__badge { color: var(--yd-ink); font: 600 19px var(--yd-serif); background: none; padding: 3px; }
+html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-tag.is-wolf, html[data-yundu][data-game-shell] .match-stage .wf-me .wf-role__badge.is-werewolf { color: var(--yd-red); background: var(--screen-color-cinnabar-soft); }
+html[data-yundu][data-game-shell] .match-stage .wf-me .wf-spec { font-size: 13px; gap: 10px; }
+html[data-yundu][data-game-shell] .match-stage .wf-me .wf-acts textarea { border-radius: 2px; color: var(--yd-ink); background: var(--yd-sheet); }
+html[data-yundu][data-game-shell] .match-stage .wf-me .wf-acts button .game-portraits { margin-inline-start: 5px; }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__timer,.wf-banner .wf-banner__clock) {
+  background: var(--yg-faint); border: 1px solid var(--yd-red); border-radius: 48% 52%; outline: 1px dashed currentColor;
+  outline-offset: -4px; box-shadow: none; color: var(--yd-red); text-shadow: none; font-family: var(--yd-brush);
+}
+html[data-yundu][data-game-shell] .match-stage .wf-banner .wf-banner__clock { height: 44px; min-width: 44px; display: inline-grid; place-items: center; font-size: 19px; }
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__timer,.wf-banner .wf-banner__clock).is-urgent { color: var(--yd-paper); background: var(--yd-red); }
+html[data-yundu][data-game-shell] .wf-over__card .wf-over__seats { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; }
+html[data-yundu][data-game-shell] .wf-over__card .wf-over__seat {
+  display: grid; grid-template-columns: 2em auto minmax(0,1fr) auto auto;
+  align-items: center; column-gap: 10px; padding: 8px 0; font-size: 13px; border: 0;
+  border-bottom: 1px solid var(--yg-rule); color: var(--yd-muted); border-radius: 0; background: none;
+}
+html[data-yundu][data-game-shell] .wf-over__seat b { font: 600 15px var(--yd-serif); overflow-wrap: anywhere; }
+html[data-yundu][data-game-shell] .wf-over__seat.is-winner .wf-over__state { color: var(--yd-red); }
+html[data-yundu][data-game-shell] .wf-over__seat em { color: var(--yd-jade); }
+
+/* 操作区沿用原来的 disabled、读秒和移动端触控尺寸。 */
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__acts,.mahjong-room__controls,.wf-me .wf-acts,.nms-room__acts,.nms-room__prompt-acts) button,
+html[data-yundu][data-game-shell] .screen-scope .match-result .match-result-acts button {
+  background: var(--yg-faint); color: var(--yd-jade); border: 1px solid var(--yg-rule);
+  box-shadow: none; text-shadow: none; border-radius: 3px; font-family: var(--yd-serif);
+}
+html[data-yundu][data-game-shell] .match-stage .ddz-room__acts button:not(.is-play,.is-forced) { background: var(--yg-faint); color: var(--yd-jade); border-color: var(--yg-rule); box-shadow: none; }
+html[data-yundu][data-game-shell] .match-stage :is(.match-tools,.ddz-room__acts,.mahjong-room__controls,.wf-me .wf-acts,.nms-room__acts,.nms-room__prompt-acts) button:is(.is-play,.is-forced,.is-primary,.is-skill),
+html[data-yundu][data-game-shell] .screen-scope .match-result .match-result-acts button.is-primary,
+html[data-yundu][data-game-shell] .match-stage .waiting-scene button {
+  color: var(--yd-paper); background: var(--yd-ink); border-color: transparent; box-shadow: none;
+  border-radius: 2px; clip-path: var(--yg-primary); text-shadow: none; font-family: var(--yd-serif);
+}
+html[data-yundu][data-game-shell] .match-stage :is(.mahjong-room__controls,.wf-me .wf-acts,.nms-room__prompt-acts) button:is(.is-hu,.is-danger) {
+  background: var(--yd-red); color: var(--yd-paper); border-color: transparent; clip-path: var(--yg-primary);
+}
+html[data-yundu][data-game-shell] .match-stage :is(.ddz-room__acts,.mahjong-room__controls,.wf-me .wf-acts,.nms-room__acts) button:enabled:hover { border-color: var(--yd-red); }
+html[data-yundu][data-game-shell] :is(.lobby,.game-center,.match-stage,.match-result,.opponent-picker,.archive-empty) :is(button,a):focus-visible { clip-path: none; }
+
+/* 窄屏让出题图和手牌的空间，房间成员多时整组另起一行。 */
+@media (max-width: 980px) {
+  html[data-yundu][data-game-shell] .screen-scope:is(.lobby,.game-center) { width: 93%; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats div { padding-left: 12px; }
+  html[data-yundu][data-game-shell] :is(.hall-summary,.archive-cover) > .game-portraits .game-portraits__label strong { max-width: 6em; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__mine-bar { gap: 5px 9px; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__seat-user .app-avatar { width: 34px !important; height: 34px !important; }
+}
+@media (max-width: 760px) {
+  html[data-yundu][data-game-shell] .screen-scope:is(.lobby,.game-center) { padding-top: 16px; width: 92%; }
+  html[data-yundu][data-game-shell] :is(.hall-cover,.game-feature) { padding: 16px 0 26px; min-height: 276px; }
+  html[data-yundu][data-game-shell] :is(.hall-copy,.game-feature__copy) { max-width: 75%; }
+  html[data-yundu][data-game-shell] .screen-scope :is(.hall-copy h1,.game-feature h2) { font-size: clamp(36px,6.7vw,48px); }
+  html[data-yundu][data-game-shell] :is(.game-feature__copy,.hall-copy) p { font-size: 15px; }
+  html[data-yundu][data-game-shell] .game-scene { right: -12%; width: 69%; }
+  html[data-yundu][data-game-shell] .game-scene__landscape { mask-image: linear-gradient(90deg,transparent,#000 42%); }
+  html[data-yundu][data-game-shell] .game-ink-motif { width: 46%; }
+  html[data-yundu] .game-center .feature-arrows { top: auto; right: 7px; bottom: 13px; }
+  html[data-yundu] .game-center .feature-arrows button { width: 37px; height: 37px; }
+  html[data-yundu][data-game-shell] .screen-scope .game-eyebrow { font-size: 13px; }
+  html[data-yundu] .screen-scope.lobby .hall-summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 11px; padding: 12px 0 15px; }
+  html[data-yundu] .screen-scope.lobby .hall-summary a { position: static; grid-area: 1 / 2; min-height: 41px; padding: 0; font-size: 14px; text-shadow: none; }
+  html[data-yundu] .screen-scope.lobby .hall-summary a svg:last-child { display: block; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats { grid-area: 2 / 1 / 3 / -1; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats div, html[data-yundu] .game-archive .archive-cover dl div { padding-left: 8px; text-align: left; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats div:first-child, html[data-yundu] .game-archive .archive-cover dl div:first-child { padding-left: 0; border-left: 0; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats dd, html[data-yundu] .game-archive .archive-cover dd { font-size: 17px; }
+  html[data-yundu][data-game-shell] :is(.hall-summary,.archive-cover) .game-portraits .app-avatar { width: 38px !important; height: 38px !important; }
+  html[data-yundu][data-game-shell] :is(.hall-summary,.archive-cover) .game-portraits__label { display: flex; align-items: baseline; gap: 7px; }
+  html[data-yundu][data-game-shell] :is(.hall-summary,.archive-cover) .game-portraits__label strong { font-size: 16px; }
+  html[data-yundu][data-game-shell] :is(.hall-summary,.archive-cover) .game-portraits__label small { font-size: 12px; white-space: nowrap; }
+  html[data-yundu][data-game-shell] :is(.lobby__panel,.result-line,.game-history__row,.ddz-history__row) .game-portraits .app-avatar { width: 24px !important; height: 24px !important; font-size: 11px !important; }
+  html[data-yundu][data-game-shell] .game-scene.game-emblem { width: 64px; height: 54px; }
+  html[data-yundu][data-game-shell] .game-archive[data-game] { width: 92%; }
+  html[data-yundu] .game-archive .archive-cover { grid-template-columns: minmax(0,1fr); gap: 12px; padding-bottom: 15px; }
+  html[data-yundu] .game-archive .archive-cover h1 { font-size: clamp(31px,6vw,39px); }
+  html[data-yundu] .game-archive .archive-cover nav a { font-size: 14px; }
+  html[data-yundu] .game-archive .archive-cover dt { font-size: 11px; }
+  html[data-yundu] .game-archive .game-archive__landscape { right: -3%; top: 25%; width: 49%; mask-image: linear-gradient(90deg,transparent,#000 26%); }
+  html[data-yundu] .game-archive .game-history__vs { font-size: 14px; gap: 6px; }
+  html[data-yundu] .game-archive .game-history__vs strong { max-width: 8em; }
+  html[data-yundu] .game-archive .game-history__vs em { flex-shrink: 0; }
+  html[data-yundu] .game-archive .game-history__meta { white-space: normal; }
+  html[data-yundu] .game-archive .game-history__panel { min-width: 0; }
+  html[data-yundu][data-game-shell] .match-stage .werewolf-room__table .wf-banner { gap: 6px 9px; min-height: 85px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-banner > span:not(.wf-banner__clock) { font-size: 12px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-banner .wf-banner__phase { font-size: clamp(20px,6.5vw,28px); }
+  html[data-yundu][data-game-shell] .match-stage .wf-banner .wf-banner__clock { min-width: 35px; height: 35px; padding-inline: 7px; font-size: 16px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-banner > .game-table-art { opacity: .34; right: 0; }
+  html[data-yundu][data-game-shell] .match-stage .wf-seats .wf-seat { min-height: 78px; padding: 7px 4px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__avatar { width: 32px !important; height: 32px !important; }
+  html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__name { font-size: 13px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-seat .wf-seat__tags:empty { min-height: 0; }
+  html[data-yundu][data-game-shell] .match-stage .wf-me .wf-role__badge { font-size: 17px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-me .wf-acts__row { gap: 7px; }
+  html[data-yundu][data-game-shell] .match-stage .wf-me .wf-acts__row button { padding-inline: 9px; }
+  html[data-yundu][data-game-shell] .wf-over__card .wf-over__seat { font-size: 12px; column-gap: 6px; padding: 7px 0; }
+  html[data-yundu][data-game-shell] .wf-over__seat b { font-size: 14px; }
+  html[data-yundu][data-game-shell] .match-stage .mahjong-room__last .app-avatar, html[data-yundu][data-game-shell] .match-stage .ddz-room__bids .app-avatar { width: 19px !important; height: 19px !important; font-size: 10px !important; }
+}
+@media (max-width: 540px) {
+  html[data-yundu][data-game-shell] :is(.hall-cover,.game-feature) { min-height: 268px; padding-top: 12px; }
+  html[data-yundu][data-game-shell] :is(.hall-copy,.game-feature__copy) { width: 100%; max-width: 100%; }
+  html[data-yundu][data-game-shell] .screen-scope .hall-copy h1 { font-size: clamp(29px,8.7vw,38px); margin-block: 3px 6px; }
+  html[data-yundu][data-game-shell] .screen-scope .game-feature h2 { font-size: clamp(35px,10vw,44px); }
+  html[data-yundu][data-game-shell] :is(.game-feature__copy,.hall-copy) p { max-width: 55%; font-size: 14px; margin-top: 6px; }
+  html[data-yundu][data-game-shell] .screen-scope .game-eyebrow { font-size: 12px; }
+  html[data-yundu][data-game-shell] :is(.game-feature,.hall-cover) > .game-scene { right: -16%; width: 76%; top: 8%; height: 79%; }
+  html[data-yundu] .screen-scope.lobby .hall-cover > .game-scene { top: 16%; }
+  html[data-yundu] .screen-scope.lobby .hall-actions { width: auto; flex-wrap: wrap; }
+  html[data-yundu][data-game-shell] :is(.lobby .hall-actions button,.game-center .game-feature__enter) { padding-inline: 13px; flex: none; min-height: 43px; font-size: 14px; }
+  html[data-yundu][data-game-shell] .feature-actions { margin-top: 13px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  html[data-yundu] .game-center .game-feature__archive { font-size: 13px; min-height: 36px; }
+  html[data-yundu] .game-center .game-entry { padding-inline: 1px; }
+  html[data-yundu] .game-center .game-entry strong { font-size: 16px; }
+  html[data-yundu] .game-center .game-entry small { font-size: 12px; }
+  html[data-yundu] .game-center .game-entry:first-child:nth-last-child(odd) { grid-column: auto; }
+  html[data-yundu] .screen-scope.lobby :is(.lobby__room,.lobby__invite,.lobby__live) { gap: 8px; }
+  html[data-yundu] .screen-scope.lobby :is(.lobby__room-info,.lobby__live-copy) { gap: 5px 9px; }
+  html[data-yundu] .screen-scope.lobby .lobby__panel button:not([role=tab],.app-avatar) { font-size: 13px; padding-inline: 3px; }
+  html[data-yundu] .screen-scope.lobby :is(.lobby__room-info em,.lobby__room-info>span,.lobby__invite-copy small,.lobby__live-copy small) { font-size: 12px; }
+  html[data-yundu] .screen-scope.lobby :is(.lobby__empty,.lobby__rank-row,.lobby__room,.lobby__live,.lobby__invite) strong { font-size: 15px; }
+  html[data-yundu] .screen-scope.lobby .lobby__rank-mine { font-size: 12px; }
+  html[data-yundu][data-game-shell] :is(.lobby__create,.lobby__focus,.opponent-picker__mask .opponent-picker,.game-group-picker) { padding: 16px; }
+  html[data-yundu][data-game-shell] .match-stage .mahjong-room__last { display: grid; grid-template-columns: auto auto; column-gap: 4px; row-gap: 1px; justify-items: center; }
+  html[data-yundu][data-game-shell] .match-stage .mahjong-room__last .mjt { grid-area: 1/2/3/3; }
+  html[data-yundu][data-game-shell] .match-stage .mahjong-room__last > span:not(.game-portraits) { font-size: 10px; text-align: center; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__seat { padding: 8px; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__seat-user .app-avatar { width: 30px !important; height: 30px !important; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__mine-bar { gap: 6px; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__hand { scroll-snap-type: x proximity; scrollbar-color: var(--yd-jade) transparent; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__hand .nms-cards__card { scroll-snap-align: start; }
+  html[data-yundu][data-game-shell] .match-stage .nms-room__mine .nms-room__acts button { padding-inline: 10px; }
+  html[data-yundu][data-game-shell] .match-stage .match-composer { padding-inline: 6px; }
+}
+@media (max-width: 365px) {
+  html[data-yundu][data-game-shell] .hall-summary .game-portraits__label { display: grid; gap: 1px; }
+  html[data-yundu][data-game-shell] .hall-summary .game-portraits__label strong { max-width: 7em; }
+  html[data-yundu][data-game-shell] .wf-over__card .wf-over__seat { grid-template-columns: auto auto minmax(0,1fr) auto; }
+  html[data-yundu][data-game-shell] .wf-over__card .wf-over__state { grid-column: 3/-1; }
+  html[data-yundu] .game-archive .archive-cover h1 { font-size: 27px; }
+  html[data-yundu] .screen-scope.lobby .hall-overview__stats dd { font-size: 15px; }
+  html[data-yundu] .screen-scope.lobby .hall-cover .hall-actions button { padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-yundu][data-game-shell] .game-scene__landscape, html[data-yundu][data-game-shell] .game-ink-motif { animation: yundu-scene-fade var(--motion-duration-420ms) var(--motion-ease-standard-out); }
+  html[data-yundu][data-game-shell] .game-entry .game-scene { transition: scale var(--motion-duration-300ms) var(--motion-ease); }
+  html[data-yundu][data-game-shell] .game-entry:is([data-active=true],:hover) .game-scene { scale: 1.04; }
+  @keyframes yundu-scene-fade { from { opacity: 0; } }
+}

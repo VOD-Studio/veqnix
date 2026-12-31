@@ -41,6 +41,7 @@
     <template v-else-if="room">
       <div class="nms-room__body" :class="{ 'has-chat': chatOpen && !compact }">
         <div class="nms-room__table">
+          <YunduArt v-if="yundu" class="game-table-art" scene="books" />
           <WaitingScene v-if="isWaiting" v-model:busy="busy" :room="room" :owner="isOwner && mySeatNo >= 0"
                         :capacity="room.playerMode" :add-bot="addNmsBot" :start="startNmsGame" @state="applyState" />
           <!-- 顶栏：公账 / 公司事件 / 牌堆 -->
@@ -104,7 +105,10 @@
               <p v-if="!recentPlays.length" class="nms-hint-line">等待本轮首张牌</p>
               <div v-for="play in recentPlays" :key="play.no" class="nms-room__play"
                    :class="{ 'is-latest': play.no === latestPlayNo, 'is-mine': play.seatNo === mySeatNo }">
-                <span class="nms-room__play-who" :title="seatName(play.seatNo)">{{ seatName(play.seatNo) }}</span>
+                <span class="nms-room__play-who" :title="seatName(play.seatNo)">
+                  <GamePortraits :seats="room.seats" :seat-no="play.seatNo" :size="24" />
+                  {{ seatName(play.seatNo) }}
+                </span>
                 <NmsCards class="nms-room__play-cards" :cards="play.cards" size="mini" :show-title="true" />
                 <small class="nms-room__play-verb">{{ play.text }}</small>
               </div>
@@ -121,6 +125,7 @@
           <!-- 我的区域 -->
           <div v-if="!isWaiting && mySeatNo >= 0" class="nms-room__mine" :class="{ 'is-turn': room.myTurn }">
             <div class="nms-room__mine-bar">
+              <GamePortraits mine :size="27" />
               <strong>我 <em class="nms-room__role" :class="`is-${(room.myRole || '').toLowerCase()}`">{{ myRoleText }}</em></strong>
               <span>❤ {{ room.myHp }} <template v-if="room.myMoney != null">· 存款 ¥{{ room.myMoney }}</template>
                 <template v-if="room.myInDebt"> · <b class="nms-room__debt">严重负债</b></template></span>
@@ -163,7 +168,7 @@
                 </template>
                 <template v-else-if="prompt.kind === 'BOSS_TIE'">
                   <button v-for="seatNo in prompt.tied" :key="seatNo" type="button" class="is-primary"
-                          @click="replyBossTie(seatNo)">{{ seatName(seatNo) }}</button>
+                          @click="replyBossTie(seatNo)"><GamePortraits :seats="room.seats" :seat-no="seatNo" :size="22" /> {{ seatName(seatNo) }}</button>
                 </template>
                 <template v-else-if="prompt.kind === 'BOSS_FINE'">
                   <span class="nms-room__prompt-tip">点击上方玩家罚款 ¥{{ prompt.fine }}</span>
@@ -173,12 +178,12 @@
                   <span class="nms-room__prompt-tip">点下方手牌选 1 张拼点</span>
                 </template>
                 <template v-else-if="prompt.kind === 'TRADE_ANSWER'">
-                  <span class="nms-room__prompt-tip">{{ seatName(prompt.fromSeat) }} 想用 ¥{{ prompt.money }} + {{ prompt.tradeCards?.length || 0 }} 张牌交易</span>
+                  <span class="nms-room__prompt-tip"><GamePortraits :seats="room.seats" :seat-no="prompt.fromSeat" :size="23" /> {{ seatName(prompt.fromSeat) }} 想用 ¥{{ prompt.money }} + {{ prompt.tradeCards?.length || 0 }} 张牌交易</span>
                   <button type="button" class="is-primary" @click="replyYes">接受</button>
                   <button type="button" @click="replyNo">拒绝</button>
                 </template>
                 <template v-else-if="prompt.kind === 'BORROW_ANSWER'">
-                  <span class="nms-room__prompt-tip">{{ seatName(prompt.debtorSeat) }} 借 ¥{{ prompt.borrowAmount }}</span>
+                  <span class="nms-room__prompt-tip"><GamePortraits :seats="room.seats" :seat-no="prompt.debtorSeat" :size="23" /> {{ seatName(prompt.debtorSeat) }} 借 ¥{{ prompt.borrowAmount }}</span>
                   <button type="button" class="is-primary" @click="replyYes">借</button>
                   <button type="button" @click="replyNo">不借</button>
                 </template>
@@ -266,6 +271,7 @@
               </div>
             </div>
             <div class="nms-room__chat-form match-composer">
+              <GamePortraits mine :size="25" />
               <input v-model="chatInput" maxlength="200" placeholder="说点什么…"
                      @keydown.enter.prevent="sendChat" />
               <button type="button" :disabled="!chatInput.trim() || sendingChat" @click="sendChat">发送</button>
@@ -274,7 +280,10 @@
           <div v-if="!compact || logsOpen || mySeatNo < 0" class="nms-room__logs">
             <header v-if="!compact"><strong>战报</strong></header>
             <div ref="logBoxRef" class="nms-room__log-list">
-              <p v-for="log in room.logs || []" :key="log.no" :class="`is-${log.tag}`">{{ log.text }}</p>
+              <p v-for="log in room.logs || []" :key="log.no" :class="`is-${log.tag}`">
+                <GamePortraits v-if="(log.seatNo ?? log.seat) >= 0" :seats="room.seats" :seat-no="log.seatNo ?? log.seat" :size="22" />
+                {{ log.text }}
+              </p>
             </div>
           </div>
         </aside>
@@ -304,6 +313,7 @@
       <div v-if="tradeVisible" class="screen-scope nms-room__mask" @mousedown.self="tradeVisible = false">
         <div class="nms-room__trade" role="dialog" aria-label="发起交易">
           <strong>发起交易</strong>
+          <GamePortraits :seats="room?.seats" :seat-no="tradeSeat" caption="交易对象" :size="36" />
           <select v-model.number="tradeSeat">
             <option v-for="seat in tradeCandidates" :key="seat" :value="seat">{{ seatName(seat) }}</option>
           </select>
@@ -351,6 +361,9 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+import { useYundu } from '@/screen/shared/theme/yundu'
 import { useNmsActions } from '@/screen/features/game/useNmsActions'
 
 import './match-stage.css'
@@ -391,6 +404,7 @@ import {
 } from '@/screen/entities/game/nms'
 
 const route = useRoute()
+const yundu = useYundu()
 const router = useRouter()
 const game = useGameStore()
 const auth = useAuthStore()

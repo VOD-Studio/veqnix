@@ -1,6 +1,7 @@
 <template>
   <article class="download-page">
     <header>
+      <YunduArt v-if="yundu" class="yd-page-art" scene="boats" />
       <span>云门户 · 安卓版</span>
       <h1>把云门户带在身边</h1>
       <p>用同一个账号，在手机上继续聊天、逛论坛，或接着上次的提问。</p>
@@ -32,6 +33,11 @@
   </article>
 </template>
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import { computed } from 'vue'
 import DownloadCard from '@/screen/features/download/DownloadCard.vue'
 import { appDownload } from '@/screen/shared/config/appDownload'

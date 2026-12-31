@@ -31,7 +31,7 @@
         <InkSeal text="笺" :size="35" variant="relief" aria-hidden="true" />
         <div>
           <h2 id="yun-note-title">云笺指令台</h2>
-          <p id="yun-note-scope">查找页面、服务、命令、职位和公开帖子</p>
+          <p id="yun-note-scope">{{ inkHome ? '查找页面、服务、命令和公开帖子' : '查找页面、服务、命令、职位和公开帖子' }}</p>
         </div>
         <AppButton type="plain" class="yun-note__close" aria-label="关闭指令台" @click="closePalette">
           <AppIcon name="close" :size="19" />
@@ -46,9 +46,9 @@
           v-model="query"
           type="text"
           role="combobox"
-          aria-label="查找服务或职位"
+          :aria-label="inkHome ? '查找服务或帖子' : '查找服务或职位'"
           aria-describedby="yun-note-instructions"
-          placeholder="例如 群聊、设计师、切换主题"
+          :placeholder="inkHome ? '例如 群聊、音乐、切换主题' : '例如 群聊、设计师、切换主题'"
           autocomplete="off"
           spellcheck="false"
           autofocus
@@ -66,9 +66,9 @@
         <p v-if="status" class="yun-note__notice" role="status">{{ status }}</p>
         <p class="yun-note__sr-only" role="status" aria-atomic="true">{{ resultAnnouncement }}</p>
         <p v-if="navigationError" class="yun-note__notice" role="alert">{{ navigationError }}</p>
-        <p v-if="postSearchError" class="yun-note__notice" role="status">帖子暂时无法搜索。可以继续查找页面、服务和职位。</p>
+        <p v-if="postSearchError" class="yun-note__notice" role="status">帖子暂时无法搜索。{{ inkHome ? '可以继续查找页面和服务。' : '可以继续查找页面、服务和职位。' }}</p>
         <p v-if="noMatches" class="yun-note__notice" role="status">
-          没有匹配结果。试试更短的关键词，或在机会刊继续查找职位。
+          没有匹配结果。{{ inkHome ? '试试更短的关键词。' : '试试更短的关键词，或在机会刊继续查找职位。' }}
         </p>
         <div
           id="yun-note-options"
@@ -135,6 +135,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useThemeStore()
+const inkHome = computed(() => !inApp && theme.isInk && route.name === 'Home')
 const appearance = inApp ? useVeqnixThemeStore() : theme
 const online = useOnline()
 const { height: viewportHeight } = useWindowSize({ type: 'visual' })
@@ -198,7 +199,7 @@ function routeOption(item, target = { name: item.id }) {
   return { ...item, target, accessHint: accessHint(target) }
 }
 
-const pageOptions = computed(() => pages.map((item) => routeOption(item)))
+const pageOptions = computed(() => pages.filter(item => !inkHome.value || item.id !== 'PositionList').map((item) => routeOption(item)))
 const serviceOptions = computed(() => services.map((item) => routeOption(item)))
 const commands = computed(() => {
   const items = [
@@ -248,7 +249,7 @@ const groups = computed(() => {
       ...group,
       items: group.items.filter(value ? filterLocal : (item) => !recent.value.includes(item.id)),
     })),
-    { id: 'positions', label: '职位', items: [positionSearch] },
+    { id: 'positions', label: '职位', items: inkHome.value ? [] : [positionSearch] },
     { id: 'posts', label: '帖子', items: posts.value },
   ].filter((group) => group.items.length)
 })
@@ -257,7 +258,7 @@ const visibleOptions = computed(() => groups.value.flatMap((group) => group.item
 const matchCount = computed(() => visibleOptions.value.filter((item) => item.id !== 'position-search').length)
 const noMatches = computed(() => keyword.value && !searchingPosts.value && !postSearchError.value && matchCount.value === 0)
 const resultAnnouncement = computed(() => keyword.value && !searchingPosts.value && matchCount.value > 0
-  ? `找到 ${matchCount.value} 项匹配结果，另有机会刊搜索选项。`
+  ? `找到 ${matchCount.value} 项匹配结果${inkHome.value ? '。' : '，另有机会刊搜索选项。'}`
   : '')
 const optionId = (id) => `yun-note-option-${id}`
 const optionHighlight = {

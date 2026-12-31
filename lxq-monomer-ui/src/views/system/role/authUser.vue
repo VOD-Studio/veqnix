@@ -57,9 +57,11 @@
          <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
       </el-row>
 
-      <el-table v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
+      <el-table @row-click="previewYunduRow" v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
          <el-table-column :fixed="isMobile ? 'left' : false" type="selection" width="55" align="center" />
-         <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true" />
+         <el-table-column label="用户名称" prop="userName" :show-overflow-tooltip="true">
+               <template #default="{ row }"><YunduAvatar v-if="row.userName != null" :name="row.nickName || row.userName" :account="row.userName" :src="row.avatar" />{{ row.userName }}</template>
+            </el-table-column>
          <el-table-column label="用户昵称" prop="nickName" :show-overflow-tooltip="true" />
          <el-table-column label="邮箱" prop="email" :show-overflow-tooltip="true" />
          <el-table-column label="手机" prop="phonenumber" :show-overflow-tooltip="true" />
@@ -92,6 +94,8 @@
 </template>
 
 <script setup name="AuthUser">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import selectUser from "./selectUser"
 import { allocatedUserList, authUserCancel, authUserCancelAll } from "@/api/system/role"
 import { useDevice } from '@/composables/useDevice'
@@ -178,4 +182,10 @@ function cancelAuthUserAll() {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => userList.value,
+  fields: { 手机号: 'phonenumber', 邮箱: 'email', 创建时间: 'createTime' },
+  person: row => ({ name: row.nickName || row.userName, src: row.avatar, account: row.userName }),
+})
 </script>

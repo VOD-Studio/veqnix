@@ -1,10 +1,13 @@
 <template>
   <header ref="headerRef" class="site-header" :class="{ 'site-header--auth': authPage, 'site-header--has-dock': showPhoneDock }"
-          :data-compact="!theme.isCloud && !isPhone && compact && !authPage && !activeMenu">
+          :data-compact="!theme.isCloud && !yundu && !isPhone && compact && !authPage && !activeMenu">
     <div v-show="!isPhone || !ownBar" class="site-header__bar" :class="{ 'is-sky': transparentBar }">
     <div class="site-header__inner">
       <div class="site-header__workspace">
-        <router-link v-if="cloudDesktop" to="/" class="cloud-brand" aria-label="云门户首页">
+        <router-link v-if="yundu" to="/" class="yd-brand" aria-label="云门户首页">
+          <img src="/images/yundu/cat.svg" alt="" width="46" height="38" /><span>云门户</span>
+        </router-link>
+        <router-link v-else-if="cloudDesktop" to="/" class="cloud-brand" aria-label="云门户首页">
           <img src="/images/cloud/mark.svg" width="44" height="44" alt="" />
           <span>云门户</span>
         </router-link>
@@ -23,7 +26,7 @@
           <span v-if="!isPhone" class="site-header__workspace-name">云门户</span>
         </router-link>
         <button
-          v-if="!authPage && !inApp && !theme.isCloud"
+          v-if="!authPage && !inApp && !theme.isCloud && !yundu"
           ref="switcherButton"
           type="button"
           class="site-header__switcher-btn"
@@ -57,7 +60,12 @@
       </div>
 
       <div class="site-header__center" v-sliding-highlight="mainHighlight">
-        <nav v-if="cloudDesktop" class="cloud-nav" aria-label="主导航">
+        <nav v-if="yundu && !authPage && isWide" class="yd-links" aria-label="主导航">
+          <router-link v-for="item in yunduTabs.slice(0,4)" :key="item.name" :to="item.path" :aria-current="isActive(item) ? 'page' : undefined">
+            {{ item.title }}<b v-if="item.name === 'PortalChat' && im.unreadTotal" class="yd-dot">{{ unreadBadge }}</b>
+          </router-link>
+        </nav>
+        <nav v-else-if="cloudDesktop" class="cloud-nav" aria-label="主导航">
           <router-link v-for="item in cloudMain" :key="item.name" :to="item.path"
                        :aria-current="isActive(item) ? 'page' : undefined">
             <CloudGlyph :name="item.name" :size="25" />{{ item.title }}
@@ -82,7 +90,11 @@
                 :class="{ 'is-active': menuActive }" :aria-current="menuActive ? 'true' : undefined"
                 :aria-expanded="mobileOpen" :aria-label="isWide || cloudDesktop || (theme.isCloud && showPhoneDock) ? '更多服务' : mobileOpen ? '关闭导航' : '打开导航'"
                 :aria-controls="navigationId" @click="toggleMenu('navigation', $event)">
-          <template v-if="cloudDesktop">
+          <template v-if="yundu">
+            <template v-if="isWide">探索</template>
+            <AppIcon :name="mobileOpen ? 'close' : isWide ? 'chevron-down' : 'menu'" :size="isWide ? 15 : 21" />
+          </template>
+          <template v-else-if="cloudDesktop">
             更多<AppIcon :name="mobileOpen ? 'chevron-up' : 'chevron-down'" :size="16" />
           </template>
           <template v-else>
@@ -99,11 +111,11 @@
       </div>
 
       <div class="site-header__actions">
-        <DownloadEntry v-if="!inApp && !staffLogin && !isPhone" :compact="!wideDesktop" />
+        <DownloadEntry v-if="!yundu && !inApp && !staffLogin && !isPhone" :compact="!wideDesktop" />
         <button type="button" class="site-header__bell-btn site-header__theme-control"
                 :class="{ 'cloud-appearance': theme.isCloud && route.name === 'Home' }"
                 :aria-label="themeButtonLabel" :title="themeButtonLabel" @click="togglePortalTheme">
-          <AppIcon :key="theme.theme" :name="appTheme ? (appTheme.isDark ? 'sun' : 'moon') : theme.isCloud ? (theme.isDark ? 'sun' : 'moon') : theme.isInk ? 'moon' : 'sun'" :size="theme.isCloud ? 20 : 17" />
+          <AppIcon :key="theme.theme" :name="appTheme ? (appTheme.isDark ? 'sun' : 'moon') : theme.isCloud || yundu ? (theme.isDark ? 'sun' : 'moon') : theme.isInk ? 'moon' : 'sun'" :size="theme.isCloud ? 20 : 17" />
         </button>
         <div v-if="auth.isLoggedIn && !authPage" class="site-header__bell-wrapper">
           <button
@@ -206,7 +218,8 @@
             :aria-describedby="showProfileGuide ? 'profile-guide-menu-hint' : undefined"
             @click="toggleMenu('profile')"
           >
-            <AppAvatar :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="cloudDesktop ? 35 : 28" />
+            <AppAvatar :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="yundu ? (isPhone ? 32 : 38) : cloudDesktop ? 35 : 28" />
+            <AppIcon v-if="yundu && !isPhone" name="chevron-down" :size="14" />
             <span class="site-header__profile-name">{{ profileLabel }}</span>
           </button>
 
@@ -220,6 +233,7 @@
           <div v-if="userMenuOpen" id="site-account" ref="profilePanel" class="site-header__profile-menu" data-side="bottom"
                v-sliding-highlight="{ items: '.site-header__menu-item:not(:disabled)' }">
             <div class="site-header__profile-info">
+              <AppAvatar v-if="yundu" :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="42" />
               <strong>{{ profileLabel }}</strong>
               <small v-if="auth.userInfo?.userName">{{ auth.userInfo.userName }}</small>
             </div>
@@ -228,7 +242,13 @@
               <AppIcon name="user" :size="14" />
               <span>个人空间</span>
             </router-link>
-            <router-link to="/my-resumes" class="site-header__menu-item" @click="closeHeaderMenus(true)">
+            <router-link v-if="yundu" to="/admin" class="site-header__menu-item" @click="closeHeaderMenus(true)">
+              <AppIcon name="dashboard" :size="16" />管理后台
+            </router-link>
+            <router-link v-if="yundu && route.name !== 'Home'" to="/hr" class="site-header__menu-item" @click="closeHeaderMenus(true)">
+              <AppIcon name="briefcase" :size="16" />招聘工作台
+            </router-link>
+            <router-link v-if="!yundu || route.name !== 'Home'" to="/my-resumes" class="site-header__menu-item" @click="closeHeaderMenus(true)">
               <AppIcon name="file" :size="14" />
               <span>我的简历</span>
             </router-link>
@@ -265,6 +285,7 @@
                    :class="{ 'is-active': isActive(item) }" :aria-label="item.label || item.title" :aria-current="isActive(item) ? 'page' : undefined">
         <DockIcon v-if="inApp" :tab="item.name" :active="isActive(item)" />
         <CloudGlyph v-else-if="theme.isCloud" :name="item.name" :size="27" />
+        <AppAvatar v-else-if="yundu && item.name === 'UserCenter' && auth.isLoggedIn" :name="profileLabel" :src="auth.userInfo?.avatar || ''" :size="23" />
         <AppIcon v-else :name="item.icon" :size="23" />
         <span>{{ item.title }}</span>
         <b v-if="item.name === 'PortalChat' && im.unreadTotal" class="site-header__unread-dot">{{ unreadBadge }}</b>
@@ -333,7 +354,7 @@
         >
           <span class="site-header__mobile-title">
             <CloudGlyph v-if="theme.isCloud" :name="item.name" :size="27" />
-            <AppIcon v-else-if="inApp && item.icon" :name="item.icon" :size="19" />
+            <AppIcon v-else-if="(inApp || yundu) && item.icon" :name="item.icon" :size="19" />
             {{ item.title }}
             <b v-if="item.name === 'PortalChat' && im.unreadTotal" class="site-header__unread-dot">
               {{ unreadBadge }}
@@ -342,11 +363,11 @@
           <AppIcon name="arrow-right" :size="14" />
         </router-link>
       </nav>
-      <template v-if="!isWide">
+      <template v-if="!isWide || yundu">
         <nav v-if="!inApp" class="site-header__mobile-nav site-header__mobile-workspaces" aria-label="工作空间"
              v-sliding-highlight="{ items: 'a' }">
           <router-link to="/download" @click="closeHeaderMenus(true)"><span>安卓版下载</span><AppIcon name="download" :size="16" /></router-link>
-          <router-link to="/hr" @click="closeHeaderMenus(true)"><span>招聘工作台</span><AppIcon name="arrow-right" :size="14" /></router-link>
+          <router-link v-if="!yundu || route.name !== 'Home'" to="/hr" @click="closeHeaderMenus(true)"><span>招聘工作台</span><AppIcon name="arrow-right" :size="14" /></router-link>
           <router-link to="/admin" @click="closeHeaderMenus(true)"><span>平台管理后台</span><AppIcon name="arrow-right" :size="14" /></router-link>
         </nav>
       </template>
@@ -414,6 +435,8 @@ const mainHighlight = {
   selected: '.site-header__nav-item[aria-current], .site-header__menu-button[aria-current]'
 }
 
+import { useYundu } from '@/screen/shared/theme/yundu'
+const yundu = useYundu()
 const primaryNav = [
   { name: 'Home', path: '/', title: '首页', icon: 'home' },
   { name: 'PortalForum', path: '/forum', title: '门户论坛', short: '论坛', icon: 'file' },
@@ -445,9 +468,16 @@ const cloudMain = computed(() => {
   if (wideDesktop.value) items.push(cloudLinks.PositionList)
   return items
 })
-const dockTabs = computed(() => theme.isCloud ? cloudTabs : phoneTabs)
+const yunduTabs = ['Home', 'PortalForum', 'PortalChat', 'AiAssistant', 'UserCenter'].map(name =>
+  name === 'PortalChat' ? { ...cloudLinks[name], title: '消息' } : cloudLinks[name])
+const dockTabs = computed(() => yundu.value ? yunduTabs : theme.isCloud ? cloudTabs : phoneTabs)
 const cloudServices = allNav.filter(item => !cloudTabs.includes(item))
 const menuLinks = computed(() => {
+  if (yundu.value) {
+    const items = ['PortalMusic', 'PortalGame', 'Subscribe'].map(name => cloudLinks[name])
+    if (route.name !== 'Home') items.push(cloudLinks.PositionList, cloudLinks.MyResumes, cloudLinks.ProgressQuery)
+    return isWide.value || showPhoneDock.value ? items : [...yunduTabs, ...items]
+  }
   if (theme.isCloud) return showPhoneDock.value ? cloudServices : allNav
   return isWide.value ? secondaryNav : showPhoneDock.value ? phoneServices : allNav
 })
@@ -585,7 +615,7 @@ const menuActive = computed(() => cloudDesktop.value
   : isPhone.value ? phoneServiceActive.value : secondaryActive.value)
 // 站内通知未读（与上方 IM 私信未读是两个独立角标）
 const notifyBadge = computed(() => notify.unreadCount > 99 ? '99+' : notify.unreadCount)
-const themeButtonLabel = computed(() => appTheme ? (appTheme.isDark ? '切换为浅色模式' : '切换为深色模式') : theme.isCloud
+const themeButtonLabel = computed(() => appTheme ? (appTheme.isDark ? '切换为浅色模式' : '切换为深色模式') : theme.isCloud || yundu.value
   ? (theme.isDark ? '切换为浅色模式' : '切换为深色模式')
   : `切换为${theme.isTech ? '轻白' : theme.nextThemeLabel}主题`)
 const loginLocation = computed(() => ({
@@ -742,7 +772,7 @@ async function markAllNotificationsRead() {
 
 function togglePortalTheme(event) {
   if (appTheme) return appTheme.setMode(appTheme.isDark ? 'light' : 'dark')
-  if (theme.isCloud) return theme.setAppearanceAnimated(theme.isDark ? 'light' : 'dark', event)
+  if (theme.isCloud || yundu.value) return theme.setAppearanceAnimated(theme.isDark ? 'light' : 'dark', event)
   theme.toggleAnimated(event, { classic: true })
 }
 

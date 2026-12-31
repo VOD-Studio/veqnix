@@ -45,6 +45,7 @@
 
     <article v-else-if="snapshot.flow" class="flow-result__article">
       <header class="flow-result__cover">
+      <YunduArt v-if="yundu" class="yd-page-art" scene="willow" />
         <AppAvatar :name="candidate?.name" :src="candidate?.avatarUrl || candidate?.avatar" :size="56" aria-hidden="true" />
         <div class="flow-result__cover-copy">
           <h1>{{ candidate?.name || '未命名候选人' }}</h1>
@@ -274,6 +275,11 @@
 </template>
 
 <script setup>
+import { useYundu } from '@/screen/shared/theme/yundu'
+import YunduArt from '@/screen/widgets/ink/YunduArt.vue'
+
+const yundu = useYundu()
+
 import feedback from '@/utils/feedback'
 import { copyText } from '@/utils/clipboard'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'

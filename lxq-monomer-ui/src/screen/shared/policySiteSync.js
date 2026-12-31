@@ -36,12 +36,12 @@ async function syncPolicySiteInfo() {
 }
 
 const preferences = readAppearancePreferences()
-if (preferences.theme === 'cloud' && globalThis.document?.documentElement) {
+if ((preferences.theme === 'cloud' || (preferences.theme === 'ink' && !/\bYunmenhuApp\b/.test(globalThis.navigator?.userAgent || ''))) && globalThis.document?.documentElement) {
   const system = globalThis.matchMedia?.(SYSTEM_DARK_QUERY)
   const render = () => syncAppearance(preferences, system?.matches)
   render()
   if (preferences.appearance === 'system') system?.addEventListener('change', render)
   const mark = document.querySelector('a.brand img')
-  if (mark) mark.src = '/images/cloud/mark.svg'
+  if (mark) mark.src = preferences.theme === 'ink' ? '/images/yundu/cat.svg' : '/images/cloud/mark.svg'
 }
 syncPolicySiteInfo()

@@ -10,9 +10,15 @@
       <ol v-if="items.length">
         <li v-for="(item, index) in visibleItems" :key="item.id">
           <router-link :to="item.to" @click.capture="$emit('open', $event)">
-            <b>{{ firstIndex + index + 1 }}</b>
+            <b>{{ yundu ? String(firstIndex + index + 1).padStart(2, '0') : firstIndex + index + 1 }}</b>
             <span :title="item.title">{{ item.title }}</span>
-            <small :aria-label="item.eyebrow">{{ item.eyebrow }}</small>
+            <small :aria-label="yundu && item.author ? item.author + '，' + item.eyebrow : item.eyebrow">
+              <template v-if="yundu && item.author">
+                <AppAvatar :name="item.author" :src="item.avatar" :size="23" />
+                <span>{{ item.author }}</span> ·
+              </template>
+              {{ item.eyebrow }}
+            </small>
           </router-link>
         </li>
       </ol>
@@ -58,6 +64,9 @@ let cachedPosts
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchHotForumPosts } from '@/screen/entities/forum/api'
 import { resolveMediaUrl } from '@/screen/entities/forum/media'
+import { useYundu } from '@/screen/shared/theme/yundu'
+import { useRemarkStore } from '@/screen/app/store/remark'
+import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
 import AppButton from '@/screen/shared/ui/AppButton.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import FeaturedCarousel from '@/screen/shared/ui/FeaturedCarousel.vue'
@@ -69,6 +78,8 @@ const props = defineProps({
 defineEmits(['open'])
 
 const palettes = ['cinnabar', 'jade', 'amber', 'indigo']
+const yundu = useYundu()
+const remarks = useRemarkStore()
 const posts = ref(cachedPosts ?? [])
 const loading = ref(!cachedPosts)
 const failed = ref(false)
@@ -78,6 +89,8 @@ let inFlight
 const items = computed(() => posts.value.map((post, index) => ({
   id: post.postId,
   title: post.title,
+  author: yundu.value ? remarks.displayNameOf(post.userId, post.nickName || post.userName || '') : '',
+  avatar: post.avatar,
   description: post.content?.trim(),
   eyebrow: `${post.commentCount ?? 0} 条评论`,
   image: resolveMediaUrl(post.attachments?.find((attachment) => attachment?.kind === 'image' && attachment.url)?.url),

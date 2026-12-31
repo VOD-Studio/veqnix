@@ -38,7 +38,7 @@
     </el-form>
 
     <!-- 五子棋列表（双人模型） -->
-    <el-table v-if="!isDdz" v-loading="loading" :data="recordList">
+    <el-table @row-click="previewYunduRow" v-if="!isDdz" v-loading="loading" :data="recordList">
       <el-table-column label="对局ID" prop="roomId" width="80" align="center" />
       <el-table-column label="游戏" width="80" align="center">
         <template #default="{ row }">{{ typeName(row.gameType) }}</template>
@@ -46,17 +46,17 @@
       <el-table-column label="房间号" prop="roomNo" width="160" show-overflow-tooltip />
       <el-table-column label="黑方" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">
-          <span class="stone-dot is-black"></span>{{ row.blackNickName || row.blackUserName || '—' }}
+          <span class="stone-dot is-black"></span><YunduAvatar v-if="row.blackNickName || row.blackUserName" :name="row.blackNickName || row.blackUserName" :account="row.blackUserName" :src="row.blackAvatar" />{{ row.blackNickName || row.blackUserName || '—' }}
         </template>
       </el-table-column>
       <el-table-column label="白方" min-width="120" show-overflow-tooltip>
         <template #default="{ row }">
-          <span class="stone-dot is-white"></span>{{ row.whiteNickName || row.whiteUserName || '—' }}
+          <span class="stone-dot is-white"></span><YunduAvatar v-if="row.whiteNickName || row.whiteUserName" :name="row.whiteNickName || row.whiteUserName" :account="row.whiteUserName" :src="row.whiteAvatar" />{{ row.whiteNickName || row.whiteUserName || '—' }}
         </template>
       </el-table-column>
       <el-table-column label="胜者" min-width="110" show-overflow-tooltip>
         <template #default="{ row }">
-          <el-tag v-if="row.winnerNickName" type="success" size="small" effect="plain">{{ row.winnerNickName }}</el-tag>
+          <el-tag v-if="row.winnerNickName" type="success" size="small" effect="plain"><YunduAvatar v-if="row.winnerNickName || row.winnerUserName" :name="row.winnerNickName || row.winnerUserName" :account="row.winnerUserName" :src="row.winnerAvatar" />{{ row.winnerNickName }}</el-tag>
           <span v-else>—</span>
         </template>
       </el-table-column>
@@ -86,7 +86,7 @@
     </el-table>
 
     <!-- 斗地主列表（多人座位模型） -->
-    <el-table v-else v-loading="loading" :data="recordList">
+    <el-table @row-click="previewYunduRow" v-else v-loading="loading" :data="recordList">
       <el-table-column label="对局ID" prop="roomId" width="80" align="center" />
       <el-table-column label="游戏" width="80" align="center">
         <template #default>斗地主</template>
@@ -100,7 +100,7 @@
           <span v-for="(seat, index) in row.seats || []" :key="seat.seatNo">
             <template v-if="index > 0">、</template>
             <i class="ddz-role" :class="{ 'is-landlord': seat.role === 1 }">{{ seat.role === 1 ? '地主' : seat.role === 2 ? '农民' : '未定' }}</i>
-            {{ seat.nickName || seat.userName || '?' }}
+            <YunduAvatar :name="seat.nickName || seat.userName" :account="seat.userName" :src="seat.avatar" />{{ seat.nickName || seat.userName || '?' }}
           </span>
         </template>
       </el-table-column>
@@ -151,12 +151,12 @@
 
       <el-descriptions :column="isMobile ? 1 : 2" border size="small" class="detail-desc">
         <el-descriptions-item label="黑方">
-          {{ detail.blackNickName || detail.blackUserName || '—' }}（编号 {{ detail.blackPlayerId || '—' }}）
+          <YunduAvatar v-if="detail.blackNickName || detail.blackUserName" :name="detail.blackNickName || detail.blackUserName" :account="detail.blackUserName" :src="detail.blackAvatar" />{{ detail.blackNickName || detail.blackUserName || '—' }}（编号 {{ detail.blackPlayerId || '—' }}）
         </el-descriptions-item>
         <el-descriptions-item label="白方">
-          {{ detail.whiteNickName || detail.whiteUserName || '—' }}（编号 {{ detail.whitePlayerId || '—' }}）
+          <YunduAvatar v-if="detail.whiteNickName || detail.whiteUserName" :name="detail.whiteNickName || detail.whiteUserName" :account="detail.whiteUserName" :src="detail.whiteAvatar" />{{ detail.whiteNickName || detail.whiteUserName || '—' }}（编号 {{ detail.whitePlayerId || '—' }}）
         </el-descriptions-item>
-        <el-descriptions-item label="胜者">{{ detail.winnerNickName || '—（平局/未终局）' }}</el-descriptions-item>
+        <el-descriptions-item label="胜者"><YunduAvatar v-if="detail.winnerNickName || detail.winnerUserName" :name="detail.winnerNickName || detail.winnerUserName" :account="detail.winnerUserName" :src="detail.winnerAvatar" />{{ detail.winnerNickName || '—（平局/未终局）' }}</el-descriptions-item>
         <el-descriptions-item label="结束原因">{{ detail.result ? resultLabel(detail.result) : '—' }}</el-descriptions-item>
         <el-descriptions-item label="开始时间">{{ parseTime(detail.startTime) || '—' }}</el-descriptions-item>
         <el-descriptions-item label="结束时间">{{ parseTime(detail.endTime) || '—' }}</el-descriptions-item>
@@ -224,7 +224,7 @@
         <el-descriptions-item v-for="seat in detail.seats || []" :key="seat.seatNo"
                               :label="`座位 ${seat.seatNo}${seat.seatNo === detail.landlordSeat ? '（地主）' : ''}`">
           <span :class="{ 'ddz-winner': seat.isWinner === 1 }">
-            {{ seat.nickName || seat.userName || '—' }}
+            <YunduAvatar :name="seat.nickName || seat.userName" :account="seat.userName" :src="seat.avatar" />{{ seat.nickName || seat.userName || '—' }}
           </span>
           （编号 {{ seat.userId }} · {{ seat.role === 1 ? '地主' : seat.role === 2 ? '农民' : '未定' }}
           <template v-if="seat.bidScore != null"> · 叫 {{ seat.bidScore === 0 ? '不叫' : seat.bidScore + ' 分' }}</template>
@@ -262,6 +262,9 @@
 </template>
 
 <script setup name="GameRecord">
+import YunduAvatar from '@/layout/components/YunduAvatar.vue'
+import ydAuth from '@/plugins/auth'
+import { useYunduRows } from '@/layout/components/useYunduRows'
 import { listGameRecords, getGameRecordDetail } from '@/api/game/record'
 import { listDdzRecords, getDdzRecordDetail } from '@/api/game/ddz'
 import { useDevice } from '@/composables/useDevice'
@@ -446,6 +449,12 @@ function statusTagType(code) {
 }
 
 getList()
+
+const previewYunduRow = useYunduRows({
+  rows: () => recordList.value,
+  fields: { 对局编号: 'roomId', 房间号: 'roomNo', 动作数: 'moveCount', 开始时间: 'startTime' },
+  detail: () => ydAuth.hasPermi('game:record:query') ? openDetail : null,
+})
 </script>
 
 <style scoped>

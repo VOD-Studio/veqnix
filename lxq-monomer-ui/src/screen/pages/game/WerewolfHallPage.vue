@@ -27,6 +27,7 @@
             <article v-for="room in activeRooms" :key="room.roomId" class="werewolf-hall__room lobby__room" :class="`is-${String(room.status || '').toLowerCase()}`">
               <span class="lobby__room-mark" aria-hidden="true">{{ room.playerCount || 9 }}人</span>
               <div class="lobby__room-info">
+                <GamePortraits :room="room" />
                 <div><strong>{{ statusText(room.status) }}</strong><em>房间 {{ room.roomNo }}</em></div>
                 <span>{{ room.ruleSummary || '' }}<template v-if="isPlaying(room)"> · 第 {{ room.dayNo || 1 }} 天</template></span>
               </div>
@@ -65,6 +66,7 @@
             <article v-for="room in openRooms" :key="room.roomId" class="werewolf-hall__room lobby__room is-open">
               <span class="lobby__room-mark" aria-hidden="true">{{ room.playerCount || 9 }}人</span>
               <div class="lobby__room-info">
+                <GamePortraits :room="room" />
                 <div><strong>{{ room.ruleSummary || '狼人杀' }}</strong><em>房间 {{ room.roomNo }}</em></div>
                 <span>{{ seatsText(room) }} · {{ room.ruleSummary || '' }}</span>
               </div>
@@ -122,6 +124,7 @@
           </template>
           <div v-else class="lobby__empty is-compact"><strong>榜上尚无战绩</strong><p>完成一局后即可参与排行。</p></div>
           <div class="lobby__mine">
+            <GamePortraits mine :size="25" />
             <span>我的战绩</span>
             <strong>{{ myStats?.totalGames || 0 }} 场 · {{ myStats?.winGames || 0 }} 胜 · {{ rateText(myStats?.winRate) }}</strong>
           </div>
@@ -220,6 +223,7 @@
 </template>
 
 <script setup>
+import GamePortraits from '@/screen/features/game/GamePortraits.vue'
 import { vGameDialog } from '@/screen/features/game/gameDialog'
 import feedback from '@/utils/feedback'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
