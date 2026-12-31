@@ -707,7 +707,6 @@ test('手机从单条视频横滑至跨日图片、跨页加载更早视频，�
   await swipe(300,70)
   await box.locator('video').waitFor({state:'attached'})
   await page.waitForFunction(() => lastPlayer.isConnected)
-  await page.waitForTimeout(450) // 等最后一次触屏甩动结束后再点击工具栏
   await box.getByText('全部',{exact:true}).tap()
   const grid = page.locator('dialog.media-album[open]')
   await grid.getByText('多选').tap()

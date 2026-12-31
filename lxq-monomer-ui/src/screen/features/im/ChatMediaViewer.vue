@@ -6,7 +6,7 @@
       <span class="caption">{{ senderOf(active.message).name }} · {{ timestamp(active.message) }}</span>
     </template>
     <template #actions>
-      <div class="tools">
+      <div class="tools" @touchend="activateTool">
         <button :disabled="busy" @click="openGrid">全部</button>
         <button :disabled="busy" @click="save([active])"><AppIcon name="download" :size="16" />{{ inApp ? '保存' : '下载' }}</button>
         <button @click="locate">定位</button>
@@ -135,6 +135,17 @@ function locate() {
   const item = active.value
   emit('close')
   emit('jump', item.message.msgId, { mediaIndex: item.index })
+}
+// WebView can suppress the compatibility click just after a fast swipe. Activate
+// only a single finger released on its original button and cancel the extra click.
+function activateTool(event) {
+  if (event.touches.length || event.changedTouches.length !== 1 || !event.cancelable) return
+  const button = event.target.closest('button')
+  if (!button) return
+  event.preventDefault()
+  const { clientX, clientY } = event.changedTouches[0]
+  const target = button.ownerDocument.elementFromPoint(clientX, clientY)
+  if (button.contains(target)) button.click()
 }
 function openGrid() {
   menu.value = false
