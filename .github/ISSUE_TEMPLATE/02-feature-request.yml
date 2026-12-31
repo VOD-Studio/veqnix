@@ -1,0 +1,45 @@
+name: "💡 功能建议"
+description: 提出新功能、交互优化或体验改进建议
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - 登录与账号
+        - 即时聊天
+        - 智能助手
+        - 社区论坛
+        - 音乐
+        - 游戏
+        - 招聘与 HR
+        - 管理后台
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 你在什么情况下遇到了不便？
+      placeholder: 例如：群聊里的文件很多，每次找上周的文档都要翻很久。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的功能
+      description: 你希望增加什么功能，或者如何改进现有功能？
+      placeholder: 例如：希望可以按日期和文件类型筛选群文件。
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 参考截图或补充说明
+      description: 可以上传设计草图、参考图片或其他补充材料。内容将公开，请先遮挡个人信息。
