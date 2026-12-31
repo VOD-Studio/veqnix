@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { getToken, setToken as persistToken, clearToken } from '@/screen/shared/api/token'
+import { getToken, setToken as persistToken, clearToken, deviceSession } from '@/screen/shared/api/token'
 import { fetchUserInfo } from '@/screen/entities/user/api'
 import useUserStore from '@/store/modules/user'
 
@@ -14,6 +14,8 @@ export const useAuthStore = defineStore('auth', {
     hasPassword: true
   }),
   getters: {
+    // 设备续签不切换账号，播放队列、聊天通知等按会话身份保持。
+    sessionIdentity: state => deviceSession(state.token)?.id || state.token,
     isLoggedIn: (state) => Boolean(state.token),
     hasVerifiedEmail: (state) => Boolean(state.userInfo?.email && String(state.userInfo.emailVerified) === '1'),
     displayName: (state) => state.userInfo?.nickName || state.userInfo?.userName || '',
@@ -49,9 +51,9 @@ export const useAuthStore = defineStore('auth', {
     },
     /** 拉取当前用户信息（登录后 / 应用启动有 token 时调用） */
     async fetchUser() {
-      const token = this.token
+      const identity = this.sessionIdentity
       const data = await fetchUserInfo()
-      if (token !== this.token) return this.userInfo
+      if (identity !== this.sessionIdentity) return this.userInfo
       this.userInfo = data?.user || null
       this.roles = data?.roles || []
       this.permissions = data?.permissions || []

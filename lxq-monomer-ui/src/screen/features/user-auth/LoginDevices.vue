@@ -22,7 +22,7 @@
                   :aria-label="`让 ${device.deviceName} 退出登录`" @click="signOut(device)">退出登录</button>
         </li>
       </ul>
-      <p>手机 App 连续 30 天未使用后退出登录，网页为 12 小时。发现不认识的设备时，请让它退出并修改密码。</p>
+      <p>新版 App 支持 180 天内自动续签，网页会话为 12 小时。发现不认识的设备时，请让它退出并修改密码。</p>
     </template>
   </section>
 </template>

@@ -69,6 +69,10 @@ public class ImHandshakeInterceptor implements HandshakeInterceptor
                 return false;
             }
             tokenService.verifyToken(loginUser);
+            if (loginUser.isDeviceSession() && claims.getExpiration() != null)
+            {
+                attributes.put(ImWebSocketAttributes.ACCESS_EXPIRES, claims.getExpiration().getTime());
+            }
             attributes.put(ImWebSocketAttributes.USER_ID, loginUser.getUserid());
             attributes.put(ImWebSocketAttributes.USER_NAME, loginUser.getUsername());
             attributes.put(ImWebSocketAttributes.USER_KEY, JwtUtils.getUserKey(claims));

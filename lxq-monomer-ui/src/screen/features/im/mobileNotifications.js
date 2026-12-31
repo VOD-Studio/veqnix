@@ -277,7 +277,7 @@ export function useMobileNotifications(auth, im) {
       if (version === revision) state.error = '消息服务连接暂时不可用，请联网后重试。'
     }
   }
-  watch([() => auth.token, () => auth.userInfo?.userId], ([token, id], previous) => {
+  watch([() => auth.sessionIdentity, () => auth.userInfo?.userId], ([token, id], previous) => {
     revision++
     owner = token && id ? String(id) : ''
     if (reminded && (!token || (previous?.[0] && previous[0] !== token))) markReminder('')

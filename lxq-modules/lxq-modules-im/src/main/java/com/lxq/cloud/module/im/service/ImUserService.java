@@ -53,11 +53,13 @@ public class ImUserService
         Set<Long> onlineIds = onlineService.onlineUserIds();
         Page<ImUserVO> page = userMapper.selectUserPage(
                 new Page<>(safePageNum, safePageSize), currentUserId, normalizedKeyword, onlineIds);
+        Set<Long> away = onlineService.awayUserIds(page.getRecords().stream().map(ImUserVO::getUserId).toList(), onlineIds);
         page.getRecords().forEach(user -> {
             if (globalBotService != null && globalBotService.isGlobalBotUserId(user.getUserId()))
             {
                 user.setBot(true);
             }
+            user.setAway(!user.isBot() && away.contains(user.getUserId()));
             user.setOnline(isBotOnline(user.isBot(), user.getUserId()) || onlineIds.contains(user.getUserId()));
         });
         return new ImPageResult<>(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize(),
@@ -120,6 +122,8 @@ public class ImUserService
             profile.setBot(true);
         }
         profile.setOnline(!shadow && (isBotOnline(profile.isBot(), userId) || onlineService.isOnline(userId)));
+        profile.setAway(!shadow && !profile.isBot() && !profile.isOnline()
+                && onlineService.awayUserIds(List.of(userId), Set.of()).contains(userId));
         // 门户开放注册，任何登录用户都能翻全站用户列表：看他人资料卡时联系方式脱敏，
         // 否则注册一个号即可批量导出全站用户的邮箱与手机号。本人查看保持完整。
         if (!viewerUserId.equals(userId))

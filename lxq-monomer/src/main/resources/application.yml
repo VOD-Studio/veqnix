@@ -296,6 +296,8 @@ security:
       - /api/im/device/unread
       - /auth/logout
       - /auth/login
+      - /auth/device/renew
+      - /auth/device/revoke
       - /auth/register
       - /auth/register/availability
       - /auth/email/code

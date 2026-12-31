@@ -1,16 +1,14 @@
 package com.lxq.cloud.module.im.service;
 
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -20,96 +18,110 @@ import java.util.Set;
 /**
  * 用户在线状态服务。
  *
- * <p>一个用户的多个 WebSocket 连接存入同一个 Redis Set，短 TTL 用于在服务异常退出时
- * 自动清理状态。该实现只使用 Redis 3.2 已支持的命令。</p>
- *
- * @author lxq
+ * <p>连接和前台状态分别按连接 ID 到期。Lua 原子更新多端聚合值，仅在状态变化时推送。</p>
  */
 @Service
 @RequiredArgsConstructor
 public class ImOnlineService
 {
-    private static final Logger log = LoggerFactory.getLogger(ImOnlineService.class);
-
-    private static final String ONLINE_KEY_PREFIX = "im:online:";
-
-    private static final Duration ONLINE_TTL = Duration.ofSeconds(90);
-
+    private static final String ONLINE_KEY_PREFIX = "im:connections:";
     private final StringRedisTemplate redisTemplate;
 
-    /**
-     * @return 连接前是否为全局离线状态
-     */
-    public boolean connect(Long userId, String sessionId)
-    {
-        String key = key(userId);
-        boolean firstConnection = !Boolean.TRUE.equals(redisTemplate.hasKey(key));
-        redisTemplate.opsForSet().add(key, sessionId);
-        redisTemplate.expire(key, ONLINE_TTL);
-        return firstConnection;
-    }
+    public enum Change { NONE, OFFLINE, AWAY, ONLINE }
 
-    public void heartbeat(Long userId, String sessionId)
-    {
-        connect(userId, sessionId);
-    }
-
-    /**
-     * @return 断开后是否已没有任何在线连接
-     */
-    public boolean disconnect(Long userId, String sessionId)
-    {
-        String key = key(userId);
-        try
-        {
-            redisTemplate.opsForSet().remove(key, sessionId);
-            Long size = redisTemplate.opsForSet().size(key);
-            if (size == null || size == 0)
-            {
-                redisTemplate.delete(key);
-                return true;
-            }
+    // score 为到期毫秒。连续后台心跳只延长连接寿命，不能重置 60 秒宽限期。
+    private static final DefaultRedisScript<Long> UPDATE = new DefaultRedisScript<>("""
+            local now = tonumber(ARGV[1])
+            local id = ARGV[2]
+            local mode = ARGV[3]
+            local alive, front, state = KEYS[1], KEYS[2], KEYS[3]
+            local previous = tonumber(redis.call('get',state)) or 1
+            redis.call('zremrangebyscore',alive,'-inf',now)
+            if mode == 'disconnect' then
+              redis.call('zrem',alive,id)
+              redis.call('zrem',front,id)
+            elseif mode ~= 'check' then
+              local expiry = now + 90000
+              if mode == 'background' then
+                if redis.call('zscore',alive,id) then
+                  expiry = math.min(tonumber(redis.call('zscore',front,id)) or 0, now + 60000)
+                else
+                  expiry = now + 60000
+                end
+              end
+              redis.call('zadd',alive,now+90000,id)
+              redis.call('zadd',front,expiry,id)
+            end
+            redis.call('zremrangebyscore',front,'-inf',now)
+            local next = 1
+            if redis.call('zcard',alive) > 0 then
+              next = redis.call('zcard',front) > 0 and 3 or 2
+              redis.call('pexpire',alive,90000)
+              redis.call('pexpire',front,90000)
+              redis.call('setex',state,150,next)
             else
-            {
-                redisTemplate.expire(key, ONLINE_TTL);
-                return false;
-            }
-        }
-        catch (RuntimeException exception)
-        {
-            log.warn("清理用户在线状态失败，userId={}", userId);
-            return false;
-        }
+              redis.call('del',alive,front,state)
+            end
+            if previous == next then return 0 end
+            return next
+            """, Long.class);
+
+    public Change heartbeat(Long userId, String sessionId, boolean foreground)
+    {
+        return update(userId, sessionId, foreground ? "foreground" : "background");
+    }
+
+    public Change check(Long userId)
+    {
+        return update(userId, "", "check");
+    }
+
+    public Change disconnect(Long userId, String sessionId)
+    {
+        return update(userId, sessionId, "disconnect");
+    }
+
+    private Change update(Long userId, String id, String mode)
+    {
+        String key = key(userId);
+        Long result = redisTemplate.execute(UPDATE, List.of(key, key + ":front", key + ":state"),
+                Long.toString(System.currentTimeMillis()), id, mode);
+        return Change.values()[Objects.requireNonNull(result).intValue()];
     }
 
     public boolean isOnline(Long userId)
     {
-        return userId != null && Boolean.TRUE.equals(redisTemplate.hasKey(key(userId)));
+        return userId != null && onlineUserIds(List.of(userId)).contains(userId);
     }
 
-    /** 对已知用户批量查状态，保留每个用户的 EXISTS 结果。 */
     public Set<Long> onlineUserIds(Collection<Long> userIds)
     {
+        return active(userIds, ":front");
+    }
+
+    public Set<Long> awayUserIds(Collection<Long> userIds, Set<Long> online)
+    {
+        return active(userIds.stream().filter(id -> !online.contains(id)).toList(), "");
+    }
+
+    private Set<Long> active(Collection<Long> userIds, String suffix)
+    {
         List<Long> ids = userIds.stream().filter(Objects::nonNull).distinct().toList();
-        if (ids.isEmpty())
-        {
-            return Set.of();
-        }
+        if (ids.isEmpty()) return Set.of();
+        long now = System.currentTimeMillis();
         RedisSerializer<String> serializer = redisTemplate.getStringSerializer();
         List<Object> results = redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
             for (Long userId : ids)
             {
-                connection.keyCommands().exists(serializer.serialize(key(userId)));
+                connection.zSetCommands().zCount(serializer.serialize(key(userId) + suffix),
+                        now + 1, Double.POSITIVE_INFINITY);
             }
             return null;
         });
         Set<Long> online = new HashSet<>();
         for (int i = 0; i < ids.size(); i++)
         {
-            if (Boolean.TRUE.equals(results.get(i)))
-            {
-                online.add(ids.get(i));
-            }
+            if (results.get(i) instanceof Number count && count.longValue() > 0) online.add(ids.get(i));
         }
         return online;
     }
@@ -118,13 +130,13 @@ public class ImOnlineService
     public Set<Long> onlineUserIds()
     {
         Set<Long> userIds = new HashSet<>();
-        ScanOptions options = ScanOptions.scanOptions().match(ONLINE_KEY_PREFIX + "*").count(256).build();
+        ScanOptions options = ScanOptions.scanOptions().match(ONLINE_KEY_PREFIX + "*:front").count(256).build();
         try (Cursor<String> keys = redisTemplate.scan(options))
         {
             keys.forEachRemaining(key -> {
                 try
                 {
-                    userIds.add(Long.parseLong(key.substring(ONLINE_KEY_PREFIX.length())));
+                    userIds.add(Long.parseLong(key.substring(ONLINE_KEY_PREFIX.length(), key.length() - ":front".length())));
                 }
                 catch (NumberFormatException ignored)
                 {
@@ -132,7 +144,7 @@ public class ImOnlineService
                 }
             });
         }
-        return userIds;
+        return onlineUserIds(userIds);
     }
 
     private String key(Long userId)

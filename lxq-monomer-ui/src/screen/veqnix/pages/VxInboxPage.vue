@@ -245,7 +245,7 @@ function summarizePreview(c) {
 }
 
 const allConversations = computed(() => {
-  const list = im.conversations || []
+  const list = im.orderedConversations || []
   return list.map((c) => {
     const isGroup = c.chatType === 'group' || c.type === 'group' || Boolean(c.groupId)
     const id = isGroup ? c.groupId : c.conversationId
@@ -262,7 +262,7 @@ const allConversations = computed(() => {
     const typingBucket = im.typingByConversation?.[String(convKey)] || {}
     const typingIds = Object.keys(typingBucket).filter((k) => typingBucket[k])
     const typingText = typingIds.length ? (isGroup ? `${typingIds.length} 人正在输入` : '正在输入') : ''
-    const online = Boolean(!isGroup && (im.livePresence?.[String(c.peerUserId)] ?? c.online))
+    const online = Boolean(im.presenceKnown && !isGroup && !c.peerBot && c.online)
     return {
       raw: c,
       key: String(convKey ?? (isGroup ? `g:${id}` : `d:${id}`)),
@@ -276,7 +276,7 @@ const allConversations = computed(() => {
       avatarUrl: resolveAvatarUrl(rawAvatar),
       stationTag,
       federated: Boolean(c.federated || c.federatedDirect || stationTag),
-      pinned: Boolean(c.pinned),
+      pinned: Boolean(c.pinnedAt || c.pinned),
       muted: Boolean(c.muted || c.notifyMuted),
       unread: Number(c.unreadCount || 0),
       online,
@@ -289,7 +289,7 @@ const allConversations = computed(() => {
 })
 
 const onlineFriends = computed(() => {
-  const directs = allConversations.value.filter((c) => !c.isGroup && c.peerUserId)
+  const directs = allConversations.value.filter((c) => !c.isGroup && c.peerUserId && c.online)
   const sorted = [...directs].sort((a, b) => Number(b.online) - Number(a.online))
   return sorted.slice(0, 10).map((c) => ({
     raw: c.raw,

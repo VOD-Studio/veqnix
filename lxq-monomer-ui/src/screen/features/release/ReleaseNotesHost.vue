@@ -85,7 +85,7 @@ function checkOnReturn() {
   else cancelCheck()
 }
 
-watch(() => auth.token, () => {
+watch(() => auth.sessionIdentity, () => {
   cancelCheck()
   shownVersions.clear()
   visible.value = false
@@ -93,7 +93,7 @@ watch(() => auth.token, () => {
   release.reset()
 }, { flush: 'sync' })
 
-watch([eligible, () => auth.token], ([allowed]) => {
+watch([eligible, () => auth.sessionIdentity], ([allowed]) => {
   cancelCheck()
   if (allowed) {
     readyAt = Date.now() + 1200

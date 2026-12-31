@@ -44,6 +44,8 @@ public class ImUserProfileVO
 
     private boolean online;
 
+    private boolean away;
+
     private boolean bot;
 
     private Boolean qqBound = false;

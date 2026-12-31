@@ -232,7 +232,7 @@ if (!props.appManaged) {
     if (uid) remarks.load(uid).catch(() => {})
     else remarks.reset()
   }, { immediate: true })
-  watch(() => auth.token, (token, prev) => {
+  watch(() => auth.sessionIdentity, (token, prev) => {
     if (token !== prev) release.reset()
   })
 }

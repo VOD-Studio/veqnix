@@ -130,7 +130,7 @@ function openSocket(store) {
       heartbeatTimer = null
       store.socketState = 'disconnected'
       if (event.code === 4003) {
-        handleUnauthorized(connectionToken)
+        handleUnauthorized(socketToken)
         return
       }
       scheduleReconnect(store, event.code === 1012)
@@ -153,6 +153,11 @@ export const useGameStore = defineStore('game', {
     socketError: ''
   }),
   actions: {
+    updateAccess(token) {
+      if (manualClose) return
+      socketToken = token
+      if (!socket || socket.readyState === WebSocket.CLOSED) openSocket(this)
+    },
     connect(token) {
       socketToken = token || null
       manualClose = false

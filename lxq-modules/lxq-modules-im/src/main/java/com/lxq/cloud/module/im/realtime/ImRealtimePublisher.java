@@ -66,9 +66,9 @@ public class ImRealtimePublisher
         publish(ImPushEvent.receipt(targetUserId, receipt));
     }
 
-    public void publishPresence(Long userId, boolean online)
+    public void publishPresence(Long userId, boolean online, boolean away)
     {
-        publish(ImPushEvent.presence(new ImPresenceVO(userId, online)));
+        publish(ImPushEvent.presence(new ImPresenceVO(userId, online, away)));
     }
 
     /** 群协作事件（任务确认/提醒、投票进度/截止）逐目标投递。 */

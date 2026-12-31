@@ -2,7 +2,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { beginAppAuthorization, exchangeAppAuthorization, revokeSession } from '@/screen/entities/auth/api'
 import { nativeRequest, supports } from '@/screen/shared/native'
-import { getToken } from '@/screen/shared/api/token'
+import { getToken, sameDevice } from '@/screen/shared/api/token'
 import { startProfileGuide } from './profileGuide'
 
 const hex = /^[a-f0-9]{64}$/
@@ -50,7 +50,7 @@ export function useAppAuthorization() {
     waiting.value = false
     nativeRequest('oauthCancel').catch(() => {})
   }
-  watch(() => auth.token, cancel, { flush: 'sync' })
+  watch(() => auth.sessionIdentity, cancel, { flush: 'sync' })
   onBeforeUnmount(cancel)
 
   async function authorize(provider, mode, body) {
@@ -63,7 +63,7 @@ export function useAppAuthorization() {
     active = current
     waiting.value = true
     function ensureActive(result) {
-      if (active === current && original === getToken()) return
+      if (active === current && (original === getToken() || sameDevice(original, getToken()))) return
       if (mode === 'login' && result?.access_token && result.access_token !== getToken()) {
         revokeSession(result.access_token).catch(() => {})
       }

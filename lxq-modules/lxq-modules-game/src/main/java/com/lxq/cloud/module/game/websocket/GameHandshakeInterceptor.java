@@ -69,6 +69,10 @@ public class GameHandshakeInterceptor implements HandshakeInterceptor
                 return false;
             }
             tokenService.verifyToken(loginUser);
+            if (loginUser.isDeviceSession() && claims.getExpiration() != null)
+            {
+                attributes.put(GameWebSocketAttributes.ACCESS_EXPIRES, claims.getExpiration().getTime());
+            }
             attributes.put(GameWebSocketAttributes.USER_ID, loginUser.getUserid());
             attributes.put(GameWebSocketAttributes.USER_NAME, loginUser.getUsername());
             attributes.put(GameWebSocketAttributes.USER_KEY, JwtUtils.getUserKey(claims));

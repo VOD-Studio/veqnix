@@ -174,10 +174,13 @@ public class ImConversationService
         }
         List<ImConversationVO> list = conversationMapper.selectConversationList(currentUserId);
         Set<Long> onlineIds = onlineService.onlineUserIds(list.stream().map(ImConversationVO::getPeerUserId).toList());
-        list.forEach(item -> item.setOnline(resolvePeerOnline(item, onlineIds)));
-        // 置顶优先；未置顶会话保持在线优先、按最近消息排列。
+        Set<Long> awayIds = onlineService.awayUserIds(list.stream().map(ImConversationVO::getPeerUserId).toList(), onlineIds);
+        list.forEach(item -> {
+            item.setOnline(resolvePeerOnline(item, onlineIds));
+            item.setAway(!item.isPeerBot() && awayIds.contains(item.getPeerUserId()));
+        });
         list.sort(Comparator.comparing(ImConversationVO::getPinnedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(ImConversationVO::isOnline, Comparator.reverseOrder()));
+                .thenComparing(ImConversationVO::getLastMessageTime, Comparator.nullsLast(Comparator.reverseOrder())));
         return list;
     }
 

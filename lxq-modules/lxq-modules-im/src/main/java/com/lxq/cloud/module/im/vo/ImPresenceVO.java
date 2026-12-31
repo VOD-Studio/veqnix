@@ -17,4 +17,6 @@ public class ImPresenceVO
     private Long userId;
 
     private boolean online;
+
+    private boolean away;
 }

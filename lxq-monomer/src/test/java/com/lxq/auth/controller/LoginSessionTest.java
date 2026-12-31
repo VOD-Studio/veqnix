@@ -10,6 +10,10 @@ import com.lxq.common.security.auth.AuthenticatedRequest;
 import com.lxq.common.security.auth.LoginDevice;
 import com.lxq.common.security.auth.LoginSessionsRevoked;
 import com.lxq.common.security.service.TokenService;
+import com.lxq.common.security.service.DeviceGrants;
+import com.lxq.common.core.utils.JwtUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import com.lxq.system.api.domain.SysUser;
 import com.lxq.system.api.model.LoginUser;
 import org.junit.jupiter.api.AfterEach;
@@ -83,6 +87,39 @@ class LoginSessionTest
     {
         RequestContextHolder.resetRequestAttributes();
         SecurityContextHolder.remove();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deviceGrantAndAccessTokenHaveIndependentLifetimes()
+    {
+        StringRedisTemplate strings = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> values = mock(ValueOperations.class);
+        when(strings.opsForValue()).thenReturn(values);
+        ReflectionTestUtils.setField(tokens, "grants", new DeviceGrants(strings));
+        request.addHeader(LoginDevice.CLIENT_HEADER, "app");
+        request.addHeader("X-LXQ-Device-Session", "v1");
+        LoginUser app = account();
+        var result = tokens.createToken(app);
+        assertThat(result).containsOnlyKeys("expires_in", "access_token").containsEntry("expires_in", 720L);
+        var claims = JwtUtils.parseToken((String) result.get("access_token"));
+        assertThat(claims.get("device")).isEqualTo(app.getToken());
+        assertThat(claims.getExpiration().getTime()).isBetween(System.currentTimeMillis() + 43190000,
+                System.currentTimeMillis() + 43200000);
+        assertThat(app.getExpireTime() - app.getSignInTime()).isEqualTo(TimeUnit.DAYS.toMillis(180));
+        verify(redis).setCacheObject(anyString(), eq(app), eq(259200L), eq(TimeUnit.MINUTES));
+        verify(values).set(anyString(), anyString(), eq(DeviceGrants.LIFETIME));
+        assertThat(response.getHeader("Set-Cookie")).contains("__Host-lxq-device-", "HttpOnly", "Secure",
+                "SameSite=Strict", "Path=/", "Max-Age=15552000");
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        app.setExpireTime(System.currentTimeMillis() + 1);
+        tokens.verifyToken(app);
+        verify(redis, never()).setCacheObjectIfPresent(anyString(), any(), anyLong(), any());
+        // 登录已撤销时，即使请求在撤销前读到了账号也不能恢复。
+        assertThat(tokens.renewDevice(app)).isNull();
+        when(redis.setCacheObjectIfPresent(anyString(), any(), anyLong(), any())).thenReturn(true);
+        assertThat(tokens.renewDevice(app)).containsEntry("expires_in", 720L);
+        assertThat(response.getHeader("X-LXQ-Session-Minutes")).isNull();
     }
 
     // ============ 会话期限 ============

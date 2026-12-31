@@ -33,7 +33,7 @@ import { useNotifyStore } from '@/screen/app/store/notify'
 import { desktopAlerts, resetIncomingNotifications } from '@/screen/features/im/notify'
 import FeedbackHost from '@/components/FeedbackHost.vue'
 import feedback from '@/utils/feedback'
-import { getToken } from '@/screen/shared/api/token'
+import { getToken, ensureDeviceAccess, sameDevice } from '@/screen/shared/api/token'
 import { inApp } from '@/screen/shared/native'
 import { setupViewportAnimationPause } from '@/screen/shared/utils/viewportAnimationPause'
 
@@ -101,6 +101,14 @@ function reloadInitialRoute() {
 }
 
 const auth = useAuthStore()
+useEventListener(window, 'yunmenhu:renewed', () => {
+  const next = getToken()
+  if (sameDevice(auth.token, next)) auth.token = next
+})
+const renewalCheck = inApp && window.setInterval(() => {
+  if (!document.hidden && navigator.onLine) ensureDeviceAccess().catch(() => {})
+}, 10 * 60000)
+onBeforeUnmount(() => window.clearInterval(renewalCheck))
 const im = useImStore()
 const imAppearance = useImAppearanceStore()
 const game = useGameStore()
@@ -114,7 +122,7 @@ const isLegacyAppRoute = computed(() => inApp && isLegacyAppRouteName(router.cur
 provide('portal-chat-outlet', chatOutlet)
 
 watch([() => auth.token, () => router.currentRoute.value.name], ([token, name], [previousToken] = []) => {
-  if (token !== previousToken) {
+  if (token !== previousToken && !sameDevice(token, previousToken)) {
     sessionRevision.value++
     chatRequested.value = false
   }
@@ -138,6 +146,11 @@ onMounted(() => {
 // 平台账号登录后全局建立聊天连接，因此不进入聊天页也能及时看到未读提醒。
 // token 已统一为 Cookie Admin-Token（门户/HR/后台同一会话），此处 watch 门户侧 store。
 watch(() => auth.token, (token, previousToken) => {
+  if (sameDevice(token, previousToken)) {
+    im.updateAccess(token)
+    game.updateAccess(token)
+    return
+  }
   if (!token || (previousToken && previousToken !== token)) {
     feedback.closeAll()
     im.resetState()
@@ -165,15 +178,18 @@ function resumePortal() {
   if (document.hidden || !navigator.onLine || !auth.token || (!inApp && !document.documentElement.classList.contains('portal-shell'))) return
   const account = auth.token
   clearTimeout(resumeTimer)
-  resumeTimer = setTimeout(() => {
+  resumeTimer = setTimeout(async () => {
     if (document.hidden || auth.token !== account) return
     if (!getToken()) return auth.logout()
     if (getToken() !== account) return
+    try { await ensureDeviceAccess(account) } catch { return }
+    if (account !== auth.token && !sameDevice(account, auth.token)) return
     im.resume()
     game.resume()
     notify.loadUnread().catch(() => {})
   }, 180)
 }
+useEventListener(window, ['online', 'offline'], () => { im.networkAvailable = navigator.onLine })
 useEventListener(window, ['online', 'yunmenhu:resume'], resumePortal)
 useEventListener(document, 'visibilitychange', resumePortal)
 
