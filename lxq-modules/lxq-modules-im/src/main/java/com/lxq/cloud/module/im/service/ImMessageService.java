@@ -181,9 +181,17 @@ public class ImMessageService
     public ImHistoryWindow<ImMessageVO> historyWindow(Long userId, Long conversationId, int pageSize,
                                                        String cursor, Long anchorId)
     {
+        return historyWindow(userId, conversationId, pageSize, cursor, anchorId, false);
+    }
+
+    public ImHistoryWindow<ImMessageVO> historyWindow(Long userId, Long conversationId, int pageSize,
+                                                       String cursor, Long anchorId, boolean mediaOnly)
+    {
         conversationService.getOwned(conversationId, userId);
         return ImHistoryWindow.read(cursor, anchorId, pageSize,
-                () -> visibleMessages(userId, conversationId), messageMapper::selectList,
+                () -> visibleMessages(userId, conversationId)
+                        .in(mediaOnly, "msg_type", ImMessageContentValidator.IMAGE_MESSAGE_TYPE,
+                                ImMessageContentValidator.VIDEO_MESSAGE_TYPE), messageMapper::selectList,
                 rows -> rows.stream().map(ImMessageVO::from).toList());
     }
 

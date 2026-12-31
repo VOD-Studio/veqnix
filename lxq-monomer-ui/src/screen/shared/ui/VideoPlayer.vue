@@ -1,12 +1,12 @@
 <template>
   <div class="chat-video" @click.stop>
     <VideoCover :src="src" :eager="requested || autoplay" @info="onInfo" />
-    <video v-show="started" ref="video" :aria-label="label" :controls="!buffering" playsinline preload="none"
+    <video v-show="started" ref="video" :aria-label="label" :controls="started && !buffering" playsinline preload="none"
            :controlslist="contained ? 'nodownload nofullscreen noremoteplayback' : undefined"
            :disablePictureInPicture="contained" @loadedmetadata="onMetadata" @waiting="onWaiting"
            @ended="stop" @error="onError" @play="onPlay" />
     <button v-if="!started && !requested" type="button" class="chat-video__start" :disabled="disabled"
-            :aria-label="'播放' + label" @click="play">
+            :aria-label="'播放' + label" @click="openPreview ? openPreview() : play()">
       <span class="chat-video__play"><AppIcon name="play" :size="20" /></span>
       <span v-if="time" class="chat-video__time">{{ time }}</span>
       <span v-if="info?.processing" class="chat-video__note">流畅版生成中 · 原画播放</span>
@@ -33,6 +33,7 @@ const props = defineProps({
   duration: Number,
   contained: Boolean,
   disabled: Boolean,
+  openPreview: Function,
   autoplay: Boolean
 })
 const emit = defineEmits(['error'])

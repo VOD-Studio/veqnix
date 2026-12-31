@@ -1,6 +1,10 @@
 <template>
   <section ref="chatWindowElement" class="chat-window" :class="{ 'has-conversation': conversation, 'is-floating': windowMode !== 'full' }">
     <div v-if="contained" ref="overlayOutlet" class="chat-window__overlays"></div>
+    <ChatMediaViewer v-if="mediaStart && conversation" :start="mediaStart" :messages="messages"
+      :conversation="conversation" :has-more="hasMore" :has-newer="hasNewer" :container="overlayOutlet"
+      :sender-of="senderOf" @close="mediaStart = null" @change="syncCard"
+      @jump="(id, options) => emit('jump', id, options)" />
     <template v-if="conversation">
       <header ref="conversationHeader" class="chat-window__header" tabindex="-1" :aria-label="conversationTitle">
         <span v-if="draftKey" :key="draftKey" class="chat-window__channel-trace" aria-hidden="true"></span>
@@ -148,6 +152,7 @@
           v-for="row in renderedMessageRows"
           :key="row.key"
           :row-key="row.key"
+          @preview-media="mediaStart = $event"
           :animate-in="animateInIds.has(row.key)"
           :message="row.message"
           :stack="row.stack"
@@ -534,6 +539,7 @@ import GroupAnnouncementBar from '@/screen/features/im/GroupAnnouncementBar.vue'
 import GroupPinBar from '@/screen/features/im/GroupPinBar.vue'
 import CommandPicker from '@/screen/features/im/CommandPicker.vue'
 import MentionPicker from '@/screen/features/im/MentionPicker.vue'
+import ChatMediaViewer from './ChatMediaViewer.vue'
 import MessageBubble from '@/screen/features/im/MessageBubble.vue'
 import ProfileCard from '@/screen/features/im/ProfileCard.vue'
 import AppAvatar from '@/screen/shared/ui/AppAvatar.vue'
@@ -624,6 +630,14 @@ const imAppearance = useImAppearanceStore()
 const contained = computed(() => props.windowMode === 'pip')
 const chatWindowElement = ref(null)
 const overlayOutlet = ref(null)
+const mediaStart = shallowRef(null)
+watch([() => props.conversation?.conversationId, () => props.viewing, overlayOutlet], () => { mediaStart.value = null })
+function syncCard(item) {
+  const id = CSS.escape(String(item.message.msgId))
+  const row = messageLog.value?.querySelector('[data-msg-id="' + id + '"], [data-msg-ids~="' + id + '"]')
+  if (!row) return
+  row.dispatchEvent(new CustomEvent('preview-card', { detail: { id: item.message.msgId, index: item.index } }))
+}
 const narrowScreen = useMediaQuery('(max-width: 767px), (pointer: coarse) and (max-height: 767px)')
 const phoneComposer = computed(() => narrowScreen.value && props.windowMode === 'full')
 const compactHeader = computed(() => inApp && phoneComposer.value)

@@ -2,7 +2,9 @@ package com.lxq.yunmenhu
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -131,6 +133,7 @@ class PortalFiles(private val activity: ComponentActivity) {
 
     private class Save(val name: String, val size: Int, var reply: Reply?) {
         var clipboardFile: File? = null
+        var album = false
         var uri: Uri? = null
         var sink: Transfer? = null
         var busy = false
@@ -185,6 +188,26 @@ class PortalFiles(private val activity: ComponentActivity) {
                 if (save != null || waiting || !Transfer.allowed(name, data.optString("mime"), size)) {
                     return reply(false, "文件无效或正在保存")
                 }
+                if (data.optBoolean("album") && Build.VERSION.SDK_INT >= 29) {
+                    val mime = Transfer.albumType(name) ?: return reply(false, "该格式无法存入相册")
+                    val video = mime.startsWith("video/")
+                    val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) "Movies/Yunmenhu" else "Pictures/Yunmenhu")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val transfer = Save(name, size, null).apply { album = true }
+                    active = transfer
+                    write(transfer, reply, false) {
+                        val uri = requireNotNull(resolver.insert(collection, values))
+                        transfer.uri = uri
+                        transfer.sink = Transfer(requireNotNull(resolver.openOutputStream(uri)), size, name)
+                    }
+                    return
+                }
                 active = Save(name, size, reply)
                 waiting = true
                 handler.postDelayed(expire, 120000)
@@ -203,6 +226,11 @@ class PortalFiles(private val activity: ComponentActivity) {
                     val sink = requireNotNull(save.sink)
                     if (type == "saveEnd") {
                         sink.finish()
+                        if (save.album && Build.VERSION.SDK_INT >= 29) {
+                            val uri = requireNotNull(save.uri)
+                            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                            require(resolver.update(uri, values, null, null) == 1)
+                        }
                         save.clipboardFile?.let { file ->
                             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             android.graphics.BitmapFactory.decodeFile(file.path, bounds)
@@ -255,7 +283,9 @@ class PortalFiles(private val activity: ComponentActivity) {
         io.execute {
             runCatching { save.sink?.abort() }
             save.clipboardFile?.delete()
-            save.uri?.let(::remove)
+            save.uri?.let { uri ->
+                if (save.album) runCatching { resolver.delete(uri, null, null) } else remove(uri)
+            }
         }
     }
 

@@ -465,21 +465,20 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   assert.equal(await violetPhotoAndEmojiRow.locator('.message-row__image-caption img').count(), 1)
 
   const videoRow = page.locator('.message-row[data-msg-id="39"]')
-  await videoRow.locator('video[playsinline]').waitFor()
+  await videoRow.locator('video[playsinline]').waitFor({ state: 'attached' })
   assert.equal(await videoRow.locator('video[controls]').count(), 0, '封面不显示原生播放条')
   const play = videoRow.getByRole('button', { name: /播放视频/ })
-  await play.getByText('0:02').waitFor()
+  await play.waitFor()
   assert.equal(await videoRow.locator('.message-row__gallery').count(), 0)
   const inlineImage = videoRow.locator('.message-row__image-caption img')
   assert.equal(await inlineImage.count(), 2)
   await videoRow.getByText(/视频配文.*:missing:/).waitFor()
-  await page.waitForFunction(() => document.querySelector('[data-msg-id="39"] video')?.videoWidth === 32)
-  await videoRow.locator('video').evaluate(video => {
-    video.playbackRate = 0.25
-    video.addEventListener('playing', () => { video.dataset.playedWithControls = String(video.controls) })
-  })
+  await page.evaluate(() => document.addEventListener('playing', ({ target }) => {
+    if (target.closest('dialog.image-lightbox') && target.controls) window.playedWidth = target.videoWidth
+  }, true))
   await play.click()
-  await page.locator('[data-msg-id="39"] video[data-played-with-controls="true"]').waitFor()
+  await page.waitForFunction(() => window.playedWidth === 32)
+  await page.keyboard.press('Escape')
   await play.waitFor()
   await videoRow.getByRole('button', { name: 'doge', exact: true }).last().click()
   await page.getByRole('button', { name: '关闭图片预览' }).click()
@@ -488,19 +487,19 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   const mediaList = mixedMedia.locator('.message-row__media-list > div')
   assert.equal(await mediaList.count(), 2)
   await mediaList.first().getByAltText('附件图片').waitFor()
-  await mediaList.last().locator('video').waitFor()
+  await mediaList.last().locator('.chat-video').waitFor()
   assert.equal(await mixedMedia.locator('.message-row__image-caption img').count(), 1)
   await page.setViewportSize({ width: 390, height: 844 })
   // 视口刚缩小时桌面双栏也可能小于 220px，等紧凑布局生效再量取媒体。
-  await page.locator('.chat-page.is-compact.is-chat-open [data-msg-id="41"] video').waitFor()
+  await page.locator('.chat-page.is-compact.is-chat-open [data-msg-id="41"] .chat-video').waitFor()
   // 缩窄时会先测到双栏剩余宽度。等视频达到手机布局的 52vw，再与其他预览逐项比对。
-  await page.waitForFunction(() => document.querySelector('[data-msg-id="41"] video')?.clientWidth
+  await page.waitForFunction(() => document.querySelector('[data-msg-id="41"] .chat-video')?.clientWidth
     === Math.round(window.innerWidth * 0.52))
   if (process.env.LXQ_MOBILE_SCREENSHOTS) {
     await videoRow.scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${process.env.LXQ_MOBILE_SCREENSHOTS}/chat-media.png` })
   }
-  const mobileVideoBox = await mixedMedia.locator('video').boundingBox()
+  const mobileVideoBox = await mixedMedia.locator('.chat-video').boundingBox()
   assert.ok(mobileVideoBox && mobileVideoBox.x >= 0 && mobileVideoBox.x + mobileVideoBox.width <= 390)
   // 配文中的表情不改变单图布局。800 × 600 横图按原比例展示，混合媒体列表仍和视频对齐。
   const photo = violetPhotoAndEmojiRow.locator('.message-row__image img')
@@ -509,7 +508,7 @@ test('跨站小表情保持常规气泡尺寸，跨站 @我 触发专门提醒�
   assert.equal(photoBox.height, 195)
   assert.ok(photoBox.x >= 0 && photoBox.x + photoBox.width <= 390)
   assert.equal(await photo.evaluate(el => getComputedStyle(el).objectFit), 'contain')
-  for (const preview of [mediaList.first().getByAltText('附件图片'), videoRow.locator('video')]) {
+  for (const preview of [mediaList.first().getByAltText('附件图片'), videoRow.locator('.chat-video')]) {
     const box = await preview.boundingBox()
     assert.equal(box.width, mobileVideoBox.width)
     assert.equal(box.height, mobileVideoBox.height)

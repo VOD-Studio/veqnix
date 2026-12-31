@@ -6,6 +6,13 @@ import org.junit.Test
 import kotlin.io.encoding.Base64
 
 class TransferTest {
+    @Test fun albumAcceptsOnlyKnownPhotoAndMovieExtensions() {
+        assertEquals("image/jpeg", Transfer.albumType("旅行.JPG"))
+        assertEquals("video/mp4", Transfer.albumType("片段.mp4"))
+        assertNull(Transfer.albumType("片段.mp4.apk"))
+        assertNull(Transfer.albumType("html"))
+    }
+
     @Test fun onlyCompleteBoundedAttachmentsCanBeSaved() {
         val mime = "application/octet-stream"
         assertFalse(Transfer.allowed("../a.pdf", mime, 4))

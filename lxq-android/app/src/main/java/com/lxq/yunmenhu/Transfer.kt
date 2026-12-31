@@ -7,6 +7,17 @@ import kotlin.io.encoding.Base64
 class Transfer(private val output: OutputStream, private val size: Int, private val name: String = "") {
     companion object {
         private val bad = Regex("""[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]""")
+        fun albumType(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
+            "jpeg", "jpg" -> "image/jpeg"
+            "png", "gif", "webp", "bmp", "avif", "heic", "heif" -> "image/" + name.substringAfterLast('.').lowercase()
+            "mp4", "m4v" -> "video/mp4"
+            "mov" -> "video/quicktime"
+            "webm" -> "video/webm"
+            "mkv" -> "video/x-matroska"
+            "3gp" -> "video/3gpp"
+            else -> null
+        }
+
         fun allowed(name: String, mime: String, size: Int): Boolean =
             size in 1..500 * 1024 * 1024 && mime == "application/octet-stream" &&
                 name.length in 1..320 && name == name.trim() && !name.endsWith('.') &&

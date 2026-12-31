@@ -457,10 +457,18 @@ public class ImGroupMessageService
     public ImHistoryWindow<ImGroupMessageVO> historyWindow(Long userId, Long groupId, int pageSize,
                                                              String cursor, Long anchorId)
     {
+        return historyWindow(userId, groupId, pageSize, cursor, anchorId, false);
+    }
+
+    public ImHistoryWindow<ImGroupMessageVO> historyWindow(Long userId, Long groupId, int pageSize,
+                                                             String cursor, Long anchorId, boolean mediaOnly)
+    {
         ImGroupMember member = groupService.requireActiveMember(groupId, userId);
         ImFederationStore.Room room = federation.findRoom(groupId);
         return ImHistoryWindow.read(cursor, anchorId, pageSize,
-                () -> visibleMessages(userId, groupId, member, room), messageMapper::selectList,
+                () -> visibleMessages(userId, groupId, member, room)
+                        .in(mediaOnly, "msg_type", ImMessageContentValidator.IMAGE_MESSAGE_TYPE,
+                                ImMessageContentValidator.VIDEO_MESSAGE_TYPE), messageMapper::selectList,
                 rows -> toViews(rows, userId, groupId, member, room));
     }
 
