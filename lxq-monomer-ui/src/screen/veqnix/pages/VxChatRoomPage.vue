@@ -167,7 +167,7 @@
 
               <!-- 视频消息 -->
               <div v-else-if="Number(msg.msgType) === 6" class="vx-video-msg">
-                <video :src="videoUrl(msg)" controls playsinline preload="metadata"></video>
+                <VideoPlayer :src="videoUrl(msg)" />
               </div>
 
               <!-- 文字 / 引用气泡（自动识别 Markdown 富文本） -->
@@ -378,6 +378,7 @@
 </template>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import { displayedMention, groupMemberName, groupPreviewText, isBotMember, quotedMentionText } from '@/screen/entities/im/mentions'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import BotApproval from '@/screen/features/im/BotApproval.vue'
@@ -1420,7 +1421,8 @@ onBeforeUnmount(() => {
   min-width: 210px;
 }
 
-.vx-video-msg video {
+.vx-video-msg .chat-video {
+  width: min(240px, 58vw);
   max-width: 240px;
   max-height: 260px;
   border-radius: 20px;

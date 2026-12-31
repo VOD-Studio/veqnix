@@ -319,6 +319,9 @@ security:
       - /file/statics/**
       # 聊天图片缩略图（按需缩放+磁盘缓存，匿名只读；缩不了时端点原样回源文件字节）
       - /file/thumb/**
+      - /file/video/info
+      - /file/video/cover
+      - /file/video/smooth
       # 静态资源双注册的另一半（file 模块 ResourcesConfig 同时映射 /statics/** 与 /file/statics/**）
       - /statics/**
       - /resume/api/candidates

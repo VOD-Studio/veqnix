@@ -79,8 +79,7 @@
       </button>
     </div>
     <div v-for="video in videos" :key="video.url" class="media-grid__videos">
-      <video v-if="!compact" :src="resolveMediaUrl(video.url)" controls preload="metadata"
-             playsinline></video>
+      <VideoPlayer v-if="!compact" :src="resolveMediaUrl(video.url)" />
       <p v-else class="media-grid__video-badge">
         <AppIcon name="play" :size="12" />
         <span>视频</span>
@@ -90,6 +89,7 @@
 </template>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { computed, ref, useId, watch } from 'vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
@@ -350,7 +350,7 @@ html[data-portal-theme='tech'] .media-grid__stage .media-grid__stack i {
   gap: 7px;
 }
 
-.media-grid__videos video {
+.media-grid__videos .chat-video {
   width: 100%;
   max-height: 420px;
   background: #000;

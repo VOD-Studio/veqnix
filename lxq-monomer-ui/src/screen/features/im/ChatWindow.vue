@@ -310,8 +310,7 @@
           <div v-if="quotedMessage" class="chat-window__quote-bar">
             <img v-if="quotedMessage.media?.kind === 'image'" v-resource-image class="chat-window__quote-thumb"
                  :src="imageVariant(quotedMessage.media.url, 's')" alt="" loading="lazy" />
-            <video v-else-if="quotedMessage.media" class="chat-window__quote-thumb"
-                   :src="quotedMessage.media.url" muted preload="metadata"></video>
+            <VideoCover v-else-if="quotedMessage.media" class="chat-window__quote-thumb" :src="quotedMessage.media.url" />
             <span class="chat-window__quote-text">引用 {{ quotePreview.sender }}：{{ quotePreview.snippet }}</span>
             <button type="button" aria-label="取消引用" @click="quotedMessage = null">
               <AppIcon name="close" :size="12" />
@@ -508,6 +507,7 @@
 </template>
 
 <script setup>
+import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import GroupMemberConfirm from './GroupMemberConfirm.vue'
 import BotProfile from '@/screen/features/im/BotProfile.vue'
 import { pastedOriginal } from './originalClipboard'

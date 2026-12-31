@@ -58,7 +58,7 @@
                 <img :src="entry.thumbnail" alt="" loading="lazy" @error="$event.currentTarget.hidden = true" />
               </template>
               <template v-else>
-                <video :src="entry.thumbnail" aria-hidden="true" muted playsinline preload="metadata"></video>
+                <VideoCover :src="entry.thumbnail" />
                 <span aria-hidden="true"><AppIcon name="play" :size="12" /></span>
               </template>
             </button>
@@ -106,15 +106,15 @@
       <div class="message-favorites__preview-media">
         <p v-if="previewFailed" class="message-favorites__notice" role="alert">{{ previewLabel }}加载失败</p>
         <img v-else-if="preview.kind === 'image'" :src="preview.url" alt="收藏的图片" @error="previewFailed = true" />
-        <video v-else :src="preview.url" aria-label="收藏的视频" controls playsinline preload="metadata"
-               controlslist="nodownload nofullscreen noremoteplayback" disablepictureinpicture
-               @error="previewFailed = true"></video>
+        <VideoPlayer v-else :src="preview.url" label="收藏的视频" contained @error="previewFailed = true" />
       </div>
     </section>
   </AppModal>
 </template>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
+import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import { inApp } from '@/screen/shared/native'
 import { chatPreview as imageVariant } from '@/screen/entities/im/media'
 import { feedbackFor } from '@/utils/feedback'
@@ -204,7 +204,7 @@ function snapshotEntry(favorite, id) {
   if (media?.url && media.kind === 'image') {
     thumbnail = imageVariant(media.url, 's')
   } else if (media?.url && media.kind === 'video') {
-    thumbnail = `${media.url}#t=0.1`
+    thumbnail = media.url
   }
   let text = mediaPreviewText(favorite.msgType, favorite.content)
   if (Number(favorite.msgType) === 7) text = text.replace(/，点击(?:接受邀请|查看对局)$/, '')
@@ -581,8 +581,8 @@ onBeforeUnmount(() => {
 
 .message-favorites__thumbnail > * { grid-area: 1 / 1; }
 .message-favorites__thumbnail img,
-.message-favorites__thumbnail video { width: 100%; height: 100%; object-fit: cover; }
-.message-favorites__thumbnail span {
+.message-favorites__thumbnail .video-cover { width: 100%; height: 100%; object-fit: cover; }
+.message-favorites__thumbnail span:not(.video-cover) {
   display: grid;
   place-items: center;
   width: 22px;
@@ -743,5 +743,5 @@ onBeforeUnmount(() => {
   background: var(--portal-soft, var(--screen-bg-soft));
 }
 .message-favorites__preview-media img,
-.message-favorites__preview-media video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.message-favorites__preview-media .chat-video { max-width: 100%; max-height: 100%; object-fit: contain; }
 </style>

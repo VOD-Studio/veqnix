@@ -141,13 +141,10 @@
 
         <!-- 视频附件 -->
         <div v-if="videoAttachments.length" class="vx-post-videos">
-          <video
+          <VideoPlayer
             v-for="vid in videoAttachments"
             :key="vid.url"
             :src="resolveMediaUrl(vid.url)"
-            controls
-            playsinline
-            preload="metadata"
             class="vx-post-video"
           />
         </div>
@@ -345,6 +342,7 @@
 </template>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'

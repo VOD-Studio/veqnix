@@ -155,7 +155,7 @@
           <div class="message-row__media-list">
             <div v-for="(item, index) in displayMediaItems" :data-media-index="index" :key="`${index}:${item.url}`">
               <template v-if="item.kind === 'video'">
-                <ChatVideo v-if="!failedGalleryVideos.has(item.url)" :src="item.url"
+                <VideoPlayer v-if="!failedGalleryVideos.has(item.url)" :src="item.url"
                            :label="item.alt || `第 ${index + 1} 项视频`" :contained="Boolean(overlayTarget)"
                            @error="failedGalleryVideos.add(item.url)" />
                 <span v-else class="message-row__media-error">视频加载失败</span>
@@ -300,7 +300,7 @@
         <div v-else-if="media?.kind === 'video'" class="message-row__videowrap"
              :class="{ 'is-uploading': message.pending && message.uploading }">
           <div class="message-row__video-frame">
-            <ChatVideo v-if="videoSrc && !videoFailed" :key="videoSrc" :src="videoSrc" :duration="media.duration"
+            <VideoPlayer v-if="videoSrc && !videoFailed" :key="videoSrc" :src="videoSrc" :duration="media.duration"
                        :disabled="Boolean(message.failed || (message.pending && message.uploading))"
                        :contained="Boolean(overlayTarget)" @error="videoFailed = true" />
             <span v-else-if="message.pending && message.uploading" class="message-row__placeholder">视频上传中…</span>
@@ -354,8 +354,7 @@
             <b>{{ quoteData.quoteSender }}</b><template v-if="quotedMedia"><img
               v-if="quotedMedia.kind === 'image'" v-resource-image class="message-row__quoted-media"
               :src="quotedThumbSrc" alt="" loading="lazy" /><span
-              v-else class="message-row__quoted-media message-row__quoted-media--video"><video
-                :src="quotedMedia.url" muted preload="metadata"></video><i
+              v-else class="message-row__quoted-media message-row__quoted-media--video"><VideoCover :src="quotedMedia.url" /><i
                 class="message-row__quoted-play"><AppIcon name="play" :size="10" /></i></span>
               <span v-if="quotedMedia.index != null"> {{ quoteData.quoteText }}</span></template><template
               v-else><template v-for="(part, index) in quoteParts" :key="index"><span
@@ -497,6 +496,8 @@ function emojiClusterCount(text) {
 </script>
 
 <script setup>
+import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
+import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import BotApproval from './BotApproval.vue'
 import { imageVariant } from '@/utils/imageVariant'
 import { copyOriginal } from './originalClipboard'
@@ -518,7 +519,6 @@ import ChatMarkdown, { hasChatMarkdown } from '@/screen/features/im/ChatMarkdown
 import GameInviteCard from '@/screen/features/im/GameInviteCard.vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
 import ImageStack from '@/screen/features/im/ImageStack.vue'
-import ChatVideo from '@/screen/features/im/ChatVideo.vue'
 import ChatMusicCard from '@/screen/features/im/ChatMusicCard.vue'
 import { saveCustomSticker } from '@/screen/entities/im/customStickers'
 import { isKnownBubbleTheme, isKnownTitle } from '@/screen/entities/im/appearance'
@@ -1959,7 +1959,7 @@ async function switchVoiceRoute() {
 /* 引用原消息为图片/视频：缩略图代替"[图片]/[视频]"占位（视频取首帧+播放角标，点击整卡跳原消息） */
 .message-row__quoted-media { display:inline-block;max-width:96px;max-height:64px;vertical-align:middle;border-radius:5px;object-fit:cover; }
 .message-row__quoted-media--video { position:relative;min-width:72px;aspect-ratio:4/3;background:#000; }
-.message-row__quoted-media--video video { display:block;width:100%;height:100%;max-height:none;object-fit:cover; }
+.message-row__quoted-media--video .video-cover { display:block;width:100%;height:100%;max-height:none;object-fit:cover; }
 .message-row__quoted-play { position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgba(15,23,32,.32);font-style:normal; }
 /* 带缩略图的引用卡：解除两行截断（缩略图不该被 clamp 裁掉） */
 .message-row__quoted:has(.message-row__quoted-media) { -webkit-line-clamp:unset; }

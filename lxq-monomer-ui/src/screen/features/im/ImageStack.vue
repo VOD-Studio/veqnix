@@ -11,7 +11,7 @@
         <div v-for="(item, idx) in items" :key="item.key" class="imgstack__card"
              :class="{ 'is-front': idx === active }" :style="cardStyle(idx)" :aria-hidden="idx !== active">
           <template v-if="item.video && item.src && !failedKeys.has(item.key)">
-            <video :src="item.src" muted playsinline preload="metadata" aria-label="视频" @loadedmetadata="showCover" @error="onImgError(item)" />
+            <VideoCover :src="item.src" />
             <span class="imgstack__play" aria-hidden="true"><AppIcon name="play" :size="17" /></span>
           </template>
           <img v-else-if="item.src && !failedKeys.has(item.key)" v-resource-image loading="lazy"
@@ -48,7 +48,7 @@
           <button type="button" class="imgstack__cell-image" :aria-label="`查看第 ${idx + 1} 项${item.video ? '视频' : '图片'}`"
                   :disabled="item.status !== 'ok'" @click="emit('open', idx)">
             <template v-if="item.video && item.src && !failedKeys.has(item.key)">
-              <video :src="item.src" muted playsinline preload="metadata" aria-label="视频" @loadedmetadata="showCover" @error="onImgError(item)" />
+              <VideoCover :src="item.src" />
               <span class="imgstack__play" aria-hidden="true"><AppIcon name="play" :size="17" /></span>
             </template>
             <img v-else-if="item.src && !failedKeys.has(item.key)" v-resource-image loading="lazy"
@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { chatImageLayout, naturalSize } from './chatImageLayout'
 import { useResizeObserver } from '@vueuse/core'
@@ -104,11 +105,6 @@ const dragX = ref(0)
 useResizeObserver(deckEl, ([entry]) => {
   if (entry?.contentRect?.width) cardW.value = entry.contentRect.width
 })
-
-function showCover({ currentTarget: player }) {
-  // WebView 会给未定位的视频叠加系统默认播放图。先解出首帧，再使用统一的播放按钮。
-  player.currentTime = Number.isFinite(player.duration) ? Math.min(0.2, player.duration / 4) : 0.01
-}
 
 function onImageLoad(item, index, event) {
   sizes.set(item.key, naturalSize(event.target))
@@ -296,7 +292,7 @@ onBeforeUnmount(() => window.clearTimeout(suppressTimer))
 }
 .imgstack__deck.is-dragging { cursor: grabbing; }
 .imgstack__deck.is-dragging .imgstack__card { transition: none; }
-.imgstack video { width:100%; height:100%; object-fit:cover; pointer-events:none; background:#16171a; }
+.imgstack .video-cover { width:100%; height:100%; object-fit:cover; pointer-events:none; background:#16171a; }
 .imgstack__play svg { fill:currentColor; margin-left:2px; }
 .imgstack__play { position:absolute; inset:0; margin:auto; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; color:white; background:#14142099; pointer-events:none; }
 .imgstack__card img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
