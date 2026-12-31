@@ -1,7 +1,9 @@
 package com.lxq.yunmenhu
 
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.View
@@ -10,6 +12,7 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +42,31 @@ class GlassReviewTest {
         MainActivity::class.java.getDeclaredMethod("themeColor", Int::class.javaPrimitiveType).apply {
             isAccessible = true
         }.invoke(this, if (darkPreview) 0xff181327.toInt() else 0xfff5f1ff.toInt())
+    }
+
+    @Test fun paletteFollowsSolidAndTransparentPreferences() {
+        // Use the test package so this never touches a signed-in user's preferences.
+        val context = instrumentation.context
+        val prefs = context.getSharedPreferences("portal_appearance", Context.MODE_PRIVATE)
+        try {
+            val card = Color.parseColor("#173833")
+            val accent = Color.parseColor("#1FA97A")
+            val surface = Color.parseColor("#0F211C")
+            GlassPalette.save(context, JSONObject().put("solidGlass", true)
+                .put("accent", "#1FA97A").put("card", "#173833"), surface)
+            assertTrue(GlassPalette.opaque(context))
+            assertEquals(accent, GlassPalette.accent(context))
+            assertEquals(card, GlassPalette.card(context, true))
+            assertNotEquals(card, GlassPalette.card(context, false))
+            assertEquals(surface, GlassPalette.wash(context, surface).color?.defaultColor)
+            assertEquals(255, Color.alpha(GlassPalette.control(context, true)))
+            GlassPalette.save(context, JSONObject().put("card", "invalid"), Color.WHITE)
+            assertFalse(GlassPalette.opaque(context))
+            assertEquals(Color.WHITE, GlassPalette.card(context, false))
+            assertNotNull(GlassPalette.wash(context, Color.WHITE).colors)
+        } finally {
+            prefs.edit().clear().apply()
+        }
     }
 
     @Test fun updateAndPermissionDialogs() {

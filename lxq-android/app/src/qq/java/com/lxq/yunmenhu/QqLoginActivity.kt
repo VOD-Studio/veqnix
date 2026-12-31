@@ -44,12 +44,18 @@ class QqLoginActivity : Activity(), IUiListener {
     private fun showVerification() {
         val progress = Dialog(this, if (dark) R.style.PortalDialogDark else R.style.PortalDialogLight)
         val size = (24 * resources.displayMetrics.density).toInt()
+        progress.window?.setBackgroundDrawable(GlassPalette.wash(this, GlassPalette.card(this, dark)).apply {
+            cornerRadius = size.toFloat()
+        })
         progress.setContentView(LinearLayout(progress.context).apply {
             gravity = Gravity.CENTER
             setPadding(size, size, size, size)
-            addView(ProgressBar(context), size, size)
+            addView(ProgressBar(context).apply {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(GlassPalette.accent(context))
+            }, size, size)
             addView(TextView(context).apply {
                 setText(R.string.qq_verifying)
+                setTextColor(GlassPalette.ink(dark))
                 textSize = 15f
                 setPaddingRelative(size / 2, 0, 0, 0)
             })

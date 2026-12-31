@@ -103,7 +103,7 @@
         <button type="button" class="site-header__bell-btn site-header__theme-control"
                 :class="{ 'cloud-appearance': theme.isCloud && route.name === 'Home' }"
                 :aria-label="themeButtonLabel" :title="themeButtonLabel" @click="togglePortalTheme">
-          <AppIcon :key="theme.theme" :name="theme.isCloud ? (theme.isDark ? 'sun' : 'moon') : theme.isInk ? 'moon' : 'sun'" :size="theme.isCloud ? 20 : 17" />
+          <AppIcon :key="theme.theme" :name="appTheme ? (appTheme.isDark ? 'sun' : 'moon') : theme.isCloud ? (theme.isDark ? 'sun' : 'moon') : theme.isInk ? 'moon' : 'sun'" :size="theme.isCloud ? 20 : 17" />
         </button>
         <div v-if="auth.isLoggedIn && !authPage" class="site-header__bell-wrapper">
           <button
@@ -369,7 +369,7 @@
       </template>
     </div>
     </Transition>
-    <SiteSettingsDrawer />
+    <SiteSettingsDrawer v-if="!appMenu" />
   </header>
 </template>
 
@@ -381,7 +381,7 @@ import AndroidServices from './AndroidServices.vue'
 import { checkUpdate, inApp } from '@/screen/shared/native'
 import { phoneTabs, phoneServices } from '@/screen/shared/data/mobileNav'
 import feedback from '@/utils/feedback'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useEventBus, useMediaQuery, usePreferredReducedMotion, useWindowScroll } from '@vueuse/core'
 import { isNavigationFailure, loadRouteLocation, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
@@ -468,9 +468,12 @@ const im = useImStore()
 const notify = useNotifyStore()
 const sitePrefs = useSitePreferencesStore()
 const theme = useThemeStore()
+const appMenu = inject('vx-menu', null)
+const appTheme = inject('vx-appearance', null)
 
 function openSystemSettings() {
   closeHeaderMenus(true)
+  if (appMenu) return router.push('/me?tab=settings')
   sitePrefs.openSettings()
 }
 const motionPreference = usePreferredReducedMotion()
@@ -582,7 +585,7 @@ const menuActive = computed(() => cloudDesktop.value
   : isPhone.value ? phoneServiceActive.value : secondaryActive.value)
 // 站内通知未读（与上方 IM 私信未读是两个独立角标）
 const notifyBadge = computed(() => notify.unreadCount > 99 ? '99+' : notify.unreadCount)
-const themeButtonLabel = computed(() => theme.isCloud
+const themeButtonLabel = computed(() => appTheme ? (appTheme.isDark ? '切换为浅色模式' : '切换为深色模式') : theme.isCloud
   ? (theme.isDark ? '切换为浅色模式' : '切换为深色模式')
   : `切换为${theme.isTech ? '轻白' : theme.nextThemeLabel}主题`)
 const loginLocation = computed(() => ({
@@ -676,6 +679,12 @@ function measureMoreMenuPosition() {
 }
 
 async function toggleMenu(name, event) {
+  if (appMenu && (name === 'navigation' || name === 'notify')) {
+    closeHeaderMenus()
+    homeTrigger = null
+    appMenu.value = name
+    return
+  }
   const isCurrent = name === activeMenu.value || (name === 'navigation' && themeOpen.value)
   if (isCurrent) {
     closeHeaderMenus(true)
@@ -697,6 +706,7 @@ async function toggleMenu(name, event) {
 }
 
 async function openAppearance() {
+  if (appMenu) return router.push('/me?tab=theme')
   activeMenu.value = 'theme'
   await nextTick()
   measureMoreMenuPosition()
@@ -731,6 +741,7 @@ async function markAllNotificationsRead() {
 }
 
 function togglePortalTheme(event) {
+  if (appTheme) return appTheme.setMode(appTheme.isDark ? 'light' : 'dark')
   if (theme.isCloud) return theme.setAppearanceAnimated(theme.isDark ? 'light' : 'dark', event)
   theme.toggleAnimated(event, { classic: true })
 }

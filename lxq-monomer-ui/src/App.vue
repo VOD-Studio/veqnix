@@ -209,6 +209,8 @@ onBeforeUnmount(() => {
 
 .initial-route p { margin: 0; }
 
+:global(html[data-veqnix-mode] .initial-route button) { color: white; background: var(--lxq-boot-action); border: none; }
+
 .initial-route button {
   min-height: 44px;
   margin-top: 14px;

@@ -1241,7 +1241,7 @@ onBeforeUnmount(() => {
 }
 
 .vx-gb-pill.is-on {
-  color: #0f7b48;
+  color: var(--ok);
   background: color-mix(in srgb, #18a957 14%, var(--card));
 }
 
@@ -1750,7 +1750,7 @@ onBeforeUnmount(() => {
 }
 
 .vx-gb-tag[data-type='followup'] {
-  color: #0f7b48;
+  color: var(--ok);
   background: color-mix(in srgb, #18a957 16%, var(--card));
 }
 
@@ -1791,12 +1791,12 @@ onBeforeUnmount(() => {
 }
 
 .vx-gb-fb-btn.is-ok {
-  color: #0f7b48;
+  color: var(--ok);
   background: color-mix(in srgb, #18a957 16%, var(--card));
 }
 
 .vx-gb-fb-btn.is-warn {
-  color: #9a520a;
+  color: var(--warn);
   background: color-mix(in srgb, #d97706 16%, var(--card));
 }
 

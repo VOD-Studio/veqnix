@@ -43,7 +43,7 @@
         <VxGlassIcon name="moon" :size="38" />
         <span class="vx-row-title vx-sr-main">外观设置</span>
         <span class="vx-sr-right">
-          <span class="vx-caption">{{ currentThemeName }}</span>
+          <span class="vx-caption">{{ vxTheme.presetName }}</span>
           <VxIcon name="chevron-right" :size="18" />
         </span>
       </button>
@@ -184,7 +184,6 @@ import { fetchAppGlobalBotConfig } from '@/screen/entities/im/globalBotApi'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
 import { useConfirm } from '@/screen/shared/ui/useConfirm'
 import { useVeqnixThemeStore } from '../store/veqnixTheme'
-import { VEQNIX_PRESETS } from '../design/theme'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
 import VxGlassIcon from '../components/VxGlassIcon.vue'
@@ -226,11 +225,6 @@ const botEntryDesc = computed(() => {
   }[botSummary.value.triggerMode] || 'AI 话题主动判断'
   if (!coverAll) return `运行中 · 白名单 ${covered} 群 · ${modeLabel}`
   return total > 0 ? `运行中 · 覆盖 ${covered}/${total} 群 · ${modeLabel}` : `运行中 · 默认覆盖全部群 · ${modeLabel}`
-})
-
-const currentThemeName = computed(() => {
-  const found = VEQNIX_PRESETS.find((p) => p.seed.toLowerCase() === String(vxTheme.seed || '').toLowerCase())
-  return found ? found.name : '自定义色'
 })
 
 const versionLabel = computed(() => {

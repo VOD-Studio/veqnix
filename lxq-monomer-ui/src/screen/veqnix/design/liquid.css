@@ -219,7 +219,7 @@ html[data-liquid] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer
 html[data-liquid][data-veqnix-solid-glass] :is(.portal-overlay.app-modal__dialog,.im-overlay.group-drawer__mask) {
   --lg-panel: var(--card);
 }
-html.portal-shell[data-liquid] .portal-overlay.app-modal__dialog:not([data-fullscreen]) .app-modal__sheet,
+html[data-app-input][data-liquid] .portal-overlay.app-modal__dialog:not([data-fullscreen]) .app-modal__sheet,
 html.portal-shell[data-liquid] .im-overlay.group-drawer__mask .group-drawer {
   background: var(--lg-panel);
   box-shadow: var(--lg-depth);
@@ -399,7 +399,7 @@ html[data-liquid] .im-overlay.profile-card .profile-card__head {
   padding: 18px;
   background: linear-gradient(0deg,#061531d9,transparent 88%),url('/images/liquid/mountain.jpg') center/cover;
 }
-html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card .profile-card__head {
+html:is(.portal-shell, [data-veqnix-app])[data-liquid][data-app-input] .im-overlay.profile-card .profile-card__head {
   min-height: clamp(154px,26dvh,222px);
   margin: 8px 16px 14px;
   border-radius: 26px;
@@ -412,7 +412,7 @@ html[data-liquid] .im-overlay :is(.has-cover .group-profile-card__title, .profil
 }
 html[data-liquid] .im-overlay .group-profile-card__title small { font-size: 13px }
 
-html.portal-shell[data-liquid][data-app-input] .im-overlay.profile-card {
+html:is(.portal-shell, [data-veqnix-app])[data-liquid][data-app-input] .im-overlay.profile-card {
   display: flex;
   flex-direction: column;
 

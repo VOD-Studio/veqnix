@@ -151,7 +151,7 @@ class ChatAlbumActivity : ComponentActivity() {
         setButtonDrawable(null as android.graphics.drawable.Drawable?)
         compoundDrawablePadding = dp(6)
         val circle = shape(Color.TRANSPARENT, 12).apply {
-            setSize(dp(19), dp(19)); setStroke(dp(1), 0xff96969f.toInt())
+            setSize(dp(19), dp(19)); setStroke(dp(1), androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 150))
         }
         val checked = android.graphics.drawable.LayerDrawable(arrayOf(shape(accent, 12), getDrawable(R.drawable.album_checked)!!.apply { setTint(onAccent) }))
         fun redraw() {
@@ -314,10 +314,33 @@ class ChatAlbumActivity : ComponentActivity() {
     }
     private fun folders() {
         val options = (listOfNotNull("最近项目", "全部视频".takeIf { allows("video") }, "全部图片".takeIf { allows("image") }) + library.map { it.folder }.filter { it.isNotBlank() }).distinct()
-        PopupMenu(this, title).apply {
-            options.forEach { menu.add(it) }
-            setOnMenuItemClickListener { chooseFolder(it.title.toString()); true }; show()
+        val dialog = android.app.Dialog(this, if (dark) R.style.PortalDialogDark else R.style.PortalDialogLight)
+        val rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
+        options.forEach { name ->
+            rows.addView(TextView(this).apply {
+                text = name
+                textSize = 16f
+                gravity = Gravity.CENTER_VERTICAL
+                isSelected = name == folder
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                minHeight = dp(48)
+                setTextColor(if (isSelected) onAccent else ink)
+                background = RippleDrawable(ColorStateList.valueOf(0x33ffffff),
+                    shape(if (isSelected) accent else Color.TRANSPARENT, 18), null)
+                setOnClickListener { dialog.dismiss(); chooseFolder(name) }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        dialog.setTitle("选择文件夹")
+        dialog.setContentView(ScrollView(this).apply { addView(rows) })
+        dialog.window?.setBackgroundDrawable(GlassPalette.wash(this, GlassPalette.card(this, dark)).apply {
+            cornerRadius = dp(24).toFloat()
+        })
+        dialog.show()
+        dialog.window?.setLayout(minOf(dp(400), resources.displayMetrics.widthPixels - dp(32)),
+            ViewGroup.LayoutParams.WRAP_CONTENT)
     }
     private fun chooseFolder(name: String) {
         if (::grid.isInitialized) grid.stopDragSelect()
@@ -704,7 +727,7 @@ class ChatAlbumActivity : ComponentActivity() {
 
         init {
             layoutParams = AbsListView.LayoutParams(-1, -2)
-            setBackgroundColor(if (dark) 0xff34363a.toInt() else 0xffe3e7ec.toInt())
+            setBackgroundColor(GlassPalette.control(context, dark))
             addView(image, LayoutParams(-1, -1))
             addView(videoLabel, LayoutParams(dp(64), dp(28), Gravity.BOTTOM or Gravity.START))
             addView(orderLabel, LayoutParams(dp(34), dp(38), Gravity.TOP or Gravity.START))

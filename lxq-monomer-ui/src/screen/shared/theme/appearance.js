@@ -80,7 +80,7 @@ export function resolveAppearance({ theme, appearance }, systemDark) {
 
 export function syncAppearance(preferences, systemDark, root = globalThis.document?.documentElement) {
   const resolved = resolveAppearance(preferences, systemDark)
-  if (!root) return resolved
+  if (!root || (appShell && root.dataset.liquid)) return resolved
   if (preferences.theme === 'ink') delete root.dataset.portalTheme
   else root.dataset.portalTheme = preferences.theme
   root.dataset.appearance = preferences.appearance

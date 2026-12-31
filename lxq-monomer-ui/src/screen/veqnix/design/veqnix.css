@@ -59,16 +59,16 @@ html[data-veqnix-app] body {
   background: transparent;
 }
 
-.vx-shell *, .vx-shell *::before, .vx-shell *::after {
+:is(.vx-shell, .vx-legacy-sheets) *, :is(.vx-shell, .vx-legacy-sheets) *::before, :is(.vx-shell, .vx-legacy-sheets) *::after {
   box-sizing: border-box;
 }
 
-:where(.vx-shell a) {
+:where(:is(.vx-shell, .vx-legacy-sheets) a) {
   color: inherit;
   text-decoration: none;
 }
 
-:where(.vx-shell button, .vx-shell input, .vx-shell textarea, .vx-shell select) {
+:where(:is(.vx-shell, .vx-legacy-sheets) button, :is(.vx-shell, .vx-legacy-sheets) input, :is(.vx-shell, .vx-legacy-sheets) textarea, :is(.vx-shell, .vx-legacy-sheets) select) {
   font-family: inherit;
   color: inherit;
   border: 0;
@@ -76,7 +76,7 @@ html[data-veqnix-app] body {
   background: transparent;
 }
 
-:where(.vx-shell button) {
+:where(:is(.vx-shell, .vx-legacy-sheets) button) {
   margin: 0;
   padding: 0;
   border: 0;
@@ -85,17 +85,17 @@ html[data-veqnix-app] body {
   -webkit-tap-highlight-color: transparent;
 }
 
-.vx-shell input::placeholder,
-.vx-shell textarea::placeholder {
+:is(.vx-shell, .vx-legacy-sheets) input::placeholder,
+:is(.vx-shell, .vx-legacy-sheets) textarea::placeholder {
   color: var(--sub);
   opacity: 1;
 }
 
-html[data-veqnix-mode="dark"] .vx-shell img {
+html[data-veqnix-mode="dark"] :is(.vx-shell, .vx-legacy-sheets) img {
   filter: brightness(var(--ph, .9));
 }
 
-.vx-shell :is(button, a, [tabindex]):focus-visible {
+:is(.vx-shell, .vx-legacy-sheets) :is(button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--on);
   outline-offset: 2px;
 }

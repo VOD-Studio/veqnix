@@ -30,6 +30,9 @@
     @expand="onExpandTabBar"
   />
 
+  <div v-if="isLegacy" class="vx-legacy-sheets">
+    <VxShellSheets />
+  </div>
   <AppConfirm placement="sheet" :state="confirmState" @settle="settle" />
 </template>
 
@@ -40,11 +43,12 @@ import { useEventListener } from '@vueuse/core'
 import '@/screen/veqnix/design/veqnix.css'
 import '@/screen/veqnix/design/legacyBridge.css'
 import '@/screen/veqnix/design/liquid.css'
+import '@/screen/veqnix/design/appSurfaces.css'
 import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { useReleaseStore } from '@/screen/app/store/release'
-import { useMobileNotifications } from '@/screen/features/im/mobileNotifications'
+import { mobileNotifications, useMobileNotifications } from '@/screen/features/im/mobileNotifications'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { mountImmersiveStatusBar, nativeRequest } from '@/screen/shared/native'
 import AppConfirm from '@/screen/shared/ui/AppConfirm.vue'
@@ -54,6 +58,8 @@ import { useLegacyLayout } from '@/screen/veqnix/legacyRoutes'
 import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import { useVeqnixPlayerStore } from '@/screen/veqnix/store/veqnixPlayer'
 import VeqnixAppShell from '@/screen/veqnix/VeqnixAppShell.vue'
+import VxShellSheets from '@/screen/veqnix/components/VxShellSheets.vue'
+import { BACK_STACK_KEY, createBackStack } from '@/screen/veqnix/composables/useBackLayer'
 import VxWashBg from '@/screen/veqnix/components/VxWashBg.vue'
 import VxTabBar from '@/screen/veqnix/components/VxTabBar.vue'
 import VxMiniPlayer from '@/screen/veqnix/components/VxMiniPlayer.vue'
@@ -81,6 +87,19 @@ const isVxTable = computed(() => /^\/game\/(mahjong|ddz|nms|gomoku)\/room\//.tes
 const isGameTable = computed(() => route.meta.immersiveGame || /^Portal.*Room$/.test(String(route.name || '')))
 const isAuthPage = computed(() => ['UserLogin', 'UserRegister', 'ForgotPassword', 'SocialCallback'].includes(String(route.name || '')))
 const isSearchOpen = computed(() => route.query.view === 'search')
+
+// 旧布局也使用同一服务面板、通知与协议阅读器。先消费浮层返回，再交给页面。
+const menu = ref('')
+const layers = createBackStack()
+provide(BACK_STACK_KEY, layers)
+provide('vx-menu', menu)
+provide('vx-appearance', vxTheme)
+provide('vx-legacy-menu', isLegacy)
+provide('open-policy', key => { menu.value = key })
+watch(() => route.fullPath, () => { menu.value = '' })
+useEventListener(window, 'yunmenhu:back', event => {
+  if (!event.defaultPrevented && isLegacy.value && layers.handleTop()) event.preventDefault()
+}, { capture: true })
 
 // 键盘显隐监听（来自原生 MainActivity）
 const keyboard = ref(false)
@@ -120,9 +139,10 @@ const activeTabIndex = computed(() => {
   return -1
 })
 
-const showTabBar = computed(() => activeTabIndex.value >= 0 && !keyboard.value && !isSearchOpen.value)
+const showTabBar = computed(() => activeTabIndex.value >= 0 && !menu.value && !mobileNotifications.showConflict && !keyboard.value && !isSearchOpen.value)
 const suppressMiniPlayer = computed(() => (
-  isAuthPage.value
+  menu.value || mobileNotifications.showConflict
+  || isAuthPage.value
   || isGameTable.value
   || route.name === 'PortalMusic'
   || isChatConversationOpen.value
@@ -229,9 +249,9 @@ watch([showTabBar, isGameTable], ([dock, table]) => {
 }, { immediate: true })
 
 // 同步新旧布局边界的主题属性：
-// - 旧布局路由：设 data-portal-theme="porcelain" + data-veqnix-legacy="1" + veqnix 色板变量（由 mountPortalShell 唯一发 theme）
+// - 旧布局路由：设 data-portal-theme="porcelain" + data-veqnix-legacy="1" + veqnix 色板变量（由外层发送完整主题）
 // - 新壳层路由：清掉旧布局属性与 data-game-shell，由 VeqnixAppShell 唯一设 data-veqnix-app 并发送 theme
-watch([isLegacy, () => vxTheme.isDark, () => vxTheme.seed, () => vxTheme.mode], ([legacy]) => {
+watch(isLegacy, legacy => {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   if (legacy) {
@@ -239,7 +259,7 @@ watch([isLegacy, () => vxTheme.isDark, () => vxTheme.seed, () => vxTheme.mode], 
     root.dataset.veqnixLegacy = '1'
     root.dataset.portalTheme = 'porcelain'
     root.dataset.appearance = vxTheme.mode
-    vxTheme.applyToDocument({ markShell: false, notifyNative: false })
+    vxTheme.applyToDocument({ markShell: false, notifyNative: true })
   } else {
     delete root.dataset.veqnixLegacy
     delete root.dataset.portalTheme

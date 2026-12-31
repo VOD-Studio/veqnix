@@ -135,6 +135,7 @@ export function mountPortalShell({ skipReady = false, preserveMeta = false } = {
     document.head.append(meta)
   }
   function updateTheme() {
+    if (preserveMeta && root.dataset.liquid) return // APP 主题由外层统一同步
     const game = Boolean(root.dataset.gameShell)
     const color = getComputedStyle(root).getPropertyValue(game ? '--game-shell-bg' : '--portal-bg').trim()
     if (!/^#[a-f\d]{6}$/i.test(color)) return

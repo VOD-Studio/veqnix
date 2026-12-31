@@ -23,7 +23,7 @@
       var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       if (/\bYunmenhuApp\b/.test(navigator.userAgent || '')) {
         var vx = {};
-        try { vx = JSON.parse(localStorage.getItem('veqnix-theme:v1') || '{}'); } catch (e) {}
+        try { vx = JSON.parse(localStorage.getItem('veqnix-theme:v1') || '{}') || {}; } catch (e) {}
         var vxMode = vx.mode === 'light' || vx.mode === 'dark' ? vx.mode : 'system';
         if (!vx.mode) {
           try {
@@ -33,7 +33,7 @@
           } catch (e) {}
         }
         var vxDark = vxMode === 'dark' || (vxMode === 'system' && systemDark);
-        var isLegacyPath = /^\/(?:chat|assistant|my-resumes|flow\/|game\/[^/]+\/(?:room|history))(?:\/|$)/.test(location.pathname || '');
+        var isLegacyPath = /^\/(?:chat|assistant|my-resumes|flow)(?:\/|$)/.test(location.pathname || '');
         if (isLegacyPath) {
           root.setAttribute('data-veqnix-legacy', '1');
           root.setAttribute('data-portal-theme', 'porcelain');
@@ -44,7 +44,11 @@
         root.setAttribute('data-veqnix-mode', vxDark ? 'dark' : 'light');
         root.setAttribute('data-resolved-appearance', vxDark ? 'dark' : 'light');
         if (vx.solidGlass) root.setAttribute('data-veqnix-solid-glass', '1');
-        root.style.setProperty('--lxq-boot-bg', vxDark ? '#0B0F14' : '#F4F7FA');
+        var boot = vx.boot || {};
+        var backdrop = vxDark ? boot.dark : boot.light;
+        var valid = /^#[a-f0-9]{6}$/i;
+        root.style.setProperty('--lxq-boot-bg', valid.test(backdrop) ? backdrop : vxDark ? '#0c132c' : '#dfebff');
+        root.style.setProperty('--lxq-boot-action', valid.test(boot.action) ? boot.action : '#4d53e5');
         root.style.setProperty('--lxq-boot-fg', vxDark ? '#EEF1F5' : '#151A22');
         root.style.colorScheme = vxDark ? 'dark' : 'light';
         document.title = 'veqnix';
@@ -93,7 +97,8 @@
     #lxq-boot img { display:block; margin:0 auto 12px; border-radius:23%; }
     html[data-portal-theme=cloud] #lxq-boot img { content:url('/images/cloud/mark.svg'); }
     #lxq-boot b { display:block; margin-bottom:14px; color:inherit; font:600 14px/1 monospace; letter-spacing:.24em; }
-    #lxq-boot button { margin-top:14px; padding:6px 14px; color:inherit; background:transparent; border:1px solid currentColor; border-radius:999px; cursor:pointer; }
+    #lxq-boot button { min-height:44px; margin-top:14px; padding:6px 14px; color:inherit; background:transparent; border:1px solid currentColor; border-radius:999px; cursor:pointer; }
+    html[data-veqnix-mode] #lxq-boot button { color:white; background:var(--lxq-boot-action); border:none; }
     @media (prefers-reduced-motion:no-preference) {
       #lxq-boot b { animation:lxq-wordmark-in 340ms ease-out both; }
       @keyframes lxq-wordmark-in { from { opacity:.5; transform:translateY(4px); } }

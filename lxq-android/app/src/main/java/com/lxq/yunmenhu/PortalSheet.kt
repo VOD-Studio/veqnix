@@ -47,25 +47,29 @@ internal fun Activity.portalSheet(
     }
     panel.findViewById<ImageView>(R.id.guide_icon).apply {
         setImageResource(icon)
-        background = GlassPalette.lens(dark, density)
+        background = GlassPalette.lens(context, dark, density)
         elevation = 4 * density
         if (icon !in setOf(R.drawable.guide_mic, R.drawable.notification_bell, R.drawable.notification_lock, R.drawable.guide_qq)) {
-            setColorFilter(if (dark) android.graphics.Color.WHITE else 0xff243658.toInt())
+            setColorFilter(GlassPalette.ink(dark))
         }
     }
-    panel.findViewById<TextView>(R.id.guide_title).text = title
+    panel.findViewById<TextView>(R.id.guide_title).apply {
+        text = title
+        setTextColor(GlassPalette.ink(dark))
+    }
     panel.findViewById<TextView>(R.id.guide_message).apply {
         text = message
+        setTextColor(GlassPalette.ink(dark))
         TextViewCompat.setLineHeight(this, (textSize * 1.55f).roundToInt())
     }
     val accent = GlassPalette.accent(this)
-    val surface = if (dark) 0xff142343.toInt() else 0xfff3f8ff.toInt()
+    val surface = GlassPalette.card(this, dark)
     sheet.background = GlassPalette.wash(this, surface).apply {
         val radius = 30 * density
         cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
         setStroke(1, if (dark) 0x66ffffff else 0xddffffff.toInt())
     }
-    if (Build.VERSION.SDK_INT >= 31 && windowManager.isCrossWindowBlurEnabled) {
+    if (!GlassPalette.opaque(this) && Build.VERSION.SDK_INT >= 31 && windowManager.isCrossWindowBlurEnabled) {
         panel.window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             attributes = attributes.apply { blurBehindRadius = (10 * density).roundToInt() }
@@ -76,8 +80,9 @@ internal fun Activity.portalSheet(
     panel.setOnCancelListener { answer(false) }
     panel.findViewById<Button>(R.id.guide_later).apply {
         text = later
+        setTextColor(GlassPalette.ink(dark))
         backgroundTintList = null
-        background = GlassPalette.lens(dark, density).apply {
+        background = GlassPalette.lens(context, dark, density).apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = 28 * density
         }
