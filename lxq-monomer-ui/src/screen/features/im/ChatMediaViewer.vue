@@ -1,5 +1,5 @@
 <template>
-  <ImageLightbox v-if="active && !grid" visible chat :mobile-app="inApp" :container="container"
+  <ImageLightbox v-if="active && !grid" visible chat :mobile-app="inApp" :obscured="!!forward" :container="container"
     :pages="pages" :urls="urls" :current="position" :item-key="active.key" :video="active.kind === 'video'"
     :older="older" :newer="newer" @step="step" @close="back" @more="menu = true">
     <template #caption>
@@ -16,10 +16,10 @@
     <template #actions>
       <div class="tools" :class="{ mobile: inApp }" @touchend="activateTool">
         <template v-if="inApp">
-          <button aria-label="转发" @click="showForward"><AppIcon name="forward-media" :size="21" /></button>
-          <button aria-label="保存" :disabled="busy" @click="save([active])"><AppIcon name="download" :size="21" /></button>
-          <button aria-label="全部图片与视频" @click="openGrid"><AppIcon name="media-grid" :size="20" /></button>
-          <button aria-label="更多操作" @click="menu = true"><AppIcon name="more" :size="23" /></button>
+          <button aria-label="转发" @click="forward = active"><AppIcon name="forward-media" :size="18" /></button>
+          <button aria-label="保存" :disabled="busy" @click="save([active])"><AppIcon name="download" :size="18" /></button>
+          <button aria-label="全部图片与视频" @click="openGrid"><AppIcon name="media-grid" :size="17" /></button>
+          <button aria-label="更多操作" @click="menu = true"><AppIcon name="more" :size="19" /></button>
         </template>
         <template v-else>
           <button @click="openGrid">全部</button>
@@ -29,31 +29,19 @@
         </template>
         <div v-if="inApp && menu" class="veil" @click.self="back"></div>
         <section v-if="menu" class="options">
-          <template v-if="forward">
-            <strong>转发给</strong>
-            <template v-if="recipient">
-              <p>{{ targetName(recipient) }}</p>
-              <button class="confirm-forward" @click="sendTo">确认发送{{ active.kind === 'image' ? '图片' : '视频' }}</button>
-            </template>
-            <div v-else class="recipients">
-              <p v-if="!im.orderedConversations.length">暂无可转发的会话</p>
-              <button v-for="target in im.orderedConversations" :key="target.conversationId"
-                      @click="recipient = target">{{ targetName(target) }}</button>
-            </div>
-          </template>
-          <template v-else>
           <small v-if="inApp">{{ senderOf(active.message).name }} · {{ timestamp(active.message) }}</small>
           <button :disabled="busy" @click="save([active])">{{ inApp ? '保存到本地' : '下载原件' }}</button>
           <button v-if="active.kind === 'image'" @click="copy">复制图片</button>
           <button v-if="active.kind === 'image'" @click="collect">收藏为表情</button>
           <button @click="locate">定位到聊天消息</button>
-          </template>
           <button @click="back">取消</button>
         </section>
         <div v-if="status && !inApp" role="status" class="status">{{ status }}</div>
       </div>
     </template>
   </ImageLightbox>
+  <MediaForwardPicker v-if="forward" ref="picker" :item="forward" :current-id="conversation.conversationId"
+    @close="forward = null" @sent="onForwarded" />
   <Teleport v-if="grid" :to="container || 'body'">
     <dialog ref="album" class="media-album" :class="{ contained: container }" aria-label="全部图片与视频"
       @cancel.prevent="back" @keydown.esc.stop.prevent="back">
@@ -93,15 +81,14 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'
 import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
-import { useImStore } from '@/screen/app/store/im'
-import { useRemarkStore } from '@/screen/app/store/remark'
+import MediaForwardPicker from './MediaForwardPicker.vue'
 import { inApp, nativeRequest } from '@/screen/shared/native'
 import { getToken } from '@/screen/shared/api/token'
 import { fetchImGroupMessages, fetchImMessages } from '@/screen/entities/im/api'
 import { chatPreview, normalizeMediaUrl } from '@/screen/entities/im/media'
 import { saveCustomSticker } from '@/screen/entities/im/customStickers'
 import { copyOriginal } from './originalClipboard'
-import { mediaFile, saveMedia, timeline } from './chatMedia'
+import { saveMedia, timeline } from './chatMedia'
 
 const props = defineProps({
   conversation: Object, messages: Array, start: Object, container: Object, senderOf: Function,
@@ -123,33 +110,13 @@ const status = ref('')
 const selecting = ref(false)
 const selected = ref(new Set())
 const controller = new AbortController()
-const im = useImStore()
-const remarks = useRemarkStore()
-const forward = ref(false)
-const recipient = ref(null)
+const forward = ref(null)
+const picker = ref(null)
 const account = getToken()
 if (inApp) nativeRequest('mediaFullscreen', { enabled: true }).catch(() => {})
-watch(menu, open => {
-  if (!open) forward.value = false
-})
-function targetName(target) {
-  return target.groupName || remarks.peerNameOf(target, '联系人')
-}
-function showForward() {
-  recipient.value = null
-  forward.value = menu.value = true
-}
-async function sendTo() {
-  const target = recipient.value
-  const item = active.value
-  menu.value = false
-  try {
-    const file = await mediaFile(item, null, controller.signal)
-    if (controller.signal.aborted || account !== getToken()) return
-    if (item.kind === 'video') await im.sendVideoMessage(file, null, target)
-    else await im.sendImageMessage(file, null, null, target)
-    notify('已转发')
-  } catch (error) { notify(error.message || '转发失败，请重试') }
+function onForwarded(message) {
+  forward.value = null
+  notify(message)
 }
 let timer
 
@@ -194,6 +161,7 @@ function notify(text) {
   timer = setTimeout(() => { status.value = '' }, inApp ? 1450 : 3000)
 }
 function back() {
+  if (picker.value) return picker.value.back()
   if (menu.value) menu.value = false
   else if (grid.value) grid.value = false
   else emit('close')
@@ -206,7 +174,6 @@ function locate() {
 // WebView can suppress the compatibility click just after a fast swipe. Activate
 // only a single finger released on its original button and cancel the extra click.
 function activateTool(event) {
-  if (event.target.closest('.recipients')) return
   if (event.touches.length || event.changedTouches.length !== 1 || !event.cancelable) return
   const button = event.target.closest('button')
   if (!button) return
@@ -362,14 +329,17 @@ button:disabled { opacity:.55 }
 .tiles [aria-pressed=true] b, footer button { background:#147859 }
 h3 { font-size:14px; margin:14px 0 8px; font-weight:500 }
 
-.mobile.tools { border:none; background:none; gap:4px }
-.mobile.tools>button {
-  width:46px; height:46px; padding:0; border-radius:50%;
-  border:3px solid transparent; background:rgba(84,84,86,.82); background-clip:padding-box;
-  box-shadow:inset 0 1px 0 #ffffff18; transition:transform .15s, background-color .15s;
+/* 32px visible discs, 44px touch targets. Keep the controls legible over any photo. */
+.mobile.tools { border:0; background:none; gap:1px; --media-control:#fff }
+.mobile.tools > button {
+  position:relative; width:44px; height:44px; padding:0; background:none; isolation:isolate;
   -webkit-tap-highlight-color:transparent;
 }
-.mobile.tools>button:active { transform:scale(.91); background-color:#727276 }
+.mobile.tools > button::before {
+  content:''; position:absolute; inset:6px; z-index:-1; border-radius:50%;
+  background:rgba(74,74,74,.94); transition:transform .14s, background-color .14s;
+}
+.mobile.tools > button:active::before { transform:scale(.92); background:#606060 }
 .hud {
   position:absolute; z-index:6; pointer-events:none; padding:12px 18px; border-radius:16px;
   display:grid; place-items:center; gap:8px; font-size:14px; color:white;
@@ -390,7 +360,6 @@ h3 { font-size:14px; margin:14px 0 8px; font-weight:500 }
 .mobile .options small { color:#c2c2c7; display:block; margin-bottom:10px; overflow-wrap:anywhere }
 .mobile .options button { min-height:50px; font-size:16px; white-space:normal; overflow-wrap:anywhere }
 .mobile .options>button:last-child { background:#ffffff10; margin-top:8px; border-radius:16px }
-.recipients { max-height:50dvh; overflow:auto; overscroll-behavior:contain; margin-top:12px; touch-action:pan-y }
 
 html[data-liquid] .media-album {
   --media-control: var(--on);
@@ -408,14 +377,12 @@ html[data-liquid] .media-album footer { margin-top: 8px; padding-left: 16px; gap
 html[data-liquid] .media-album footer span { overflow-wrap: anywhere; }
 html[data-liquid] .media-album .tiles button { --media-control: white; background: var(--fill); border-radius: 12px; }
 html[data-liquid] .media-album .tiles [aria-pressed=true] b,
-html[data-liquid] .media-album footer button,
-html[data-liquid] .mobile.tools .options .confirm-forward {
+html[data-liquid] .media-album footer button {
   --media-control: var(--solidT);
   background: var(--lg-action);
 }
 html[data-liquid] .media-album button:disabled { opacity: .48; }
-html[data-liquid] .mobile.tools { --media-control: var(--ink); color: var(--ink); }
-html[data-liquid] .mobile.tools > button,
+html[data-liquid] .mobile.tools .options { --media-control: var(--ink); }
 html[data-liquid] .mobile.tools .options,
 html[data-liquid] .hud {
   color: var(--ink);
@@ -423,11 +390,8 @@ html[data-liquid] .hud {
   box-shadow: var(--lg-depth);
   backdrop-filter: var(--lg-blur);
 }
-html[data-liquid] .mobile.tools > button { border: 0; }
-html[data-liquid] .mobile.tools > button:active { background: var(--btn); }
 html[data-liquid] .mobile .options small { color: var(--sub); }
 html[data-liquid] .mobile .options > button:last-child { background: var(--fill); }
-html[data-liquid] .recipients button { justify-content: flex-start; border-bottom: 1px solid var(--line); border-radius: 0; }
 html[data-liquid] .hud.success svg { color: var(--ok); }
 html[data-liquid] .hud.progress { color: var(--on); }
 </style>
