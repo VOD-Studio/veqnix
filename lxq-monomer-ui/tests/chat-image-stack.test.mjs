@@ -54,7 +54,7 @@ after(async () => {
   await server?.close()
 })
 
-async function openChat(page, { theme = 'ink', history = HISTORY, hasMore = false, passthrough = null } = {}) {
+async function openChat(page, { theme = 'ink', history = HISTORY, hasMore = false, conversations = null, hold = null, passthrough = null } = {}) {
   const frames = []
   let uploadSeq = 0
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -76,7 +76,7 @@ async function openChat(page, { theme = 'ink', history = HISTORY, hasMore = fals
       case '/screen-api/system/user/getInfo':
         return reply({ user: { userId: 501, nickName: '测试账号', emailVerified: '1' }, roles: ['common'], permissions: [] })
       case '/screen-api/api/im/conversations':
-        return reply([{ conversationId: 101, peerUserId: 701, peerNickName: '林清', peerUserName: 'lin' }])
+        return reply(conversations ?? [{ conversationId: 101, peerUserId: 701, peerNickName: '林清', peerUserName: 'lin' }])
       case '/screen-api/api/im/messages':
         return reply({ records: history, pageNum: 1, hasMore })
       case '/screen-api/file/upload':
@@ -89,14 +89,16 @@ async function openChat(page, { theme = 'ink', history = HISTORY, hasMore = fals
   await page.routeWebSocket('**/ws/chat', (socket) => {
     socket.send(JSON.stringify({ type: 'ready', data: { userId: 501 } }))
     let msgId = 100
-    socket.onMessage((raw) => {
+    socket.onMessage(async (raw) => {
       const frame = JSON.parse(String(raw))
       frames.push(frame)
-      if (frame.type !== 'message') return
+      if (!['message', 'group_message'].includes(frame.type)) return
+      if (hold) await hold
+      const target = conversations?.find(c => c.peerUserId === frame.data.receiverId)
       msgId += 1
       socket.send(JSON.stringify({
-        type: 'message_ack',
-        data: { ...frame.data, msgId, conversationId: 101, senderId: 501, status: 0, sendTime: new Date().toISOString() }
+        type: frame.type + '_ack',
+        data: { ...frame.data, msgId, conversationId: target?.conversationId ?? 101, senderId: 501, status: 0, sendTime: new Date().toISOString() }
       }))
     })
   })
@@ -692,6 +694,14 @@ test('手机从单条视频横滑至跨日图片、跨页加载更早视频，�
   await page.locator('.message-row__video-frame button').first().tap()
   const box = page.locator('dialog.image-lightbox[open]')
   await page.waitForFunction(() => !!window.lastPlayer)
+  await box.getByRole('button', { name: '转发' }).tap()
+  const picker = page.getByRole('dialog', { name: '选择聊天' })
+  await picker.getByText('林清', { exact: true }).tap()
+  const confirm = page.getByRole('dialog', { name: '确认转发' })
+  await confirm.getByText('确认发送视频').waitFor()
+  assert.equal(await page.evaluate(() => lastPlayer.paused), true)
+  await confirm.getByRole('button', { name: '取消' }).tap()
+  await picker.getByRole('button', { name: '取消' }).tap()
   const cdp = await page.context().newCDPSession(page)
   async function swipe(from,to,y = 380) {
     for (const [type, x] of [['touchStart',from],['touchMove',to],['touchEnd',null]]) {
@@ -791,12 +801,118 @@ test('跟手翻页同时呈现相邻两页，反拖回弹、原件保存和下�
   const calls = await page.evaluate(() => sent.map(msg => msg.type))
   assert.ok(calls.includes('chatSave') && calls.includes('saveEnd') && !calls.includes('saveBegin'))
   await box.getByRole('button',{name:'转发'}).tap()
-  await box.getByText('林清',{exact:true}).tap()
-  await box.getByText('确认发送图片').waitFor()
-  await box.getByText('取消',{exact:true}).tap()
+  const picker = page.getByRole('dialog', {name:'选择聊天'})
+  await picker.getByText('林清',{exact:true}).tap()
+  const confirm = page.getByRole('dialog', {name:'确认转发'})
+  await confirm.getByText('确认发送图片').waitFor()
+  await confirm.getByText('取消',{exact:true}).tap()
+  await picker.getByRole('button',{name:'取消',exact:true}).tap()
   await touch('touchStart',150)
   await touch('touchMove',150,570)
   await touch('touchEnd')
   await box.waitFor({state:'detached'})
   assert.equal(await page.evaluate(() => sent.filter(m => m.type === 'mediaFullscreen').at(-1).enabled),false)
+})
+
+test('APP 看图转发可搜索、多选和确认，只重试失败对象，最近转发按账号记录', { timeout: 90000 }, async t => {
+  const page = await newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true,
+    userAgent: 'Android YunmenhuApp/1.11.0', reducedMotion: 'reduce' })
+  t.after(() => page.close())
+  page.setDefaultTimeout(12000)
+  await page.addInitScript(() => {
+    localStorage.setItem('veqnix-theme:v1', JSON.stringify({ mode: 'light' }))
+    localStorage.setItem('im-media-forward:v1:502', JSON.stringify(['101']))
+  })
+  const conversations = ['林清', '雁南', '周明', '小满', '陶然', '宋远', '萧雨', '杨帆', '江夏', '长名字测试用的聊天对象']
+    .map((name, i) => ({ conversationId: 101 + i, peerUserId: 701 + i, peerNickName: name, peerUserName: 'friend' + i }))
+  const frames = await openChat(page, { conversations, history: [imageMsg(14, 701, 'solo')] })
+  const sends = () => frames.filter(f => f.type === 'message').map(f => f.data.receiverId)
+  await page.route('**/statics/t/solo.png', route => route.fulfill({contentType:'image/png',body:ONE_PX_PNG}))
+  let uploads = 0
+  await page.route('**/file/upload', route => {
+    uploads++
+    return uploads === 2 ? route.fulfill({ json: { code: 500, msg: '上传失败' } }) : route.fallback()
+  })
+  await page.locator('.message-row__image').first().tap()
+  const toolbar = page.locator('.tools.mobile')
+  const sizes = await toolbar.locator(':scope > button').evaluateAll(buttons => buttons.map(el => {
+    const { width, height, left } = el.getBoundingClientRect()
+    return { width, height, left, disc: getComputedStyle(el, '::before').width, ink: getComputedStyle(el).color }
+  }))
+  assert.equal(sizes.length, 4)
+  for (const [i, s] of sizes.entries()) {
+    assert.ok(s.width >= 44 && s.height >= 44 && s.disc === '32px', JSON.stringify(s))
+    assert.equal(s.ink, 'rgb(255, 255, 255)')
+    if (i) assert.ok(s.left - sizes[i-1].left >= 44)
+  }
+  const forward = toolbar.getByRole('button', { name: '转发' })
+  await forward.tap()
+  const picker = page.locator('.media-forward[open]')
+  const confirm = picker.locator('.confirm[open]')
+  await picker.getByText('当前聊天').waitFor()
+  assert.equal(await picker.getByText('最近转发').count(), 0)
+  await picker.getByText('多选').tap()
+  await picker.locator('.chat').filter({hasText:'林清'}).tap()
+  const search = picker.getByRole('searchbox')
+  await search.fill('不存在的名字')
+  await picker.getByText('没有找到匹配的聊天').waitFor()
+  await search.fill('FRIEND1')
+  await picker.locator('.chat').filter({hasText:'雁南'}).tap()
+  await search.fill('')
+  await picker.getByText('下一步 (2)').tap()
+  await confirm.getByText('确认发送图片').waitFor()
+  assert.deepEqual(sends(), [])
+  const back = () => page.evaluate(() => window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  await back()
+  await confirm.waitFor({ state:'hidden' })
+  assert.equal(await picker.locator('.chat[aria-pressed=true]').count(), 2)
+  await picker.getByText('下一步 (2)').tap()
+  await confirm.getByText('确认发送图片').tap()
+  await confirm.getByRole('alert').filter({hasText:'仅重试'}).waitFor()
+  assert.deepEqual(sends(), [701])
+  await confirm.getByText('确认发送图片').tap()
+  await picker.waitFor({ state:'detached' })
+  assert.deepEqual(sends(), [701, 702])
+  await forward.tap()
+  await picker.getByText('最近转发').waitFor()
+  assert.deepEqual(await picker.locator('.recent .name').allTextContents(), ['雁南','林清'])
+  await back()
+  await picker.waitFor({ state:'detached' })
+  await forward.waitFor()
+})
+
+test('APP 群聊转发等待服务端确认，禁言群不可选，取消后保留原图', {timeout:60000}, async t => {
+  const page = await newPage({ viewport: {width:320,height:640}, isMobile:true, hasTouch:true,
+    userAgent:'Android YunmenhuApp/1.11.0', reducedMotion:'reduce' })
+  t.after(() => page.close())
+  page.setDefaultTimeout(15000)
+  await page.addInitScript(() => localStorage.setItem('veqnix-theme:v1', JSON.stringify({mode:'dark',solidGlass:true})))
+  await page.route('**/api/im/groups/conversations**', route => route.fulfill({json:{code:200,data:[
+    {groupId:18,groupName:'周末徒步小队',memberCount:12},
+    {groupId:19,groupName:'只读群',muted:true}
+  ]}}))
+  let release
+  const hold = new Promise(resolve => { release = resolve })
+  const frames = await openChat(page, { history:[imageMsg(14,701,'solo')], passthrough:/groups\/conversations/, hold })
+  await page.route('**/statics/t/solo.png', route => route.fulfill({contentType:'image/png',body:ONE_PX_PNG}))
+  await page.locator('.message-row__image').first().tap()
+  const forward = page.locator('.tools.mobile').getByRole('button', {name:'转发'})
+  await forward.tap()
+  const picker = page.locator('.media-forward[open]')
+  assert.equal(await picker.locator('.chat').filter({hasText:'只读群'}).isDisabled(), true)
+  await picker.getByText('周末徒步小队').tap()
+  const confirm = picker.locator('.confirm[open]')
+  await confirm.getByRole('button',{name:'取消'}).tap()
+  await picker.locator('header').getByText('取消').tap()
+  await forward.tap()
+  await picker.getByText('周末徒步小队').tap()
+  await confirm.getByText('确认发送图片').tap()
+  await until(() => frames.some(f => f.type === 'group_message'), '群消息发出')
+  assert.equal(await confirm.getByText('发送中…').isDisabled(), true)
+  assert.equal(await page.evaluate(() => localStorage.getItem('im-media-forward:v1:501')), null)
+  release()
+  await picker.waitFor({state:'detached'})
+  assert.deepEqual(frames.filter(f=>f.type==='group_message').map(f=>f.data.groupId),[18])
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('im-media-forward:v1:501'))), ['g18'])
+  await forward.waitFor()
 })

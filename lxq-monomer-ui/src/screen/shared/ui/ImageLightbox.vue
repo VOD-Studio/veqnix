@@ -8,6 +8,7 @@
       data-quiet-motion
       :aria-label="video ? '视频预览' : '图片预览'"
       @keydown="onKeydown"
+      @play.capture="obscured && $event.target.pause()"
       @cancel.prevent="requestClose"
       @click.self.stop="tap(true)"
       @click.capture="guardClick"
@@ -124,6 +125,7 @@ const props = defineProps({
   video: Boolean,
   chat: Boolean,
   mobileApp: Boolean,
+  obscured: Boolean,
   itemKey: String,
   pages: Array,
   older: Boolean,
@@ -257,6 +259,9 @@ const pointers = new Map()
 let gesture = null
 let moved = false
 const dialog = ref(null)
+watch(() => props.obscured, covered => {
+  if (covered) dialog.value?.querySelector('video')?.pause()
+})
 const imageStyle = computed(() => ({
   transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`
 }))
@@ -713,7 +718,7 @@ button.image-lightbox__chrome:focus-visible { outline: 2px solid currentColor; o
 .chat-view:not(.is-app) .gallery-pane { padding:60px 0 108px }
 .chat-view.is-app.portal-overlay[open] { padding:0; background:#000; animation:none }
 .chat-view.is-app :is(.image-lightbox__top,.image-lightbox__close,.image-lightbox__zoom) { display:none }
-.chat-view.is-app .image-lightbox__actions { right:14px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:none }
+.chat-view.is-app .image-lightbox__actions { right:calc(10px + env(safe-area-inset-right,0px)); bottom:calc(10px + env(safe-area-inset-bottom,0px)); transform:none }
 .chat-view.is-app .gallery-pane { background:#000 }
 .chat-view.is-app .gallery-pane>img { width:100%; height:100% }
 .chat-view.is-app .chat-video { height:calc(100% - 76px); align-self:start; background:#000; --video-quality-top:calc(14px + var(--vx-safe-top,0px)) }

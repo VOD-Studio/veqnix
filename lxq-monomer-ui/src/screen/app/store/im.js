@@ -67,7 +67,7 @@ import {
   savePendingImage
 } from '@/screen/entities/im/pendingImages'
 
-function newClientMsgId() {
+export function newClientMsgId() {
   return globalThis.crypto?.randomUUID?.()
     || `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -1857,7 +1857,7 @@ export const useImStore = defineStore('im', {
      */
     async sendVideoMessage(file, clientMsgId = null, conversation = this.currentConversation, batch = null) {
       if (!canSendVideoInline(file, usesFederatedGroupRules(conversation?.federation))) {
-        return this.sendAttachmentMessage(file, conversation?.conversationId)
+        return this.sendAttachmentMessage(file, conversation?.conversationId, clientMsgId || newClientMsgId())
       }
       if (!conversation) throw new Error('请先选择聊天对象')
       const revision = sessionRevision
@@ -2002,7 +2002,7 @@ export const useImStore = defineStore('im', {
       if (failures) throw new Error(`${failures} 项未能发送，请检查会话中的失败消息`)
     },
     /** 附件选中时记录会话，上传期间切换窗口或会话也仍发到原会话。 */
-    async sendAttachmentMessage(file, conversationId = this.currentConversationId) {
+    async sendAttachmentMessage(file, conversationId = this.currentConversationId, clientMsgId = newClientMsgId()) {
       const conversation = this.conversations.find((item) => sameId(item.conversationId, conversationId))
       if (!conversation) throw new Error('请先选择聊天对象')
       const ownerId = signedInUserId(this)
@@ -2014,7 +2014,6 @@ export const useImStore = defineStore('im', {
       if (validationError) throw new Error(validationError)
 
       const revision = sessionRevision
-      const clientMsgId = newClientMsgId()
       const sendTime = new Date().toISOString()
       const target = this.buildTarget(conversation)
       const attachment = { attachmentId: null, name: file.name, size: file.size, mediaType: file.type }
