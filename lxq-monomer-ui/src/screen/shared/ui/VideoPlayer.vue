@@ -1,7 +1,7 @@
 <template>
   <div class="chat-video" @click.stop>
-    <VideoCover :src="src" :eager="requested || autoplay" @info="onInfo" />
-    <video v-show="started" ref="video" :aria-label="label" :controls="started && !buffering" playsinline preload="none"
+    <VideoCover :src="src" :eager="requested || autoplay || standby" @info="onInfo" />
+    <video v-if="!standby" v-show="started" :class="{ preparing: buffering && !seconds }" ref="video" :aria-label="label" :controls="started && !buffering" playsinline preload="none"
            :controlslist="contained ? 'nodownload nofullscreen noremoteplayback' : undefined"
            :disablePictureInPicture="contained" @loadedmetadata="onMetadata" @waiting="onWaiting"
            @ended="stop" @error="onError" @play="onPlay" />
@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import VideoCover from './VideoCover.vue'
 import { bufferReady, claimPlayback, releasePlayback } from './videoPlayback'
@@ -34,6 +34,7 @@ const props = defineProps({
   contained: Boolean,
   disabled: Boolean,
   openPreview: Function,
+  standby: Boolean,
   autoplay: Boolean
 })
 const emit = defineEmits(['error'])
@@ -150,6 +151,13 @@ watch(() => props.src, () => {
   failedSmooth.value = false
   autoPending = props.autoplay
 }, { immediate: true })
+watch(() => props.standby, standby => {
+  if (standby) stop()
+  else {
+    autoPending = true
+    nextTick(() => { if (props.autoplay && autoPending && info.value && video.value) play() })
+  }
+}, { flush: 'sync' })
 onBeforeUnmount(stop)
 onDeactivated(stop)
 </script>
@@ -158,6 +166,7 @@ onDeactivated(stop)
 .chat-video { position:relative; width:100%; aspect-ratio:var(--chat-media-ratio,16 / 9); border-radius:12px; overflow:hidden; background:#15151a; }
 .chat-video video,.chat-video .video-cover { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
 .chat-video video { background:#000; }
+.chat-video video.preparing { opacity:0 }
 .chat-video button { position:absolute; border:0; color:white; cursor:pointer; font:500 12px/1.4 system-ui,sans-serif; }
 .chat-video__start { inset:0; display:grid; place-items:center; background:linear-gradient(transparent 65%,rgb(0 0 0 / 46%)); }
 .chat-video__play { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:rgb(0 0 0 / 48%); border:1.5px solid rgb(255 255 255 / 90%); }

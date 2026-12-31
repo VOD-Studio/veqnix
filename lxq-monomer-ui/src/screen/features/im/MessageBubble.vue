@@ -1253,8 +1253,8 @@ async function downloadAttachment(event) {
   try {
     const file = await downloadImAttachment(attachmentId)
     if (file.size !== size || account !== getToken()) throw new Error('附件大小或登录状态已变化，请重试')
-    const album = /\.(?:jpe?g|png|gif|bmp|webp|avif|heic|heif|mp4|m4v|mov|webm|mkv|3gp)$/i.test(name)
-    const message = await saveLocal(file, name, account, clickedDocument, album)
+    const album = /\.(?:jpe?g|png|gif|bmp|webp|avif|heic|heif|mp4|m4v|mov|webm|mkv|3gp|avi|mpeg|ogv|apng)$/i.test(name)
+    const message = await saveLocal(file, name, account, clickedDocument, album, /\.(?:mp3|wav|oga|ogg|opus|m4a|amr|flac|aac)$/i.test(name))
     if (inApp) emit('notice', { message })
   } catch (error) {
     if (inApp && attachment.value?.attachmentId === attachmentId && account === getToken()) {

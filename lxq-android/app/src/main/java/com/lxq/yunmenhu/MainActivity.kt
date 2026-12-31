@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
         micGuide = null
         microphone?.deny()
         microphone = null
+        if (::frame.isInitialized) WindowCompat.getInsetsController(window, frame).show(WindowInsetsCompat.Type.statusBars())
         files.clear()
     }
     private val expireAuthorization = Runnable { authorization.clear() }
@@ -477,7 +478,7 @@ class MainActivity : ComponentActivity() {
             channel = reply
             response.put("protocol", 1).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("versionName", BuildConfig.VERSION_NAME)
-                .put("capabilities", JSONArray(listOf("ready", "theme", "statusBar", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
+                .put("capabilities", JSONArray(listOf("ready", "theme", "statusBar", "back", "cookiesChanged", "oauth", "saveFile", "chatSave", "mediaFullscreen", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
             if (android.os.Build.VERSION.SDK_INT >= 29) response.getJSONArray("capabilities").put("saveAlbum")
             if (BuildConfig.QQ_ID.isNotEmpty() && QqSharing.supported(this)) response.getJSONArray("capabilities").put("qqShare")
             if (BuildConfig.QQ_ID.isNotEmpty() && runCatching {
@@ -620,11 +621,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 "checkUpdate" -> updates.check(true)
-                "clipBegin", "saveBegin", "saveChunk", "saveEnd", "saveCancel" -> {
+                "mediaFullscreen" -> {
+                    val bars = WindowCompat.getInsetsController(window, frame)
+                    if (data.optBoolean("enabled")) bars.hide(WindowInsetsCompat.Type.statusBars())
+                    else bars.show(WindowInsetsCompat.Type.statusBars())
+                }
+                "clipBegin", "chatSave", "saveBegin", "saveChunk", "saveEnd", "saveCancel" -> {
                     val owner = channel
                     files.save(type, data) { ok, reason ->
                         if (owner === channel && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                            reply.postMessage(response.put("ok", ok).put("error", reason).toString())
+                            reply.postMessage(response.put("ok", ok).put(if (ok) "notice" else "error", reason).toString())
                         }
                     }
                     return

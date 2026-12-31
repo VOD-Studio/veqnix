@@ -12,8 +12,8 @@ test('私有附件只经登录请求保存，按序传输并拒绝错误响应�
     window.saves = []
     window.Yunmenhu = { postMessage(raw) {
       const data = JSON.parse(raw)
-      if (data.type.startsWith('save')) saves.push(data)
-      this.onmessage({ data: JSON.stringify({ ...data, ok: true, protocol: 1, capabilities: ['saveFile', 'ready'] }) })
+      if (data.type === 'chatSave' || data.type.startsWith('save')) saves.push(data)
+      this.onmessage({ data: JSON.stringify({ ...data, ok: true, protocol: 1, capabilities: ['saveFile', 'chatSave', 'ready'] }) })
     } }
   })
   const bytes = Buffer.alloc(320015, 97)
@@ -37,6 +37,7 @@ test('私有附件只经登录请求保存，按序传输并拒绝错误响应�
   await page.waitForFunction(() => saves.at(-1)?.type === 'saveEnd', null, { timeout: 5000 })
   assert.ok(authorized)
   const parts = await page.evaluate(() => saves)
+  assert.equal(parts[0].type, 'chatSave')
   assert.equal(parts[0].name, descriptor.name)
   assert.equal(parts[0].size, bytes.length)
   const chunks = parts.slice(1, -1)

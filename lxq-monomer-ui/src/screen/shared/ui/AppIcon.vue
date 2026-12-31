@@ -21,6 +21,8 @@ import { computed } from 'vue'
 // ArkClash · UED 图标系统：24×24 viewBox，默认 1.8px 圆角线性，选中态支持实心变体（variant="filled"）与轻双色（variant="duotone"）
 // 禁止用 emoji 充当功能图标；保持 name / size / strokeWidth 向后兼容。
 const LINE_ICONS = {
+  'forward-media': '<path d="M3 20c.4-9 4.5-12 10-12V3l8 8-8 8v-5c-4.6 0-7.8 2-10 6Z" fill="currentColor" stroke="none"/>',
+  'media-grid': '<path fill="currentColor" stroke="none" d="M2 2h5v5H2zM9.5 2h5v5h-5zM17 2h5v5h-5zM2 9.5h5v5H2zM9.5 9.5h5v5h-5zM17 9.5h5v5h-5zM2 17h5v5H2zM9.5 17h5v5h-5zM17 17h5v5h-5z"/>',
   'arrow-up': '<path d="M12 20V4m-7 7 7-7 7 7"/>',
   'arrow-down': '<path d="M12 4v16m-7-7 7 7 7-7"/>',
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M5.8 8h.4m-.4 4h.4"/>',

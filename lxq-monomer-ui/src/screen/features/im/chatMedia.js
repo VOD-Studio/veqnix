@@ -18,12 +18,14 @@ export function timeline(messages) {
   return buildMessageRows(messages).flatMap(row => (row.stack || [row.message]).flatMap(mediaOf))
 }
 
-export async function saveLocal(blob, name, account, doc, album = false) {
+export async function saveLocal(blob, name, account, doc, album = false, audio = false) {
   if (account !== getToken()) throw new Error('登录状态已变化，请重新下载')
   if (inApp) {
-    const direct = album && await supports('saveAlbum')
-    await savePrivateFile(blob.slice(0, blob.size, 'application/octet-stream'), name, blob.size, account, direct)
-    return direct ? '已保存到系统相册' : '文件已保存'
+    const chat = await supports('chatSave')
+    // A legacy saveBegin without album would open Android's document picker.
+    if (!chat && (!album || !await supports('saveAlbum'))) throw new Error('请更新 APP 后直接保存附件')
+    const result = await savePrivateFile(blob.slice(0, blob.size, 'application/octet-stream'), name, blob.size, account, { album, chat, audio })
+    return result?.notice || (album ? '已保存到系统相册' : '已保存到下载目录')
   }
   const target = doc?.defaultView && !doc.defaultView.closed ? doc : document
   const link = target.createElement('a')
@@ -42,7 +44,7 @@ const extensions = {
   voice: /^(?:mp3|mp4|m4a|ogg|webm|wav|aac|amr|opus|flac|oga)$/
 }
 
-export async function saveMedia(item, doc, progress, signal) {
+export async function mediaFile(item, progress, signal) {
   const account = getToken()
   const url = new URL(item.url, location.href)
   if (url.origin !== location.origin || !url.pathname.includes('/file/statics/')) throw new Error('媒体地址无效')
@@ -70,5 +72,13 @@ export async function saveMedia(item, doc, progress, signal) {
   }
   if (!size) throw new Error('文件为空')
   const name = '聊天_' + item.message.msgId + '_' + (item.index + 1) + '.' + suffix
-  return saveLocal(new Blob(parts, { type }), name, account, doc, item.kind !== 'voice' && !/^(avi|mpeg|apng|ogg|ogv)$/.test(suffix))
+  if (account !== getToken()) throw new Error('登录状态已变化')
+  return new File(parts, name, { type: type.startsWith(item.kind + '/') ? type : item.kind + '/' + suffix })
+}
+
+export async function saveMedia(item, doc, progress, signal) {
+  const account = getToken()
+  const file = await mediaFile(item, progress, signal)
+  const voice = item.kind === 'voice'
+  return saveLocal(file, file.name, account, doc, !voice && !/\.ogg$/i.test(file.name), voice)
 }
