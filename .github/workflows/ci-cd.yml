@@ -984,7 +984,7 @@ jobs:
               location_host=$(printf '%s' "$location" | sed -E 's#^https?://([^/]+).*#\1#')
               echo "[${name}] 开始拉取 (host=${location_host}, attempt=${attempt}/3)"
               if curl "${curl_proxy[@]}" -fsSL \
-                --connect-timeout 15 --max-time 600 \
+                --connect-timeout 15 --max-time 1800 --speed-limit 1024 --speed-time 90 \
                 -o "$out_zip" "$location"; then
                 elapsed=$(( $(date +%s) - start_ts ))
                 size_bytes=$(stat -c%s "$out_zip")
