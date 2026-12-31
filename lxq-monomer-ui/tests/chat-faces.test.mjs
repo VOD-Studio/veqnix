@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { faces, faceByToken, splitFaces, spriteStyle } from '../src/screen/features/im/faces/catalog.js'
 import { tracks } from '../src/screen/features/im/faces/tracks.js'
 import { propArt } from '../src/screen/features/im/faces/props.js'
 
 test('120 款表情对应唯一的可读标记、有效的图集位置和动作', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../lxq-modules/lxq-modules-im/src/main/resources/im-faces/catalog.json', import.meta.url), 'utf8'))
+  assert.deepEqual(catalog, Object.fromEntries(faces.map(face => [face.token, face.sheet + '-' + face.cell])))
   assert.equal(faces.length, 120)
   assert.equal(faces.filter(face => face.inline).length, 92)
   for (const face of faces) {

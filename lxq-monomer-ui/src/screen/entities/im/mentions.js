@@ -42,6 +42,27 @@ export function displayedMention(mention, token, members, remarks) {
   return mentionLabel(member || mention, remarks)
 }
 
+// 旧跨站引用可能只剩协议快照。仅替换当前群可核对的完整地址，不把引用当作新的提及。
+export function quotedMentionText(text, federation, members, remarks) {
+  if (!federation || !text?.includes('@') || !members?.length) return text
+  const domain = federation.myAddress?.split('@')[1] || (federation.role === 'owner' && federation.federationId?.split('@')[1])
+  const addresses = new Map()
+  for (const member of members) {
+    let address = member.federationId
+    if (!address && Number(member.userId) === -2 && federation.role === 'owner' && federation.federationId) {
+      address = 'lxq-bot-' + federation.federationId
+    } else if (!address && domain && Number(member.userId) > 0) {
+      address = member.userId + '@' + domain
+    }
+    if (address) addresses.set(address.toLowerCase(), member)
+  }
+  return text.replace(/(^|[^\w.%+-])@([a-z0-9._-]{1,64}@[a-z0-9.-]*[a-z0-9](?::\d+)?)(?![\w-]|\.[\w-]|:\d)/gi,
+    (match, before, address) => {
+      const member = addresses.get(address.toLowerCase())
+      return member ? before + mentionLabel(member, remarks) : match
+    })
+}
+
 export function groupPreviewText(text, type, mentions, members, remarks) {
   if (![1, 5].includes(Number(type))) return text
   const parts = splitMessageMentions(text, mentions, (mention, token) =>
