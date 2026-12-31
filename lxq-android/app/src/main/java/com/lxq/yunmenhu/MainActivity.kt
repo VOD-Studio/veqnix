@@ -384,6 +384,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loading() {
+        closePlayer()
         setWebImmersive(false)
         consentOwner = null
         ChatNotifications.reading = ""
@@ -428,6 +429,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispose() {
+        closePlayer()
         setWebImmersive(false)
         notificationGuide.close()
         timer.removeCallbacksAndMessages(null)
@@ -476,6 +478,7 @@ class MainActivity : ComponentActivity() {
             response.put("protocol", 1).put("versionCode", BuildConfig.VERSION_CODE)
                 .put("versionName", BuildConfig.VERSION_NAME)
                 .put("capabilities", JSONArray(listOf("ready", "theme", "statusBar", "back", "cookiesChanged", "oauth", "saveFile", "chatAlbum", "albumLimit", "copyImage", "checkUpdate", "chatNotifications", "chatBackground", "chatGuide", "chatPreview", "microphone")))
+            if (android.os.Build.VERSION.SDK_INT >= 29) response.getJSONArray("capabilities").put("saveAlbum")
             if (BuildConfig.QQ_ID.isNotEmpty() && QqSharing.supported(this)) response.getJSONArray("capabilities").put("qqShare")
             if (BuildConfig.QQ_ID.isNotEmpty() && runCatching {
                     packageManager.getApplicationInfo("com.tencent.mobileqq", 0).enabled
@@ -693,6 +696,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun back() {
+        if (playerView != null) return closePlayer()
         if (keyboard) {
             WindowCompat.getInsetsController(window, frame).hide(WindowInsetsCompat.Type.ime())
             return
@@ -812,7 +816,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var playerView: View? = null
+    private var playerCallback: WebChromeClient.CustomViewCallback? = null
+
+    private fun closePlayer() {
+        val player = playerView ?: return
+        val callback = playerCallback
+        playerCallback = null
+        playerView = null
+        frame.removeView(player)
+        callback?.onCustomViewHidden()
+    }
+
     private inner class Chrome : WebChromeClient() {
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            if (playerView != null || !startup.ready || !portal.sameOrigin(page?.url)) {
+                callback.onCustomViewHidden()
+                return
+            }
+            playerCallback = callback
+            playerView = view
+            view.setBackgroundColor(Color.BLACK)
+            frame.addView(view, FrameLayout.LayoutParams(-1, -1))
+        }
+
+        override fun onHideCustomView() = closePlayer()
+
         override fun onPermissionRequest(request: PermissionRequest) {
             runOnUiThread {
                 if (micInFlight || microphone != null || micReply != null || !trustedAudio(request)) {

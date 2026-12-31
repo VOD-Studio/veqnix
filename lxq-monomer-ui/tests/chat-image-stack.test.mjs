@@ -54,7 +54,7 @@ after(async () => {
   await server?.close()
 })
 
-async function openChat(page, { theme = 'ink', history = HISTORY, passthrough = null } = {}) {
+async function openChat(page, { theme = 'ink', history = HISTORY, hasMore = false, passthrough = null } = {}) {
   const frames = []
   let uploadSeq = 0
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -78,7 +78,7 @@ async function openChat(page, { theme = 'ink', history = HISTORY, passthrough = 
       case '/screen-api/api/im/conversations':
         return reply([{ conversationId: 101, peerUserId: 701, peerNickName: '林清', peerUserName: 'lin' }])
       case '/screen-api/api/im/messages':
-        return reply({ records: history, pageNum: 1, hasMore: false })
+        return reply({ records: history, pageNum: 1, hasMore })
       case '/screen-api/file/upload':
         uploadSeq += 1
         return reply({ url: `/statics/up/u${uploadSeq}.png` })
@@ -232,9 +232,9 @@ test('轮播：箭头 / 方向键 / 鼠标拖动切换，首尾有边界，点�
     await deck.click({ position: { x: rect.width / 2, y: rect.height / 3 } })
     const box = page.locator('dialog.image-lightbox[open]')
     await box.waitFor()
-    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '2/3')
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '2/6')
     await page.keyboard.press('ArrowRight')
-    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/3')
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/6')
     await page.keyboard.press('Escape')
     await box.waitFor({ state: 'detached' }).catch(() => {})
     assert.equal(await page.locator('dialog.image-lightbox[open]').count(), 0)
@@ -305,7 +305,7 @@ test('聊天小窗内的图片菜单和预览受窗口边界约束', async () =>
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
     await pollPip((doc) => {
       const count = doc.querySelector('dialog.image-lightbox[data-contained][open] .image-lightbox__count')
-      return count && count.textContent.replace(/\s+/g, '') === '2/3'
+      return count && count.textContent.replace(/\s+/g, '') === '2/6'
     }, '方向键应翻到第 2 张')
     await inPip((doc) => doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     await pollPip((doc) => doc.querySelector('dialog.image-lightbox[data-contained][open]') == null, 'Esc 后灯箱应关闭')
@@ -377,7 +377,7 @@ test('展开成九宫格：列数、胶囊切换、点格子进灯箱定位到�
     await stack.locator('.imgstack__cell').nth(2).click()
     const box = page.locator('dialog.image-lightbox[open]')
     await box.waitFor()
-    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/3')
+    assert.equal((await box.locator('.image-lightbox__count').innerText()).replace(/\s+/g, ''), '3/6')
     await page.keyboard.press('Escape')
 
     await stack.locator('.imgstack__toggle').click()
@@ -498,7 +498,8 @@ test('手机聊天大图跟随双指中心缩放、拖动，切图和取消手�
   await touch('touchMove', 35, 355)
   await touch('touchEnd')
   assert.equal(await zoom.innerText(), '500%')
-  await box.getByRole('button', { name: '下一张' }).tap()
+  assert.equal(await box.getByRole('button', { name: '下一张' }).isVisible(), false)
+  await page.keyboard.press('ArrowRight')
   assert.equal(await zoom.innerText(), '100%')
   await box.getByRole('button', { name: '放大图片' }).tap()
   assert.equal(await zoom.innerText(), '120%')
@@ -654,4 +655,87 @@ test('隐私模式在通知、标签、站内悬浮卡片中都不泄露消息',
   assert.match(result.title, /你有新消息/)
   assert.equal(result.desktop[0].title, '云门户 · 新消息')
   assert.match(result.toast, /点击查看/)
+})
+
+test('手机从单条视频横滑至跨日图片、跨页加载更早视频，批量保存原件', {timeout:45000}, async t => {
+  const page = await newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true,
+    userAgent:'Android YunmenhuApp/1.9.0', reducedMotion:'reduce' })
+  t.after(() => page.close())
+  page.setDefaultTimeout(6000)
+  await page.addInitScript(() => {
+    window.saves = []
+    window.Yunmenhu = { postMessage(raw) {
+      const msg = JSON.parse(raw)
+      if (msg.type.startsWith('save')) saves.push(msg)
+      this.onmessage({data: JSON.stringify({...msg, ok:true, protocol:1, capabilities:['ready','saveFile','saveAlbum']})})
+    } }
+  })
+  const videoBytes = Buffer.from(
+    'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwH/////////EU2bdKtNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHLTbuMU6uEElTDZ1OsggEc7AEAAAAAAABoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmpSrXsYMPQkBNgIxMYXZmNjEuMS4xMDBXQYxMYXZmNjEuMS4xMDAWVK5rzK4BAAAAAAAAQ9eBAXPFiGmQb07QJt6enIEAIrWcg3VuZIiBAIaFVl9WUDmDgQEj44OEBfXhAOCUsIEguoEgmoECVbCIVbeBAlW4gQISVMNn2nNzn2PAgGfImUWjh0VOQ09ERVJEh4xMYXZmNjEuMS4xMDBzc7VjwItjxYhpkG9O0CbenmfIpEWjh0VOQ09ERVJEh5dMYXZjNjEuMy4xMDAgbGlidnB4LXZwOR9DtnVAveeBAKNAjYEAAICCSYNCAAHwAfYAOCQcGEoAAPB8sXEeMfrLth0Z3prwAAB+lxcML/D1P6gBrbzKlv/ns5m1w7wLM7EwlSomUCRuVHOxh8dpuEII1TPlqijuzqP5bToNSBJHPQCRdkTpdT2JH1nPcuikJL5z+S1rCwj9kw3dnMty5Z4/5QQhXurdfSQgnu9LBUHAAKOTgQBkAIYAQJKcAFAAAAMgAABDQKOTgQDIAIYAQJKcAE7gAAMgAABDQA==', 'base64')
+  const movie = id => ({...imageMsg(id,701,'v'), sendTime:id===2?'2026-10-01T10:00:00Z':iso(id), msgType:6, content:JSON.stringify({url:'/file/statics/t/film.webm'})})
+  const photo = {...imageMsg(9,501,'older'),sendTime:'2026-11-18T09:00:00Z'}
+  const history = [photo, {...imageMsg(10,701,'text'),msgType:1,content:'你好'}, movie(11), imageMsg(12,701,'last')]
+  await openChat(page,{history, hasMore:true})
+  let cursor
+  await page.route('**/messages?*mediaOnly=true*', route => {
+    cursor = new URL(route.request().url()).searchParams
+    return route.fulfill({json:{code:200,data:{records:[movie(2)],hasMore:false}}})
+  })
+  await page.route('**/statics/t/film.webm', route => route.fulfill({contentType:'video/webm',body:videoBytes}))
+  await page.route('**/statics/t/older.png', route => route.fulfill({contentType:'image/png',body:ONE_PX_PNG}))
+  await page.evaluate(() => document.addEventListener('playing', event => {
+    if (event.target.closest('.image-lightbox')) window.lastPlayer = event.target
+  },true))
+  await page.locator('.message-row__video-frame button').first().tap()
+  const box = page.locator('dialog.image-lightbox[open]')
+  await page.waitForFunction(() => !!window.lastPlayer)
+  const cdp = await page.context().newCDPSession(page)
+  async function swipe(from,to,y = 380) {
+    for (const [type, x] of [['touchStart',from],['touchMove',to],['touchEnd',null]]) {
+      await cdp.send('Input.dispatchTouchEvent',{ type, touchPoints:x ? [{x,y}] : [] })
+    }
+  }
+  await swipe(70,300)
+  await box.locator('img[src*="older"]').waitFor()
+  assert.equal(await page.evaluate(() => lastPlayer.paused && !lastPlayer.isConnected),true)
+  await swipe(70,300)
+  await box.locator('video').waitFor({state:'attached'})
+  assert.equal(cursor.get('cursor'),'before')
+  assert.equal(cursor.get('anchorId'),'9')
+  await swipe(300,70)
+  await box.locator('img[src*="older"]').waitFor()
+  await swipe(300,70)
+  await box.locator('video').waitFor({state:'attached'})
+  await page.waitForFunction(() => lastPlayer.isConnected)
+  await page.waitForTimeout(450) // 等最后一次触屏甩动结束后再点击工具栏
+  await box.getByText('全部',{exact:true}).tap()
+  const grid = page.locator('dialog.media-album[open]')
+  await grid.getByText('多选').tap()
+  await grid.locator('.tiles button').nth(1).tap()
+  await grid.locator('.tiles button').nth(2).tap()
+  await grid.getByText('保存 (2)').tap()
+  await page.waitForFunction(() => saves.filter(item => item.type==='saveEnd').length === 2)
+  const saves = await page.evaluate(() => window.saves)
+  assert.deepEqual(saves.filter(item => item.type==='saveBegin').map(item => item.album), [true,true])
+  const parts = saves.filter(item => item.type==='saveChunk').map(item => Buffer.from(item.base64,'base64'))
+  assert.ok(parts.some(bytes => bytes.equals(videoBytes)))
+  assert.ok(parts.some(bytes => bytes.equals(ONE_PX_PNG)))
+})
+
+test('网页按方向键跨消息查看重复图片，下载原件并定位原消息', async t => {
+  const page = await newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(7000)
+  await openChat(page, {history:[imageMsg(61,501,'same'),imageMsg(62,701,'same')]})
+  await page.route('**/statics/t/same.png', route => route.fulfill({contentType:'image/png',body:ONE_PX_PNG}))
+  await page.locator('[data-msg-id="62"] .message-row__image').click()
+  const box = page.locator('dialog.image-lightbox[open]')
+  await box.waitFor()
+  await page.keyboard.press('ArrowLeft')
+  await box.getByText('1 / 2').waitFor()
+  const downloaded = page.waitForEvent('download')
+  await box.getByText('下载',{exact:true}).click()
+  assert.equal((await downloaded).suggestedFilename(),'聊天_61_1.png')
+  await box.getByText('定位',{exact:true}).click()
+  await box.waitFor({state:'detached'})
 })

@@ -28,14 +28,14 @@ export async function saveResume(blob, name, account) {
 }
 
 // 沿用业务接口的 Bearer / 分享解锁头。桥只能接收已校验的内容，不接收 URL、Cookie 或路径。
-export async function savePrivateFile(blob, name, size, account = getToken()) {
+export async function savePrivateFile(blob, name, size, account = getToken(), album = false) {
   if (busy) throw new Error('请等待上一个文件保存完成')
   if (typeof name !== 'string' || /[\\/:*?"<>|\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)
     || name.length > 320 || name.endsWith('.') || name !== name.trim() || validateAttachmentFile({ name, size })
     || size !== blob.size || (!resumeTypes.has(blob.type) && blob.type !== 'application/octet-stream')) {
     throw new Error('附件名称、大小或格式异常，请重新获取')
   }
-  return transferFile(blob, account, 'saveBegin', { name, size, mime: 'application/octet-stream' })
+  return transferFile(blob, account, 'saveBegin', { name, size, mime: 'application/octet-stream', ...(album ? { album } : {}) })
 }
 
 export function copyNativeImage(file, account) {
@@ -48,6 +48,7 @@ async function transferFile(blob, account, method, params) {
   busy = true
   let started = false
   try {
+    const name = params.name || ''
     const prefix = await blob.slice(0, 4096).text()
     if ((!/\.html?$/i.test(name) && /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(prefix))
       || (!/\.jsonl?$/i.test(name) && /^\s*\{/.test(prefix) && /"(?:code|error|status)"\s*:/.test(prefix))) {

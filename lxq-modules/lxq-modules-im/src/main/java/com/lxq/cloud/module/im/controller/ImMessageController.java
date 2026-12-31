@@ -84,10 +84,11 @@ public class ImMessageController
             @RequestParam Long conversationId,
             @RequestParam String cursor,
             @RequestParam(required = false) Long anchorId,
+            @RequestParam(defaultValue = "false") boolean mediaOnly,
             @RequestParam(defaultValue = "30") int pageSize)
     {
         ImHistoryWindow<ImMessageVO> window = messageService.historyWindow(
-                SecurityUtils.getUserId(), conversationId, pageSize, cursor, anchorId);
+                SecurityUtils.getUserId(), conversationId, pageSize, cursor, anchorId, mediaOnly);
         reactionService.attachDirect(window.records());
         return R.ok(window);
     }

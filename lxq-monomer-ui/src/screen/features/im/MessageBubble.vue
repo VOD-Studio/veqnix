@@ -9,7 +9,8 @@
     :data-msg-id="message.msgId || null"
     :data-msg-ids="stackItems ? stackItems.map((item) => item.message.msgId).filter(Boolean).join(' ') : null"
     @click.capture="guardPressClick"
-    @reveal-stack-item="revealStackItem($event.detail)"
+    @preview-card="syncPreviewCard($event.detail)"
+           @reveal-stack-item="revealStackItem($event.detail)"
     @reveal-gallery-item="revealGalleryItem($event.detail)"
     @contextmenu="onContextmenu"
     @pointerdown="onPointerdown"
@@ -155,14 +156,14 @@
           <div class="message-row__media-list">
             <div v-for="(item, index) in displayMediaItems" :data-media-index="index" :key="`${index}:${item.url}`">
               <template v-if="item.kind === 'video'">
-                <VideoPlayer v-if="!failedGalleryVideos.has(item.url)" :src="item.url"
+                <VideoPlayer v-if="!failedGalleryVideos.has(item.url)" :src="item.url" :open-preview="() => openMedia(index)"
                            :label="item.alt || `第 ${index + 1} 项视频`" :contained="Boolean(overlayTarget)"
                            @error="failedGalleryVideos.add(item.url)" />
                 <span v-else class="message-row__media-error">视频加载失败</span>
               </template>
               <button v-else type="button" class="message-row__image"
                       :aria-label="item.alt || `查看第 ${index + 1} 项图片`"
-                      @click="openImageLightbox(lightboxIndexOf(item.url))">
+                      @click="openMedia(index)">
                 <img v-resource-image :src="chatPreview(item.url)" :alt="item.alt || '图片消息'" loading="lazy" />
               </button>
             </div>
@@ -223,7 +224,7 @@
           <!-- 层叠时容器代表当前这张，展开后由每格各自标出序号，右键引用才能对应到具体图片 -->
           <div class="message-row__imagestack" :data-media-index="galleryExpanded ? undefined : galleryStack[galleryActive]?.mediaIndex">
             <ImageStack v-model:active="galleryActive" v-model:expanded="galleryExpanded" :items="galleryStack" :mine="mine"
-                        @open="openImageLightbox(lightboxIndexOf(galleryStack[$event].src))"
+                        @open="openMedia(galleryStack[$event].mediaIndex)"
                         @load="onGalleryImageLoad" />
           </div>
           <figcaption v-if="captionRuns.runs.length" class="message-row__image-caption"><template
@@ -244,7 +245,7 @@
           <button type="button" class="message-row__image" aria-label="查看大图"
                   :class="{ 'has-thumbnail': imageSrc && !imageFailed }"
                   :disabled="message.failed || (message.pending && message.uploading)"
-                  @click="openImageLightbox(lightboxIndexOf(imageSrc))">
+                  @click="openMedia(0)">
             <img v-if="imageSrc && !imageFailed" v-resource-image :src="imageThumbSrc"
                  :alt="primaryImageItem?.alt || media.alt || (isSticker ? '表情图片' : '图片消息')" loading="lazy"
                  @load="photoSize = naturalSize($event.target)" @error="onImageError" />
@@ -300,7 +301,7 @@
         <div v-else-if="media?.kind === 'video'" class="message-row__videowrap"
              :class="{ 'is-uploading': message.pending && message.uploading }">
           <div class="message-row__video-frame">
-            <VideoPlayer v-if="videoSrc && !videoFailed" :key="videoSrc" :src="videoSrc" :duration="media.duration"
+            <VideoPlayer v-if="videoSrc && !videoFailed" :key="videoSrc" :src="videoSrc" :open-preview="message.msgId ? () => openMedia(0) : undefined" :duration="media.duration"
                        :disabled="Boolean(message.failed || (message.pending && message.uploading))"
                        :contained="Boolean(overlayTarget)" @error="videoFailed = true" />
             <span v-else-if="message.pending && message.uploading" class="message-row__placeholder">视频上传中…</span>
@@ -469,8 +470,8 @@
   </ImageLightbox>
   <!-- 头像和消息共用定位及键盘交互，动作按消息归属和入口决定。 -->
   <AttachmentPreview v-if="fileDialog && canDownloadAttachment" :file="attachment" :warning="fileDialog === 'warning'"
-                     :savable="inApp" :save-error="saveError" @dismiss-error="saveError = ''"
-                     @close="fileDialog = ''; saveError = ''" @confirm="downloadAttachment" />
+                     savable :save-error="saveError" @dismiss-error="saveError = ''"
+                     @close="fileDialog = ''; saveError = ''" @confirm="fileDialog === 'warning' ? downloadAttachment($event) : requestDownload($event)" />
   <Teleport v-if="menuKind" :to="overlayTarget || 'body'">
     <div ref="menuElement" v-sliding-highlight="{ items: 'button' }" class="im-overlay message-menu" :class="{ 'is-app-grid': inApp && menuKind !== 'avatar' }" role="group"
          :aria-label="menuKind === 'avatar' ? '头像操作' : '消息操作'"
@@ -500,6 +501,7 @@ import VideoPlayer from '@/screen/shared/ui/VideoPlayer.vue'
 import VideoCover from '@/screen/shared/ui/VideoCover.vue'
 import BotApproval from './BotApproval.vue'
 import { imageVariant } from '@/utils/imageVariant'
+import { mediaOf, saveMedia, saveLocal } from './chatMedia'
 import { copyOriginal } from './originalClipboard'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -529,7 +531,6 @@ import { isStandaloneMusicShare, readCatalogMusicShare, resolveMusicShare } from
 import { displayedMention, splitMessageMentions } from '@/screen/entities/im/mentions'
 import { getToken } from '@/screen/shared/api/token'
 import { inApp } from '@/screen/shared/native'
-import { savePrivateFile } from '@/screen/shared/nativeFiles'
 import { downloadImAttachment } from '@/screen/entities/im/api'
 import AttachmentPreview from './AttachmentPreview.vue'
 import { formatAttachmentSize, previewKind, warnBeforeDownload } from '@/screen/entities/im/attachmentFiles'
@@ -591,7 +592,7 @@ const props = defineProps({
   nextVoiceMessage: Function
 })
 
-const emit = defineEmits(['retry', 'bot-profile', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat',
+const emit = defineEmits(['preview-media', 'retry', 'bot-profile', 'peer', 'quote', 'revoke', 'reedit', 'delete-message', 'notice', 'jump', 'mention', 'pat',
   'message-federated', 'group-readers', 'open-task', 'open-vote', 'favorite', 'pin', 'unpin'])
 
 const isBotMessage = computed(() => props.message.senderBot === true || Number(props.message.senderId) === -2 || props.senderRole === 4)
@@ -707,6 +708,16 @@ function lightboxIndexOf(url) {
   return index >= 0 ? index : 0
 }
 
+function syncPreviewCard({ id, index }) {
+  const position = stackMessages.value?.findIndex(msg => String(msg.msgId) === String(id))
+  if (position >= 0) stackActive.value = position
+  else revealGalleryItem(index)
+}
+function openMedia(index, message = props.message) {
+  const item = mediaOf(message).find(entry => entry.index === index)
+  if (item) emit('preview-media', item)
+  else openImageLightbox(index)
+}
 function openImageLightbox(index) {
   lightboxIdx.value = index
   imagePreview.value = true
@@ -716,7 +727,8 @@ function openStackLightbox(index) {
   const position = lightboxItems.value.findIndex((item) => item.index === index)
   if (position < 0) return
   stackActive.value = index
-  openImageLightbox(position)
+  if (mediaOf(stackMessages.value[index]).length) openMedia(0, stackMessages.value[index])
+  else openImageLightbox(position)
 }
 
 function onLightboxStep(delta) {
@@ -1241,21 +1253,9 @@ async function downloadAttachment(event) {
   try {
     const file = await downloadImAttachment(attachmentId)
     if (file.size !== size || account !== getToken()) throw new Error('附件大小或登录状态已变化，请重试')
-    if (inApp) {
-      await savePrivateFile(file, name, size, account)
-      emit('notice', { message: '文件已保存' })
-      return
-    }
-    // 小窗自然关闭后，下载仍可以通过主页面完成。
-    const doc = clickedDocument.defaultView && !clickedDocument.defaultView.closed ? clickedDocument : document
-    const url = URL.createObjectURL(file)
-    const link = doc.createElement('a')
-    link.href = url
-    link.download = name
-    doc.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    const album = /\.(?:jpe?g|png|gif|bmp|webp|avif|heic|heif|mp4|m4v|mov|webm|mkv|3gp)$/i.test(name)
+    const message = await saveLocal(file, name, account, clickedDocument, album)
+    if (inApp) emit('notice', { message })
   } catch (error) {
     if (inApp && attachment.value?.attachmentId === attachmentId && account === getToken()) {
       saveError.value = error?.message || '请检查存储空间和文件访问权限后重试。'
@@ -1472,6 +1472,8 @@ const messageMenuActions = computed(() => {
     if (!hasStandaloneMusicCard.value) actions.push({ key: 'select', label: '选择文字' })
     if (musicShare.value) actions.push({ key: 'open-music-source', label: '打开原链接' })
   }
+  if (menuMedia.value?.url && subject.value.msgId) actions.push({ key: 'save-media', label: inApp ? '保存到本地' : '下载原件' })
+  if (canDownloadAttachment.value) actions.push({ key: 'save-file', label: inApp ? '保存文件' : '下载文件' })
   if (menuMedia.value?.kind === 'image' && menuMedia.value.url) actions.push({ key: 'copy-image', label: '复制图片' })
   const id = subject.value.msgId
   if (id && [1, 2, 3, 5, 6, 7, FILE_MESSAGE_TYPE].includes(type)) actions.push({ key: 'favorite', label: isGallery.value ? '收藏整条消息' : '收藏' })
@@ -1490,7 +1492,7 @@ const messageMenuActions = computed(() => {
 })
 const actionIcons = {
   quote: 'message', react: 'smile', edit: 'edit', copy: 'copy', select: 'check-circle',
-  'open-music-source': 'link', 'copy-image': 'image', favorite: 'bookmark', pin: 'pin',
+  'save-file': 'download', 'save-media': 'download', 'open-music-source': 'link', 'copy-image': 'image', favorite: 'bookmark', pin: 'pin',
   unpin: 'pin', collect: 'heart', earpiece: 'voice-circle', revoke: 'arrow-left',
   'revoke-all': 'arrow-left', delete: 'trash'
 }
@@ -1663,6 +1665,11 @@ function onMenuAction(key) {
       : { message: '复制失败，请选中文字后使用浏览器的复制功能' }))
   }
   if (key === 'collect') collectFromMenu()
+  if (key === 'save-file') requestDownload({ currentTarget: rootEl.value })
+  if (key === 'save-media') {
+    const item = { ...menuMedia.value, message: subject.value, index: Math.max(0, menuIndex.value) }
+    saveMedia(item, rootEl.value.ownerDocument).then(message => emit('notice', { message }), error => emit('notice', error))
+  }
   if (key === 'copy-image') copyImageToClipboard()
   if (key === 'select') enableSelect()
   if (key === 'earpiece') switchVoiceRoute()

@@ -561,15 +561,13 @@ test('group video hides native controls on the cover and shows them during playb
     ...message(32), groupId: group.groupId, msgType: 6, content: JSON.stringify({ url }),
   })
   const player = log.locator('[data-msg-id="32"] video')
-  await player.waitFor()
-  await page.waitForFunction((video) => video.readyState >= HTMLMediaElement.HAVE_METADATA, await player.elementHandle())
-  assert.deepEqual(await player.evaluate((video) => [video.controls, video.playsInline, video.videoWidth]), [false, true, 32])
-  // 测试片段很短，直接记录开始播放时的状态，避免断言时已回到封面。
-  await player.evaluate(video => {
-    video.addEventListener('playing', () => { video.dataset.playedWithControls = String(video.controls) }, { once: true })
-  })
+  await player.waitFor({ state: 'attached' })
+  assert.deepEqual(await player.evaluate(video => [video.controls, video.playsInline]), [false, true])
+  await page.evaluate(() => document.addEventListener('playing', ({target}) => {
+    if (target.closest('dialog.image-lightbox') && target.controls) window.playedWidth = target.videoWidth
+  }, true))
   await log.locator('[data-msg-id="32"] .chat-video button').click()
-  await log.locator('[data-msg-id="32"] video[data-played-with-controls="true"]').waitFor()
+  await page.waitForFunction(() => window.playedWidth === 32)
 })
 
 test('switching chat updates the link and reload keeps the selected direct or group conversation', async (t) => {

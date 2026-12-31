@@ -73,10 +73,11 @@ public class ImGroupMessageController
             @PathVariable Long groupId,
             @RequestParam String cursor,
             @RequestParam(required = false) Long anchorId,
+            @RequestParam(defaultValue = "false") boolean mediaOnly,
             @RequestParam(defaultValue = "30") int pageSize)
     {
         ImHistoryWindow<ImGroupMessageVO> window = groupMessageService.historyWindow(
-                SecurityUtils.getUserId(), groupId, pageSize, cursor, anchorId);
+                SecurityUtils.getUserId(), groupId, pageSize, cursor, anchorId, mediaOnly);
         reactionService.attachGroup(window.records());
         return R.ok(window);
     }

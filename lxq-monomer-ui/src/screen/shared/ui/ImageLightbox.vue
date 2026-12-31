@@ -3,13 +3,15 @@
     <dialog
       ref="dialog"
       class="portal-overlay image-lightbox"
-      :class="{ 'is-video': video }"
+      :class="{ 'is-video': video, 'chat-view': chat, 'hide-chrome': chat && hidden, 'is-app': chat && mobileApp }"
       :data-contained="container ? '' : undefined"
       data-quiet-motion
       :aria-label="video ? '视频预览' : '图片预览'"
       @keydown="onKeydown"
       @cancel.prevent="requestClose"
-      @click.self.stop="!moved && requestClose()"
+      @click.self.stop="tap(true)"
+      @click.capture="guardClick"
+      @contextmenu="contextMenu"
       @pointerdown="startGesture"
       @pointermove="moveGesture"
       @pointerup="endGesture"
@@ -18,21 +20,23 @@
       @wheel.prevent.stop="onWheel"
     >
       <template v-if="active">
-        <div v-if="previewStyle" class="image-lightbox__preview" :style="previewStyle" role="status">
+        <div v-if="chat && failed" class="chat-failed" role="status">加载失败，请滑动切换或保存原件</div>
+        <div v-if="previewStyle && !(chat && failed)" class="image-lightbox__preview" :style="previewStyle" role="status">
           <span>{{ failed ? '原图加载失败' : '正在加载原图…' }}</span>
         </div>
         <div
           class="image-lightbox__image-shell"
           :class="{ 'is-dragging': dragging, 'is-zoomed': scale > 1 }"
-          @click.stop
-          @dblclick.stop="resetView"
+          :style="motion"
+          @click.stop="tap(false)"
+          @dblclick.stop="doubleTap"
         >
-          <VideoPlayer v-if="video" :key="currentUrl" :src="currentUrl" autoplay :contained="!!container"
-                       @pointerdown.stop @keydown.stop />
+          <VideoPlayer v-if="video" :key="itemKey || currentUrl" :src="currentUrl" autoplay :contained="!!container"
+                       @pointerdown="blockNonChat" @keydown="blockNonChat" @error="failed = true" />
           <img v-else
             ref="photo"
             v-resource-image="{ lazy: false }"
-            :key="currentUrl"
+            :key="itemKey || currentUrl"
             :src="currentUrl"
             :alt="alt"
             @load="loaded = true"
@@ -44,10 +48,11 @@
         </div>
 
         <div class="image-lightbox__top image-lightbox__chrome" @click.stop>
-          <span v-if="safeUrls.length > 1" class="image-lightbox__count">
+          <slot name="caption" />
+          <span v-if="safeUrls.length > 1 && !partial" class="image-lightbox__count">
             {{ safeCurrent + 1 }} / {{ safeUrls.length }}
           </span>
-          <span v-if="!video" class="image-lightbox__hint">滚轮缩放 · 双击复位</span>
+          <span v-if="!video && !chat" class="image-lightbox__hint">滚轮缩放 · 双击复位</span>
         </div>
 
         <button
@@ -60,11 +65,11 @@
           <AppIcon name="close" :size="18" />
         </button>
 
-        <template v-if="safeUrls.length > 1">
+        <template v-if="safeUrls.length > 1 || partial">
           <button
             type="button"
             class="image-lightbox__nav image-lightbox__chrome is-prev"
-            :disabled="!loop && safeCurrent <= 0"
+            :disabled="!loop && !older && safeCurrent <= 0"
             aria-label="上一张"
             @click.stop="step(-1)"
           >
@@ -73,7 +78,7 @@
           <button
             type="button"
             class="image-lightbox__nav image-lightbox__chrome is-next"
-            :disabled="!loop && safeCurrent >= safeUrls.length - 1"
+            :disabled="!loop && !newer && safeCurrent >= safeUrls.length - 1"
             aria-label="下一张"
             @click.stop="step(1)"
           >
@@ -110,6 +115,11 @@ const ZOOM_STEP = 1.2
 const props = defineProps({
   visible: { type: Boolean, default: false },
   video: Boolean,
+  chat: Boolean,
+  mobileApp: Boolean,
+  itemKey: String,
+  older: Boolean,
+  newer: Boolean,
   urls: { type: Array, default: () => [] },
   previewSize: { type: String, default: 'm' },
   current: { type: Number, default: 0 },
@@ -118,7 +128,53 @@ const props = defineProps({
   container: { type: Object, default: null }
 })
 
-const emit = defineEmits(['close', 'step'])
+const emit = defineEmits(['close', 'step', 'more'])
+const partial = computed(() => props.older || props.newer)
+const hidden = ref(false)
+const slide = ref(0)
+const drop = ref(0)
+const moving = ref(false)
+const motion = computed(() => props.chat ? {
+  transform: 'translate3d(' + slide.value + 'px,' + drop.value + 'px,0)',
+  transition: moving.value ? 'none' : 'transform 180ms ease-out'
+} : {})
+let longPress, tapTimer, suppressUntil = 0, multi = false
+function blockNonChat(event) {
+  if (!props.chat ||
+      (event.type === 'keydown' && !['ArrowLeft','ArrowRight','Escape'].includes(event.key))) event.stopPropagation()
+}
+function guardClick(event) {
+  if (props.chat && performance.now() < suppressUntil && !event.target.closest('.image-lightbox__chrome')) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+function tap(backdrop) {
+  if (moved) return
+  if (!props.chat) {
+    if (backdrop) requestClose()
+    return
+  }
+  clearTimeout(tapTimer)
+  tapTimer = setTimeout(() => { hidden.value = !hidden.value }, 240)
+}
+function doubleTap() {
+  clearTimeout(tapTimer)
+  if (props.chat && props.video) return
+  if (props.chat && scale.value === 1) zoomBy(2)
+  else resetView()
+}
+function more() {
+  clearTimeout(longPress)
+  hidden.value = false
+  suppressUntil = performance.now() + 500
+  emit('more')
+}
+function contextMenu(event) {
+  if (!props.chat || event.defaultPrevented || event.target.closest('.image-lightbox__chrome')) return
+  event.preventDefault()
+  if (performance.now() >= suppressUntil) more()
+}
 
 const safeUrls = computed(() => (props.urls || []).filter(Boolean))
 const safeCurrent = computed(() => {
@@ -132,7 +188,7 @@ const active = computed(() => props.visible && Boolean(currentUrl.value))
 const loaded = ref(false)
 const failed = ref(false)
 const slow = ref(false)
-watch([active, currentUrl], ([open], _, cleanup) => {
+watch([active, currentUrl, () => props.itemKey], ([open], _, cleanup) => {
   loaded.value = failed.value = slow.value = false
   if (!open || props.video) return
   const timer = setTimeout(() => { slow.value = true }, 150)
@@ -159,6 +215,10 @@ const imageStyle = computed(() => ({
 }))
 
 function resetView() {
+  clearTimeout(longPress)
+  clearTimeout(tapTimer)
+  hidden.value = moving.value = false
+  slide.value = drop.value = 0
   scale.value = 1
   offsetX.value = 0
   offsetY.value = 0
@@ -206,7 +266,7 @@ function rebaseGesture() {
     gesture = null
     return
   }
-  const rect = photo.value.getBoundingClientRect()
+  const rect = (photo.value || dialog.value).getBoundingClientRect()
   gesture = {
     ...measure(), scale: scale.value, left: offsetX.value, top: offsetY.value,
     centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2
@@ -214,8 +274,21 @@ function rebaseGesture() {
 }
 
 function startGesture(event) {
-  if (!photo.value || event.button !== 0 || pointers.size >= 2 ||
+  if ((!photo.value && !(props.chat && props.video)) || event.button !== 0 || pointers.size >= 2 ||
       event.target.closest('.image-lightbox__chrome')) return
+  if (props.chat) {
+    if (event.target.closest('button:not(.chat-video__start)') || (event.target.tagName === 'VIDEO'
+        && event.clientY > event.target.getBoundingClientRect().bottom - 62)) return
+    clearTimeout(longPress)
+    if (!pointers.size) {
+      multi = false
+      if (event.pointerType === 'touch') longPress = setTimeout(more, 510)
+    } else {
+      multi = true
+      slide.value = drop.value = 0
+    }
+    if (props.video && multi) return
+  }
   moved = pointers.size > 0
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   event.target.setPointerCapture(event.pointerId)
@@ -231,6 +304,19 @@ function moveGesture(event) {
   const dx = x - gesture.x
   const dy = y - gesture.y
   if (Math.hypot(dx, dy) > 5) moved = true
+  if (moved) clearTimeout(longPress)
+  if (props.chat && moved && !multi && pointers.size === 1 && gesture.scale <= 1) {
+    moving.value = true
+    if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const edge = dx > 0 ? !props.older && !safeCurrent.value : !props.newer && safeCurrent.value === safeUrls.value.length - 1
+      slide.value = dx * (edge ? 0.23 : 1)
+      drop.value = 0
+    } else {
+      slide.value = 0
+      drop.value = Math.max(0,dy)
+    }
+    return
+  }
   if (!dragging.value) return
   // 以初始双指中心下的图片像素为锚点，同时支持捏合和移动。
   const zoom = pointers.size === 1 ? gesture.scale
@@ -241,7 +327,19 @@ function moveGesture(event) {
 }
 
 function endGesture(event) {
-  if (pointers.delete(event.pointerId)) rebaseGesture()
+  if (!pointers.delete(event.pointerId)) return
+  clearTimeout(longPress)
+  if (props.chat && !pointers.size) {
+    const dx = slide.value, dy = drop.value
+    slide.value = drop.value = 0
+    moving.value = false
+    if (moved || multi) suppressUntil = performance.now() + 300
+    if (event.type === 'pointerup' && !multi) {
+      if (dy > 95) requestClose()
+      else if (Math.abs(dx) >= Math.min(72, dialog.value.clientWidth * .15)) step(dx < 0 ? 1 : -1)
+    }
+  }
+  rebaseGesture()
 }
 
 function requestClose() {
@@ -249,6 +347,7 @@ function requestClose() {
 }
 
 function step(delta) {
+  if ((delta < 0 && props.older) || (delta > 0 && props.newer)) return emit('step', delta)
   if (safeUrls.value.length <= 1) return
   if (!props.loop && (safeCurrent.value + delta < 0 || safeCurrent.value + delta >= safeUrls.value.length)) return
   emit('step', delta)
@@ -290,7 +389,8 @@ watch([active, dialog, () => props.container], ([open, element, container], [, ,
   if (!open && element.open) element.close()
 }, { immediate: true, flush: 'post' })
 
-watch([active, currentUrl, safeCurrent], resetView)
+watch([active, currentUrl, () => props.itemKey || safeCurrent.value], resetView)
+onBeforeUnmount(resetView)
 
 onBeforeUnmount(() => dialog.value?.close())
 </script>
@@ -506,4 +606,23 @@ button.image-lightbox__chrome:focus-visible { outline: 2px solid currentColor; o
 .image-lightbox[data-contained] .image-lightbox__zoom button { min-width: 32px; padding: 0 5px; }
 .image-lightbox[data-contained] .image-lightbox__zoom .image-lightbox__zoom-value { min-width: 48px; }
 .image-lightbox[data-contained] .image-lightbox__actions { right: 10px; bottom: 56px; }
+
+.chat-view.is-video .image-lightbox__top { --lightbox-text:white }
+.chat-view.hide-chrome .image-lightbox__chrome { opacity:0; pointer-events:none }
+.chat-view.is-app .image-lightbox__nav { display:none }
+.chat-view .image-lightbox__top { max-width:calc(100% - 112px); white-space:nowrap; top:calc(16px + var(--vx-safe-top,0px)) }
+.chat-view .image-lightbox__close { top:calc(10px + var(--vx-safe-top,0px)) }
+.chat-view .image-lightbox__count { flex:none }
+.chat-view .image-lightbox__actions { bottom:22px }
+.chat-failed { position:absolute; z-index:2; pointer-events:none; background:#101114df; color:white; padding:10px 16px; border-radius:14px }
+@media(max-width:900px) {
+  .chat-view.portal-overlay { padding:calc(60px + var(--vx-safe-top,0px)) 0 106px }
+  .chat-view .image-lightbox__actions { right:50%; transform:translateX(50%); bottom:58px }
+  .chat-view .image-lightbox__nav { bottom:6px }
+  .chat-view .image-lightbox__zoom { bottom:6px; height:42px }
+  .chat-view .image-lightbox__image-shell img { max-width:100vw; max-height:calc(100dvh - 166px - var(--vx-safe-top,0px)); border-radius:0 }
+}
+.chat-view[data-contained] .image-lightbox__actions { right:50%; transform:translateX(50%); bottom:56px }
+.chat-view[data-contained] .image-lightbox__image-shell img { max-width:100%; max-height:100% }
+@media(prefers-reduced-motion:reduce) { .chat-view .image-lightbox__image-shell { transition:none!important } }
 </style>

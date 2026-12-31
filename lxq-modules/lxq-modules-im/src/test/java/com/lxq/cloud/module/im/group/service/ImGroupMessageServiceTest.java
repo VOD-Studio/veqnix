@@ -94,6 +94,19 @@ class ImGroupMessageServiceTest
     }
 
     @Test
+    void mediaCursorFiltersBothDirectionsInsideVisibleHistory()
+    {
+        when(groupService.requireActiveMember(10L, 3L)).thenReturn(member(3L, 5L));
+        when(messageMapper.selectList(any())).thenAnswer(call -> {
+            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?> query = call.getArgument(0);
+            assertThat(query.getSqlSegment()).contains("msg_type IN", "sender_hidden", "im_group_message_hidden");
+            return java.util.List.of();
+        });
+        groupMessageService.historyWindow(3L, 10L, 12, "around", 90L, true);
+        verify(messageMapper, org.mockito.Mockito.times(2)).selectList(any());
+    }
+
+    @Test
     void ignoredBotCardWithoutDuplicateIsNotASuccessfulReply()
     {
         when(messageMapper.insertIdempotently(any())).thenReturn(0);

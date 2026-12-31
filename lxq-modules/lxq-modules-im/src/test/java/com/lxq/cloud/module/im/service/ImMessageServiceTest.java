@@ -66,6 +66,18 @@ class ImMessageServiceTest
     private ImMessageService messageService;
 
     @Test
+    void mediaCursorFiltersBothDirectionsInsideVisibleHistory()
+    {
+        when(messageMapper.selectList(any())).thenAnswer(call -> {
+            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?> query = call.getArgument(0);
+            assertThat(query.getSqlSegment()).contains("msg_type IN", "sender_hidden", "receiver_hidden");
+            return java.util.List.of();
+        });
+        messageService.historyWindow(3L, 10L, 12, "around", 90L, true);
+        verify(messageMapper, org.mockito.Mockito.times(2)).selectList(any());
+    }
+
+    @Test
     void shouldBindUploadedAttachmentOnceAndReturnAuthoritativeMetadataOnRetry() throws Exception
     {
         String attachmentId = "16a831f8-5599-4be6-99f9-f0549682cb75";
