@@ -117,7 +117,7 @@
                 </span>
               </span>
               <span class="conversation-item__bottom">
-                <ImPresence v-if="item.chatType !== 'group' || (isFederatedDirectConversation(item) && !item.federation?.archived)" :online="Boolean(item.online)" />
+                <ImPresence v-if="item.chatType !== 'group' || (isFederatedDirectConversation(item) && !item.federation?.archived)" :online="Boolean(item.online)" :away="item.away" :bot="item.peerBot" />
                 <span v-if="isFederatedDirectConversation(item)" class="conversation-item__direct">跨站私聊</span>
                 <em v-if="hasMention(item)" class="conversation-item__at-me">@我</em>
                 <small>{{ hasDraft(item) ? '草稿' : previewText(item) }}</small>
@@ -182,7 +182,7 @@
             <span class="contact-item__copy">
               <strong>{{ contactName(user) }}<span v-if="user.bot" class="conversation-item__bot-tag">AI</span></strong>
               <span class="contact-item__meta">
-                <ImPresence :online="user.online" />
+                <ImPresence :online="user.online" :away="user.away" :bot="user.bot" />
                 <small>{{ user.bot ? '全局 AI 好友' : `@${user.userName}` }}</small>
               </span>
             </span>
@@ -912,7 +912,7 @@ html[data-portal-theme='tech'] .chat-sidebar__tabs {
   .conversation-item strong, .contact-item strong { font-size: 16px; font-weight: 600; }
   .conversation-item small, .contact-item small { font-size: 14px; }
   .conversation-item time { font: 12px var(--portal-sans); }
-  .conversation-item__bottom :deep(.im-presence) { position: absolute; clip-path: inset(50%); }
+  .conversation-item__bottom :deep(.im-presence) { padding: 1px 4px; font-size: 11px; gap: 3px; }
 }
 .conversation-item__bot-tag {
   display: inline-flex;

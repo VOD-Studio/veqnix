@@ -89,6 +89,7 @@ let refreshGroupContactsWithList = false
 let reconnectProbe = null
 let sessionRevision = 0
 let conversationRequest = 0
+let presenceSequence = 0
 let conversationVersion = 0
 let groupContactsRequest = 0
 let unreadRequest = 0
@@ -348,8 +349,6 @@ function timeOf(message) {
 
 const conversationTime = (item) => timeOf({ sendTime: item.lastMessageTime || item.createTime })
 const conversationPinTime = (item) => timeOf({ sendTime: item.pinnedAt })
-const isAvailableConversation = (item) =>
-  (item.chatType === 'group' && !isFederatedDirectConversation(item)) || Boolean(item.online)
 
 /** 读取视频时长（秒，取整）：加载元数据失败/超时返回 0（视频消息 duration 可选）。 */
 function readVideoDuration(file) {
@@ -526,31 +525,34 @@ let visibilityHeartbeatBound = false
 function bindVisibilityHeartbeat() {
   if (visibilityHeartbeatBound) return
   visibilityHeartbeatBound = true
-  // 后台标签页被浏览器限流（心跳间隔被拉到 ~60s）或系统休眠唤醒时，先补一拍心跳刷新存活时间，
-  // 避免唤醒后的下一次定时器 tick 因距上次 ack 超过 75s 直接判死、整条连接白重连
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && socket?.readyState === WebSocket.OPEN) {
-      sendSocketEnvelope('heartbeat')
-    }
-  })
-  // 置顶小窗打开同理：标签页可能已长期隐藏，补一拍再交给定时器接管
-  onChatPipChange(() => {
-    if (isChatPipActive() && socket?.readyState === WebSocket.OPEN) sendSocketEnvelope('heartbeat')
-  })
+  // 切到后台立即上报，返回时补一拍。
+  const report = () => sendHeartbeat()
+  document.addEventListener('visibilitychange', report)
+  onChatPipChange(report)
+}
+
+function sendHeartbeat() {
+  return sendSocketEnvelope('heartbeat', { foreground: !document.hidden || isChatPipActive() })
 }
 
 function startHeartbeat(store) {
   window.clearInterval(heartbeatTimer)
   lastHeartbeatAck = Date.now()
   bindVisibilityHeartbeat()
-  sendSocketEnvelope('heartbeat')
+  sendHeartbeat()
+  let lastSync = Date.now()
   heartbeatTimer = window.setInterval(() => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return
     if (Date.now() - lastHeartbeatAck > 75_000) {
       socket.close(4000, '心跳超时')
       return
     }
-    sendSocketEnvelope('heartbeat')
+    sendHeartbeat()
+    // 漏掉离线广播或节点异常时，前台聊天列表仍能纠正状态。
+    if (!document.hidden && store.conversations.length && Date.now() - lastSync >= 60_000) {
+      lastSync = Date.now()
+      if (!store.loadingConversations) store.loadConversations().catch(() => {})
+    }
   }, 25_000)
   store.socketError = ''
 }
@@ -617,7 +619,7 @@ function openSocket(store) {
       heartbeatTimer = null
       store.socketState = 'disconnected'
       if (event.code === 4003) {
-        handleUnauthorized(connectionToken)
+        handleUnauthorized(socketToken)
         return
       }
       scheduleReconnect(store, event.code === 1012)
@@ -666,6 +668,7 @@ export const useImStore = defineStore('im', {
     groupMembers: {},
     liveProfiles: {},
     livePresence: {},
+    networkAvailable: navigator.onLine,
     /** 跨站房间实时在线成员映射（groupId -> { userId: true }），用于左侧跨站私聊列表与窗口头部同步在线态 */
     federationOnlineByGroup: {},
     unavailableProfiles: {},
@@ -686,16 +689,19 @@ export const useImStore = defineStore('im', {
     socketError: ''
   }),
   getters: {
+    presenceKnown: (state) => state.networkAvailable && state.socketState === 'connected',
     currentConversation: (state) =>
       state.conversations.find((item) => sameId(item.conversationId, state.currentConversationId)) || null,
     orderedConversations: (state) => [...state.conversations].sort((a, b) =>
       conversationPinTime(b) - conversationPinTime(a)
-      || Number(isAvailableConversation(b)) - Number(isAvailableConversation(a))
       || conversationTime(b) - conversationTime(a)),
     orderedUsers: (state) => {
       const lastChat = new Map(state.conversations.filter((item) => item.chatType !== 'group')
         .map((item) => [String(item.peerUserId), conversationTime(item)]))
-      return [...state.users].sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online))
+      return state.users.map(user => {
+        const presence = state.livePresence[user.userId]
+        return presence ? { ...user, online: presence.online, away: presence.away } : user
+      }).sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online))
         || (lastChat.get(String(b.userId)) ?? 0) - (lastChat.get(String(a.userId)) ?? 0))
     },
     currentMessages(state) {
@@ -719,9 +725,9 @@ export const useImStore = defineStore('im', {
       if (!profile?.userId) return profile
       const id = String(profile.userId)
       const latest = state.liveProfiles[id]
-      const online = state.livePresence[id]
-      if (!latest && online === undefined) return profile
-      return { ...profile, ...latest, online: online ?? latest?.online ?? profile.online }
+      const presence = state.livePresence[id]
+      if (!latest && !presence) return profile
+      return { ...profile, ...latest, ...(presence && { online: presence.online, away: presence.away }) }
     },
     currentHasNewer(state) {
       return Boolean(state.messageHasNewer[state.currentConversationId])
@@ -733,6 +739,11 @@ export const useImStore = defineStore('im', {
     }
   },
   actions: {
+    updateAccess(token) {
+      if (manualClose) return
+      socketToken = token
+      if (!socket || socket.readyState === WebSocket.CLOSED) openSocket(this)
+    },
     connect(token) {
       const normalizedToken = String(token || '').trim()
       if (!normalizedToken) {
@@ -766,8 +777,14 @@ export const useImStore = defineStore('im', {
     },
     resume() {
       if (!socketToken || manualClose) return
+      if (socket?.readyState === WebSocket.OPEN && Date.now() - lastHeartbeatAck > 75_000) {
+        const stale = socket
+        socket = null
+        stale.close(4000, '恢复前台时连接已超时')
+        reconnectAttempts = 1
+      }
       if (!socket) openSocket(this)
-      else if (socket.readyState === WebSocket.OPEN) sendSocketEnvelope('heartbeat')
+      else if (socket.readyState === WebSocket.OPEN) sendHeartbeat()
       this.refreshFriendRemarks().catch(() => {})
       refreshConversations(this)
       const id = this.currentConversationId
@@ -828,7 +845,17 @@ export const useImStore = defineStore('im', {
     async initialize() {
       await Promise.allSettled([this.loadConversations(), unreadInFlight ?? this.loadUnread()])
     },
+    // 请求发出之后到达的实时事件优先。此前的旧缓存不能遮住本次快照。
+    acceptPresence(id, item, sequence) {
+      if (typeof item?.online !== 'boolean') return
+      if ((this.livePresence[id]?.sequence ?? -1) > sequence) return
+      const online = item.online
+      const away = !online && Boolean(item.away)
+      this.livePresence[id] = { online, away, sequence }
+      if (this.liveProfiles[id]) Object.assign(this.liveProfiles[id], { online, away })
+    },
     async loadConversations() {
+      const sequence = ++presenceSequence
       const revision = sessionRevision
       const request = ++conversationRequest
       const version = conversationVersion
@@ -841,6 +868,7 @@ export const useImStore = defineStore('im', {
         if (request !== conversationRequest || version !== conversationVersion) return this.conversations
         const singleItems = (single || []).map((item) => {
           const conversation = { ...item, chatType: 'single' }
+          this.acceptPresence(String(item.peerUserId), item, sequence)
           this.updateConversationProfile(conversation, String(item.peerUserId))
           return conversation
         })
@@ -914,6 +942,7 @@ export const useImStore = defineStore('im', {
       const normalized = String(keyword || '').trim()
       const pageNum = append && normalized === this.userKeyword ? this.userPage + 1 : 1
       // 快速输入时请求可能乱序返回：只采纳最后一次发起的搜索，旧关键词的结果不得覆盖新列表
+      const sequence = ++presenceSequence
       const seq = ++userSearchSeq
       this.loadingUsers = true
       try {
@@ -922,7 +951,16 @@ export const useImStore = defineStore('im', {
         this.userKeyword = normalized
         this.userPage = Number(result?.pageNum || pageNum)
         this.userHasMore = Boolean(result?.hasMore)
-        const users = (result?.records || []).map((user) => this.liveProfileFor(user))
+        const users = (result?.records || []).map((user) => {
+          this.acceptPresence(String(user.userId), user, sequence)
+          return this.liveProfileFor(user)
+        })
+        const userMap = new Map(users.map(user => [String(user.userId), user]))
+        for (const c of this.conversations) {
+          if (c.chatType === 'group') continue
+          const user = userMap.get(String(c.peerUserId))
+          if (user) Object.assign(c, { online: user.online, away: user.away })
+        }
         this.users = append ? [...this.users, ...users] : users
         return this.users
       } finally {
@@ -969,11 +1007,17 @@ export const useImStore = defineStore('im', {
       if (!force && profileRequests.has(id)) return profileRequests.get(id)
 
       const revision = sessionRevision
+      const sequence = ++presenceSequence
       const request = fetchImUserProfile(id).then((profile) => {
         if (revision !== sessionRevision) return null
         const latest = profileRequests.get(id)
         if (latest !== request) return latest ?? this.liveProfiles[id] ?? null
-        if (sameId(profile?.userId, id)) this.applyUserProfile(profile, true)
+        if (sameId(profile?.userId, id)) {
+          this.acceptPresence(id, profile, sequence)
+          this.applyUserProfile({
+            ...profile, online: this.livePresence[id]?.online ?? profile.online, away: this.livePresence[id]?.away ?? profile.away
+          }, true)
+        }
         return profile
       }).catch((error) => {
         if (revision !== sessionRevision) return null
@@ -1032,7 +1076,8 @@ export const useImStore = defineStore('im', {
       conversation.peerNickName = profile?.nickName ?? conversation.peerNickName
       conversation.peerRemark = profile?.remark ?? conversation.peerRemark
       conversation.peerAvatar = profile?.avatar ?? conversation.peerAvatar
-      conversation.online = this.livePresence[id] ?? profile?.online ?? conversation.online
+      conversation.online = this.livePresence[id]?.online ?? conversation.online ?? profile?.online
+      conversation.away = this.livePresence[id]?.away ?? conversation.away ?? profile?.away
     },
     /** 保存结果和实时重取共用一份资料，避免已打开的会话、列表和卡片各自滞后。 */
     applyUserProfile(profile, fromRead = false) {
@@ -1054,7 +1099,8 @@ export const useImStore = defineStore('im', {
           remark: latest.remark ?? target.remark,
           customRemark: latest.customRemark ?? target.customRemark,
           avatar: latest.avatar ?? target.avatar,
-          online: this.livePresence[id] ?? latest.online ?? target.online
+          online: this.livePresence[id]?.online ?? latest.online ?? target.online,
+          away: this.livePresence[id]?.away ?? latest.away ?? target.away
         })
       }
       this.users.forEach(assignUser)
@@ -3000,12 +3046,14 @@ export const useImStore = defineStore('im', {
       }
       if (type === 'presence') {
         const online = Boolean(data?.online)
+        const away = !online && Boolean(data?.away)
         const id = String(data?.userId)
         let known = observedProfileUsers.has(id) || Object.hasOwn(this.liveProfiles, id)
         this.conversations.forEach((item) => {
           if (item.chatType !== 'group' && sameId(item.peerUserId, id)) {
             known = true
             item.online = online
+            item.away = away
             if (!online) this.clearTyping(item.conversationId)
           }
         })
@@ -3013,6 +3061,7 @@ export const useImStore = defineStore('im', {
           if (sameId(item.userId, id)) {
             known = true
             item.online = online
+            item.away = away
           }
         })
         for (const members of Object.values(this.groupMembers)) {
@@ -3022,7 +3071,7 @@ export const useImStore = defineStore('im', {
             member.online = online
           }
         }
-        if (known) this.livePresence[id] = online
+        if (known) this.acceptPresence(id, { online, away }, ++presenceSequence)
         return
       }
       if (type === 'offline_sync_complete') {

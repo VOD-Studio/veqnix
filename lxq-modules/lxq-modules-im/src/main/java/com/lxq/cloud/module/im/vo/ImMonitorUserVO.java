@@ -21,7 +21,7 @@ public class ImMonitorUserVO
 
     private String avatar;
 
-    /** 是否在线（Redis im:online:{userId} 实时状态） */
+    /** 是否在线（Redis 多端前台状态） */
     private boolean online;
 
     /** 参与的一对一会话数（不含已删除） */

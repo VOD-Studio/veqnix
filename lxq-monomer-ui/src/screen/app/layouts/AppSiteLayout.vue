@@ -235,7 +235,7 @@ watch(() => auth.userInfo?.userId, (uid) => {
   else remarks.reset()
 }, { immediate: true })
 
-watch(() => auth.token, (token, prev) => {
+watch(() => auth.sessionIdentity, (token, prev) => {
   if (token !== prev) release.reset()
 })
 

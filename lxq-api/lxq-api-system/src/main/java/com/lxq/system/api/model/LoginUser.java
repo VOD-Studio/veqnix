@@ -49,9 +49,12 @@ public class LoginUser implements Serializable
     private Long signInTime;
 
     /**
-     * 是否为手机 App 会话，有效期为 30 天；旧会话没有该字段，按网页处理
+     * 是否为手机 App 会话。旧会话没有该字段，按网页处理
      */
     private boolean appSession;
+
+    /** 仅支持受保护的设备续签 Cookie 的 App 启用。 */
+    private boolean deviceSession;
 
     /**
      * 登录设备名称，仅供本人辨认
@@ -141,6 +144,16 @@ public class LoginUser implements Serializable
     public void setSignInTime(Long signInTime)
     {
         this.signInTime = signInTime;
+    }
+
+    public boolean isDeviceSession()
+    {
+        return deviceSession;
+    }
+
+    public void setDeviceSession(boolean deviceSession)
+    {
+        this.deviceSession = deviceSession;
     }
 
     public boolean isAppSession()

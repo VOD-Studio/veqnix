@@ -26,7 +26,7 @@
           <div class="profile-card__title">
             <strong>{{ displayName }}<span v-if="profile.bot" class="profile-card__bot-badge">AI 好友</span></strong>
             <ImTitleStrip :titles="appearance?.titles" />
-            <span v-if="!profile.federationId" class="profile-card__presence"><i :class="{ 'is-online': profile.online }"></i>{{ profile.online ? '在线' : '离线' }}</span>
+            <ImPresence v-if="!profile.federationId" :online="profile.online" :away="profile.away" :bot="profile.bot" />
           </div>
         </header>
         <input ref="avatarInputEl" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onAvatarPicked" />
@@ -161,6 +161,7 @@ import { markSharedSource } from '@/screen/shared/motion/viewTransition/intent'
 import { MOMENT_AVATAR_NAME, MOMENT_SCOPE } from '@/screen/shared/motion/viewTransition/scopes'
 import { getSharedInstance, vShared } from '@/screen/shared/motion/viewTransition/sharedElement'
 import AvatarPendant from '@/screen/features/im/AvatarPendant.vue'
+import ImPresence from './ImPresence.vue'
 import ImTitleStrip from '@/screen/features/im/ImTitleStrip.vue'
 import AppIcon from '@/screen/shared/ui/AppIcon.vue'
 import ImageLightbox from '@/screen/shared/ui/ImageLightbox.vue'

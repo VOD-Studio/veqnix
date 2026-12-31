@@ -207,7 +207,7 @@ function onIdentityStorage(event) {
   if (event.key === MUSIC_IDENTITY_KEY) refreshMusicIdentity()
 }
 
-watch(() => auth.token, refreshMusicIdentity)
+watch(() => auth.sessionIdentity, refreshMusicIdentity)
 
 function syncCompact(event) {
   compact.value = event.matches

@@ -968,7 +968,7 @@ useResizeObserver(rootEl, ([{ contentRect }]) => {
   onWindowResize()
 })
 
-watch(() => auth.token, () => {
+watch(() => auth.sessionIdentity, () => {
   stopStreaming()
   currentSessionId.value = null
   currentSessionName.value = ''

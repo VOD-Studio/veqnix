@@ -1,4 +1,4 @@
-import { getToken } from '@/screen/shared/api/token'
+import { ensureDeviceAccess, deviceSession } from '@/screen/shared/api/token'
 import { handleUnauthorized } from '@/screen/shared/api/request'
 import { chatCompletionsUrl } from '@/screen/entities/ai/api'
 
@@ -16,7 +16,7 @@ import { chatCompletionsUrl } from '@/screen/entities/ai/api'
  *   url 为文件服务返回的 /statics/... 相对路径（图片走视觉模型，文档服务端抽文本注入）
  */
 export async function streamChat({ sessionId, question, scope, attachments, signal }, handlers = {}) {
-  const token = getToken()
+  const token = await ensureDeviceAccess()
   const resp = await fetch(chatCompletionsUrl(), {
     method: 'POST',
     signal,
@@ -35,7 +35,10 @@ export async function streamChat({ sessionId, question, scope, attachments, sign
   if (!resp.ok || !resp.body || !resp.headers.get('Content-Type')?.includes('text/event-stream')) {
     const body = await resp.json().catch(() => null)
     const code = body?.code || resp.status
-    if (code === 401) handleUnauthorized(token)
+    if (code === 401) {
+      if (deviceSession(token)) await ensureDeviceAccess(token, { force: true })
+      else handleUnauthorized(token)
+    }
     const fallback = resp.ok ? '服务未返回有效的生成流' : `请求失败（${resp.status}）`
     throw new Error(body?.msg || body?.message || fallback)
   }

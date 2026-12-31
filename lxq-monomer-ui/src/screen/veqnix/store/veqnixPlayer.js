@@ -183,7 +183,7 @@ export const useVeqnixPlayerStore = defineStore('veqnix-player', () => {
   }
 
   // 登录态变化时按身份重置队列与音源，退出登录/换号自动停止播放，并重新预载站点歌单封面
-  watch(() => auth.token, (next, prev) => {
+  watch(() => auth.sessionIdentity, (next, prev) => {
     if (next === prev) return
     reqSeq++
     ensurePlayer()

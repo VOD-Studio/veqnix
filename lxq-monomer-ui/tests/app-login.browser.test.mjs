@@ -448,3 +448,117 @@ test('手机 QQ 邀请卡片在首次授权后定位发起人会话，离线好�
   await page.evaluate(() => Yunmenhu.onmessage({ data: JSON.stringify({ type: 'qqInviteOpen', user: '702' }) }))
   await warm
 })
+
+test('设备登录在隔月冷启动前自动续签，弱网保留设备，撤销后清理', { timeout: 90000 }, async t => {
+  const { page, context, baseUrl, cookie } = await fixture(t)
+  const device = '00000000-0000-4000-8000-000000000001'
+  const token = exp => 'test.' + Buffer.from(JSON.stringify({ device, exp })).toString('base64url') + '.fixture'
+  const old = token(Math.floor(Date.now() / 1000) - 31 * 86400)
+  const fresh = token(Math.floor(Date.now() / 1000) + 43200)
+  let attempts = 0
+  let mode = 'ok'
+  await context.route('**/screen-api/auth/device/renew', route => {
+    attempts++
+    const headers = route.request().headers()
+    assert.equal(headers['x-lxq-session-id'], device)
+    assert.equal(headers['x-lxq-device-session'], 'v1')
+    if (mode === 'offline') return route.abort()
+    if (mode === 'revoked') return route.fulfill({ status: 401 })
+    return route.fulfill({ json: { access_token: fresh, expires_in: 720 } })
+  })
+  await context.addCookies([{ name: 'Admin-Token', value: old, url: baseUrl, secure: true }])
+  await page.goto(baseUrl + '/')
+  await page.waitForFunction(() => document.querySelector('#app')?.children.length)
+  assert.equal(attempts, 1)
+  assert.equal((await cookie()).value, fresh)
+  assert.ok((await cookie()).expires > Date.now() / 1000 + 179 * 86400)
+  const renew = () => page.evaluate(async () => {
+    const { ensureDeviceAccess } = await import('/src/screen/shared/api/token.js')
+    await Promise.allSettled([ensureDeviceAccess(undefined, { force: true }), ensureDeviceAccess(undefined, { force: true })])
+  })
+  mode = 'offline'
+  await renew()
+  assert.equal(attempts, 2)
+  assert.equal((await cookie()).value, fresh)
+  mode = 'revoked'
+  await renew()
+  assert.equal(attempts, 3)
+  assert.equal(await cookie(), undefined)
+})
+
+test('仅握手成功的 App 在登录与授权兑换时启用设备续签', async t => {
+  const { page, context, baseUrl } = await fixture(t)
+  const headers = []
+  await context.route(/\/screen-api\/auth\/(login|social\/app\/login\/exchange)$/, route => {
+    headers.push(route.request().headers())
+    return route.fulfill({ json: { code: 200, data: {} } })
+  })
+  await page.goto(baseUrl + '/')
+  await page.evaluate(async () => {
+    const { login, exchangeAppAuthorization } = await import('/src/screen/entities/auth/api.js')
+    await login('test', 'fixture', '', '')
+    await exchangeAppAuthorization('login', {})
+  })
+  assert.equal(headers.length, 2)
+  for (const h of headers) {
+    assert.equal(h['x-lxq-client'], 'app')
+    assert.equal(h['x-lxq-device-session'], 'v1')
+  }
+})
+
+test('网页密码登录保持原请求头和会话 Cookie', async t => {
+  const { page, context, baseUrl, cookie } = await fixture(t, null)
+  let called = false
+  await context.route('**/screen-api/auth/login', route => {
+    called = true
+    const headers = route.request().headers()
+    assert.equal(headers['x-lxq-client'], undefined)
+    assert.equal(headers['x-lxq-device-session'], undefined)
+    return route.fulfill({ json: { code: 200, data: { access_token: 'web-test', expires_in: 720 } } })
+  })
+  await page.goto(baseUrl + '/')
+  await page.evaluate(async () => {
+    const { login } = await import('/src/screen/entities/auth/api.js')
+    const { setToken } = await import('/src/screen/shared/api/token.js')
+    const result = await login('test', 'fixture', '', '')
+    setToken(result.access_token, result.expires_in)
+  })
+  assert.ok(called)
+  assert.equal((await cookie()).expires, -1)
+})
+
+test('退出时的迟到续签响应不会恢复设备登录', async t => {
+  const { page, context, baseUrl, cookie } = await fixture(t)
+  const device = '10000000-0000-4000-8000-000000000001'
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const token = 'test.' + Buffer.from(JSON.stringify({ device, exp })).toString('base64url') + '.fixture'
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await context.route('**/screen-api/auth/device/renew', async route => {
+    await gate
+    return route.fulfill({ json: { access_token: token, expires_in: 720 } })
+  })
+  await page.goto(baseUrl + '/')
+  const started = page.waitForRequest('**/screen-api/auth/device/renew')
+  await page.evaluate(async token => {
+    const api = await import('/src/screen/shared/api/token.js')
+    api.setToken(token, 720)
+    window.renewing = api.ensureDeviceAccess(token, { force: true }).catch(() => {})
+  }, token)
+  await started
+  await page.evaluate(async () => (await import('/src/screen/shared/api/token.js')).clearToken())
+  release()
+  await page.evaluate(() => window.renewing)
+  assert.equal(await cookie(), undefined)
+})
+
+test('设备已远程撤销时冷启动不会进入旧账号', { timeout: 45000 }, async t => {
+  const { page, context, baseUrl, cookie } = await fixture(t)
+  const device = '20000000-0000-4000-8000-000000000001'
+  const token = 'test.' + Buffer.from(JSON.stringify({ device, exp: 123 })).toString('base64url') + '.fixture'
+  await context.route('**/screen-api/auth/device/renew', route => route.fulfill({ status: 401 }))
+  await context.addCookies([{ name: 'Admin-Token', value: token, url: baseUrl, secure: true }])
+  await page.goto(baseUrl + '/chat')
+  await page.waitForURL(url => url.pathname === '/login')
+  assert.equal(await cookie(), undefined)
+})

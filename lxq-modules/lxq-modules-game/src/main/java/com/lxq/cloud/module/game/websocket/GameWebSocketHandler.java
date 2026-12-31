@@ -169,6 +169,12 @@ public class GameWebSocketHandler extends TextWebSocketHandler implements SubPro
 
     private boolean closeIfSessionRevoked(WebSocketSession session) throws IOException
     {
+        Object expires = session.getAttributes().get(GameWebSocketAttributes.ACCESS_EXPIRES);
+        if (expires instanceof Long deadline && System.currentTimeMillis() >= deadline)
+        {
+            if (session.isOpen()) session.close(new CloseStatus(4001, "请重新握手"));
+            return true;
+        }
         Object userKey = session.getAttributes().get(GameWebSocketAttributes.USER_KEY);
         if (userKey instanceof String key && !tokenService.isSessionAlive(key))
         {

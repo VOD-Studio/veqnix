@@ -127,6 +127,8 @@
       </div>
       <p class="vx-caption vx-pwd-note">修改密码后，需要在各设备重新登录</p>
 
+      <p v-if="deviceSession(auth.token)" class="vx-caption vx-pwd-note">本机已开启长期登录，连续 180 天未使用需重新登录。</p>
+
       <!-- 登录设备管理 -->
       <section class="vx-dev-sec">
         <div class="vx-dev-head">
@@ -288,6 +290,7 @@ import { updatePassword, updateProfileEmail } from '@/screen/entities/user/api'
 import { useAppAuthorization } from '@/screen/features/user-auth/appAuth'
 import { useProfileGuide } from '@/screen/features/user-auth/profileGuide'
 import WelcomeGuideBubble from '@/screen/features/user-auth/WelcomeGuideBubble.vue'
+import { deviceSession } from '@/screen/shared/api/token'
 import { handleUnauthorized } from '@/screen/shared/api/request'
 import { inApp, supports } from '@/screen/shared/native'
 import feedback from '@/utils/feedback'

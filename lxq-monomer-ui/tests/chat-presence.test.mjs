@@ -85,46 +85,46 @@ async function expectPresence(area, state) {
   await area.page().waitForFunction(({ avatar, filter }) => getComputedStyle(avatar).filter === filter, { avatar, filter })
 }
 
-test('跨站私聊随在线状态与本站私聊一起排序', async (t) => {
+test('跨站私聊只按消息时间排序，上下线不改变位置', async (t) => {
   const direct = { groupId: 19, groupName: '测试远端', directPeerUserId: 801, memberCount: 2,
     federation: { kind: 'direct', role: 'owner' }, online: false, lastMessageTime: at(55) }
   const { page, send } = await openChat(t, [group, direct])
   const row = page.locator('[data-conversation-id="g19"]')
   await expectPresence(row, 'offline')
   assert.deepEqual(await page.locator('.conversation-item[data-conversation-id]').evaluateAll(
-    rows => rows.map(item => item.dataset.conversationId)), ['g18', '101', '102', 'g19', '103', '104'])
+    rows => rows.map(item => item.dataset.conversationId)), ['g19', '103', 'g18', '101', '104', '102'])
   const presence = active => send('group_event', { action: 'federation_presence', groupId: 19, memberUserId: 801, active })
   presence(true)
-  await expectOrder(page, ['g19', 'g18', 101, 102, 103, 104])
+  await expectOrder(page, ['g19', 103, 'g18', 101, 104, 102])
   await expectPresence(row, 'online')
   presence(false)
-  await expectOrder(page, ['g18', 101, 102, 'g19', 103, 104])
+  await expectOrder(page, ['g19', 103, 'g18', 101, 104, 102])
 })
 
-test('groups and online friends share the recent-activity tier in lists, search and presence updates', async (t) => {
+test('列表和搜索按最新消息排序，好友在线状态独立更新', async (t) => {
   const { page, friends, send } = await openChat(t)
   const thread = (id) => page.locator(`.conversation-item[data-conversation-id="${id}"]`)
   const header = page.locator('.chat-window__header')
-  await expectOrder(page, ['g18', 101, 102, 103, 104])
+  await expectOrder(page, [103, 'g18', 101, 104, 102])
   await expectPresence(thread(101), 'online')
   await expectPresence(thread(103), 'offline')
   await expectPresence(header, 'online')
   assert.equal(await thread('g18').locator('.is-grayscale').count(), 0)
 
   await page.getByRole('button', { name: '未读', exact: true }).click()
-  await expectOrder(page, ['g18', 103])
+  await expectOrder(page, [103, 'g18'])
   await page.getByRole('button', { name: '@我', exact: true }).click()
   await expectOrder(page, ['g18'])
   await page.getByRole('button', { name: '全部会话', exact: true }).click()
 
   friends.find((friend) => friend.conversationId === 103).online = true
   send('presence', { userId: 703, online: true })
-  await expectOrder(page, [103, 'g18', 101, 102, 104])
+  await expectOrder(page, [103, 'g18', 101, 104, 102])
   await expectPresence(thread(103), 'online')
 
   friends.find((friend) => friend.conversationId === 101).online = false
   send('presence', { userId: 701, online: false })
-  await expectOrder(page, [103, 'g18', 102, 101, 104])
+  await expectOrder(page, [103, 'g18', 101, 104, 102])
   await expectPresence(thread(101), 'offline')
   await expectPresence(header, 'offline')
 
@@ -145,6 +145,24 @@ test('groups and online friends share the recent-activity tier in lists, search 
   await expectPresence(contacts.nth(2), 'offline')
 })
 
+test('漏收离线事件后以新快照校准，暂离与网络未知分别展示', async t => {
+  const { page, send } = await openChat(t)
+  const row = page.locator('[data-conversation-id="103"]')
+  send('presence', { userId: 703, online: true })
+  await expectPresence(row, 'online')
+  await page.evaluate(async () => {
+    const { useImStore } = await import('/src/screen/app/store/im.js')
+    await useImStore().loadConversations()
+  })
+  await expectPresence(row, 'offline')
+  send('presence', { userId: 703, online: false, away: true })
+  await row.getByText('暂离', { exact: true }).waitFor()
+  await page.context().setOffline(true)
+  await row.locator('.im-presence').waitFor({ state: 'hidden' })
+  await page.context().setOffline(false)
+  await expectPresence(row, 'offline')
+})
+
 test('置顶小窗中对方输入或离线时，在线状态和标题仍可读', async (t) => {
   const { page, send } = await openChat(t)
   const [pip] = await Promise.all([
@@ -160,4 +178,26 @@ test('置顶小窗中对方输入或离线时，在线状态和标题仍可读',
   await expectPresence(header, 'offline')
   await header.getByText('对方正在输入').waitFor({ state: 'hidden' })
   assert.ok(await header.evaluate((element) => element.scrollWidth <= element.clientWidth))
+})
+
+test('正在加载的旧会话快照不会覆盖新到达的状态', async t => {
+  const { page, send } = await openChat(t)
+  const row = page.locator('[data-conversation-id="103"]')
+  let release
+  const wait = new Promise(resolve => { release = resolve })
+  await page.route('**/screen-api/api/im/conversations**', async route => {
+    await wait
+    await route.fallback()
+  })
+  const started = page.waitForRequest('**/screen-api/api/im/conversations**')
+  const loading = page.evaluate(async () => {
+    const { useImStore } = await import('/src/screen/app/store/im.js')
+    await useImStore().loadConversations()
+  })
+  await started
+  send('presence', { userId: 703, online: true })
+  await expectPresence(row, 'online')
+  release()
+  await loading
+  await expectPresence(row, 'online')
 })

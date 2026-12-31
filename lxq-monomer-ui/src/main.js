@@ -74,8 +74,17 @@ router.beforeResolve(({ path }) => {
   if (usesAdminUi(path)) return prepareAdminUi()
 })
 
-app.use(router)
-app.use(store)
-directive(app)
+import { deviceSession, getToken, ensureDeviceAccess } from '@/screen/shared/api/token'
 
-app.mount('#app')
+function mountPortal() {
+  app.use(router)
+  app.use(store)
+  directive(app)
+  app.mount('#app')
+}
+
+if (deviceSession(getToken())) {
+  ensureDeviceAccess(getToken(), { boot: true }).catch(() => {}).then(mountPortal)
+} else {
+  mountPortal()
+}

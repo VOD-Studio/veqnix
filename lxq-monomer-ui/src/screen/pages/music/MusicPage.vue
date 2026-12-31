@@ -286,7 +286,7 @@ async function loadMusicPage() {
 
 onMounted(loadMusicPage)
 onBeforeUnmount(() => { pageSeq++; mineSeq++; searchSeq++ })
-watch(() => auth.token, () => {
+watch(() => auth.sessionIdentity, () => {
   account.value = null
   likedIds.value = new Set()
   daily.value = []

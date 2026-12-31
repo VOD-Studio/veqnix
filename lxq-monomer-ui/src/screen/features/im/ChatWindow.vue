@@ -72,7 +72,7 @@
             <div class="chat-window__identity" @click="phoneComposer && openProfile(conversation.peerUserId, $event)">
               <strong>{{ remarkStore.peerNameOf(conversation) }}<span v-if="conversation.peerBot" class="chat-window__bot-pill">AI 伙伴</span></strong>
               <div class="chat-window__identity-meta">
-                <ImPresence :online="conversation.online" />
+                <ImPresence :online="conversation.online" :away="conversation.away" :bot="conversation.peerBot" />
                 <span v-if="peerTyping" class="chat-window__typing chat-feedback" data-tone="active" role="status">
                   对方正在输入<span class="chat-window__typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 </span>

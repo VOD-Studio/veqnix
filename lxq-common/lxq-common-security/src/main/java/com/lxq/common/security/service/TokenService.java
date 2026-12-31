@@ -48,6 +48,9 @@ public class TokenService
     @Autowired
     private ApplicationEventPublisher eventPublisher;
 
+    @Autowired
+    private DeviceGrants grants;
+
     protected static final long MILLIS_SECOND = 1000;
 
     protected static final long MILLIS_MINUTE = 60 * MILLIS_SECOND;
@@ -68,21 +71,36 @@ public class TokenService
         loginUser.setIpaddr(IpUtils.getIpAddr());
         LoginDevice device = LoginDevice.of(ServletUtils.getRequest());
         loginUser.setAppSession(device.app());
+        loginUser.setDeviceSession(device.app() && DeviceGrants.requested(ServletUtils.getRequest()));
         loginUser.setDeviceName(device.name());
         updateSessionExpiry(loginUser);
         loginUser.setSignInTime(loginUser.getLoginTime());
         redisService.setCacheObject(getTokenKey(token), loginUser, lifetimeMinutes(loginUser), TimeUnit.MINUTES);
 
-        // Jwt存储信息
+        if (loginUser.isDeviceSession())
+        {
+            grants.issue(token, ServletUtils.getResponse());
+        }
+        return accessToken(loginUser);
+    }
+
+    private Map<String, Object> accessToken(LoginUser loginUser)
+    {
+        // 设备授权只通过 HttpOnly Cookie 续签，页面拿到的访问凭据单独过期。
         Map<String, Object> claimsMap = new HashMap<String, Object>();
-        claimsMap.put(SecurityConstants.USER_KEY, token);
-        claimsMap.put(SecurityConstants.DETAILS_USER_ID, userId);
-        claimsMap.put(SecurityConstants.DETAILS_USERNAME, userName);
+        claimsMap.put(SecurityConstants.USER_KEY, loginUser.getToken());
+        claimsMap.put(SecurityConstants.DETAILS_USER_ID, loginUser.getUserid());
+        claimsMap.put(SecurityConstants.DETAILS_USERNAME, loginUser.getUsername());
+        if (loginUser.isDeviceSession())
+        {
+            claimsMap.put("device", loginUser.getToken());
+            claimsMap.put("exp", java.time.Instant.now().getEpochSecond() + DeviceGrants.ACCESS_MINUTES * 60);
+        }
 
         // 接口返回信息
         Map<String, Object> rspMap = new HashMap<String, Object>();
         rspMap.put("access_token", JwtUtils.createToken(claimsMap));
-        rspMap.put("expires_in", lifetimeMinutes(loginUser));
+        rspMap.put("expires_in", loginUser.isDeviceSession() ? DeviceGrants.ACCESS_MINUTES : lifetimeMinutes(loginUser));
         return rspMap;
     }
 
@@ -175,19 +193,21 @@ public class TokenService
         }
     }
 
-    /** 手机 App 会话 30 天，网页和旧版客户端 12 小时。 */
+    /** 设备授权 180 天，兼容 App 30 天，网页及未声明设备的旧客户端 12 小时。 */
     private static long lifetimeMinutes(LoginUser loginUser)
     {
+        if (loginUser.isDeviceSession()) return DeviceGrants.LIFETIME.toMinutes();
         return loginUser.isAppSession() ? CacheConstants.APP_EXPIRATION : CacheConstants.EXPIRATION;
     }
 
     /**
-     * 验证令牌有效期。网页会话剩余不足 120 分钟时续期，App 会话距上次续期满 1 天时续期
+     * 设备授权单独验证密钥。网页剩余 120 分钟时续期，兼容 App 距上次续期满 1 天时续期
      *
      * @param loginUser
      */
     public void verifyToken(LoginUser loginUser)
     {
+        if (loginUser.isDeviceSession()) return;
         long expireTime = loginUser.getExpireTime();
         long currentTime = System.currentTimeMillis();
         long threshold = loginUser.isAppSession()
@@ -205,6 +225,14 @@ public class TokenService
      */
     public void refreshToken(LoginUser loginUser)
     {
+        if (loginUser.isDeviceSession())
+        {
+            // 资料更新不能凭短期访问令牌延长设备授权。
+            long remaining = loginUser.getExpireTime() - System.currentTimeMillis();
+            if (remaining > 0) redisService.setCacheObjectIfPresent(getTokenKey(loginUser.getToken()), loginUser,
+                    remaining, TimeUnit.MILLISECONDS);
+            return;
+        }
         updateSessionExpiry(loginUser);
         long lifetime = lifetimeMinutes(loginUser);
         // 并发请求可能已读到旧会话，续期时只更新仍存在的会话，避免重新写入已注销的令牌。
@@ -219,6 +247,14 @@ public class TokenService
                 ServletUtils.getResponse().setHeader("X-LXQ-Session-Minutes", Long.toString(lifetime));
             }
         }
+    }
+
+    public Map<String, Object> renewDevice(LoginUser user)
+    {
+        updateSessionExpiry(user);
+        boolean updated = redisService.setCacheObjectIfPresent(getTokenKey(user.getToken()), user,
+                DeviceGrants.LIFETIME.toSeconds(), TimeUnit.SECONDS);
+        return updated ? accessToken(user) : null;
     }
 
     private void updateSessionExpiry(LoginUser loginUser)

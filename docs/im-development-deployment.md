@@ -44,7 +44,7 @@
        ├─ WebSocket 握手再次校验 JWT + Redis
        ├─ MyBatis-Plus → lxq-chat
        ├─ 只读 lxq-cloud.sys_user
-       └─ Redis Set（在线状态）+ Pub/Sub（跨实例实时事件）
+       └─ Redis 有序集合（在线状态）+ Pub/Sub（跨实例实时事件）
 ```
 
 消息发送严格采用“先提交数据库，再发布实时事件”的顺序。Redis Pub/Sub 只负责低延迟通知，`im_message` 始终是消息事实来源；接收者离线或 Redis 短暂不可用时，下次 WebSocket 建连会从数据库补发 `msg_status=0` 的消息。
@@ -161,7 +161,7 @@ Gateway 只在路径严格等于 `/ws/chat` 且 `Upgrade: websocket` 时读取�
 心跳：
 
 ```json
-{ "type": "heartbeat" }
+{ "type": "heartbeat", "data": { "foreground": true } }
 ```
 
 发送文字：
@@ -197,7 +197,7 @@ Gateway 只在路径严格等于 `/ws/chat` 且 `Upgrade: websocket` 时读取�
 | `message_ack` | `ImMessageVO` | 当前连接发送成功确认 |
 | `receipt` | `{ conversationId, messageId, status, time }` | 对端送达/已读回执 |
 | `read_ack` | 同回执结构 | 当前连接标记已读确认 |
-| `presence` | `{ userId, online }` | 在线状态变化 |
+| `presence` | `{ userId, online, away }` | 在线状态变化 |
 | `offline_sync_complete` | `{ delivered, hasMore }` | 本轮上线补发完成 |
 | `error` | `{ code, message }` | 可展示的协议或业务错误 |
 
@@ -245,8 +245,9 @@ Gateway 只在路径严格等于 `/ws/chat` 且 `Upgrade: websocket` 时读取�
 ### 7.1 Redis
 
 - 登录态继续使用现有 `login_tokens:{userKey}`。
-- 在线连接使用 Set `im:online:{userId}`，成员为 WebSocket session ID，TTL 为 90 秒。
-- 建连/心跳刷新 TTL，单连接断开只移除该成员，最后一个连接断开才删除 key 并广播离线。
+- 每条连接独立记录 90 秒有效期。Redis 有序集合 `im:connections:<userId>` 记录连接，配套的 `:front` 集合记录前台有效期。Lua 原子更新各连接并聚合多端状态。
+- 任一端在前台即显示在线。所有端都进入后台后保留 60 秒宽限，仍有连接时显示暂离。最后一端断开或超时后显示离线。旧客户端未上报前后台时按前台处理。跨站私聊按对端共享的在线状态显示，AI 按启用状态展示可用性。
+- 前台聊天定期拉取会话校准，恢复连接时重新同步。请求发出后的实时状态比该次快照优先。断网时隐藏好友状态。列表先按置顶时间，再按最后消息时间排序。
 - 跨实例事件使用 Pub/Sub channel `im:realtime:events`。
 - 所用命令兼容当前开发机 Redis 3.2.100 和生产 Redis 7。
 

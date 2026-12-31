@@ -87,7 +87,6 @@ public class ImWebSocketHandler extends TextWebSocketHandler implements SubProto
     {
         Long userId = userId(session);
         applyIdleTimeout(session);
-        boolean firstConnection = onlineService.connect(userId, session.getId());
         sessionRegistry.add(userId, session);
         // 握手与登记之间可能发生改密，登记后再校验才能覆盖这段时间。
         if (closeIfSessionRevoked(session))
@@ -96,11 +95,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler implements SubProto
         }
         sessionRegistry.sendToSession(session, "ready",
                 Map.of("userId", userId, "serverTime", LocalDateTime.now().toString()));
-        if (firstConnection)
-        {
-            realtimePublisher.publishPresence(userId, true);
-        }
-        publishFederatedPresence(userId, true);
+        publishChange(userId, onlineService.heartbeat(userId, session.getId(), true));
         offlineMessageService.sync(userId);
         log.info("聊天 WebSocket 已连接，userId={}，sessionId={}", userId, session.getId());
     }
@@ -150,7 +145,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler implements SubProto
             String type = root.path("type").asText("");
             switch (type)
             {
-                case "heartbeat" -> heartbeat(session);
+                case "heartbeat" -> heartbeat(session, root.path("data").path("foreground").asBoolean(true));
                 case "message" -> sendMessage(session, root.path("data"));
                 case "read" -> markRead(session, root.path("data"));
                 case "group_message" -> sendGroupMessage(session, root.path("data"));
@@ -182,6 +177,12 @@ public class ImWebSocketHandler extends TextWebSocketHandler implements SubProto
 
     private boolean closeIfSessionRevoked(WebSocketSession session) throws IOException
     {
+        Object expires = session.getAttributes().get(ImWebSocketAttributes.ACCESS_EXPIRES);
+        if (expires instanceof Long deadline && System.currentTimeMillis() >= deadline)
+        {
+            if (session.isOpen()) session.close(new CloseStatus(4001, "请重新握手"));
+            return true;
+        }
         Object userKey = session.getAttributes().get(ImWebSocketAttributes.USER_KEY);
         if (userKey instanceof String key && !tokenService.isSessionAlive(key))
         {
@@ -211,22 +212,37 @@ public class ImWebSocketHandler extends TextWebSocketHandler implements SubProto
     {
         Long userId = userId(session);
         sessionRegistry.remove(userId, session.getId());
-        if (onlineService.disconnect(userId, session.getId()))
-        {
-            realtimePublisher.publishPresence(userId, false);
-            publishFederatedPresence(userId, false);
-        }
+        publishChange(userId, onlineService.disconnect(userId, session.getId()));
         log.info("聊天 WebSocket 已断开，userId={}，sessionId={}，code={}",
                 userId, session.getId(), status.getCode());
     }
 
-    private void heartbeat(WebSocketSession session)
+    private void publishChange(Long userId, ImOnlineService.Change change)
+    {
+        if (change == ImOnlineService.Change.NONE) return;
+        boolean online = change == ImOnlineService.Change.ONLINE;
+        realtimePublisher.publishPresence(userId, online, change == ImOnlineService.Change.AWAY);
+        publishFederatedPresence(userId, online);
+    }
+
+    private void heartbeat(WebSocketSession session, boolean foreground)
     {
         Long userId = userId(session);
-        onlineService.heartbeat(userId, session.getId());
+        ImOnlineService.Change change = onlineService.heartbeat(userId, session.getId(), foreground);
+        publishChange(userId, change);
+        // 手机可能在进入后台后立即冻结。即使下一次心跳没有到达，宽限期结束也复核所有设备。
+        if (foreground)
+        {
+            session.getAttributes().remove("imBackground");
+        }
+        else if (session.getAttributes().putIfAbsent("imBackground", Boolean.TRUE) == null)
+        {
+            java.util.concurrent.CompletableFuture.delayedExecutor(60, java.util.concurrent.TimeUnit.SECONDS)
+                    .execute(() -> publishChange(userId, onlineService.check(userId)));
+        }
         sessionRegistry.sendToSession(session, "heartbeat_ack",
                 Map.of("serverTime", LocalDateTime.now().toString()));
-        publishFederatedPresence(userId, true);
+        if (change == ImOnlineService.Change.NONE && foreground) publishFederatedPresence(userId, true);
     }
 
     private void publishFederatedPresence(long userId, boolean active)

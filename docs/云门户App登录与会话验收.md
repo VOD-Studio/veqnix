@@ -11,13 +11,19 @@
 
 ## 会话期限与撤销
 
-门户密码登录和 App 第三方登录都经 `auth.setToken` 写同一枚 `Admin-Token`。App 需要 `cookiesChanged` 握手成功，并收到 1 到 720 之间的整数分钟。网页和缺可信期限的客户端保留会话级 Cookie。新客户端在 HTTPS 下使用 Secure、SameSite=Lax、Path=/。分钟折算后写明确的 Date，[js-cookie 的数字 expires 单位为天](https://github.com/js-cookie/js-cookie#expires)。会话令牌保留现有门户 JS 可读行为，原生只收无载荷的刷新通知。禁止在原生或 localStorage 再存一份令牌。
+### 设备长期登录
 
-Redis 有效期 720 分钟，剩余 120 分钟及以内的已鉴权请求可触发自动续期。`POST /auth/refresh` 仍兼容旧的空成功响应。只有 Redis 条件更新成功、用户会话与当前请求匹配时，TokenService 才增加续期分钟响应头。门户鉴权请求在收到响应时再次核对旧令牌，防止旧请求覆盖新账号。[CookieManager.flush()](https://developer.android.com/reference/android/webkit/CookieManager.html) 负责写盘，可能阻塞调用线程，客户端合并执行。网络错误保留登录态，明确 401 走原登录失效处理。主动退出携带当前 Bearer 请求服务端注销，离线时仍结束本地会话，无法确认远端撤销时以服务端原期限为准。系统强杀前未完成写盘或未收到有效续期回包时，可能需提前重登。
+安卓 WebView 完成 `cookiesChanged` 能力握手后，密码登录、第三方授权兑换、微信票据兑换和绑定登录会带上 `X-LXQ-Client: app` 和 `X-LXQ-Device-Session: v1`。请求头只选择协议，登录仍需原有的凭据验证。已签发的旧登录不会自动升级，下次正常登录启用设备授权。
 
-### 原生 App 的 30 天会话
+- 每台设备的登录授权在 Redis 保留 180 天。服务端用 Secure、HttpOnly、SameSite=Strict、Path=/ 的 `__Host-lxq-device-…` Cookie 交付随机密钥，Redis 仅存摘要。网站必须使用同源 HTTPS，代理需透传 Set-Cookie 和设备协议头，不记录 Cookie、Authorization 或 X-LXQ-Session-Id。
+- 页面仍通过 `Admin-Token` 使用 12 小时有效的访问令牌。该 Cookie 的保存期覆盖 180 天，以便冷启动时定位设备。过期令牌不能访问业务接口。原生层只接收写盘通知，localStorage 不保存凭据。
+- 启动、回前台、发请求和前台定时检查时，剩余不足 30 分钟则合并请求 `POST /auth/device/renew`。设备续签需要匹配的受保护 Cookie、有效服务端会话和仍可用的账号。成功后轮换设备密钥并顺延 180 天，上一枚摘要保留 120 秒以处理丢包。网络失败保留本地状态，设备授权被拒绝才清除登录。过期的聊天和游戏连接按可重连状态关闭。
+- 主动退出请求 `POST /auth/device/revoke` 并撤销访问会话。离线退出仍清除本地登录入口，无法确认远端撤销时可在其他设备的账户安全页撤销。改密和远程退出删除主会话，续签仅能更新仍存在的记录。
+- 发布时先更新服务端，再更新门户。实例共用 Redis 和稳定的 JWT 签名配置。保留 Redis 数据以支持服务重启，清空登录缓存会导致重新登录。
 
-原生 App 登录时携带 `X-LXQ-Client: app` 和 `X-LXQ-Device`（机型名称，UTF-8 URL 编码），密码、第三方和微信登录均适用。此类会话有效期为 43200 分钟，每天首次使用时续期，连续 30 天未使用才失效。未携带请求头的网页和现有 WebView 客户端仍为 720 分钟。请求头只影响本次会话的期限和展示名称，不参与鉴权。设备通知凭据的期限跟随主会话。
+### 网页和过渡版本
+
+网页保持会话级 Cookie 和 720 分钟服务端有效期，剩余 120 分钟内的已鉴权请求可续期。只传 `X-LXQ-Client: app` 的旧协议使用 30 天会话，满一天使用时续签。未声明客户端的旧 WebView 仍使用 720 分钟。兼容路径通过 `X-LXQ-Session-Minutes` 同步有效期。
 
 `GET /auth/sessions` 返回本人的登录设备，`DELETE /auth/sessions/{id}` 让一台设备退出，`DELETE /auth/sessions` 让其他设备全部退出，并立即关闭它们的实时连接。返回的 id 是会话摘要，不能用来登录。修改、找回、移除密码以及管理员重置密码都会让所有设备退出。
 

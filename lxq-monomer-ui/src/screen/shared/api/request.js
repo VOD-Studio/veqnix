@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { getToken, clearToken, renewToken } from './token'
+import { getToken, clearToken, renewToken, deviceSession, ensureDeviceAccess, sameDevice } from './token'
 
 function getRequestToken(config) {
   const headers = config?.headers
@@ -42,6 +42,7 @@ let loginRedirect = null
 export async function handleUnauthorized(rejectedToken = '', { passwordChanged = false } = {}) {
   // 旧请求可能在用户重新登录后才返回 401，不能误删刚签发的新会话。
   const currentToken = getToken()
+  if (passwordChanged && sameDevice(rejectedToken, currentToken)) rejectedToken = currentToken
   if (rejectedToken && currentToken && rejectedToken !== currentToken) return
   clearToken()
   const pending = loginRedirect
@@ -104,14 +105,30 @@ export const authApi = axios.create({
   baseURL: import.meta.env.VITE_SCREEN_BASE_API,
   timeout: 20000
 })
-authApi.interceptors.request.use((config) => {
-  const token = getToken()
+authApi.interceptors.request.use(async (config) => {
+  const current = getToken()
+  const token = deviceSession(current) ? await ensureDeviceAccess(current) : current
+  if (token && token !== getToken()) throw new Error('登录设备已切换')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+// 401 需要单独确认设备授权。禁止自动重放可能已执行的业务写操作。
+async function sessionFailure(config, error) {
+  const token = getRequestToken(config)
+  if (deviceSession(token) && token === getToken()) {
+    await ensureDeviceAccess(token, { force: true })
+  } else if (token) {
+    await handleUnauthorized(token)
+  }
+  return Promise.reject(error)
+}
+
 authApi.interceptors.response.use((response) => {
+  if (response.data?.code === 401 && deviceSession(getRequestToken(response.config))) {
+    return sessionFailure(response.config, Object.assign(new Error(response.data.msg || '请求未授权'), { code: 401 }))
+  }
   const minutes = response.headers?.['x-lxq-session-minutes']
   if (minutes && response.data?.code !== 401) {
     renewToken(getRequestToken(response.config), Number(minutes))
@@ -119,6 +136,8 @@ authApi.interceptors.response.use((response) => {
   return unwrap(response)
 }, (error) => {
   if (error.response?.status === 401) {
+    if (error.config?.url === '/auth/device/renew') return normalizeError(error)
+    if (deviceSession(getRequestToken(error.config))) return sessionFailure(error.config, error)
     handleUnauthorized(getRequestToken(error.config))
   }
   return normalizeError(error)

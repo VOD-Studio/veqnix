@@ -1,5 +1,11 @@
 import { anonApi, authApi } from '@/screen/shared/api/request'
-import { getToken } from '@/screen/shared/api/token'
+import { inApp, supports } from '@/screen/shared/native'
+import { getToken, deviceSession, deviceHeaders, deviceRequest } from '@/screen/shared/api/token'
+
+async function signIn(url, body) {
+  const device = inApp && await supports('cookiesChanged')
+  return anonApi.post(url, body, { skipSessionRedirect: true, ...(device && { headers: deviceHeaders }) })
+}
 
 // 平台认证（/auth 走匿名实例：登录本身不需要 token）
 // 图形验证码已启用（security.captcha.enabled）：登录需携带 /code 下发的 code/uuid
@@ -8,7 +14,7 @@ import { getToken } from '@/screen/shared/api/token'
  *  username 兼容邮箱：含 @ 且合法时后端自动按邮箱分流（邮箱须已验证） */
 export const login = (username, password, code, uuid) =>
   // 匿名密码校验失败只反馈给原表单，迟到的 401 不能注销后续签发的会话。
-  anonApi.post('/auth/login', { username, password, code, uuid }, { skipSessionRedirect: true })
+  signIn('/auth/login', { username, password, code, uuid })
 
 /** 图形验证码 → { captchaEnabled, uuid, img }（img 为裸 base64，展示需自拼 data:image/jpeg;base64 前缀） */
 export const getCaptcha = () => anonApi.get('/code')
@@ -16,6 +22,14 @@ export const getCaptcha = () => anonApi.get('/code')
 /** 登出（使服务端 token 失效） */
 export const logout = () => revokeSession(getToken())
 export function revokeSession(token) {
+  const session = deviceSession(token)
+  if (session) {
+    // 旧访问令牌可能已过期，设备凭据也可能未落盘。两条撤销路径分别可用。
+    return Promise.allSettled([
+      deviceRequest('revoke', session),
+      anonApi.delete('/auth/logout', { headers: { Authorization: 'Bearer ' + token }, skipSessionRedirect: true })
+    ])
+  }
   return token ? anonApi.delete('/auth/logout', {
     headers: { Authorization: 'Bearer ' + token }, skipSessionRedirect: true
   }) : Promise.resolve()
@@ -37,7 +51,7 @@ export const getSocialProviders = () => anonApi.get('/auth/social/providers', so
 export const socialStartUrl = (provider, redirect) =>
   anonApi.getUri({ url: '/auth/social/' + encodeURIComponent(provider) + '/start', params: { redirect } })
 export const getSocialSession = () => anonApi.get('/auth/social/session', socialRequest)
-export const exchangeSocialSession = () => anonApi.post('/auth/social/exchange', {}, socialRequest)
+export const exchangeSocialSession = () => signIn('/auth/social/exchange', {})
 
 // 绑定的发起和兑换均需当前会话，登录接口仅接受一次性材料。
 export const beginAppAuthorization = (mode, body) => mode === 'bind'
@@ -45,7 +59,7 @@ export const beginAppAuthorization = (mode, body) => mode === 'bind'
   : anonApi.post('/auth/social/app/login', body, socialRequest)
 export const exchangeAppAuthorization = (mode, body) => mode === 'bind'
   ? authApi.post('/auth/social/app/bind/exchange', body)
-  : anonApi.post('/auth/social/app/login/exchange', body, socialRequest)
+  : signIn('/auth/social/app/login/exchange', body)
 
 // ===== 微信登录/绑定（匿名链路走 anonApi；登录态管理走 authApi） =====
 
@@ -59,14 +73,14 @@ export const getWechatLoginUrl = (platform = 'WEBSITE', redirect = '') =>
 
 /** 一次性登录票据换 token → { access_token, expires_in } */
 export const exchangeWechatTicket = (ticket) =>
-  anonApi.post('/auth/wechat/ticket', { ticket })
+  signIn('/auth/wechat/ticket', { ticket })
 
 /** 绑定票据预览微信身份 → { nickname, avatar }（只读不消费） */
 export const getWechatTicketInfo = (ticket) =>
   anonApi.get('/auth/wechat/ticket-info', { params: { ticket } })
 
 /** 完成微信绑定（EXISTING 老账号+密码 / NEW 新邮箱+验证码），成功即登录返回 token */
-export const wechatBind = (payload) => anonApi.post('/auth/wechat/bind', payload)
+export const wechatBind = (payload) => signIn('/auth/wechat/bind', payload)
 
 /** 我的微信绑定列表（登录态） */
 export const fetchWechatBindings = () => authApi.get('/auth/wechat/binding')
