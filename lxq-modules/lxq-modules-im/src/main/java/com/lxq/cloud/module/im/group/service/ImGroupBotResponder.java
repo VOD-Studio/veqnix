@@ -3,6 +3,7 @@ package com.lxq.cloud.module.im.group.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.im.attachment.ImGroupBotAttachmentReader;
+import com.lxq.cloud.module.im.bot.service.BotMemorySafety;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotGroupMemoryService;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotMemoryService;
 import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
@@ -51,7 +52,7 @@ import java.util.concurrent.ForkJoinPool;
  * 群聊虚拟 AI 机器人自动响应器。
  *
  * <p>核心原则：
- * 1. 仅显式提及进入工具调用流程；主动发言由独立的只读任务处理。
+ * 1. 明确调用或同一提问者的相关追问可使用工具，其他主动发言走只读流程。
  * 2. 普通群读取触发用户可见的最近 30 条群消息。联邦群仅使用所有在群成员加入后已确认的共享消息。
  * 3. 权限边界严格收敛在当前群可见消息 + 公共信息/通用能力，绝不触碰任何他人隐私数据。</p>
  */
@@ -65,7 +66,6 @@ public class ImGroupBotResponder
     private static final int MAX_REPLY_CHARS = 1800;
     private record Conversation(long group, long user) {}
     private final ConcurrentHashMap<Conversation, CompletableFuture<Void>> pending = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Long, CompletableFuture<Void>> groupFollowupQueues = new ConcurrentHashMap<>();
     private final ImGroupBotService botService;
     private final ImGroupService groupService;
     private final ImGroupMessageService messageService;
@@ -123,23 +123,19 @@ public class ImGroupBotResponder
         boolean mentioned = mentionsBot(msg.getMentionList()) || isConfirm || directCommand;
         boolean replyToBot = !mentioned && isReplyToBotMessage(msg);
         boolean groupEnabled = botService.isEnabledForGroup(msg.getGroupId());
-        // 异步采集群成员风格样本与群聊长期记忆（遵循后台 style_memory 开关与跨站可见边界）
-        if (groupEnabled && (memoryService != null || groupMemoryService != null))
+        // 群与私聊不共享个人画像或原话。明确记忆命令只经过工具路径，不作为自动学习素材。
+        if (groupEnabled && groupMemoryService != null && !isConfirm)
         {
             String sampleText = extractSampleText(msg);
-            if (!sampleText.isBlank() && !isConfirm)
+            if (BotMemorySafety.sample(sampleText))
             {
                 Runnable learnTask = () -> {
-                    if (memoryService != null)
+                    try
                     {
-                        memoryService.recordUserUtterance(msg.getSenderId(), sampleText);
+                        if (isGroupSampleRecordable(msg))
+                            groupMemoryService.recordGroupUtterance(msg.getGroupId(), msg.getSenderId(), sampleText, msg.getMsgId());
                     }
-                    if (groupMemoryService != null && isGroupSampleRecordable(msg))
-                    {
-                        Map<Long, String> names = buildMemberNameMap(msg.getSenderId(), msg.getGroupId(), botService.resolveBotName(msg.getGroupId()));
-                        String speaker = names.getOrDefault(msg.getSenderId(), "成员" + msg.getSenderId());
-                        groupMemoryService.recordGroupUtterance(msg.getGroupId(), speaker, sampleText);
-                    }
+                    catch (RuntimeException ex) { log.debug("跳过群记忆采样 groupId={} msgId={}", msg.getGroupId(), msg.getMsgId()); }
                 };
                 if (aiChatExecutor != null) aiChatExecutor.execute(learnTask);
                 else CompletableFuture.runAsync(learnTask);
@@ -156,29 +152,18 @@ public class ImGroupBotResponder
             return;
         }
         Executor executor = aiChatExecutor == null ? ForkJoinPool.commonPool() : aiChatExecutor;
-        if (!mentioned && !replyToBot)
-        {
-            if (globalBotTriggerService != null)
-            {
-                Long gid = msg.getGroupId();
-                var qTask = groupFollowupQueues.compute(gid, (k, previous) -> {
-                    CompletableFuture<Void> ready = previous == null ? CompletableFuture.completedFuture(null)
-                            : previous.handle((r, e) -> null);
-                    return ready.thenRunAsync(() -> handleGroupProactiveOrFollowup(msg), executor);
-                });
-                qTask.whenComplete((ignored, error) -> groupFollowupQueues.remove(gid, qTask));
-            }
-            return;
-        }
-
-        // 同一群同一人的连续指令按到达顺序处理，追问无需等前一条回复出现。其他人及其他群仍可并行。
+        if (!mentioned && !replyToBot && globalBotTriggerService == null) return;
+        // 直呼、显式调用与普通追问共用同一队列，避免上一轮还在生成时丢掉同一人的追问。
         String triggerType = mentioned ? "mention" : "reply_to_bot";
         var key = new Conversation(msg.getGroupId(), msg.getSenderId());
         var task = pending.compute(key, (k, previous) -> {
             CompletableFuture<Void> ready = previous == null ? CompletableFuture.completedFuture(null)
                     : previous.handle((result, error) -> null);
-            return ready.thenRunAsync(() -> handleBotInvocation(msg, triggerType,
-                    List.of("mention".equals(triggerType) ? "直接 @机器人" : "回复机器人消息"), isConfirm, false), executor);
+            return ready.thenRunAsync(() -> {
+                if (!mentioned && !replyToBot) handleGroupProactiveOrFollowup(msg);
+                else handleBotInvocation(msg, triggerType,
+                        List.of("mention".equals(triggerType) ? "直接 @机器人" : "回复机器人消息"), isConfirm, false);
+            }, executor);
         });
         task.whenComplete((ignored, error) -> pending.remove(key, task));
     }
@@ -244,7 +229,9 @@ public class ImGroupBotResponder
             Long floor = shared ? messageMapper.sharedHistoryFloor(groupId) : null;
             if (shared && (!"confirmed".equals(msg.getFederationStatus()) || (floor != null && triggerMsgId <= floor))) return;
 
-            // 1. 优先检查「触发回复后自动监听后续 N 句」窗口
+            // 直呼机器人提出新请求时，不应被“是否接着聊旧话题”的判定吞掉。
+            String botName = botService.resolveBotName(groupId);
+            boolean addressed = ImGlobalBotTriggerService.addressedByName(text, botName);
             var followupOpt = globalBotTriggerService.getActiveFollowupWindow(groupId, triggerUserId);
             if (followupOpt.isPresent())
             {
@@ -255,7 +242,13 @@ public class ImGroupBotResponder
                     return;
                 }
                 var win = followupOpt.get();
-                String botName = botService.resolveBotName(groupId);
+                if (addressed)
+                {
+                    handleBotInvocation(msg, "followup", List.of("直呼机器人昵称"), false, false);
+                    return;
+                }
+                ImGroupMessageVO previous = visiblePreviousReply(msg, floor, win.lastBotMsgId());
+                if (previous == null) return;
                 Map<Long, String> memberNames = buildMemberNameMap(triggerUserId, groupId, botName);
                 String triggerUserName = memberNames.getOrDefault(triggerUserId, "群成员");
                 List<ImGroupMessageVO> recent = fetchRecentVisible(triggerUserId, groupId, 6, triggerMsgId, floor);
@@ -271,8 +264,9 @@ public class ImGroupBotResponder
                 }
                 String groupMemoryPrompt = groupMemoryService == null ? ""
                         : groupMemoryService.buildGroupMemoryPrompt(groupId, group.getGroupName());
+                if (!groupMemoryPrompt.isBlank()) recentLines.add(0, groupMemoryPrompt);
                 boolean relevant = aiGateway.judgeFollowupRelevance(
-                        botName, groupMemoryPrompt, win.lastBotReply(), recentLines, triggerUserName, text);
+                        botName, "", annotated(previous), recentLines, triggerUserName, text);
                 if (relevant)
                 {
                     handleBotInvocation(msg, "followup", List.of("回复后延续监听"), false, false);
@@ -280,14 +274,14 @@ public class ImGroupBotResponder
                 }
                 else
                 {
-                    globalBotTriggerService.decrementFollowupWindow(groupId);
+                    globalBotTriggerService.decrementFollowupWindow(groupId, triggerUserId);
                     return;
                 }
             }
 
             // 2. 正常群聊主动接话判定
             ImGlobalBotTriggerService.TriggerDecision decision =
-                    globalBotTriggerService.evaluateGroupMessage(groupId, text, false, false);
+                    globalBotTriggerService.evaluateGroupMessage(groupId, text, false, false, botName);
             if (!decision.shouldReply()) return;
 
             // 直呼机器人昵称或明确求助动作（如「小爱同学 发个五子棋链接」「小爱记住群规」）直接走完整工具链
@@ -356,14 +350,16 @@ public class ImGroupBotResponder
             }
             contextBuilder.append("当前消息（").append(triggerUserName).append("）：").append(text);
 
-            String personaGuide = memoryService == null ? "" : memoryService.buildPersonaAndStylePrompt(triggerUserId, triggerUserName);
+            String personaGuide = memoryService == null ? "" : memoryService.buildGroupPersonaPrompt();
             String groupMemoryGuide = groupMemoryService == null ? "" : groupMemoryService.buildGroupMemoryPrompt(groupId, group.getGroupName());
+            if (!groupMemoryGuide.isBlank()) contextBuilder.insert(0, groupMemoryGuide + "\n");
             String styleMode = globalBotService == null ? "adaptive" : globalBotService.getReplyStyleMode();
-            String styleHint = switch (styleMode)
+            String styleHint = "主动接话默认只说一两句。分析原因时区分已知事实和待验证线索，证据不足时不归责、不猜测动机。"
+                    + switch (styleMode)
             {
-                case "concise" -> "优先一句到两句给出简明结论，言简意赅。";
-                case "detailed" -> "尽可能展开说明背景、依据与实操建议，必要时用清晰的 Markdown 列表或代码块排版。";
-                default -> "根据问题复杂度自适应长度：普通讨论给 1~3 句精炼观点，技术排查或选型再分点展开，可使用清晰 Markdown 排版。";
+                case "concise" -> "优先一句话给出要点。";
+                case "detailed" -> "可以补充一个关键依据或验证办法，等成员追问再展开。";
+                default -> "优先补充讨论中遗漏的关键点。";
             };
             boolean allowAutoSummary = globalBotService != null && globalBotService.isAutoSummaryEnabled();
             String summaryRule = allowAutoSummary
@@ -374,7 +370,6 @@ public class ImGroupBotResponder
                     + "请结合上下文自然接话，提供真正有价值的观点、解答或风险提醒。" + styleHint
                     + "重要边界：" + summaryRule + "不要代替人类执行删除、改权限或生产变更；"
                     + "如果结合上下文判断实在没必要插话，只输出 PASS。不要带多余前缀。"
-                    + (groupMemoryGuide.isBlank() ? "" : "\n" + groupMemoryGuide)
                     + (personaGuide.isBlank() ? "" : "\n" + personaGuide);
 
             String reply = aiGateway.passive(instruction, contextBuilder.toString());
@@ -497,7 +492,21 @@ public class ImGroupBotResponder
             ParsedTrigger parsed = parseTriggerMessage(triggerMsg, triggerUserId, botName, shared);
             List<ImGroupMessageVO> recentMessages = fetchRecentVisible(
                     triggerUserId, groupId, CONTEXT_WINDOW_SIZE, triggerMsgId, floor);
-            List<ImGroupBotAiGateway.ConversationTurn> historyTurns = buildConversationTurns(recentMessages, memberNames);
+            // 同一人的上次答复可能已被群里其他话题挤出最近 30 条。仅用窗口定位，重新检查可见性。
+            Long previousId = globalBotTriggerService == null || parsed.quoted() != null || bypassQuotaForConfirm
+                    ? null : globalBotTriggerService.getActiveFollowupWindow(groupId, triggerUserId)
+                    .map(ImGlobalBotTriggerService.FollowupWindow::lastBotMsgId).orElse(null);
+            if (previousId != null && recentMessages.stream().noneMatch(m -> previousId.equals(m.getMsgId())))
+            {
+                var previous = visiblePreviousReply(triggerMsg, floor, previousId);
+                if (previous != null)
+                {
+                    recentMessages = new ArrayList<>(recentMessages);
+                    if (previousId < triggerMsgId) recentMessages.add(0, previous);
+                    else recentMessages.add(previous);
+                }
+            }
+            List<ImGroupBotAiGateway.ConversationTurn> historyTurns = buildConversationTurns(recentMessages, memberNames, previousId);
             var scopedTools = new ScopedGroupToolsImpl(
                     groupId, triggerUserId, triggerMsgId, group, memberNames, memberAliases, floor, mentioned, triggerMsg.getContent(), parsed);
             ImGroupBotCapability.BotActionContext actionContext = new ImGroupBotCapability.BotActionContext(
@@ -599,8 +608,26 @@ public class ImGroupBotResponder
         }
     }
 
+    private ImGroupMessageVO visiblePreviousReply(ImGroupMessageVO current, Long floor, long replyId)
+    {
+        if (replyId <= 0 || replyId == current.getMsgId()) return null;
+        var reply = messageService.visibleToBot(current.getSenderId(), current.getGroupId(), replyId);
+        if (reply == null || !ImGroupBotService.isBotUserId(reply.getSenderId()) || !shareable(reply, floor)) return null;
+        if (replyId < current.getMsgId()) return reply;
+        // 同一人快速追问时，上一轮回复可能晚于追问送达。仅接受针对该人此前请求的回复。
+        String clientId = Objects.toString(reply.getClientMsgId(), "");
+        if (!clientId.matches("bot-reply-[0-9]{1,19}")) return null;
+        long origin;
+        try { origin = Long.parseLong(clientId.substring("bot-reply-".length())); }
+        catch (NumberFormatException ignored) { return null; }
+        if (origin <= 0 || origin >= current.getMsgId()) return null;
+        var question = messageService.visibleToBot(current.getSenderId(), current.getGroupId(), origin);
+        return question != null && Objects.equals(question.getSenderId(), current.getSenderId()) && shareable(question, floor)
+                ? reply : null;
+    }
+
     private List<ImGroupBotAiGateway.ConversationTurn> buildConversationTurns(List<ImGroupMessageVO> recentMessages,
-                                                                              Map<Long, String> memberNames)
+                                                                              Map<Long, String> memberNames, Long previousId)
     {
         if (recentMessages == null || recentMessages.isEmpty())
         {
@@ -613,6 +640,15 @@ public class ImGroupBotResponder
             boolean fromBot = ImGroupBotService.isBotUserId(item.getSenderId());
             String speaker = memberNames.getOrDefault(item.getSenderId(), "成员" + item.getSenderId());
             String body = annotated(item);
+            if (body.isBlank()) continue;
+            if (fromBot && Objects.equals(previousId, item.getMsgId()))
+            {
+                // 上次答复可能有多项建议；保留全文，便于“展开第三点”等追问。账单和确认卡仍然脱敏。
+                if (Objects.equals(item.getMsgType(), ImMessageContentValidator.TEXT_MESSAGE_TYPE)
+                        && item.getContent() != null && !item.getContent().contains(GroupBotBalanceQuery.HEADER))
+                    body = item.getContent().substring(0, Math.min(MAX_REPLY_CHARS, item.getContent().length()));
+                body = "[此前给本轮提问者的答复，仅作背景] " + body;
+            }
             if (!body.isBlank())
             {
                 turns.add(new ImGroupBotAiGateway.ConversationTurn(fromBot, speaker, time, body));
@@ -701,7 +737,7 @@ public class ImGroupBotResponder
         }
         String leftover = botRemoved ? unbound.toString() : stripBotMention(unbound.toString(),botName);
         boolean unresolved = UNBOUND_MENTION.matcher(leftover).find();
-        return new ParsedTrigger(cleaned, quotedSummary, quoted, mediaQuote, unresolved);
+        return new ParsedTrigger(cleaned, quotedSummary, quoted, mediaQuote, unresolved, leftover);
     }
 
     private String stripBotMention(String text, String botName)
@@ -800,6 +836,8 @@ public class ImGroupBotResponder
             try { body = objectMapper.readTree(message.getContent()).path("text").asText(""); }
             catch (Exception ignored) { body = "[引用回复]"; }
         }
+        // 历史会附加消息编号和用户 ID，应先过滤个人记忆命令和回执，避免清除后被重新当作背景。
+        if (BotMemorySafety.personalMemoryMessage(body)) return "";
         return "[消息#" + message.getMsgId() + " 发言者=" + message.getSenderId()
                 + (targets.isEmpty() ? "" : " 提及=" + targets) + "] " + body;
     }
@@ -839,7 +877,9 @@ public class ImGroupBotResponder
             String time = item.getSendTime() == null ? "" : TIME_FMT.format(item.getSendTime());
             String sender = memberNames.getOrDefault(item.getSenderId(), "成员" + item.getSenderId());
             String body = annotated(item);
-            sb.append('[').append(time).append("] ").append(sender).append("：").append(body).append('\n');
+            if (!body.isBlank())
+                sb.append('[').append(time).append("] ").append(sender.replaceAll("\\R", " ")).append("：")
+                        .append(body.replaceAll("\\R", "\n  ")).append('\n');
         }
         return sb.toString().trim();
     }
@@ -933,7 +973,8 @@ public class ImGroupBotResponder
     private static final java.util.regex.Pattern UNBOUND_MENTION =
             java.util.regex.Pattern.compile("(?<![A-Za-z0-9._%+-])@(?=[\\p{L}\\p{N}_])");
 
-    private record ParsedTrigger(String prompt, String quotedSummary, ImGroupMessageVO quoted, ImMediaQuote mediaQuote, boolean unresolved)
+    private record ParsedTrigger(String prompt, String quotedSummary, ImGroupMessageVO quoted, ImMediaQuote mediaQuote,
+                                 boolean unresolved, String textWithoutMentions)
     {
     }
 
@@ -970,6 +1011,7 @@ public class ImGroupBotResponder
         }
 
         @Override public Set<Long> mentioned() { return mentioned; }
+        @Override public String textWithoutMentions() { return trigger.textWithoutMentions(); }
         @Override public boolean shared() { return floor != null; }
         @Override public boolean active(long id) { return id > 0 && memberNames.containsKey(id)
                 && groupService.requireActiveMember(groupId,id) != null; }
@@ -1016,14 +1058,13 @@ public class ImGroupBotResponder
 
         @Override public String preferences()
         {
-            return activity == null ? "" : activity.preference(groupId, triggerUserId);
+            String text = activity == null ? "" : activity.preference(groupId, triggerUserId);
+            return BotMemorySafety.safe(text) ? text : "";
         }
 
         @Override public String personaAndStylePrompt()
         {
-            if (memoryService == null) return "";
-            String who = memberNames.getOrDefault(triggerUserId, "群成员");
-            return memoryService.buildPersonaAndStylePrompt(triggerUserId, who);
+            return memoryService == null ? "" : memoryService.buildGroupPersonaPrompt();
         }
 
         @Override public String groupMemoryPrompt()

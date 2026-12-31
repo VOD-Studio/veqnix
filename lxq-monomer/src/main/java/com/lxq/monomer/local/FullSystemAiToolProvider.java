@@ -1,27 +1,18 @@
 package com.lxq.monomer.local;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lxq.cloud.module.ai.tool.AiDynamicToolProvider;
-import com.lxq.cloud.module.forum.dto.ForumCommentCreateRequest;
-import com.lxq.cloud.module.forum.dto.ForumPostCreateRequest;
-import com.lxq.cloud.module.forum.service.ForumCommentService;
-import com.lxq.cloud.module.forum.service.ForumPostService;
-import com.lxq.cloud.module.forum.vo.ForumCommentVO;
-import com.lxq.cloud.module.forum.vo.ForumPostVO;
 import com.lxq.cloud.module.im.collab.dto.CreateGroupTaskRequest;
 import com.lxq.cloud.module.im.collab.dto.CreateGroupVoteRequest;
-import com.lxq.cloud.module.im.collab.entity.ImGroupTask;
 import com.lxq.cloud.module.im.collab.entity.ImGroupVote;
-import com.lxq.cloud.module.im.collab.mapper.ImGroupTaskMapper;
-import com.lxq.cloud.module.im.collab.mapper.ImGroupVoteMapper;
 import com.lxq.cloud.module.im.collab.service.ImGroupTaskService;
 import com.lxq.cloud.module.im.collab.service.ImGroupVoteService;
 import com.lxq.cloud.module.im.collab.vo.ImGroupTaskVO;
 import com.lxq.cloud.module.im.collab.vo.ImGroupVoteVO;
 import com.lxq.cloud.module.im.dto.ImProfileUpdateRequest;
-import com.lxq.cloud.module.im.dto.SendMessageRequest;
+import com.lxq.cloud.module.im.group.bot.capabilities.ListGroupCollabCapability;
 import com.lxq.cloud.module.im.group.dto.SendGroupMessageRequest;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupBotRequest;
+import com.lxq.common.core.exception.ServiceException;
 import com.lxq.cloud.module.im.group.dto.UpdateGroupIdentityRequest;
 import com.lxq.cloud.module.im.group.service.ImGroupBotService;
 import com.lxq.cloud.module.im.group.service.ImGroupMessageService;
@@ -32,9 +23,7 @@ import com.lxq.cloud.module.im.group.vo.ImGroupConversationVO;
 import com.lxq.cloud.module.im.group.vo.ImGroupMessageVO;
 import com.lxq.cloud.module.im.notify.service.ImNotifyService;
 import com.lxq.cloud.module.im.notify.vo.ImNotifyVO;
-import com.lxq.cloud.module.im.service.ImMessageService;
 import com.lxq.cloud.module.im.service.ImUserService;
-import com.lxq.cloud.module.im.vo.ImMessageVO;
 import com.lxq.cloud.module.im.vo.ImPageResult;
 import com.lxq.cloud.module.resume.entity.Candidate;
 import com.lxq.cloud.module.resume.entity.JobPosition;
@@ -55,12 +44,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 /**
- * 全系统当前登录者权限内 AI 工具集：
- * 只要当前登录者在系统内拥有相应权限，其 AI 助手均可直接代为查询、查看和执行。
+ * 当前登录者的动态工具。查询按只读清单挂载，论坛和私信写入统一由 PortalWriteTools 生成确认草稿。
  *
  * <p>安全铁律：所有工具的 userId / username / admin 一律绑定自服务端鉴权后的 {@link UserToolScope}，
  * 绝不信任大模型参数传入的用户身份；各领域服务内部再次执行归属、群角色和管理员校验。</p>
@@ -69,6 +58,9 @@ import java.util.stream.Collectors;
 public class FullSystemAiToolProvider implements AiDynamicToolProvider
 {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final Set<String> READ_TOOLS = Set.of(
+            "list_my_groups", "get_group_bot", "read_group_messages", "list_group_collab", "get_group_task_detail",
+            "list_my_resumes", "list_my_notifications", "list_open_job_positions", "admin_system_overview");
 
     private final ImGroupService imGroupService;
     private final ImGroupMessageService imGroupMessageService;
@@ -76,16 +68,12 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
     private final ImGroupBotService imGroupBotService;
     private final ImGroupVoteService imGroupVoteService;
     private final ImGroupTaskService imGroupTaskService;
-    private final ImGroupTaskMapper imGroupTaskMapper;
-    private final ImGroupVoteMapper imGroupVoteMapper;
-    private final ImMessageService imMessageService;
+    private final ListGroupCollabCapability collaboration;
     private final ImUserService imUserService;
     private final ImNotifyService imNotifyService;
     private final CandidateRepository candidateRepository;
     private final ResumeShareService resumeShareService;
     private final JobPositionRepository jobPositionRepository;
-    private final ForumPostService forumPostService;
-    private final ForumCommentService forumCommentService;
 
     public FullSystemAiToolProvider(ImGroupService imGroupService,
                                     ImGroupMessageService imGroupMessageService,
@@ -93,16 +81,12 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                                     ImGroupBotService imGroupBotService,
                                     ImGroupVoteService imGroupVoteService,
                                     ImGroupTaskService imGroupTaskService,
-                                    ImGroupTaskMapper imGroupTaskMapper,
-                                    ImGroupVoteMapper imGroupVoteMapper,
-                                    ImMessageService imMessageService,
+                                    ListGroupCollabCapability collaboration,
                                     ImUserService imUserService,
                                     ImNotifyService imNotifyService,
                                     CandidateRepository candidateRepository,
                                     ResumeShareService resumeShareService,
-                                    JobPositionRepository jobPositionRepository,
-                                    ForumPostService forumPostService,
-                                    ForumCommentService forumCommentService)
+                                    JobPositionRepository jobPositionRepository)
     {
         this.imGroupService = imGroupService;
         this.imGroupMessageService = imGroupMessageService;
@@ -110,44 +94,67 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
         this.imGroupBotService = imGroupBotService;
         this.imGroupVoteService = imGroupVoteService;
         this.imGroupTaskService = imGroupTaskService;
-        this.imGroupTaskMapper = imGroupTaskMapper;
-        this.imGroupVoteMapper = imGroupVoteMapper;
-        this.imMessageService = imMessageService;
+        this.collaboration = collaboration;
         this.imUserService = imUserService;
         this.imNotifyService = imNotifyService;
         this.candidateRepository = candidateRepository;
         this.resumeShareService = resumeShareService;
         this.jobPositionRepository = jobPositionRepository;
-        this.forumPostService = forumPostService;
-        this.forumCommentService = forumCommentService;
     }
 
     @Override
     public List<ToolCallback> toolsFor(UserToolScope scope)
     {
-        List<ToolCallback> list = new ArrayList<>();
-        list.addAll(Arrays.asList(ToolCallbacks.from(new UserAuthorizedToolbox(scope))));
+        return toolsFor(scope, false);
+    }
+
+    @Override
+    public List<ToolCallback> toolsFor(UserToolScope scope, boolean writeIntent)
+    {
+        List<ToolCallback> list = new ArrayList<>(Arrays.asList(ToolCallbacks.from(new UserAuthorizedToolbox(scope))));
         if (scope.admin())
         {
             list.addAll(Arrays.asList(ToolCallbacks.from(new AdminAuthorizedToolbox(scope))));
+        }
+        if (!writeIntent)
+        {
+            list.removeIf(tool -> !isReadOnly(tool.getToolDefinition().name()));
         }
         return list;
     }
 
     @Override
+    public boolean isReadOnly(String name)
+    {
+        return name != null && READ_TOOLS.contains(name);
+    }
+
+    @Override
     public String promptSummary(boolean admin)
     {
-        String base = """
-                - IM 群聊与私聊：查看我加入的群聊列表、读取/搜索群聊可见历史、发送群消息、发送私聊消息、发起/截止群投票、发布/确认/完结群任务、查看群投票与群任务进度、修改群公告、置顶/取消置顶群消息、修改群机器人昵称与启停、修改本人群昵称。
-                - 个人简历与分享：查看我的简历与分享链接/密码冷却状态、更新我的简历内容、开启/关闭简历分享、设置或清除访问密码、一键解除分享链接密码冷却限制。
-                - 门户论坛：直接发布帖子、修改/删除我自己的帖子、发表帖子评论。
-                - 个人资料与通知：修改本人昵称/个性签名/拍一拍后缀、查看站内通知、一键已读全部通知、查询公开在招岗位。
-                """;
+        return promptSummary(admin, false);
+    }
+
+    @Override
+    public String promptSummary(boolean admin, boolean writeIntent)
+    {
+        StringBuilder summary = new StringBuilder("""
+                - 查询本人加入的群聊、群机器人配置与本人能否管理、可见群消息、近期投票和任务。用 list_group_collab 定位任务，再用 get_group_task_detail 查清单和负责人，区分人员确认和事项完成。
+                - 查看本人简历与分享状态、站内通知、公开在招岗位。
+                """);
+        if (writeIntent)
+        {
+            summary.append("""
+                    - 按明确请求直接发送群消息，发起或截止投票，发布、确认或完结任务，管理群公告、置顶、群机器人和本人群昵称。
+                    - 按明确请求调整本人简历分享和密码冷却、个性签名、拍一拍后缀，或将全部通知标为已读。
+                    """);
+        }
         if (admin)
         {
-            return base + "- 管理员专属：查看全系统概览统计（简历数、在招岗位数、群与帖子概览）、创建或启停公开招聘岗位、执行 NL2SQL 全域只读统计。";
+            summary.append("- 管理员可查看简历与岗位总数、在招岗位数和本人所在群数量。");
+            if (writeIntent) summary.append("可启停指定招聘岗位。");
         }
-        return base.trim();
+        return summary.toString().trim();
     }
 
     private LocalDateTime parseDateTime(String raw)
@@ -174,7 +181,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             this.scope = scope;
         }
 
-        // =================== IM 群聊与私聊 ===================
+        // =================== IM 群聊 ===================
 
         @Tool(name = "list_my_groups", description = "查看当前登录用户加入的所有群聊列表（含 groupId、群名、我的角色、未读数、群公告摘要）")
         public String listMyGroups()
@@ -207,8 +214,8 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
         @Tool(name = "read_group_messages", description = "查看或搜索当前用户所在群聊的可见历史消息（groupId 可先调用 list_my_groups 获取）")
         public String readGroupMessages(
                 @ToolParam(description = "群ID") Long groupId,
-                @ToolParam(description = "可选搜索关键词，留空则返回最新历史消息") String keyword,
-                @ToolParam(description = "返回条数，1~25，默认12") Integer limit)
+                @ToolParam(required = false, description = "可选搜索关键词，留空则返回最新历史消息") String keyword,
+                @ToolParam(required = false, description = "返回条数，1~25，默认12") Integer limit)
         {
             scope.report("正在读取群聊可见消息…");
             int safeLimit = Math.min(25, Math.max(1, limit == null ? 12 : limit));
@@ -227,12 +234,14 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 {
                     String t = m.getSendTime() == null ? "" : FMT.format(m.getSendTime());
                     sb.append("[msgId=").append(m.getMsgId()).append(" ").append(t)
-                            .append(" senderId=").append(m.getSenderId()).append("] ")
-                            .append(Objects.toString(m.getContent(), "")).append('\n');
+                            .append(" groupId=").append(groupId).append(" senderId=").append(m.getSenderId()).append("] ");
+                    if (m.getSenderDisplayName() != null && !m.getSenderDisplayName().isBlank())
+                        sb.append(m.getSenderDisplayName().replaceAll("\\R", " ")).append("：");
+                    sb.append(Objects.toString(m.getContent(), "").replaceAll("\\R", "\n  ")).append('\n');
                 }
                 return sb.toString().trim();
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "读取群消息失败：" + ex.getMessage();
             }
@@ -252,33 +261,11 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 req.setContent(content);
                 req.setClientMsgId("ai-grp-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
                 ImGroupMessageVO sent = imGroupMessageService.send(scope.userId(), req);
-                return "群消息发送成功！msgId=" + sent.getMsgId() + "，群ID=" + groupId + "，内容：「" + sent.getContent() + "」";
+                return "已发送群消息「" + sent.getContent() + "」。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "发送群消息失败：" + ex.getMessage();
-            }
-        }
-
-        @Tool(name = "send_direct_message", description = "以当前登录用户身份给指定同事/好友发送一条私聊文本消息（可先用 findImContacts 查 receiverId）")
-        public String sendDirectMessage(
-                @ToolParam(description = "接收人用户ID") Long receiverId,
-                @ToolParam(description = "消息内容（1~2000字）") String content)
-        {
-            scope.report("正在发送私聊消息…");
-            try
-            {
-                SendMessageRequest req = new SendMessageRequest();
-                req.setReceiverId(receiverId);
-                req.setMsgType(1);
-                req.setContent(content);
-                req.setClientMsgId("ai-dm-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
-                ImMessageVO sent = imMessageService.send(scope.userId(), req);
-                return "私聊消息发送成功！msgId=" + sent.getMsgId() + "，内容：「" + sent.getContent() + "」";
-            }
-            catch (Exception ex)
-            {
-                return "发送私聊消息失败：" + ex.getMessage();
             }
         }
 
@@ -287,8 +274,8 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 @ToolParam(description = "群ID（可先调用 list_my_groups 查询）") Long groupId,
                 @ToolParam(description = "投票标题（1~60字）") String title,
                 @ToolParam(description = "投票选项列表（2~10项）") List<String> options,
-                @ToolParam(description = "模式：1=单选（默认），2=多选") Integer mode,
-                @ToolParam(description = "可选截止时间 yyyy-MM-dd HH:mm") String endTime)
+                @ToolParam(required = false, description = "模式：1=单选（默认），2=多选") Integer mode,
+                @ToolParam(required = false, description = "可选截止时间 yyyy-MM-dd HH:mm，未指定时省略，发起人可手动截止") String endTime)
         {
             scope.report("正在群里创建投票卡片…");
             try
@@ -300,9 +287,9 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 LocalDateTime end = parseDateTime(endTime);
                 if (end != null && end.isAfter(LocalDateTime.now())) req.setEndTime(end);
                 ImGroupVoteVO vo = imGroupVoteService.create(scope.userId(), groupId, req);
-                return "群投票创建成功！voteId=" + vo.getVoteId() + "，标题：「" + vo.getTitle() + "」，已推送到群聊。";
+                return "已在群里发起投票「" + vo.getTitle() + "」。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "发起群投票失败：" + ex.getMessage();
             }
@@ -319,7 +306,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 ImGroupVoteVO vo = imGroupVoteService.close(scope.userId(), groupId, voteId);
                 return "群投票「" + vo.getTitle() + "」已成功截止。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "截止群投票失败：" + ex.getMessage();
             }
@@ -329,8 +316,8 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
         public String createGroupTask(
                 @ToolParam(description = "群ID") Long groupId,
                 @ToolParam(description = "任务标题（1~60字）") String title,
-                @ToolParam(description = "可选任务说明（最多500字）") String description,
-                @ToolParam(description = "可选定时提醒时间 yyyy-MM-dd HH:mm") String remindTime)
+                @ToolParam(required = false, description = "可选任务说明（最多500字）") String description,
+                @ToolParam(required = false, description = "可选定时提醒时间 yyyy-MM-dd HH:mm，未指定时省略") String remindTime)
         {
             scope.report("正在群里发布群任务卡片…");
             try
@@ -341,10 +328,10 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 LocalDateTime remind = parseDateTime(remindTime);
                 if (remind != null && remind.isAfter(LocalDateTime.now())) req.setRemindTime(remind);
                 ImGroupTaskVO vo = imGroupTaskService.create(scope.userId(), groupId, req);
-                return "群任务发布成功！taskId=" + vo.getTaskId() + "，标题：「" + vo.getTitle()
+                return "群任务发布成功！标题：「" + vo.getTitle()
                         + "」，待确认人数：" + vo.getTotal() + " 人。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "发布群任务失败：" + ex.getMessage();
             }
@@ -361,7 +348,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 ImGroupTaskVO vo = imGroupTaskService.confirm(scope.userId(), groupId, taskId);
                 return "已确认群任务「" + vo.getTitle() + "」（当前确认进度 " + vo.getConfirmedCount() + "/" + vo.getTotal() + "）。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "确认群任务失败：" + ex.getMessage();
             }
@@ -380,51 +367,25 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 ImGroupTaskVO vo = imGroupTaskService.finish(scope.userId(), groupId, taskId, isCancel);
                 return "群任务「" + vo.getTitle() + "」已" + (isCancel ? "取消" : "完结") + "。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "操作群任务失败：" + ex.getMessage();
             }
         }
 
-        @Tool(name = "list_group_collab", description = "查看指定群聊内最近的群任务确认进度和群投票票数统计")
+        @Tool(name = "list_group_collab", description = "查看指定群聊最近的群任务确认、清单进度和投票统计。按 taskId 调用 get_group_task_detail 查看具体事项。")
         public String listGroupCollab(@ToolParam(description = "群ID") Long groupId)
         {
             scope.report("正在查询群任务与群投票进度…");
-            StringBuilder sb = new StringBuilder();
-            List<ImGroupTask> tasks = imGroupTaskMapper.selectList(new LambdaQueryWrapper<ImGroupTask>()
-                    .eq(ImGroupTask::getGroupId, groupId).eq(ImGroupTask::getDelFlag, "0")
-                    .orderByDesc(ImGroupTask::getId).last("LIMIT 6"));
-            sb.append("【群任务】\n");
-            if (tasks.isEmpty()) sb.append("暂无群任务\n");
-            for (ImGroupTask t : tasks)
-            {
-                try
-                {
-                    ImGroupTaskVO d = imGroupTaskService.detail(scope.userId(), groupId, t.getId());
-                    sb.append("- taskId=").append(d.getTaskId()).append(" 「").append(d.getTitle())
-                            .append("」 确认 ").append(d.getConfirmedCount()).append("/").append(d.getTotal()).append('\n');
-                }
-                catch (Exception ignored) {}
-            }
-            List<ImGroupVote> votes = imGroupVoteMapper.selectList(new LambdaQueryWrapper<ImGroupVote>()
-                    .eq(ImGroupVote::getGroupId, groupId).eq(ImGroupVote::getDelFlag, "0")
-                    .orderByDesc(ImGroupVote::getId).last("LIMIT 6"));
-            sb.append("【群投票】\n");
-            if (votes.isEmpty()) sb.append("暂无群投票\n");
-            for (ImGroupVote v : votes)
-            {
-                try
-                {
-                    ImGroupVoteVO d = imGroupVoteService.detail(scope.userId(), groupId, v.getId());
-                    String stats = d.getOptions() == null ? "" : d.getOptions().stream()
-                            .map(o -> o.getContent() + "(" + o.getBallotCount() + "票)")
-                            .collect(Collectors.joining("，"));
-                    sb.append("- voteId=").append(d.getVoteId()).append(" 「").append(d.getTitle())
-                            .append("」 ").append(stats).append('\n');
-                }
-                catch (Exception ignored) {}
-            }
-            return sb.toString().trim();
+            return collaboration.recentForUser(scope.userId(), groupId);
+        }
+
+        @Tool(name = "get_group_task_detail", description = "读取指定群任务的说明、提醒时间、确认进度和各清单项的负责人及完成状态。先通过 list_group_collab 获取任务ID。")
+        public String getGroupTaskDetail(@ToolParam(description = "群ID") Long groupId,
+                                         @ToolParam(description = "任务ID") Long taskId)
+        {
+            scope.report("正在核对群任务的清单和实际完成情况…");
+            return collaboration.taskDetailForUser(scope.userId(), groupId, taskId);
         }
 
         @Tool(name = "update_group_announcement", description = "修改或清空群公告（仅群主和管理员可用）")
@@ -438,7 +399,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 imGroupService.updateAnnouncement(scope.userId(), groupId, content == null ? "" : content);
                 return "群公告更新成功，已实时推送给群成员。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "修改群公告失败：" + ex.getMessage();
             }
@@ -461,28 +422,64 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 imGroupPinService.pin(scope.userId(), groupId, messageId);
                 return "已将该消息设为群置顶。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "群置顶操作失败：" + ex.getMessage();
+            }
+        }
+
+        @Tool(name = "get_group_bot", description = "按本人的群成员身份核实指定群机器人的昵称、开关和编辑权限，咨询如何修改或排查机器人不回复时使用")
+        public String getGroupBot(@ToolParam(description = "本人所在群的群ID，先用 list_my_groups 定位") Long groupId)
+        {
+            scope.report("正在查询群机器人配置和编辑权限…");
+            try
+            {
+                var bot = imGroupBotService.getBot(scope.userId(), groupId);
+                return "群机器人昵称「" + bot.getBotName() + "」，" + (Boolean.TRUE.equals(bot.getEnabled()) ? "已启用" : "已停用")
+                        + (Boolean.TRUE.equals(bot.getCanEdit()) ? "。你可以在群管理 → 群机器人，点击昵称旁的编辑按钮，输入新昵称并保存。开关可单独调整。"
+                        : "。你在本群没有机器人编辑权限，可联系本群有编辑权限的群主或管理员。");
+            }
+            catch (ServiceException ex)
+            {
+                return "群机器人查询失败：" + ex.getMessage();
             }
         }
 
         @Tool(name = "update_group_bot", description = "修改群机器人在本群的昵称或启停状态（仅群主和管理员可用）")
         public String updateGroupBot(
                 @ToolParam(description = "群ID") Long groupId,
-                @ToolParam(description = "新昵称，不修改可留空") String botName,
-                @ToolParam(description = "是否启用，不修改可传空") Boolean enabled)
+                @ToolParam(required = false, description = "新昵称，不修改时省略") String botName,
+                @ToolParam(required = false, description = "仅当明确要求开关时传入，只改昵称时省略") Boolean enabled)
         {
             scope.report("正在更新群机器人设置…");
             try
             {
                 UpdateGroupBotRequest req = new UpdateGroupBotRequest();
                 if (botName != null && !botName.isBlank()) req.setBotName(botName.trim());
+                String command = scope.question();
+                if (command != null && !command.isBlank())
+                {
+                    // 相同群名不能靠模型挑选。只接受当前成员列表中能唯一定位的群，或用户明确给出的群 ID。
+                    List<ImGroupConversationVO> mine = imGroupService.groupContacts(scope.userId());
+                    var target = mine.stream().filter(g -> Objects.equals(groupId, g.getGroupId())).findFirst();
+                    if (target.isEmpty()) return "没有在你加入的群里找到指定群，未修改。";
+                    String name = target.get().getGroupName();
+                    boolean byId = Pattern.compile("(?i)(?:群(?:号|\\s*ID)|groupId)\\s*[：:=]?\\s*" + groupId + "(?![0-9])")
+                            .matcher(command).find();
+                    if (!byId && mine.stream().filter(g -> Objects.equals(g.getGroupName(), name)).count() > 1)
+                        return "你加入了多个同名的「" + name + "」。请指定群 ID 后再修改，本次未执行。";
+                    boolean rename = command.matches("(?s).*(昵称|改名|名称|名字|改叫|换名).*");
+                    boolean toggle = command.matches("(?s).*(启用|停用|开启|关闭|关掉|打开|禁用).*")
+                            && !command.matches("(?s).*(保持.{0,10}不变|仅.{0,6}昵称|只.{0,6}昵称|不(?:要|用)?(?:动|改).{0,4}开关).*");
+                    if (!toggle) enabled = null;
+                    if (!rename && toggle) req.setBotName(null);
+                }
                 if (enabled != null) req.setEnabled(enabled);
+                if (req.getEnabled() == null && req.getBotName() == null) return "缺少机器人新昵称或要调整的开关状态，未修改。";
                 ImGroupBotVO vo = imGroupBotService.updateBot(scope.userId(), groupId, req);
                 return "群机器人设置已更新：昵称「" + vo.getBotName() + "」，状态=" + (Boolean.TRUE.equals(vo.getEnabled()) ? "已启用" : "已停用");
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "修改群机器人失败：" + ex.getMessage();
             }
@@ -501,7 +498,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 imGroupService.updateMyIdentity(scope.userId(), groupId, req);
                 return "你在该群的群昵称已更新为「" + (req.getGroupNickname().isEmpty() ? "默认昵称" : req.getGroupNickname()) + "」。";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "修改群昵称失败：" + ex.getMessage();
             }
@@ -509,7 +506,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
 
         // =================== 个人简历与分享管理 ===================
 
-        @Tool(name = "list_my_resumes", description = "查看当前登录用户自己的全部简历，以及每份简历的分享链接、密码保护和冷却状态")
+        @Tool(name = "list_my_resumes", description = "查看当前登录用户自己的简历摘要、分享开关、密码保护和冷却状态，不返回访问密码或分享令牌")
         public String listMyResumes()
         {
             scope.report("正在读取你的个人简历与分享状态…");
@@ -526,24 +523,29 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                         .append(" 姓名：").append(c.getName())
                         .append(" 意向岗位：").append(Objects.toString(c.getTargetPosition(), "未填"))
                         .append(" 技能：").append(Objects.toString(c.getTechStack(), "未填"))
-                        .append("\n  分享状态：").append(Boolean.TRUE.equals(share.get("enabled")) ? "已开启" : "未开启")
-                        .append("，链接：").append(share.get("shareToken") == null ? "无" : "/resume/share/" + share.get("shareToken"))
-                        .append("，密码保护：").append(Boolean.TRUE.equals(share.get("hasPassword")) ? "是" : "否")
-                        .append("，冷却中：").append(Boolean.TRUE.equals(share.get("cooldownActive"))
-                                ? "是（剩余 " + share.get("cooldownSeconds") + " 秒）" : "否")
+                        .append("\n  ").append(shareStatus(share))
                         .append('\n');
             }
             return sb.toString().trim();
         }
 
+        private String shareStatus(Map<String, Object> settings)
+        {
+            return "分享状态：" + (Boolean.TRUE.equals(settings.get("enabled")) ? "已开启" : "未开启")
+                    + "，密码保护：" + (Boolean.TRUE.equals(settings.get("hasPassword")) ? "是" : "否")
+                    + "，附件访问：" + (Boolean.TRUE.equals(settings.get("allowAttachment")) ? "允许" : "不允许")
+                    + "，冷却中：" + (Boolean.TRUE.equals(settings.get("cooldownActive"))
+                    ? "是（剩余 " + settings.get("cooldownSeconds") + " 秒）" : "否");
+        }
+
         @Tool(name = "manage_my_resume_share", description = "管理当前用户自己简历的分享设置：开启/关闭分享、设置或清除访问密码、控制附件权限、或立即解除分享链接的密码错误冷却限制")
         public String manageMyResumeShare(
                 @ToolParam(description = "简历 candidateId（可先调用 list_my_resumes 获取）") Long candidateId,
-                @ToolParam(description = "是否开启分享，不改可传空") Boolean enabled,
-                @ToolParam(description = "新访问密码（4~32位），不改留空") String password,
-                @ToolParam(description = "是否清除密码，不改传false") Boolean clearPassword,
-                @ToolParam(description = "是否允许访客查看原附件，不改传空") Boolean allowAttachment,
-                @ToolParam(description = "是否立即解除该分享链接的密码错误冷却限制") Boolean clearCooldown)
+                @ToolParam(required = false, description = "是否开启分享，不改则省略") Boolean enabled,
+                @ToolParam(required = false, description = "新访问密码（4~32位），不改则省略") String password,
+                @ToolParam(required = false, description = "是否清除密码，不改则省略") Boolean clearPassword,
+                @ToolParam(required = false, description = "是否允许访客查看原附件，不改则省略") Boolean allowAttachment,
+                @ToolParam(required = false, description = "是否立即解除该分享链接的密码错误冷却限制") Boolean clearCooldown)
         {
             scope.report("正在更新你的简历分享设置…");
             Candidate candidate = candidateRepository.findById(candidateId).orElse(null);
@@ -565,84 +567,17 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 if (allowAttachment != null) body.put("allowAttachment", allowAttachment);
                 if (Boolean.TRUE.equals(clearPassword)) body.put("clearPassword", true);
                 else if (password != null && !password.isBlank()) body.put("password", password.trim());
+                if (body.isEmpty()) return "操作未执行：请指定要调整的分享设置。";
                 Map<String, Object> saved = resumeShareService.saveShareSettings(candidateId, body);
                 if (Boolean.TRUE.equals(clearCooldown))
                 {
                     saved = resumeShareService.clearShareCooldown(candidateId);
                 }
-                return "简历分享设置已保存！链接：/resume/share/" + saved.get("shareToken")
-                        + "，状态：" + (Boolean.TRUE.equals(saved.get("enabled")) ? "开启" : "关闭")
-                        + "，密码保护：" + (Boolean.TRUE.equals(saved.get("hasPassword")) ? "已启用" : "免密")
-                        + "，冷却状态：正常。";
+                return "简历分享设置已保存。" + shareStatus(saved);
             }
             catch (Exception ex)
             {
-                return "简历分享操作失败：" + ex.getMessage();
-            }
-        }
-
-        // =================== 门户论坛 ===================
-
-        @Tool(name = "publish_forum_post", description = "以当前登录用户身份直接在门户论坛发布一篇新帖子")
-        public String publishForumPost(
-                @ToolParam(description = "帖子标题（1~150字）") String title,
-                @ToolParam(description = "帖子正文内容（1~2000字）") String content)
-        {
-            scope.report("正在门户论坛发布帖子…");
-            try
-            {
-                ForumPostCreateRequest req = new ForumPostCreateRequest();
-                req.setTitle(title);
-                req.setContent(content);
-                ForumPostVO post = forumPostService.create(scope.userId(), scope.username(), req);
-                return "论坛帖子发布成功！postId=" + post.getPostId() + "，标题：《" + post.getTitle() + "》";
-            }
-            catch (Exception ex)
-            {
-                return "发帖失败：" + ex.getMessage();
-            }
-        }
-
-        @Tool(name = "publish_forum_comment", description = "以当前登录用户身份在指定论坛帖子下发表评论")
-        public String publishForumComment(
-                @ToolParam(description = "帖子ID") Long postId,
-                @ToolParam(description = "评论内容（1~1000字）") String content,
-                @ToolParam(description = "可选，回复某条评论的ID") Long replyToCommentId)
-        {
-            scope.report("正在发表论坛评论…");
-            try
-            {
-                ForumCommentCreateRequest req = new ForumCommentCreateRequest();
-                req.setContent(content);
-                if (replyToCommentId != null && replyToCommentId > 0) req.setReplyToCommentId(replyToCommentId);
-                ForumCommentVO vo = forumCommentService.create(scope.userId(), scope.username(), postId, req);
-                return "评论发表成功！commentId=" + vo.getCommentId();
-            }
-            catch (Exception ex)
-            {
-                return "评论失败：" + ex.getMessage();
-            }
-        }
-
-        @Tool(name = "delete_my_forum_post", description = "删除当前登录用户自己发布的论坛帖子（管理员可删除违规帖）")
-        public String deleteMyForumPost(@ToolParam(description = "帖子ID") Long postId)
-        {
-            scope.report("正在删除帖子…");
-            try
-            {
-                if (scope.admin())
-                {
-                    forumPostService.adminDelete(scope.userId(), postId);
-                }
-                else
-                {
-                    forumPostService.delete(scope.userId(), postId);
-                }
-                return "帖子（postId=" + postId + "）已删除。";
-            }
-            catch (Exception ex)
-            {
-                return "删除帖子失败：" + ex.getMessage();
+                return "简历分享操作失败：请核实原有分享设置，密码长度需为 4 至 32 位。";
             }
         }
 
@@ -662,14 +597,14 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
                 imUserService.updateMyProfile(scope.userId(), req);
                 return "你的个性签名/拍一拍设置已更新！";
             }
-            catch (Exception ex)
+            catch (ServiceException ex)
             {
                 return "更新个人资料失败：" + ex.getMessage();
             }
         }
 
         @Tool(name = "list_my_notifications", description = "查看当前登录用户的站内通知与未读数")
-        public String listMyNotifications(@ToolParam(description = "查看条数，1~20，默认10") Integer limit)
+        public String listMyNotifications(@ToolParam(required = false, description = "查看条数，1~20，默认10") Integer limit)
         {
             scope.report("正在查询你的站内通知…");
             int unread = imNotifyService.unreadCount(scope.userId()).getTotal();
@@ -691,8 +626,8 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             return "已为你将 " + count + " 条未读通知标记为已读。";
         }
 
-        @Tool(name = "list_open_job_positions", description = "查看平台机会刊当前公开在招的所有岗位列表")
-        public String listOpenJobPositions(@ToolParam(description = "可选岗位名或技能关键词") String keyword)
+        @Tool(name = "list_open_job_positions", description = "查看平台机会刊当前公开在招的岗位，最多返回20条")
+        public String listOpenJobPositions(@ToolParam(required = false, description = "可选岗位名或技能关键词") String keyword)
         {
             scope.report("正在查询公开在招岗位…");
             String kw = keyword == null ? "" : keyword.trim().toLowerCase();
@@ -726,7 +661,7 @@ public class FullSystemAiToolProvider implements AiDynamicToolProvider
             this.scope = scope;
         }
 
-        @Tool(name = "admin_system_overview", description = "【管理员】快速查看系统当前简历总数、公开在招岗位总数与自身管理群概览")
+        @Tool(name = "admin_system_overview", description = "【管理员】查看简历与岗位总数、公开在招岗位数与本人所在群数量")
         public String adminSystemOverview()
         {
             scope.report("正在汇总全系统数据概览…");

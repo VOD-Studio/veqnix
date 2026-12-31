@@ -16,6 +16,21 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "ai")
 public class AiProperties
 {
+    /** 每轮工具预算及补查。两个入口共享，保留服务端硬上限。 */
+    private final Investigation investigation = new Investigation();
+
+    public Investigation getInvestigation() { return investigation; }
+
+    @Data
+    public static class Investigation
+    {
+        private int normalTools = 8;
+        private int deepTools = 12;
+        private int complexTools = 16;
+        private boolean verify = true;
+        private int evidenceChars = 16000;
+    }
+
     /** Kimi 对话配置 */
     private Kimi kimi = new Kimi();
 

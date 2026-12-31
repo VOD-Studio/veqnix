@@ -113,6 +113,12 @@ weather:
 
 # ============ AI 模块 ============
 ai:
+  investigation:
+    normal-tools: ${AI_NORMAL_TOOLS:8}
+    deep-tools: ${AI_DEEP_TOOLS:12}
+    complex-tools: ${AI_COMPLEX_TOOLS:16}
+    verify: ${AI_VERIFY_EVIDENCE:true}
+    evidence-chars: ${AI_EVIDENCE_CHARS:16000}
   kimi:
     context-window: 20
     summary-threshold: 40

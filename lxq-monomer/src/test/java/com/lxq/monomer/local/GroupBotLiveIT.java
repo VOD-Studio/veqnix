@@ -3,7 +3,6 @@ package com.lxq.monomer.local;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.ai.config.DelegatingChatModel;
 import com.lxq.cloud.module.ai.service.AiAttachmentService;
-import com.lxq.cloud.module.ai.service.AiModelManager;
 import com.lxq.cloud.module.forum.service.*;
 import com.lxq.cloud.module.im.attachment.*;
 import com.lxq.cloud.module.im.collab.service.*;
@@ -79,12 +78,10 @@ class GroupBotLiveIT
             registry.registerSingleton(type.getSimpleName(), mock(type));
         var reader = new ImGroupBotAttachmentReader(registry.getBean(ImAttachmentService.class),json,root.toString(),null);
         registry.registerSingleton("reader", reader);
-        var model = new AiModelManager(null, new com.lxq.cloud.module.ai.service.AiUsageRecorder(mock(com.lxq.cloud.module.ai.mapper.AiUsageMapper.class))).build(System.getenv("LXQ_BOT_MODEL_BASE"),
-                System.getenv("LXQ_BOT_TEST_KEY"),System.getenv("LXQ_BOT_MODEL"),1.0,8192,0.95,false,false);
-        var manager = mock(AiModelManager.class);
-        when(manager.getCurrent()).thenReturn(model);
-        when(manager.getVision()).thenReturn(model);
-        when(manager.hasVision()).thenReturn(true);
+        var manager = AssistantConversationLiveIT.modelManager();
+        doReturn(manager.getCurrent()).when(manager).getVision();
+        doReturn(true).when(manager).hasVision();
+        registry.registerSingleton("aiProperties", new com.lxq.cloud.module.ai.config.AiProperties());
         registry.registerSingleton("modelManager",manager);
         registry.registerSingleton("kimiChatClient",ChatClient.builder(DelegatingChatModel.chat(manager)).build());
         registry.registerSingleton("visionChatClient",ChatClient.builder(DelegatingChatModel.vision(manager)).build());

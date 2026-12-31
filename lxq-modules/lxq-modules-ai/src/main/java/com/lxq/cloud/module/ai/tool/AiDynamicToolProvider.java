@@ -16,9 +16,26 @@ public interface AiDynamicToolProvider
 {
     List<ToolCallback> toolsFor(UserToolScope scope);
 
+    /** 未区分读写的旧提供者仅在明确的操作轮次启用，查询轮次默认不授予工具。 */
+    default List<ToolCallback> toolsFor(UserToolScope scope, boolean writeIntent)
+    {
+        return writeIntent ? toolsFor(scope) : List.of();
+    }
+
+    /** 未声明为只读的回调一律按可能产生业务变更处理。 */
+    default boolean isReadOnly(String name)
+    {
+        return false;
+    }
+
     default String promptSummary(boolean admin)
     {
         return "";
+    }
+
+    default String promptSummary(boolean admin, boolean writeIntent)
+    {
+        return writeIntent ? promptSummary(admin) : "";
     }
 
     record UserToolScope(
@@ -26,9 +43,15 @@ public interface AiDynamicToolProvider
             String username,
             boolean admin,
             Long sessionId,
-            Consumer<String> progress
+            Consumer<String> progress,
+            String question
     )
     {
+        public UserToolScope(Long userId, String username, boolean admin, Long sessionId, Consumer<String> progress)
+        {
+            this(userId, username, admin, sessionId, progress, "");
+        }
+
         public void report(String step)
         {
             if (progress != null && step != null && !step.isBlank())

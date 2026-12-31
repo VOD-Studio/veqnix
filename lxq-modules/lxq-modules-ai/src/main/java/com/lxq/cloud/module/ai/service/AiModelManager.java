@@ -114,6 +114,13 @@ public class AiModelManager implements ExternalApiConfigProvider
     private boolean chatRefreshFailed;
     private String chatProvider = "";
 
+    /** AI 问答沿用对话模型的配置和回退策略，工具兼容逻辑与群机器人一致。 */
+    public synchronized BotChatModel assistantChat()
+    {
+        getCurrent();
+        return current.bot();
+    }
+
     public synchronized BotChatModel botChat()
     {
         if (chatRefreshFailed || current == null || FALLBACK_SOURCE.equals(current.source()))

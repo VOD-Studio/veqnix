@@ -29,7 +29,7 @@
 
       <!-- 消息气泡列表 -->
       <template v-else>
-        <div v-for="msg in messages" :key="msg.id" class="vx-ai-row" :class="`is-${msg.role}`">
+        <div v-for="msg in messages" :key="msg.localId" class="vx-ai-row" :class="`is-${msg.role}`">
           <!-- 用户消息 -->
           <div v-if="msg.role === 'user'" class="vx-user-bubble">
             <div v-if="msg.attachments?.length" class="vx-att-pills">
@@ -56,53 +56,25 @@
             </div>
 
             <!-- 正文卡片 -->
-            <div v-if="msg.content || !msg.done" class="vx-card vx-bot-card">
+            <div v-if="msg.content || !msg.done || msg.error" class="vx-card vx-bot-card">
               <div class="vx-body vx-bot-prose">{{ msg.content || (msg.error ? '' : '正在整理…') }}</div>
               <p v-if="msg.error" class="vx-callout vx-bot-err">{{ msg.error }}</p>
             </div>
 
-            <!-- 待确认操作卡（AppHelper 1:1 复刻：三态 等你点/已同意/先不） -->
-            <div v-if="msg.action" class="vx-card-hero vx-action-card">
-              <div class="vx-ac-head">
-                <VxGlassIcon name="bot" :size="44" />
-                <div>
-                  <strong class="vx-row-title">{{ actionHeadline(msg.action) }}</strong>
-                  <div class="vx-caption">{{ actionSubline(msg.action) }}</div>
-                </div>
-              </div>
-
-              <div class="vx-ac-rows">
-                <div v-for="row in actionRows(msg.action)" :key="row.k" class="vx-ac-row">
-                  <span class="vx-callout vx-ac-k">{{ row.k }}</span>
-                  <span class="vx-callout vx-ac-v">{{ row.v }}</span>
-                </div>
-              </div>
-
-              <div v-if="msg.action.state === 'pending'" class="vx-ac-btns">
-                <button
-                  type="button"
-                  class="vx-btn-soft lg vx-tap"
-                  :disabled="msg.action.busy"
-                  @click="declineAction(msg.action)"
-                >
-                  先不用
-                </button>
-                <button
-                  type="button"
-                  class="vx-btn-solid vx-tap"
-                  :disabled="msg.action.busy"
-                  @click="approveAction(msg.action)"
-                >
-                  {{ msg.action.busy ? '执行中…' : '确认执行' }}
-                </button>
-              </div>
-              <div v-else class="vx-ac-result">
-                <span class="vx-ac-pill" :class="`is-${msg.action.state}`">
-                  {{ msg.action.state === 'confirmed' ? '已同意并执行' : '已取消' }}
-                </span>
-                <p v-if="msg.action.resultText" class="vx-caption" style="margin: 6px 0 0;">{{ msg.action.resultText }}</p>
-              </div>
-            </div>
+            <p v-if="msg.unlinked" class="vx-caption">历史操作，未关联到具体回复</p>
+            <AgentConfirmationCard
+              v-if="msg.action"
+              :key="msg.action.actionToken"
+              class="vx-card-hero vx-action-card"
+              :action="msg.action"
+              :busy="msg.actionBusy"
+              :error="msg.actionError"
+              :uncertain="msg.actionUncertain"
+              :current-user-id="auth.userInfo?.userId"
+              @confirm="confirmAction(msg, $event)"
+              @cancel="syncHelperAction(msg, fetchAgentAction, cancelAgentAction)"
+              @refresh="syncHelperAction(msg, fetchAgentAction)"
+            />
           </div>
         </div>
       </template>
@@ -180,17 +152,22 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   cancelAgentAction,
   confirmAgentAction,
   deleteChatSession,
-  fetchChatActions,
-  fetchChatMessages,
+  chatGenerationApi,
+  fetchAgentAction,
   fetchChatSessions,
   uploadAiAttachment
 } from '@/screen/entities/ai/api'
+import { useAuthStore } from '@/screen/app/store/auth'
+import AgentConfirmationCard from '@/screen/features/ai-assistant/AgentConfirmationCard.vue'
+import { parseAttachments } from '@/screen/features/ai-assistant/attachment'
+import { attachActionsToMessages, parseStepsJson } from '@/shared/ai/agentHistory'
+import { applyHelperAction, syncHelperAction } from './helperActions'
 import { streamChat } from '@/screen/features/ai-assistant/chatStream'
 import feedback from '@/utils/feedback'
 import VxTopBar from '../components/VxTopBar.vue'
@@ -200,6 +177,7 @@ import VxIcon from '../components/VxIcon.vue'
 import VxSheet from '../components/VxSheet.vue'
 
 const route = useRoute()
+const auth = useAuthStore()
 
 const sessionId = ref(route.query.sessionId ? String(route.query.sessionId) : null)
 const sessions = ref([])
@@ -213,6 +191,7 @@ const scrollRef = ref(null)
 const fileRef = ref(null)
 let controller = null
 let seq = 0
+let historyRequest = 0
 
 const starterPrompts = ['总结一下本周热帖', '看看我的求职投递进度', '查一下我订阅的城市天气']
 
@@ -220,46 +199,6 @@ function scrollToBottom() {
   nextTick(() => {
     if (scrollRef.value) scrollRef.value.scrollTop = scrollRef.value.scrollHeight
   })
-}
-
-function normalizeAction(raw) {
-  const status = String(raw?.status || 'PENDING').toUpperCase()
-  const state = status === 'EXECUTED' || status === 'CONFIRMED'
-    ? 'confirmed'
-    : (status === 'CANCELLED' || status === 'CANCELED' || status === 'EXPIRED' ? 'cancelled' : 'pending')
-  return {
-    actionToken: raw.actionToken,
-    summary: raw.summary || raw.title || raw.actionName || '执行一项操作',
-    target: raw.target || raw.recipient || '',
-    detail: raw.detail || raw.description || '',
-    params: raw.params || raw.preview || null,
-    state,
-    busy: false,
-    resultText: raw.resultMessage || ''
-  }
-}
-
-function actionHeadline(a) {
-  if (a.state === 'confirmed') return '这件事办好了'
-  if (a.state === 'cancelled') return '这件事先不做了'
-  return '这件事要你点头'
-}
-
-function actionSubline(a) {
-  if (a.state === 'pending') return '确认之前不会发出去'
-  return a.state === 'confirmed' ? '已按你的确认执行' : '操作已取消'
-}
-
-function actionRows(a) {
-  const rows = [{ k: '做什么', v: a.summary }]
-  if (a.target) rows.push({ k: '对象', v: a.target })
-  if (a.detail) rows.push({ k: '说明', v: a.detail })
-  if (a.params && typeof a.params === 'object') {
-    for (const [k, v] of Object.entries(a.params).slice(0, 3)) {
-      if (v != null && String(v).trim()) rows.push({ k, v: String(v) })
-    }
-  }
-  return rows
 }
 
 async function openSessions() {
@@ -272,6 +211,8 @@ async function openSessions() {
 
 function startNewChat() {
   stopStream()
+  historyRequest++
+  historyLoading.value = false
   sessionId.value = null
   messages.value = []
   sessionsOpen.value = false
@@ -295,30 +236,42 @@ async function removeSession(s) {
 }
 
 async function loadHistory(id) {
+  const request = ++historyRequest
   historyLoading.value = true
+  messages.value = []
   try {
-    const [msgRes, actRes] = await Promise.allSettled([fetchChatMessages(id), fetchChatActions(id)])
-    const list = msgRes.status === 'fulfilled' ? (msgRes.value || []) : []
-    const actions = actRes.status === 'fulfilled' ? (actRes.value || []) : []
-    const mapped = list.map((m) => ({
-      id: `m-${++seq}`,
-      role: m.role === 'user' ? 'user' : 'assistant',
+    const { messages: history = [], generations = [], actions = [] } = await chatGenerationApi.state(id)
+    if (request !== historyRequest) return
+    const jobs = new Map(generations.map(job => [String(job.messageId), job]))
+    const mapped = history.map(m => ({
+      id: m.id,
+      localId: `history-${m.id}`,
+      role: m.role,
       content: m.content || '',
-      reasoning: m.reasoning || '',
-      steps: [],
+      createTime: m.createTime,
+      attachments: m.role === 'user' ? parseAttachments(m.attachments) : [],
+      reasoning: m.reasoningContent || m.reasoning || '',
+      steps: parseStepsJson(m.stepsJson).map(step => step.text),
       thinkOpen: false,
       done: true,
-      error: '',
+      error: jobs.get(String(m.id))?.error || '',
+      actionToken: jobs.get(String(m.id))?.actionToken || m.actionToken,
       action: null
     }))
-    if (actions.length && mapped.length) {
-      const lastBot = [...mapped].reverse().find((m) => m.role === 'assistant')
-      if (lastBot) lastBot.action = normalizeAction(actions[actions.length - 1])
+    // 旧流式记录没有任务绑定时，单独展示卡片，避免根据相近时间猜测所属回复。
+    attachActionsToMessages(mapped, actions.filter(a => a?.actionToken &&
+      (a.sessionId == null || String(a.sessionId) === String(id))), { allowTimeMatch: false })
+    for (const message of mapped) {
+      if (!message.action) continue
+      message.unlinked = message.id == null
+      applyHelperAction(message, message.action)
     }
     messages.value = mapped
     scrollToBottom()
+  } catch (error) {
+    if (request === historyRequest) feedback.error(error?.message || '历史会话加载失败')
   } finally {
-    historyLoading.value = false
+    if (request === historyRequest) historyLoading.value = false
   }
 }
 
@@ -350,20 +303,20 @@ function stopStream() {
 
 async function submit() {
   const q = draft.value.trim()
-  if ((!q && !pendingFiles.value.length) || streaming.value) return
+  if ((!q && !pendingFiles.value.length) || streaming.value || historyLoading.value) return
   const attachments = [...pendingFiles.value]
   draft.value = ''
   pendingFiles.value = []
 
   messages.value.push({
-    id: `m-${++seq}`,
+    localId: `m-${++seq}`,
     role: 'user',
     content: q || '请查看附件',
     attachments
   })
 
-  const bot = {
-    id: `m-${++seq}`,
+  const bot = reactive({
+    localId: `m-${++seq}`,
     role: 'assistant',
     content: '',
     reasoning: '',
@@ -372,18 +325,19 @@ async function submit() {
     done: false,
     error: '',
     action: null
-  }
+  })
   messages.value.push(bot)
   scrollToBottom()
 
-  controller = new AbortController()
+  const request = new AbortController()
+  controller = request
   streaming.value = true
   try {
     await streamChat(
-      { sessionId: sessionId.value, question: q || '请查看附件', scope: 'all', attachments, signal: controller.signal },
+      { sessionId: sessionId.value, question: q || '请查看附件', scope: 'all', attachments, signal: request.signal },
       {
         onSession(info) {
-          if (info?.sessionId) sessionId.value = String(info.sessionId)
+          if (controller === request && info?.sessionId) sessionId.value = String(info.sessionId)
         },
         onStatus(text) {
           if (text) bot.steps.push(text)
@@ -397,7 +351,10 @@ async function submit() {
           scrollToBottom()
         },
         onAction(act) {
-          bot.action = normalizeAction(act)
+          if (controller !== request || (act.sessionId != null && String(act.sessionId) !== sessionId.value)) return
+          // 文字确认会再次发出同一操作，更新原卡片，避免保留第二个可点击的预览。
+          const owner = messages.value.find(m => m.action?.actionToken === act.actionToken)
+          applyHelperAction(owner || bot, act)
           scrollToBottom()
         }
       }
@@ -408,36 +365,20 @@ async function submit() {
     }
   } finally {
     bot.done = true
-    streaming.value = false
-    controller = null
-    scrollToBottom()
+    if (controller === request) {
+      streaming.value = false
+      controller = null
+      scrollToBottom()
+    }
   }
 }
 
-async function approveAction(act) {
-  if (act.busy) return
-  act.busy = true
-  try {
-    const res = await confirmAgentAction(act.actionToken)
-    act.state = 'confirmed'
-    act.resultText = res?.message || res?.summary || '已执行完成'
-  } catch (err) {
-    feedback.error(err?.message || '执行失败')
-  } finally {
-    act.busy = false
-  }
-}
-
-async function declineAction(act) {
-  if (act.busy) return
-  act.busy = true
-  try {
-    await cancelAgentAction(act.actionToken)
-    act.state = 'cancelled'
-  } catch (err) {
-    feedback.error(err?.message || '取消失败')
-  } finally {
-    act.busy = false
+async function confirmAction(message, adminPassword) {
+  await syncHelperAction(message, fetchAgentAction, token => confirmAgentAction(token, adminPassword))
+  const action = message.action
+  if (!message.actionUncertain && action.status === 'EXECUTED' && action.domain === 'PROFILE' && action.targetUserId != null &&
+      String(action.targetUserId) === String(auth.userInfo?.userId)) {
+    auth.fetchUser().catch(() => {})
   }
 }
 
@@ -445,7 +386,10 @@ onMounted(() => {
   if (sessionId.value) loadHistory(sessionId.value)
 })
 
-onBeforeUnmount(stopStream)
+onBeforeUnmount(() => {
+  historyRequest++
+  stopStream()
+})
 </script>
 
 <style scoped>
@@ -585,64 +529,52 @@ onBeforeUnmount(stopStream)
   color: var(--err);
 }
 
-/* 三态操作确认卡 */
-.vx-action-card {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.vx-ac-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.vx-ac-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.vx-ac-row {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
-  gap: 10px;
-}
-
-.vx-ac-k {
-  color: var(--sub);
-}
-
-.vx-ac-v {
+/* 沿用助手确认组件的权限校验、状态和倒计时，外观跟随当前主题。 */
+.vx-bot-wrap .vx-action-card {
+  --screen-bg-card: var(--card);
+  --screen-bg-soft: var(--fill);
+  --screen-color-primary: var(--ink);
+  --screen-text-primary: var(--ink);
+  --screen-text-secondary: var(--sub);
+  --screen-color-danger: var(--err);
+  --screen-color-success-soft: color-mix(in srgb, var(--ok) 12%, var(--card));
+  margin: 0;
   color: var(--ink);
-  font-weight: 500;
-  word-break: break-word;
+  border: 0;
+  border-radius: 28px;
+  box-shadow: var(--vx-sh-raised);
 }
 
-.vx-ac-btns {
-  display: grid;
-  grid-template-columns: 1fr 1.6fr;
-  gap: 10px;
+.vx-action-card :deep(.agent-card__header) {
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
 }
 
-.vx-ac-pill {
-  display: inline-flex;
-  padding: 6px 14px;
+.vx-action-card :deep(.agent-card__diff > span) {
+  white-space: pre-wrap;
   border-radius: 14px;
-  font-size: 13px;
+}
+
+.vx-action-card :deep(.agent-card__actions) {
+  display: flex;
+  gap: 10px;
+  padding: 14px 18px 18px;
+}
+
+.vx-action-card :deep(.app-button) {
+  flex: 1;
+  border-radius: 24px;
+  background: var(--btn);
+  color: var(--btnT);
+  font-size: 15px;
   font-weight: 600;
 }
 
-.vx-ac-pill.is-confirmed {
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-  color: var(--ok);
-}
-
-.vx-ac-pill.is-cancelled {
-  background: var(--fill);
-  color: var(--sub);
+.vx-action-card :deep(.app-button--primary) {
+  flex: 1.6;
+  background: var(--solid);
+  color: var(--solidT);
 }
 
 /* 底部悬浮玻璃输入框 */
