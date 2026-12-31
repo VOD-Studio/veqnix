@@ -77,19 +77,36 @@ public class AiMessageService
 
     public List<AiMessage> recentContext(Long sessionId, int limit, Long beforeMessageId)
     {
-        LambdaQueryWrapper<AiMessage> query = new LambdaQueryWrapper<AiMessage>()
-                .eq(AiMessage::getSessionId, sessionId)
-                .eq(AiMessage::getDelFlag, "0");
-        if (beforeMessageId != null)
-        {
-            query.lt(AiMessage::getId, beforeMessageId)
-                    .notExists("SELECT 1 FROM ai_generation_job j WHERE j.message_id = ai_message.id AND j.status <> 'completed'");
-        }
-        List<AiMessage> desc = messageMapper.selectList(query
+        List<AiMessage> desc = messageMapper.selectList(completedContext(sessionId)
+                .lt(beforeMessageId != null, AiMessage::getId, beforeMessageId)
                 .orderByDesc(AiMessage::getId)
                 .last("LIMIT " + Math.max(1, limit)));
         java.util.Collections.reverse(desc);
         return desc;
+    }
+
+    /** 从摘要游标向后取一批，避免每轮重新读取整段会话。 */
+    List<AiMessage> contextBatch(Long sessionId, long afterId, int limit)
+    {
+        return messageMapper.selectList(completedContext(sessionId)
+                .gt(AiMessage::getId, afterId)
+                .orderByAsc(AiMessage::getId)
+                .last("LIMIT " + Math.max(1, limit)));
+    }
+
+    private LambdaQueryWrapper<AiMessage> completedContext(Long sessionId)
+    {
+        // 任务提交时提问与回答占位同时落库，失败或取消后两者都应排除。旧 SSE 对话没有任务行。
+        return new LambdaQueryWrapper<AiMessage>()
+                .select(AiMessage::getId, AiMessage::getSessionId, AiMessage::getUserId,
+                        AiMessage::getRole, AiMessage::getContent, AiMessage::getAttachments)
+                .eq(AiMessage::getSessionId, sessionId)
+                .eq(AiMessage::getDelFlag, "0")
+                .in(AiMessage::getRole, "user", "assistant")
+                .exists("SELECT 1 FROM ai_session s WHERE s.id = ai_message.session_id "
+                        + "AND s.user_id = ai_message.user_id AND s.del_flag = '0'")
+                .notExists("SELECT 1 FROM ai_generation_job j WHERE j.session_id = ai_message.session_id "
+                        + "AND j.status <> 'completed' AND (j.message_id = ai_message.id OR j.user_message_id = ai_message.id)");
     }
 
     public Page<AiMessage> pageBySession(Long sessionId, int pageNum, int pageSize)

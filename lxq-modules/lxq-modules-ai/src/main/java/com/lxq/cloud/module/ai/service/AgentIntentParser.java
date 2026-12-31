@@ -18,6 +18,9 @@ public class AgentIntentParser
 {
     /** 修改指令判定：只放复合动词，不放宽到单字“改/换”——避免“改天再查”“换个说法”这类闲聊被误判为写操作 */
     private static final Pattern MODIFY = Pattern.compile("修改|更改|更新|设置|调整|变更|更换|换成|改成|改为|设为|设成");
+    // 这些对象各有自己的工具；“昵称”“名字”等同名字段不能借道个人资料预览。
+    private static final Pattern OTHER_TARGET = Pattern.compile(
+            "机器人|群(?:聊|昵称|名片|名称|名|公告|里|内|中|的|把|改|设置|[0-9])|在.{0,20}群|好友备注|帖子|评论|任务|投票|歌单");
     private static final Pattern TARGET_USER = Pattern.compile("(?:用户|账号)(?:ID)?\\s*[#：:]?\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern RESOURCE = Pattern.compile("简历(?:ID)?\\s*[#：:]?\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
 
@@ -39,7 +42,13 @@ public class AgentIntentParser
 
     public boolean isModificationCommand(String question)
     {
-        return question != null && MODIFY.matcher(question).find();
+        return question != null && MODIFY.matcher(question).find() && !otherTarget(question)
+                && AiTurnIntent.detect(question).write();
+    }
+
+    static boolean otherTarget(String question)
+    {
+        return OTHER_TARGET.matcher(question).find();
     }
 
     public Optional<Intent> parse(String question, Long actorUserId)

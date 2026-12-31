@@ -97,13 +97,14 @@ public class ImGlobalBotMemoryService
     private final Set<Long> analyzingUsers = ConcurrentHashMap.newKeySet();
 
     /**
-     * 采集一条真实用户发言（来自私聊或群聊），同步更新样本与即时风格线索，满足阈值后异步触发 AI 深度提炼。
+     * 只采集当前用户与机器人的私聊发言，群内语气由当前群可见上下文提供。
      */
     public void recordUserUtterance(Long userId, String rawText)
     {
         if (userId == null || userId <= 0 || ImFederationStore.isShadowId(userId)
                 || globalBotService.isGlobalBotUserId(userId)
-                || !globalBotService.isStyleMemoryEnabled())
+                || !globalBotService.isStyleMemoryEnabled() || !BotMemorySafety.safe(rawText)
+                || BotMemorySafety.personalMemoryMessage(rawText))
         {
             return;
         }
@@ -133,13 +134,11 @@ public class ImGlobalBotMemoryService
             }
 
             List<String> samples = parseSamples(profile.getSampleUtterances());
-            if (samples.isEmpty() || !samples.get(samples.size() - 1).equals(text))
+            if (samples.contains(text)) return;
+            samples.add(text);
+            while (samples.size() > MAX_SAMPLES)
             {
-                samples.add(text);
-                while (samples.size() > MAX_SAMPLES)
-                {
-                    samples.remove(0);
-                }
+                samples.remove(0);
             }
             profile.setSampleUtterances(writeSamples(samples));
             profile.setMessageCount((profile.getMessageCount() == null ? 0 : profile.getMessageCount()) + 1);
@@ -191,7 +190,7 @@ public class ImGlobalBotMemoryService
         }
         catch (Exception ex)
         {
-            log.debug("记录用户风格样本跳过 userId={} err={}", userId, ex.getMessage());
+            log.debug("记录用户风格样本跳过 userId={} cause={}", userId, ex.getClass().getSimpleName());
         }
     }
 
@@ -208,7 +207,7 @@ public class ImGlobalBotMemoryService
             }
             catch (Exception ex)
             {
-                log.debug("异步提炼用户风格跳过 userId={} err={}", userId, ex.getMessage());
+                log.debug("异步提炼用户风格跳过 userId={} cause={}", userId, ex.getClass().getSimpleName());
             }
             finally
             {
@@ -236,9 +235,16 @@ public class ImGlobalBotMemoryService
         return rules;
     }
 
-    /**
-     * 拼装机器人核心人设 + 目标用户的「以彼之道，还施彼身」风格镜像系统提示块。
-     */
+    /** 群聊不读取混有其他会话和私聊数据的个人档案。 */
+    public String buildGroupPersonaPrompt()
+    {
+        String persona = buildPersonaAndStylePrompt(null, null);
+        if (!globalBotService.isStyleMirrorEnabled()) return persona;
+        return persona + "\n只参考本群可见的当前对话语气和本人设置的群内回复偏好，自然回应。不要引用个人档案或推测私下情况。\n"
+                + String.join("\n", resolveActiveExclusionRules());
+    }
+
+    /** 个人风格与专属偏好只用于和本人私聊。 */
     public String buildPersonaAndStylePrompt(Long targetUserId, String targetUserName)
     {
         ImGlobalBotConfig cfg = globalBotService.currentConfig();
@@ -258,7 +264,8 @@ public class ImGlobalBotMemoryService
             sb.append("- 默认表达风格：").append(cfg.getSpeakingStyleDefault().trim()).append('\n');
         }
 
-        if (!globalBotService.isStyleMirrorEnabled() || targetUserId == null || targetUserId <= 0
+        if (!globalBotService.isStyleMirrorEnabled() || !globalBotService.isStyleMemoryEnabled()
+                || targetUserId == null || targetUserId <= 0
                 || ImFederationStore.isShadowId(targetUserId))
         {
             return sb.toString().trim();
@@ -303,22 +310,22 @@ public class ImGlobalBotMemoryService
         if (profile != null)
         {
             boolean hasMemory = false;
-            if (profile.getPersonalitySummary() != null && !profile.getPersonalitySummary().isBlank())
+            if (!safeStyle(profile.getPersonalitySummary()).isBlank())
             {
                 sb.append("- 对方（").append(who).append("）的性格特征：").append(profile.getPersonalitySummary().trim()).append('\n');
                 hasMemory = true;
             }
-            if (profile.getSpeakingStyle() != null && !profile.getSpeakingStyle().isBlank())
+            if (!safeStyle(profile.getSpeakingStyle()).isBlank())
             {
                 sb.append("- 对方的说话风格：").append(profile.getSpeakingStyle().trim()).append('\n');
                 hasMemory = true;
             }
-            if (profile.getStyleTags() != null && !profile.getStyleTags().isBlank())
+            if (!safeStyle(profile.getStyleTags()).isBlank())
             {
                 sb.append("- 风格标签：").append(profile.getStyleTags().trim()).append('\n');
                 hasMemory = true;
             }
-            if (profile.getMirrorPrompt() != null && !profile.getMirrorPrompt().isBlank())
+            if (!safeStyle(profile.getMirrorPrompt()).isBlank())
             {
                 sb.append("- 针对此人的专属回应指令：").append(profile.getMirrorPrompt().trim()).append('\n');
                 hasMemory = true;
@@ -524,9 +531,9 @@ public class ImGlobalBotMemoryService
         List<String> excludedRules = resolveActiveExclusionRules();
         ImGroupBotAiGateway.StyleAnalysis analysis = aiGateway.analyzeUserStyle(
                 name,
-                Objects.toString(profile.getPersonalitySummary(), ""),
-                Objects.toString(profile.getSpeakingStyle(), ""),
-                Objects.toString(profile.getStyleTags(), ""),
+                safeStyle(profile.getPersonalitySummary()),
+                safeStyle(profile.getSpeakingStyle()),
+                safeStyle(profile.getStyleTags()),
                 samples,
                 excludedRules
         );
@@ -548,19 +555,19 @@ public class ImGlobalBotMemoryService
         {
             return;
         }
-        if (analysis.personalitySummary() != null && !analysis.personalitySummary().isBlank())
+        if (!safeStyle(analysis.personalitySummary()).isBlank())
         {
             latest.setPersonalitySummary(clip(analysis.personalitySummary().trim(), 1000));
         }
-        if (analysis.speakingStyle() != null && !analysis.speakingStyle().isBlank())
+        if (!safeStyle(analysis.speakingStyle()).isBlank())
         {
             latest.setSpeakingStyle(clip(analysis.speakingStyle().trim(), 1000));
         }
-        if (analysis.styleTags() != null && !analysis.styleTags().isBlank())
+        if (!safeStyle(analysis.styleTags()).isBlank())
         {
             latest.setStyleTags(clip(analysis.styleTags().trim().replace('，', ','), 500));
         }
-        if (analysis.mirrorPrompt() != null && !analysis.mirrorPrompt().isBlank())
+        if (!safeStyle(analysis.mirrorPrompt()).isBlank())
         {
             latest.setMirrorPrompt(clip(analysis.mirrorPrompt().trim(), 1500));
         }
@@ -578,13 +585,20 @@ public class ImGlobalBotMemoryService
         vo.setSampleUtterances(null);
     }
 
+    private static String safeStyle(String value)
+    {
+        return value != null && BotMemorySafety.safe(value) && !BotMemorySafety.personalMemoryMessage(value) ? value : "";
+    }
+
     private List<String> parseSamples(String json)
     {
         if (json == null || json.isBlank()) return new ArrayList<>();
         try
         {
             List<String> list = objectMapper.readValue(json, new TypeReference<>() {});
-            return list == null ? new ArrayList<>() : new ArrayList<>(list);
+            if (list == null) return new ArrayList<>();
+            return list.stream().filter(value -> !safeStyle(value).isBlank()).distinct()
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         }
         catch (Exception ignored)
         {

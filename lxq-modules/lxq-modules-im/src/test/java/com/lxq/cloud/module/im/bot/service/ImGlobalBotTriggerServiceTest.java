@@ -223,6 +223,42 @@ class ImGlobalBotTriggerServiceTest
     }
 
     @Test
+    void namedRequestKeepsToolsWhenItAlsoContainsRiskTerms()
+    {
+        var groups = triggerService.loadEnabledKeywordGroups();
+        LocalTime time = LocalTime.of(14, 0);
+        var request = triggerService.evaluateWithPolicy(
+                10L, "小爱同学，帮我发布线上故障跟进任务", false, false, config, groups, time);
+        assertTrue(request.shouldReply());
+        assertTrue(request.directToolInvoke());
+        assertTrue(request.matchedKeywords().contains("线上故障"));
+        var discussion = triggerService.evaluateWithPolicy(
+                10L, "线上故障可能和小爱同学有关", false, false, config, groups, time);
+        assertEquals("risk_alert", discussion.triggerType());
+        assertFalse(discussion.directToolInvoke());
+        config.setTriggerMode("explicit");
+        assertFalse(triggerService.evaluateWithPolicy(10L, "小爱同学，帮我发布线上故障跟进任务",
+                false, false, config, groups, time).shouldReply());
+    }
+
+    @Test
+    void concurrentTopicsDoNotOverwriteOrConsumeAnotherSpeakersFollowups()
+    {
+        triggerService.openOrRefreshFollowupWindow(50L, 901L, "天气情况", 100L, "张三", true);
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 101L).isEmpty());
+        triggerService.openOrRefreshFollowupWindow(50L, 903L, "部署计划", 101L, "李四", true);
+        assertEquals("天气情况", triggerService.getActiveFollowupWindow(50L, 100L).orElseThrow().lastBotReply());
+        assertEquals(2, triggerService.decrementFollowupWindow(50L, 100L));
+        var second = triggerService.getActiveFollowupWindow(50L, 101L).orElseThrow();
+        assertEquals("部署计划", second.lastBotReply());
+        assertEquals(3, second.remaining());
+        assertTrue(triggerService.getActiveFollowupWindow(51L, 100L).isEmpty());
+        triggerService.clearFollowupWindow(50L);
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isEmpty());
+        assertTrue(triggerService.getActiveFollowupWindow(50L, 101L).isEmpty());
+    }
+
+    @Test
     void followupListeningWindowOpensDecrementsAndClosesAfterConfiguredMessages()
     {
         config.setFollowupListenMessages(3);
@@ -238,12 +274,12 @@ class ImGlobalBotTriggerServiceTest
         assertEquals(100L, stateOpt.get().lastTriggerUserId());
 
         // 第 1、2 条无关消息递减，仍处于监听
-        assertEquals(2, triggerService.decrementFollowupWindow(50L));
-        assertEquals(1, triggerService.decrementFollowupWindow(50L));
+        assertEquals(2, triggerService.decrementFollowupWindow(50L, 100L));
+        assertEquals(1, triggerService.decrementFollowupWindow(50L, 100L));
         assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isPresent());
 
         // 第 3 条无关消息耗尽，自动退下
-        assertEquals(0, triggerService.decrementFollowupWindow(50L));
+        assertEquals(0, triggerService.decrementFollowupWindow(50L, 100L));
         assertTrue(triggerService.getActiveFollowupWindow(50L, 100L).isEmpty());
 
         // 配置为 0 时直接关闭监听窗口

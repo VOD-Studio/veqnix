@@ -54,6 +54,25 @@ class AiConversationVisibilityTest
     }
 
     @Test
+    void historyAndSummaryExcludeBothSidesOfUnfinishedJobs()
+    {
+        when(messageMapper.selectList(any())).thenAnswer(call -> {
+            Wrapper<AiMessage> query = call.getArgument(0);
+            String sql = query.getSqlSegment();
+            assertTrue(sql.contains("j.user_message_id = ai_message.id"));
+            assertTrue(sql.contains("j.message_id = ai_message.id"));
+            assertTrue(sql.contains("j.status <> 'completed'"));
+            assertTrue(sql.contains("s.user_id = ai_message.user_id"));
+            assertTrue(sql.contains("s.del_flag = '0'"));
+            assertTrue(sql.contains("id < ") || sql.contains("id > "));
+            return new java.util.ArrayList<AiMessage>();
+        });
+        messages.recentContext(SESSION_ID, 20, 123L);
+        messages.contextBatch(SESSION_ID, 45L, 40);
+        verify(messageMapper, org.mockito.Mockito.times(2)).selectList(any());
+    }
+
+    @Test
     void ownerDeletionMarksSessionUnderLockAndRetainsMessagesForOverview()
     {
         AiSession session = session("0");

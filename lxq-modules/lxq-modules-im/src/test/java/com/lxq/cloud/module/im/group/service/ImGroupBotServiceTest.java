@@ -254,6 +254,64 @@ class ImGroupBotServiceTest
     }
 
     @Test
+    void followupRestoresOnlyTheUsersStillVisibleAnswerOutsideRecentHistory()
+    {
+        var groups = mock(ImGroupService.class);
+        var messages = mock(ImGroupMessageService.class);
+        var gateway = mock(ImGroupBotAiGateway.class);
+        var triggers = mock(ImGlobalBotTriggerService.class);
+        var responder = new ImGroupBotResponder(botService, groups, messages, mock(ImGroupPinService.class),
+                groupMapper, mock(ImGroupMessageMapper.class), new ObjectMapper(), mock(ImGroupBotAttachmentReader.class));
+        ReflectionTestUtils.setField(responder, "aiGateway", gateway);
+        ReflectionTestUtils.setField(responder, "globalBotTriggerService", triggers);
+        var group = new ImGroup();
+        group.setStatus("0");
+        group.setDelFlag("0");
+        when(groupMapper.selectById(1L)).thenReturn(group);
+        var sender = new ImGroupMember();
+        sender.setRole(ImGroupMember.ROLE_MEMBER);
+        when(groups.requireActiveMember(1L, 1L)).thenReturn(sender);
+        var oldReply = new ImGroupMessageVO();
+        oldReply.setMsgId(90L);
+        oldReply.setSenderId(ImGroupBotService.BOT_USER_ID);
+        oldReply.setMsgType(1);
+        oldReply.setContent("前文".repeat(201) + "第三点：确认提醒时间");
+        var question = new ImGroupMessageVO();
+        question.setMsgId(200L);
+        question.setGroupId(1L);
+        question.setSenderId(1L);
+        question.setMsgType(1);
+        question.setContent("第三点展开说说");
+        when(triggers.tryAcquireExplicitQuota(1L)).thenReturn(true);
+        when(triggers.getActiveFollowupWindow(1L, 1L)).thenReturn(java.util.Optional.of(
+                new ImGlobalBotTriggerService.FollowupWindow(3, 3, 90L, "过期片段", 1L, "提问人", true, Long.MAX_VALUE)));
+        when(messages.visibleToBot(1L,1L,200L)).thenReturn(question);
+        when(messages.visibleToBot(1L,1L,90L)).thenReturn(oldReply).thenReturn(null);
+        var personalCommand = new ImGroupMessageVO();
+        personalCommand.setMsgId(91L);
+        personalCommand.setSenderId(2L);
+        personalCommand.setMsgType(1);
+        personalCommand.setContent("@小爱 记住我的项目代号是白夜");
+        var receipt = new ImGroupMessageVO();
+        receipt.setMsgId(92L);
+        receipt.setSenderId(ImGroupBotService.BOT_USER_ID);
+        receipt.setMsgType(1);
+        receipt.setContent("记住了，项目代号为白夜。");
+        when(messages.historyWindow(1L,1L,30,"before",200L))
+                .thenReturn(new ImHistoryWindow<>(List.of(personalCommand, receipt),false,false));
+        when(gateway.generateReply(any(),any())).thenReturn("答复");
+        responder.handleBotInvocation(question);
+        responder.handleBotInvocation(question);
+        var requests = org.mockito.ArgumentCaptor.forClass(ImGroupBotAiGateway.BotRequest.class);
+        verify(gateway,times(2)).generateReply(requests.capture(),any());
+        var restored = requests.getAllValues().get(0).conversationHistory();
+        assertEquals(1,restored.size());
+        assertTrue(restored.get(0).fromBot());
+        assertTrue(restored.get(0).content().contains("第三点：确认提醒时间"));
+        assertTrue(requests.getAllValues().get(1).conversationHistory().isEmpty());
+    }
+
+    @Test
     void plainGroupResolvesRealMentionsAndReadsTheChosenPhotoUntilRevoked()
     {
         var groups = mock(ImGroupService.class);
@@ -300,6 +358,7 @@ class ImGroupBotServiceTest
             ImGroupBotAiGateway.BotRequest req = i.getArgument(0);
             ImGroupBotAiGateway.GroupScopeTools tools = i.getArgument(1);
             assertEquals("@群名片 上图是什么",req.userPrompt());
+            assertEquals("上图是什么",tools.textWithoutMentions().strip());
             assertEquals(java.util.Set.of(32L),tools.mentioned());
             assertEquals("32=群名片",tools.members());
             assertEquals(1,req.conversationHistory().size());

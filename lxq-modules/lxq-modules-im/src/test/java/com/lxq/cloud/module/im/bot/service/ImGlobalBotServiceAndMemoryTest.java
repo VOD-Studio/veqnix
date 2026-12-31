@@ -221,6 +221,15 @@ class ImGlobalBotServiceAndMemoryTest
         assertTrue(prompt.contains("自然口语吐槽，爱用哈哈和波浪号~"));
         assertTrue(prompt.contains("禁止模仿"));
         assertTrue(prompt.contains("说话过短"));
+        String groupPrompt = memoryService.buildGroupPersonaPrompt();
+        assertTrue(groupPrompt.contains("全站好友"));
+        assertFalse(groupPrompt.contains("外向幽默"));
+        assertFalse(groupPrompt.contains("笑死我了"));
+        assertFalse(groupPrompt.contains("轻松口语接梗"));
+        memoryService.recordUserUtterance(42L, "快帮我看看今天啥天气呀！");
+        memoryService.recordUserUtterance(42L, "我的验证码是 165432");
+        memoryService.recordUserUtterance(42L, "记住我的项目代号是小熊");
+        assertEquals(2, store.get(42L).getMessageCount());
 
         // 后台人工修改并锁定后，后续发言不会覆盖人工设定
         UpdateBotUserProfileRequest edit = new UpdateBotUserProfileRequest();
@@ -257,22 +266,28 @@ class ImGlobalBotServiceAndMemoryTest
         });
 
         var groupMapper = mock(com.lxq.cloud.module.im.group.mapper.ImGroupMapper.class);
+        when(groupMapper.lockGroup(101L)).thenReturn(101L);
+        when(groupMemoryMapper.audience(101L)).thenReturn("local");
+        when(groupMemoryMapper.activeRole(101L, 1L)).thenReturn(1);
+        when(groupMemoryMapper.activeRole(101L, 10L)).thenReturn(3);
+        when(groupMemoryMapper.visibleSources(eq(101L), anyCollection(), eq(false), nullable(Long.class)))
+                .thenReturn(List.of(31L, 32L, 33L));
         ImGlobalBotGroupMemoryService groupMemoryService =
                 new ImGlobalBotGroupMemoryService(groupMemoryMapper, globalBotService, groupMapper, new ObjectMapper());
         ReflectionTestUtils.setField(groupMemoryService, "aiGateway", aiGateway);
         ReflectionTestUtils.setField(groupMemoryService, "aiChatExecutor", (Executor) Runnable::run);
 
         // 普通成员（role=3）不能写入群规，只能记关键信息
-        String denied = groupMemoryService.rememberFromConversation(101L, 10L, 3, "rules", "add", "晚上十点后不发广告");
+        String denied = groupMemoryService.rememberFromConversation(101L, 10L, 3, "rules", "add", "晚上十点后不发广告", 31L);
         assertTrue(denied.contains("群主或群管理员"));
         assertNull(memStore.get(101L));
 
         // 群主（role=1）写入群规成功
-        String ruleOk = groupMemoryService.rememberFromConversation(101L, 1L, 1, "rules", "add", "群里禁止发外部广告链接");
+        String ruleOk = groupMemoryService.rememberFromConversation(101L, 1L, 1, "rules", "add", "群里禁止发外部广告链接", 32L);
         assertTrue(ruleOk.contains("记住了"));
 
         // 普通成员记录关键信息成功，且群之间完全隔离
-        String factOk = groupMemoryService.rememberFromConversation(101L, 10L, 3, "facts", "add", "每周五下午 5 点统一发版");
+        String factOk = groupMemoryService.rememberFromConversation(101L, 10L, 3, "facts", "add", "每周五下午 5 点统一发版", 33L);
         assertTrue(factOk.contains("记住了"));
 
         String prompt101 = groupMemoryService.buildGroupMemoryPrompt(101L, "研发测试群");

@@ -10,7 +10,7 @@
       <div><small>操作对象</small><strong>{{ name }}</strong></div>
     </div>
     <p v-else>{{ card.preview || '无法读取操作信息' }}</p>
-    <p v-if="card.action === 'mute'">禁言时长 · {{ card.duration || '直到解除禁言' }}</p>
+    <p v-if="card.action === 'mute'">禁言时长 · {{ muteDuration }}</p>
     <p v-if="card.reason">原因 · {{ card.reason }}</p>
     <footer v-if="status === '待确认'">
       <small>{{ owner ? countdown + ' 后失效' : '仅发起人可确认' }}</small>
@@ -36,6 +36,16 @@ const auth = useAuthStore()
 const card = computed(() => {
   try { return JSON.parse(props.message.content) || {} } catch { return {} }
 })
+const muteDuration = computed(() => {
+  const { minutes, duration } = card.value
+  if (minutes === 0) return '直到解除禁言'
+  if (Number.isInteger(minutes) && minutes > 0) {
+    if (minutes === 60) return '1 小时'
+    if (minutes === 1440) return '1 天'
+    return minutes + ' 分钟'
+  }
+  return duration || '未提供时长'
+})
 const group = computed(() => props.message.groupId)
 const targetId = computed(() => card.value.targetId || card.value.preview?.match?.(/（ID (\d+)）$/)?.[1])
 const member = computed(() => (im.groupMembers[group.value] || []).find(m => card.value.targetFederationId
@@ -54,13 +64,19 @@ const status = computed(() => {
   if (!actor || !props.message.senderBot || props.message.revoked || !/^[0-9a-f]{8}$/.test(data.token)
       || !group.value || String(group.value) !== data.groupId || !Number.isFinite(data.expiresAtMs)) return '已失效'
   const messages = im.messagesByConversation['g' + group.value] || []
-  const command = messages.find(m => String(m.senderId) === actor && !m.failed &&
-    (m.content === '确认 ' + data.token || m.content === '取消 ' + data.token))
+  const command = messages.find(m => {
+    if (String(m.senderId) !== actor || m.failed) return false
+    const text = String(m.content || '').trim()
+    const prefix = '@' + data.botName + ' '
+    const action = data.botName && text.startsWith(prefix) ? text.slice(prefix.length).trimStart() : text
+    return action === '确认 ' + data.token || action === '取消 ' + data.token
+  })
   if (command?.msgId) {
     const reply = messages.find(m => m.senderBot && m.clientMsgId === 'bot-reply-' + command.msgId)
     if (reply) {
       if (reply.content.includes('已取消本次操作')) return '已取消'
-      if (reply.content.includes('已完成本次群管理操作')) return '已执行'
+      if (reply.content.includes('已完成本次群管理操作')
+          || (data.action === 'mute' && reply.content.endsWith('已完成禁言，时长为' + muteDuration.value + '。'))) return '已执行'
       return '已回复'
     }
   }

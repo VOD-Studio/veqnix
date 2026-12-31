@@ -3,8 +3,12 @@ package com.lxq.monomer.local;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lxq.cloud.module.ai.service.AiModelManager;
 import com.lxq.cloud.module.ai.service.AiBillingClient;
+import com.lxq.cloud.module.ai.config.AiProperties;
+import com.lxq.cloud.module.ai.service.BotChatModel;
 import com.lxq.cloud.module.forum.service.ForumPostService;
 import com.lxq.cloud.module.forum.vo.*;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotGroupMemoryService;
+import com.lxq.cloud.module.im.bot.service.ImGlobalBotService;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotAiGateway.*;
 import com.lxq.cloud.module.im.group.bot.ImGroupBotCapability.BotActionContext;
 import com.lxq.cloud.module.im.group.entity.ImGroupMember;
@@ -48,6 +52,34 @@ class GroupBotToolsTest
         ReflectionTestUtils.setField(gateway,"forumPostService",forum);
         return Arrays.stream(ToolCallbacks.from(gateway.new Inspection(scope)))
                 .filter(t -> t.getToolDefinition().name().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test void exhaustedReadBudgetUsesReceiptsWithoutRestartingTools()
+    {
+        var settings = new AiProperties();
+        settings.getInvestigation().setNormalTools(1);
+        ReflectionTestUtils.setField(gateway, "aiProperties", settings);
+        ReflectionTestUtils.setField(gateway, "actions", actions);
+        var model = mock(BotChatModel.class);
+        when(models.botChat()).thenReturn(model);
+        when(scope.replyStyleMode()).thenReturn("adaptive");
+        when(scope.members()).thenReturn("群名片");
+        when(scope.getGroupOverview()).thenReturn("群公告：明天九点集合");
+        when(model.reply(anyString(), anyString(), anyList(), any(), anyList(), anyBoolean())).thenAnswer(invocation -> {
+            List<ToolCallback> tools = invocation.getArgument(2);
+            var overview = tools.stream().filter(t -> t.getToolDefinition().name().equals("get_group_overview"))
+                    .findFirst().orElseThrow();
+            overview.call("{}");
+            return overview.call("{}");
+        });
+        var summary = mock(ChatClient.class, RETURNS_DEEP_STUBS);
+        when(model.client()).thenReturn(summary);
+        when(summary.prompt().system(contains("查询已经停止")).user(contains("明天九点集合")).call().content())
+                .thenReturn("公告说九点集合，地点尚未核实。");
+        assertEquals("公告说九点集合，地点尚未核实。", gateway.generateReply(request(3, 100, "查看群公告"), scope));
+        verify(scope).getGroupOverview();
+        verify(model).reply(anyString(), anyString(), anyList(), any(), anyList(), anyBoolean());
+        verifyNoInteractions(redis);
     }
 
     @Test void authorIsBoundByIdEvenIfNicknameIsDifferent()
@@ -103,6 +135,41 @@ class GroupBotToolsTest
         verify(scope).attachment(83L);
     }
 
+    @Test @SuppressWarnings("unchecked")
+    void sharedMemoryOnlyAcceptsCurrentAuthorizedTextAndBindsSenderAndSource()
+    {
+        var memory = mock(ImGlobalBotGroupMemoryService.class);
+        var settings = mock(ImGlobalBotService.class);
+        ReflectionTestUtils.setField(actions, "groupMemoryService", memory);
+        ReflectionTestUtils.setField(actions, "globalBotService", settings);
+        var request = request(3, 107, "记住本群约定：例会时间：周五");
+        var turn = actions.turn(request, scope);
+        assertTrue(turn.callbacks().isEmpty());
+        when(settings.isStyleMemoryEnabled()).thenReturn(true);
+        for (String q : List.of("谁知道群规？", "记住我的项目代号是海风", "记住本群约定：周五，先别保存",
+                "记住本群约定：周五？", "只根据以下材料分析：记住本群约定：周五"))
+        {
+            var other = actions.turn(request(3, 109, q), scope);
+            assertTrue(other.callbacks().stream().noneMatch(t -> t.getToolDefinition().name().equals("remember_group_memory")), q);
+            assertTrue(other.rememberGroupMemory("facts", "add", "周五").contains("未修改"), q);
+        }
+        assertEquals(List.of("remember_group_memory"), turn.callbacks().stream().map(t -> t.getToolDefinition().name()).toList());
+        assertTrue(turn.rememberGroupMemory("facts","remove","例会时间：周五").contains("忘记"));
+        assertTrue(turn.rememberGroupMemory("facts","add","例会时间：周六").contains("未修改"));
+        assertTrue(turn.rememberGroupMemory("facts","add","周五").contains("未修改"));
+        verifyNoInteractions(groups, memory, redis);
+        var actor = new ImGroupMember();
+        actor.setRole(3);
+        when(groups.requireActiveMember(8L,6L)).thenReturn(actor);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        when(ops.setIfAbsent(eq("im:bot:write:8:107"), eq("1"), any(Duration.class))).thenReturn(true);
+        when(memory.rememberFromConversation(8L,6L,3,"facts","add","例会时间：周五",107L)).thenReturn("记住了");
+        assertEquals("记住了", turn.rememberGroupMemory("facts","add","例会时间:周五"));
+        assertEquals("记住了", turn.rememberGroupMemory("facts","add","例会时间：周五"));
+        verify(memory).rememberFromConversation(8L,6L,3,"facts","add","例会时间：周五",107L);
+    }
+
     @Test void normalMemberDoesNotGetAdminToolOrAccessToOtherConversations()
     {
         var tools = actions.turn(request(3,100,"移出他"),scope).callbacks();
@@ -124,7 +191,7 @@ class GroupBotToolsTest
         when(groups.requireActiveMember(8L,6L)).thenReturn(member);
         var vote = mock(com.lxq.cloud.module.im.group.bot.ImGroupBotCapability.class);
         when(vote.name()).thenReturn("create_group_vote");
-        when(vote.execute(any(),any())).thenReturn("已发起");
+        when(vote.execute(any(),any())).thenReturn("群投票已成功发布到群聊！voteId=123，标题：「投票」");
         for (long id : List.of(100L,101L))
         {
             var req = new BotRequest(8L,"群","助手",6L,"群名片","发投票","",List.of(),
@@ -138,8 +205,8 @@ class GroupBotToolsTest
             }
             else
             {
-                assertEquals("已发起",turn.invoke(vote,Map.of("title","投票")));
-                assertEquals("已发起",turn.invoke(vote,Map.of("title","重复")));
+                assertEquals("群投票已成功发布到群聊！标题：「投票」",turn.invoke(vote,Map.of("title","投票")));
+                assertEquals("群投票已成功发布到群聊！标题：「投票」",turn.invoke(vote,Map.of("title","重复")));
                 verify(vote).execute(eq(req.actionContext()),eq(Map.of("title","投票")));
             }
         }
@@ -176,12 +243,12 @@ class GroupBotToolsTest
         assertTrue(preview.contains("\"targetId\":\"7\""));
         assertTrue(preview.contains("群名片") && preview.contains("/avatar.png"));
         assertFalse(preview.contains("私有备注"));
-        verify(groups,never()).mute(any(),any(),any(),anyBoolean());
+        verify(groups,never()).mute(any(),any(),any(),anyBoolean(),anyInt(),any());
         String key = saved.keySet().iterator().next();
         String command = "确认 " + key.substring(key.lastIndexOf(':')+1);
         actions.turn(request(1,101,command),scope).confirm();
         actions.turn(request(1,102,command),scope).confirm();
-        verify(groups,times(1)).mute(6L,8L,7L,true);
+        verify(groups,times(1)).mute(6L,8L,7L,true,0,null);
         assertTrue(actions.turn(request(2,103,"踢出 @小北"),scope).moderationPreview().contains("权限"));
         assertTrue(actions.turn(request(1,104,"把@小北 踢出群聊"),scope).moderationPreview().contains("确认移出"));
         when(scope.mentioned()).thenReturn(Set.of(7L,8L));
@@ -201,6 +268,62 @@ class GroupBotToolsTest
         assertTrue(actions.turn(request(1,109,"取消 " + token),scope).confirm().contains("已取消"));
         assertTrue(actions.turn(request(1,110,"确认 " + token),scope).confirm().contains("过期"));
         verify(groups,never()).mute(6L,8L,7L,false);
+    }
+
+    @Test void mutePreviewBindsDurationReasonAndOriginalActor() throws Exception
+    {
+        @SuppressWarnings("unchecked") ValueOperations<String,String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        Map<String,String> saved = new HashMap<>();
+        doAnswer(i -> { saved.put(i.getArgument(0),i.getArgument(1)); return null; })
+                .when(ops).set(anyString(),anyString(),any(Duration.class));
+        when(ops.getAndDelete(anyString())).thenAnswer(i -> saved.remove((String)i.getArgument(0)));
+        when(ops.setIfAbsent(anyString(),anyString(),any(Duration.class))).thenReturn(true);
+        var actor = new ImGroupMember();
+        actor.setRole(2);
+        var target = new ImGroupMember();
+        target.setRole(3);
+        when(groups.requireActiveMember(8L,6L)).thenReturn(actor);
+        when(groups.requireActiveMember(8L,7L)).thenReturn(target);
+        when(scope.originalRequestVisible(anyLong())).thenReturn(true);
+        when(scope.active(7)).thenReturn(true);
+        when(scope.mentioned()).thenReturn(Set.of(7L));
+        long msg = 200;
+        for (var example : Map.of("十分钟",10, "10分钟，让他冷静一下",10, "1 个小时",60, "24 小时",1440).entrySet())
+        {
+            String suffix = " 禁言 " + example.getKey() + "，原因：重复刷屏";
+            when(scope.textWithoutMentions()).thenReturn("请把 " + suffix);
+            var turn = actions.turn(request(2,msg++,"请把 @10分钟" + suffix),scope);
+            String preview = turn.moderationPreview();
+            assertTrue(preview.startsWith("@@IM_BOT_CONFIRM_CARD@@"),preview);
+            var card = new ObjectMapper().readTree(preview.substring("@@IM_BOT_CONFIRM_CARD@@".length()));
+            assertEquals(example.getValue().intValue(), card.path("minutes").asInt());
+            assertEquals("重复刷屏", card.path("reason").asText());
+            assertTrue(card.path("preview").asText().contains(card.path("duration").asText()));
+            String confirmation = "确认 " + card.path("token").asText();
+            assertTrue(actions.turn(request(2,msg++,confirmation),scope).confirm().contains("已完成"));
+            assertTrue(actions.turn(request(2,msg++,confirmation),scope).confirm().contains("已执行"));
+            verify(groups).mute(6L,8L,7L,true,example.getValue(),"重复刷屏");
+            clearInvocations(groups);
+        }
+    }
+
+    @Test void ambiguousMutesNeverBecomePermanentOrExecuteThroughTool()
+    {
+        when(scope.mentioned()).thenReturn(Set.of(7L));
+        for (String suffix : List.of("30分钟","半小时","1小时10分钟","到明天","1.5小时","10分钟，原因：" + "长".repeat(201)))
+        {
+            when(scope.textWithoutMentions()).thenReturn("禁言 " + suffix);
+            var turn = actions.turn(request(1,200,"禁言 @小北 " + suffix),scope);
+            String response = turn.moderationPreview();
+            assertTrue(response.contains("10 分钟") || response.contains("200 字"),response);
+            assertEquals(response,turn.administer("mute",7,""));
+        }
+        when(scope.textWithoutMentions()).thenReturn("不要禁言");
+        var negated = actions.turn(request(1,201,"不要禁言 @小北"),scope);
+        assertNull(negated.moderationPreview());
+        assertTrue(negated.administer("mute",7,"").contains("明确操作"));
+        verifyNoInteractions(redis, groups);
     }
 
     @Test void approvalIsScopedConsumedOnceAndRechecksRole()

@@ -194,6 +194,8 @@ public interface ImGroupBotAiGateway
         BotAttachments attachment(long messageId);
         Clip clip(long messageId);
         Set<Long> mentioned();
+        /** 用经过校验的提及区间遮掉昵称，避免把昵称里的“10分钟”等当成管理指令参数。 */
+        default String textWithoutMentions() { return null; }
         boolean active(long memberId);
         /** 当前请求正文中是否出现了该活跃成员的唯一可匹配称呼（备注、昵称、群昵称或账号）。 */
         default boolean namedInRequest(long memberId) { return false; }

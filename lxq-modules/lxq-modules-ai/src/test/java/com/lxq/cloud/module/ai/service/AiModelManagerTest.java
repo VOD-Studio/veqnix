@@ -292,6 +292,27 @@ class AiModelManagerTest
     }
 
     @Test
+    void aSingleCompatibilityFailureCannotDisableAnotherTurn() throws IOException
+    {
+        upstream = new StubUpstream();
+        AiModelConfig row = model(1, "test");
+        row.setBaseUrl(upstream.url());
+        doReturn(row).when(manager).activeRow("chat");
+        manager.refresh();
+        var model = manager.botChat();
+        class Check { @org.springframework.ai.tool.annotation.Tool(description = "test") public String probe() { return "ok"; } }
+        var tools = List.of(org.springframework.ai.support.ToolCallbacks.from(new Check()));
+        upstream.errors.add("This model does not support tools");
+        assertThrows(BotChatModel.ToolsUnavailable.class,
+                () -> model.reply("test", "query", tools, () -> false, List.of(), true));
+        assertEquals("TEXT_ONLY", model.mode());
+        assertEquals(1, upstream.bodies.size());
+        model.reply("test", "query", tools, () -> false, List.of(), true);
+        assertEquals("DEFAULT", model.mode());
+        assertTrue(upstream.bodies.get(1).contains("\"tools\""));
+    }
+
+    @Test
     void botSwitchesModelsAndNegotiatesOnlyOnExplicitToolErrors() throws IOException
     {
         upstream = new StubUpstream();

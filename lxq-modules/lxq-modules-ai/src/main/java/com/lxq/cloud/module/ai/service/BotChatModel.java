@@ -12,6 +12,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
 
 import java.util.List;
+import org.springframework.ai.chat.messages.Message;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -46,10 +47,24 @@ public final class BotChatModel
 
     public String reply(String system, String user, List<ToolCallback> tools, BooleanSupplier started)
     {
-        return reply(system, user, tools, started, mode);
+        return reply(system, user, tools, started, List.of(), false);
     }
 
-    private String reply(String system, String user, List<ToolCallback> tools, BooleanSupplier started, Mode attempt)
+    /** 纯文字兼容仅对当次有效，下一轮重新探测工具，避免单次 400 永久关闭后续请求。 */
+    public String reply(String system, String user, List<ToolCallback> tools, BooleanSupplier started,
+                        List<Message> history, boolean requireTools)
+    {
+        Mode current = mode;
+        return reply(system, user, tools, started, current == Mode.TEXT_ONLY ? Mode.DEFAULT : current, history, requireTools);
+    }
+
+    public static final class ToolsUnavailable extends RuntimeException
+    {
+        public ToolsUnavailable() { super("当前模型接口不支持本轮工具调用，未执行操作。"); }
+    }
+
+    private String reply(String system, String user, List<ToolCallback> tools, BooleanSupplier started, Mode attempt,
+                         List<Message> history, boolean requireTools)
     {
         while (true)
         {
@@ -57,14 +72,19 @@ public final class BotChatModel
             {
                 if (attempt == Mode.RESPONSES)
                 {
-                    String result = responses.reply(system, user, tools);
+                    String result = responses.reply(system, user, tools, history);
                     if (result.isBlank()) throw new ServiceException("模型返回空内容");
                     mode = attempt;
                     return result;
                 }
-                var request = client.prompt().user(user);
+                var request = client.prompt().messages(history).user(user);
                 if (attempt == Mode.TEXT_ONLY)
                 {
+                    if (requireTools)
+                    {
+                        mode = Mode.TEXT_ONLY;
+                        throw new ToolsUnavailable();
+                    }
                     request.system(system + "\n本轮没有可用工具。只能文字作答，涉及查阅资料或执行操作时请明确说明无法执行，禁止编造执行结果。");
                 }
                 else
@@ -143,7 +163,7 @@ public final class BotChatModel
         try
         {
             reply("仅做连接检查。如有 health_check 工具请调用一次，然后回复 OK。没有工具时直接回复 OK。",
-                    "检查连接", List.of(ToolCallbacks.from(probe)), () -> probe.called, Mode.DEFAULT);
+                    "检查连接", List.of(ToolCallbacks.from(probe)), () -> probe.called, Mode.DEFAULT, List.of(), false);
             return Map.of("model", model, "mode", mode(), "toolCalled", probe.called,
                     "latencyMs", (System.nanoTime() - start) / 1_000_000);
         }

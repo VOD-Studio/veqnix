@@ -17,6 +17,12 @@ public class AiUsageService
     private static final Pattern TARGET = Pattern.compile("deep\\s*seek|深度求索|gpt|open\\s*ai|模型|全站|平台AI|API密钥|API账户|API账号", Pattern.CASE_INSENSITIVE);
     private static final Pattern METRIC = Pattern.compile("余额|剩余|余量|额度|用量|消耗|消费|开销|花费|花了|费用|账单|预算|用了多少|调用次数|调用了多少|还剩|剩多少|花多少|用了几次|多少.*(?:钱|词元|token)|(?:token|词元).*多少|balance|usage", Pattern.CASE_INSENSITIVE);
     private static final String HEADER = "【模型用量与余额】";
+    // 咨询计价、优化策略不需要读取站点账单。若明确要查账后分析，仍留在站内处理。
+    private static final Pattern COST_GUIDANCE = Pattern.compile(
+            "降低|减少|节省|节约|控制|优化|省钱|降本|定价|计价|计费|收费标准|估算|预算方案"
+            + "|(?:如何|怎么|怎样).{0,12}(?:算|省|节约|收取|设置|管理)|(?:含义|是什么|什么意思)");
+    private static final Pattern ACCOUNT_QUERY = Pattern.compile(
+            "余额|余量|额度还剩|还剩多少|剩余额度|查询|查查|查看|查一下|列出|今天|昨天|本月|上月|这个月|全站|本站|平台账单|花了多少");
 
     public record Report(String today, String since, List<Entry> entries, Limits limits,
                          AiBillingClient.Billing billing, List<String> alerts) {}
@@ -66,6 +72,8 @@ public class AiUsageService
 
     public static boolean matches(String question)
     {
+        if (question == null || question.isBlank()) return false;
+        if (COST_GUIDANCE.matcher(question).find() && !ACCOUNT_QUERY.matcher(question).find()) return false;
         if (question.matches(".*(?:我的|我个人|本人).*(?:AI|助手)用量.*")) return false;
         return (TARGET.matcher(question).find() && METRIC.matcher(question).find())
                 || question.matches("(?i).{0,15}(AI|API|AI助手)(的)?(用量|费用|余额|额度|消费|预算|账单).{0,18}")

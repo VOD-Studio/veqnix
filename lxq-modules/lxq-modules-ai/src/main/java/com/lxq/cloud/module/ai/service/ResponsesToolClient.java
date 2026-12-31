@@ -15,6 +15,8 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.AssistantMessage;
 
 /** Stateless Responses tool loop for models that reject tools on Chat Completions. */
 final class ResponsesToolClient
@@ -37,11 +39,11 @@ final class ResponsesToolClient
         this.tokenLimit = tokenLimit == null ? 8192 : tokenLimit;
     }
 
-    String reply(String system, String user, List<ToolCallback> callbacks)
+    String reply(String system, String user, List<ToolCallback> callbacks, List<Message> history)
     {
         try
         {
-            return run(system, user, callbacks);
+            return run(system, user, callbacks, history);
         }
         catch (InterruptedException e)
         {
@@ -54,12 +56,17 @@ final class ResponsesToolClient
         }
     }
 
-    private String run(String system, String user, List<ToolCallback> callbacks) throws IOException, InterruptedException
+    private String run(String system, String user, List<ToolCallback> callbacks, List<Message> history) throws IOException, InterruptedException
     {
         ObjectNode body = JSON.createObjectNode().put("model", model).put("instructions", system)
                 .put("store", false).put("parallel_tool_calls", false).put("max_output_tokens", tokenLimit);
         body.putArray("include").add("reasoning.encrypted_content");
         var input = body.putArray("input");
+        for (Message message : history)
+        {
+            input.addObject().put("role", message instanceof AssistantMessage ? "assistant" : "user")
+                    .put("content", message.getText());
+        }
         input.addObject().put("role", "user").put("content", user);
         var tools = body.putArray("tools");
         var allowed = new HashMap<String, ToolCallback>();

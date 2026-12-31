@@ -70,13 +70,17 @@ public class AiSessionService
                 .setSql("update_time = NOW()"));
     }
 
-    public void updateSummary(Long sessionId, String summary)
+    /** 生成摘要时不持有数据库锁，防止延迟结束的旧请求覆盖已经推进的摘要。 */
+    void updateSummary(AiSession session, String summary)
     {
+        String previous = session.getContextSummary();
         sessionMapper.update(null, new LambdaUpdateWrapper<AiSession>()
-                .eq(AiSession::getId, sessionId)
+                .eq(AiSession::getId, session.getId())
+                .eq(AiSession::getUserId, session.getUserId())
                 .eq(AiSession::getDelFlag, "0")
-                .set(AiSession::getContextSummary, summary)
-                .setSql("update_time = NOW()"));
+                .isNull(previous == null, AiSession::getContextSummary)
+                .eq(previous != null, AiSession::getContextSummary, previous)
+                .set(AiSession::getContextSummary, summary));
     }
 
     /**
