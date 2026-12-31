@@ -33,9 +33,10 @@
             <strong>转发给</strong>
             <template v-if="recipient">
               <p>{{ targetName(recipient) }}</p>
-              <button @click="sendTo">确认发送{{ active.kind === 'image' ? '图片' : '视频' }}</button>
+              <button class="confirm-forward" @click="sendTo">确认发送{{ active.kind === 'image' ? '图片' : '视频' }}</button>
             </template>
             <div v-else class="recipients">
+              <p v-if="!im.orderedConversations.length">暂无可转发的会话</p>
               <button v-for="target in im.orderedConversations" :key="target.conversationId"
                       @click="recipient = target">{{ targetName(target) }}</button>
             </div>
@@ -341,7 +342,7 @@ onBeforeUnmount(() => {
 .caption { overflow:hidden; text-overflow:ellipsis; font-size:13px; color:var(--lightbox-text); padding:6px 9px; border-radius:16px; background:#0003 }
 .tools, header, footer { display:flex; align-items:center; justify-content:space-between; gap:4px }
 .tools, .options { background:#23262ef5; border:1px solid #ffffff24; border-radius:22px; color:white }
-.tools button, .media-album button { display:flex; justify-content:center; align-items:center; gap:4px; color:#fff!important; background:none; border:0; padding:0 12px; font-size:14px; min-height:42px; white-space:nowrap; cursor:pointer; border-radius:22px }
+.tools button, .media-album button { display:flex; justify-content:center; align-items:center; gap:4px; color:var(--media-control, #fff)!important; background:none; border:0; padding:0 12px; font-size:14px; min-height:42px; white-space:nowrap; cursor:pointer; border-radius:22px }
 button:disabled { opacity:.55 }
 .tools button:hover, header button:hover { background:#ffffff24 }
 .options, .status { position:absolute; bottom:calc(100% + 10px); right:0; width:100%; padding:6px; box-shadow:0 8px 28px #0003 }
@@ -390,4 +391,43 @@ h3 { font-size:14px; margin:14px 0 8px; font-weight:500 }
 .mobile .options button { min-height:50px; font-size:16px; white-space:normal; overflow-wrap:anywhere }
 .mobile .options>button:last-child { background:#ffffff10; margin-top:8px; border-radius:16px }
 .recipients { max-height:50dvh; overflow:auto; overscroll-behavior:contain; margin-top:12px; touch-action:pan-y }
+
+html[data-liquid] .media-album {
+  --media-control: var(--on);
+  color: var(--ink);
+  background: var(--bg);
+  padding-bottom: calc(10px + var(--vx-safe-bottom));
+}
+html[data-liquid] .media-album :is(header, footer) {
+  border-radius: 24px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-depth);
+  padding: 4px;
+}
+html[data-liquid] .media-album footer { margin-top: 8px; padding-left: 16px; gap: 8px; }
+html[data-liquid] .media-album footer span { overflow-wrap: anywhere; }
+html[data-liquid] .media-album .tiles button { --media-control: white; background: var(--fill); border-radius: 12px; }
+html[data-liquid] .media-album .tiles [aria-pressed=true] b,
+html[data-liquid] .media-album footer button,
+html[data-liquid] .mobile.tools .options .confirm-forward {
+  --media-control: var(--solidT);
+  background: var(--lg-action);
+}
+html[data-liquid] .media-album button:disabled { opacity: .48; }
+html[data-liquid] .mobile.tools { --media-control: var(--ink); color: var(--ink); }
+html[data-liquid] .mobile.tools > button,
+html[data-liquid] .mobile.tools .options,
+html[data-liquid] .hud {
+  color: var(--ink);
+  background: var(--vx-panel);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+}
+html[data-liquid] .mobile.tools > button { border: 0; }
+html[data-liquid] .mobile.tools > button:active { background: var(--btn); }
+html[data-liquid] .mobile .options small { color: var(--sub); }
+html[data-liquid] .mobile .options > button:last-child { background: var(--fill); }
+html[data-liquid] .recipients button { justify-content: flex-start; border-bottom: 1px solid var(--line); border-radius: 0; }
+html[data-liquid] .hud.success svg { color: var(--ok); }
+html[data-liquid] .hud.progress { color: var(--on); }
 </style>

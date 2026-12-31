@@ -16,6 +16,8 @@ export function glassTheme(seed, dark, scope, texture, opaque) {
   const solid = classic ? '#4d53e5' : lch(.48, Math.min(chroma,.175), hue)
   return {
     ...t, on: accent, btnT: accent, solid, solidT: '#fff',
+    ok: dark ? '#73EBAE' : '#08633E',
+    warn: dark ? '#FFC378' : '#874205',
     ink: dark ? '#FCFCFF' : '#122044',
     sub: dark ? '#C4CDEA' : '#465476',
     bg: original ? (dark ? '#0c132c' : '#dfebff') : lch(dark ? .24 : .92, dark ? .037 : .045, hue),

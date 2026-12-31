@@ -45,7 +45,7 @@ class BrandPanel(context: Context) : ScrollView(context) {
             column.addView(ImageView(context).apply {
                 setImageResource(state.first)
                 setColorFilter(ink)
-                this.background = GlassPalette.lens(dark, resources.displayMetrics.density)
+                this.background = GlassPalette.lens(context, dark, resources.displayMetrics.density)
                 elevation = dp(5).toFloat()
                 setPadding(dp(22), dp(22), dp(22), dp(22))
             }, dp(92), dp(92))
@@ -78,14 +78,14 @@ class BrandPanel(context: Context) : ScrollView(context) {
                 maxWidth = dp(300)
                 elevation = 0f
                 stateListAnimator = null
-                setTextColor(if (!primary) muted else Color.WHITE)
+                setTextColor(if (!primary) ink else Color.WHITE)
                 val shape = GradientDrawable().apply {
                     cornerRadius = dp(999).toFloat()
                     if (primary) colors = GlassPalette.actionColors(accent)
-                    else setColor(if (dark) 0x22ffffff else 0x66ffffff)
+                    else setColor(GlassPalette.control(context, dark))
                     setStroke(dp(1), 0x66ffffff)
                 }
-                this.background = RippleDrawable(ColorStateList.valueOf(if (primary) 0x33ffffff else 0x22015ec8), shape, null)
+                this.background = RippleDrawable(ColorStateList.valueOf(if (primary) 0x33ffffff else androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48)), shape, null)
                 setOnClickListener { click() }
             })
         }

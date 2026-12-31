@@ -76,6 +76,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   const mq = globalThis.window?.matchMedia?.(SYSTEM_DARK_QUERY)
   const systemDark = ref(Boolean(mq?.matches))
 
+  let bootCached = false
   const appliedKeys = new Set()
   let previousThemeColor = null
   let createdMeta = false
@@ -98,8 +99,10 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
   })
 
   function persist() {
+    bootCached = true
     saveState({
       seed: seed.value,
+      boot: { light: lightTokens.value.bg, dark: darkTokens.value.bg, action: tokens.value.solid },
       scope: scope.value,
       texture: texture.value,
       mode: mode.value,
@@ -129,10 +132,11 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     if (!inApp || typeof document === 'undefined') return
     const root = document.documentElement
     const t = tokens.value
-    if (markShell) root.dataset.veqnixApp = '1'
+    if (markShell && !root.dataset.veqnixLegacy) root.dataset.veqnixApp = '1'
     applyTokensToRoot(root, t, isDark.value)
 
     // 同步原生状态栏/导航栏底色与图标明暗
+    if (!bootCached && notifyNative && !forceDark.value) persist()
     const bg = t.bg
     let meta = document.querySelector('meta[name="theme-color"]')
     if (!meta) {
@@ -145,7 +149,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
     }
     meta.content = bg
     if (notifyNative) {
-      nativeRequest('theme', { color: bg, dark: isDark.value, accent: t.solid, wall: seed.value, texture: texture.value, temporary: forceDark.value }).catch(() => {})
+      nativeRequest('theme', { color: bg, dark: isDark.value, accent: t.solid, card: t.card, solidGlass: solidGlass.value, wall: seed.value, texture: texture.value, temporary: forceDark.value }).catch(() => {})
     }
   }
 
@@ -176,6 +180,7 @@ export const useVeqnixThemeStore = defineStore('veqnix-theme', () => {
       root.style.removeProperty(prop)
     }
     appliedKeys.clear()
+    root.style.removeProperty('--lxq-boot-action')
     root.style.removeProperty('--lxq-boot-bg')
     root.style.removeProperty('--lxq-boot-fg')
     root.style.removeProperty('color-scheme')

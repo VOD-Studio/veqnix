@@ -10,7 +10,7 @@
     <SiteMusicPlayer v-if="!appManaged && (musicConfig || sharedPlaybackRequested || musicShortcut)" :config="musicConfig"
                      :shortcut="musicShortcut" :suppressed="authPage || (workspacePage && !musicShortcut) || keyboard" @expanded="playerExpanded = $event" />
     <ProfileCardHost v-if="profileRequested" />
-    <NotificationConflict v-if="alerts.showConflict" />
+    <NotificationConflict v-if="!appManaged && alerts.showConflict" />
   </div>
 </template>
 

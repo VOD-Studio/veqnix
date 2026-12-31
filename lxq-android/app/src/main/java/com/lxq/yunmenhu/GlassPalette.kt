@@ -20,6 +20,8 @@ internal object GlassPalette {
         }
         prefs(context).edit()
             .putInt("surface", surface)
+            .putBoolean("solidGlass", data.optBoolean("solidGlass"))
+            .putInt("card", color("card", surface))
             .putInt("accent", color("accent", DEFAULT))
             .putInt("wall", color("wall", DEFAULT))
             .putInt("texture", data.optInt("texture", 100).coerceIn(0, 100))
@@ -28,15 +30,28 @@ internal object GlassPalette {
 
     fun surface(context: Context, fallback: Int) = prefs(context).getInt("surface", fallback)
     fun accent(context: Context) = prefs(context).getInt("accent", DEFAULT)
+    fun opaque(context: Context) = prefs(context).getBoolean("solidGlass", false)
+    fun card(context: Context, dark: Boolean): Int {
+        val fallback = if (dark) 0xff192449.toInt() else 0xfff6f9ff.toInt()
+        val saved = prefs(context).getInt("card", fallback)
+        return if ((ColorUtils.calculateLuminance(saved) < .18) == dark) saved else fallback
+    }
+    fun ink(dark: Boolean) = if (dark) 0xfffcfcff.toInt() else 0xff122044.toInt()
+    fun control(context: Context, dark: Boolean) =
+        ColorUtils.blendARGB(card(context, dark), accent(context), if (dark) .3f else .12f)
+
     fun actionColors(accent: Int) = if (accent == DEFAULT) {
         intArrayOf(0xff286af0.toInt(), DEFAULT, 0xff6936e9.toInt())
     } else intArrayOf(ColorUtils.blendARGB(accent, Color.WHITE, .10f), accent)
 
-    fun lens(dark: Boolean, density: Float) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        if (dark) intArrayOf(0x66ffffff, 0x22485b94, 0x55bccdff)
-        else intArrayOf(Color.WHITE, 0x88e2eeff.toInt(), 0xeeffffff.toInt())
-    ).apply {
+    fun lens(context: Context, dark: Boolean, density: Float) = GradientDrawable().apply {
+        val base = control(context, dark)
+        if (opaque(context)) setColor(base)
+        else {
+            orientation = GradientDrawable.Orientation.TL_BR
+            colors = intArrayOf(if (dark) 0x55ffffff else Color.WHITE,
+                ColorUtils.setAlphaComponent(base, 185), base)
+        }
         shape = GradientDrawable.OVAL
         setStroke(density.roundToInt().coerceAtLeast(1), if (dark) 0x80ffffff.toInt() else Color.WHITE)
     }
@@ -67,6 +82,7 @@ internal object GlassPalette {
     }
 
     fun wash(context: Context, base: Int): GradientDrawable {
+        if (opaque(context)) return GradientDrawable().apply { setColor(base) }
         val wall = prefs(context).getInt("wall", DEFAULT)
         val strength = prefs(context).getInt("texture", 100) / 100f
         val soft = ColorUtils.blendARGB(base, wall, .22f * strength)

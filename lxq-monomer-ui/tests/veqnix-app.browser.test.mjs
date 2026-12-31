@@ -106,6 +106,7 @@ test('APP 透明状态栏下壁纸铺满，群聊标题避开挖孔，键盘缩�
   assert.match(await page.locator('.chat-window__messages').evaluate(el => getComputedStyle(el).maskImage), /linear-gradient/)
   await page.setViewportSize({ width: 390, height: 520 })
   await page.evaluate(() => window.Yunmenhu.onmessage({ data: JSON.stringify({ type: 'statusBar', topPx: 90 }) }))
+  await page.waitForFunction(() => document.querySelector('.chat-window__composer')?.getBoundingClientRect().bottom <= 521)
   await check(30, 520)
   await page.goto(run.baseUrl + '/', { waitUntil: 'domcontentloaded' })
   await page.locator('.vx-tab-top-actions').waitFor()
@@ -1133,7 +1134,7 @@ test('veqnix APP 注册/找回密码载荷对齐、游客服务入口、站内�
   assert.equal(readAllCalled, 1)
 
   await aPage.goto(run.baseUrl + '/me?tab=updates', { waitUntil: 'domcontentloaded' })
-  await aPage.locator('.vx-legal-page').waitFor({ timeout: 15000 })
+  await aPage.locator('.vx-legal-page .vx-note-card time').first().waitFor({ timeout: 15000 })
   const notesText = await aPage.locator('.vx-legal-page').innerText()
   assert.ok(notesText.includes('2026-12-25'), '版本札记应渲染 releasedAt 日期')
   assert.ok(notesText.includes('站内通知铃铛面板'), '版本札记应通过 ReleaseNoteBody 渲染 sections 正文')
@@ -2498,4 +2499,68 @@ test('五子棋等待页保留房主座位，选人后只邀请所选好友，�
   await page.reload()
   await page.getByText('2 / 2 人').waitFor()
   assert.equal(await page.getByRole('button', { name: /邀请好友/ }).count(), 0)
+})
+
+test('APP 旧布局共用服务抽屉、外观偏好和原生返回，跨站开关沿用主题', async t => {
+  const { context, page, visit, ok } = await glassScenario(t, 320)
+  await context.route('**/screen-api/api/im/federation/me', r =>
+    ok(r, { available: true, myAddress: '501@lxq.example', allowFederatedDm: true }))
+  await context.addInitScript(() => {
+    if (!localStorage.getItem('veqnix-theme:v1')) {
+      localStorage.setItem('veqnix-theme:v1', JSON.stringify({ mode: 'dark', seed: '#1FA97A', solidGlass: true }))
+    }
+  })
+  await visit('/my-resumes')
+  const trigger = page.locator('.site-header__menu-button')
+  await trigger.tap()
+  const services = page.getByRole('dialog', { name: '全部服务' })
+  await services.getByText('薄荷绿').waitFor()
+  await services.getByRole('searchbox').fill('无匹配服务')
+  await services.getByText('没有找到匹配的服务').waitFor()
+  await services.getByText('清除搜索').tap()
+  const back = () => page.evaluate(() => !window.dispatchEvent(new CustomEvent('yunmenhu:back', { cancelable: true })))
+  assert.equal(await back(), true)
+  await services.waitFor({ state: 'hidden' })
+  for (const action of ['暂停背景动效', '切换主题']) {
+    await page.locator('.yun-note-trigger').tap()
+    await page.locator('.yun-note__input').fill(action)
+    await page.locator('.yun-note__option[id^=yun-note-option-toggle-]').filter({ hasText: action }).tap()
+    await page.locator('.yun-note[open]').waitFor({ state: 'hidden' })
+  }
+  const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('veqnix-theme:v1')))
+  assert.equal(prefs.ambientPaused, true)
+  assert.equal(prefs.mode, 'light')
+  assert.equal(await page.locator('html').getAttribute('data-veqnix-app'), null)
+  assert.equal(await page.evaluate(() => localStorage.getItem('lxq-portal-appearance:v1')), null)
+  await trigger.tap()
+  await services.getByText('系统设置').tap()
+  await page.locator('.mic-settings').waitFor()
+  const toggle = page.getByRole('switch', { name: '允许跨站私聊' })
+  await toggle.waitFor()
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  assert.equal(await page.locator('html').getAttribute('data-veqnix-mode'), 'light')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+})
+
+test('APP 游客阅读协议共用目录与深色外观，关闭后保留登录输入', async t => {
+  const { context, page, visit } = await glassScenario(t)
+  await context.clearCookies()
+  await context.addInitScript(() => {
+    localStorage.setItem('veqnix-theme:v1', JSON.stringify({ mode: 'dark', seed: '#5A68F8' }))
+  })
+  await visit('/login')
+  const account = page.getByLabel('登录账号、邮箱或手机号')
+  await account.fill('review')
+  for (const path of ['/privacy', '/terms']) {
+    await page.locator('a[href="' + path + '"]').first().tap()
+    const reader = page.locator('.vx-sheet-panel .vx-policy-card')
+    await reader.getByText('章节目录').tap()
+    await reader.locator('.chapters button').first().tap()
+    assert.equal(await reader.locator('h2').first().evaluate(el => el === document.activeElement), true)
+    assert.equal(await reader.locator('.vx-policy-p').first().evaluate(el => getComputedStyle(el).color),
+      'rgb(196, 205, 234)')
+    await page.locator('.vx-sheet-panel .vx-sheet-close').tap()
+    await reader.waitFor({ state: 'hidden' })
+  }
+  assert.equal(await account.inputValue(), 'review')
 })

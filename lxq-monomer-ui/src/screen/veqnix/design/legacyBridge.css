@@ -3,6 +3,7 @@
  * 绝不往 html 上添加 data-portal-theme，避免污染 veqnix 壳层。
  */
 
+html[data-liquid][data-app-input] :is(.portal-overlay, .im-overlay, .floating-ai-root, .bot-profile, .face-modal, .yun-note, .album, .release-note, .vx-legacy-host, .vx-legacy-scope, .vx-legacy-vars),
 .vx-legacy-scope,
 .vx-legacy-vars,
 html[data-veqnix-legacy][data-portal-theme]:not([data-game-shell]) {
@@ -11,6 +12,16 @@ html[data-veqnix-legacy][data-portal-theme]:not([data-game-shell]) {
   --portal-brush: var(--vx-font, 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif);
   --portal-mono: var(--vx-mono, ui-monospace, Consolas, monospace);
 
+  --screen-color-warning: var(--warn);
+  --screen-color-warning-soft: color-mix(in srgb, var(--warn) 12%, var(--card));
+  --screen-bg-surface: var(--card);
+  --screen-shadow-elevated: var(--lg-depth);
+  --portal-danger: var(--err);
+  --portal-success: var(--ok);
+  --portal-warning: var(--warn);
+  --porcelain-overlay: var(--card);
+  --porcelain-canvas: var(--bg);
+  --porcelain-hover: var(--fill);
   --portal-bg: var(--bg, #f4f7fa);
   --portal-surface: var(--card, #ffffff);
   --portal-soft: var(--fill, #eef2f6);
@@ -83,6 +94,7 @@ html[data-veqnix-legacy][data-portal-theme]:not([data-game-shell]) {
   font-family: var(--screen-font-sans);
 }
 
+html[data-liquid][data-app-input][data-veqnix-mode="dark"] :is(.portal-overlay, .im-overlay, .floating-ai-root, .bot-profile, .face-modal, .yun-note, .album, .release-note, .vx-legacy-host, .vx-legacy-scope, .vx-legacy-vars),
 html[data-veqnix-mode="dark"] .vx-legacy-scope,
 html[data-veqnix-mode="dark"] .vx-legacy-vars,
 html[data-veqnix-legacy][data-portal-theme][data-veqnix-mode="dark"]:not([data-game-shell]) {
@@ -176,7 +188,7 @@ html[data-veqnix-app] .image-lightbox.screen-scope {
     --glass-card-shadow: var(--vx-sh-card);
     --glass-float-bg: var(--gs);
     --glass-float-shadow: var(--gsh);
-    --glass-float-filter: blur(16px) saturate(1.7);
+    --glass-float-filter: var(--lg-blur);
     --ark-glass-btn-bg: var(--gthin);
     --ark-glass-btn-shadow: var(--gsh);
     --shadow-card: var(--vx-sh-card);

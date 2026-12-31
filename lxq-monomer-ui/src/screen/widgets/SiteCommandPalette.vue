@@ -123,6 +123,7 @@ import { useOnline, useWindowSize } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/screen/app/store/auth'
+import { useVeqnixThemeStore } from '@/screen/veqnix/store/veqnixTheme'
 import { useThemeStore } from '@/screen/app/store/theme'
 import { fetchForumPosts } from '@/screen/entities/forum/api'
 import { vSlidingHighlight } from '@/shared/motion/slidingHighlight'
@@ -134,6 +135,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const theme = useThemeStore()
+const appearance = inApp ? useVeqnixThemeStore() : theme
 const online = useOnline()
 const { height: viewportHeight } = useWindowSize({ type: 'visual' })
 
@@ -201,14 +203,14 @@ const serviceOptions = computed(() => services.map((item) => routeOption(item)))
 const commands = computed(() => {
   const items = [
     {
-      id: 'toggle-theme', title: '切换主题', description: `切换为${theme.nextThemeLabel}主题`,
-      icon: theme.isInk ? 'moon' : 'sun', aliases: 'theme 轻白 白瓷 水墨 科技 云朵物语 porcelain violet ink tech cloud 外观',
-      action: (origin) => theme.toggleAnimated({ currentTarget: origin }),
+      id: 'toggle-theme', title: '切换主题', description: inApp ? (appearance.isDark ? '切换为浅色模式' : '切换为深色模式') : `切换为${theme.nextThemeLabel}主题`,
+      icon: (inApp ? !appearance.isDark : theme.isInk) ? 'moon' : 'sun', aliases: inApp ? 'theme 深色 浅色 外观' : 'theme 轻白 白瓷 水墨 科技 云朵物语 porcelain violet ink tech cloud 外观',
+      action: (origin) => inApp ? appearance.setMode(appearance.isDark ? 'light' : 'dark') : theme.toggleAnimated({ currentTarget: origin }),
     },
     {
-      id: 'toggle-ambient', title: theme.ambientPaused ? '恢复背景动效' : '暂停背景动效',
-      icon: theme.ambientPaused ? 'play' : 'pause', aliases: '动效 动画 背景 暂停 恢复 motion',
-      action: () => theme.toggleAmbient(),
+      id: 'toggle-ambient', title: appearance.ambientPaused ? '恢复背景动效' : '暂停背景动效',
+      icon: appearance.ambientPaused ? 'play' : 'pause', aliases: '动效 动画 背景 暂停 恢复 motion',
+      action: () => inApp ? appearance.setAmbientPaused(!appearance.ambientPaused) : theme.toggleAmbient(),
     },
     routeOption({ id: 'open-chat', title: '打开聊天', icon: 'message', aliases: '打开群聊 私聊 chat' }, { name: 'PortalChat' }),
     routeOption({ id: 'open-music', title: '打开音乐', icon: 'music', aliases: '云音乐 music 歌单' }, { name: 'PortalMusic' }),

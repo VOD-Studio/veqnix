@@ -71,9 +71,9 @@
 </template>
 
 <script setup>
-import { inject as injectPolicy } from 'vue'
-const openPolicy = injectPolicy('open-policy', () => {})
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
+import { useEventBus } from '@vueuse/core'
+import { useAuthStore } from '@/screen/app/store/auth'
 import { useRouter } from 'vue-router'
 import { phoneServices } from '@/screen/shared/data/mobileNav'
 import { appVersion, checkUpdate } from '@/screen/shared/native'
@@ -87,6 +87,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['close'])
 
+const openPolicy = inject('open-policy', () => {})
+const legacy = inject('vx-legacy-menu', ref(false))
+const auth = useAuthStore()
+const assistant = useEventBus('portal:assistant-toggle')
 const router = useRouter()
 const vxTheme = useVeqnixThemeStore()
 const query = ref('')
@@ -121,6 +125,9 @@ const filteredCore = computed(() => {
 })
 
 const prefRows = computed(() => [
+  ...(legacy.value && auth.isLoggedIn
+    ? [{ id: 'assistant', label: '小云悬浮助手', icon: 'bot', terms: 'AI 问数', action: () => assistant.emit() }]
+    : []),
   { id: 'appearance', label: '外观设置', icon: 'moon', hint: vxTheme.presetName, terms: '主题 配色 深色 浅色 动效 外观', path: { path: '/me', query: { tab: 'theme' } } },
   { id: 'settings', label: '系统设置', icon: 'gear', terms: '缓存 权限 麦克风 跨站 设置', path: { path: '/me', query: { tab: 'settings' } } },
   { id: 'updates', label: '版本札记', icon: 'update', hint: appVersion ? `v${appVersion}` : '', terms: '更新日志 版本 新功能', path: { path: '/me', query: { tab: 'updates' } } },

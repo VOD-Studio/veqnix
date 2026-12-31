@@ -1,0 +1,297 @@
+/* APP 内嵌的业务组件和 Teleport 弹层共享一套颜色。宽屏 WebView 也需要这些变量。 */
+html[data-liquid][data-app-input] { --vx-panel: color-mix(in srgb, var(--card) 94%, transparent); }
+html[data-liquid][data-app-input],
+html.portal-shell[data-liquid][data-app-input][data-veqnix-mode] :is(.screen-scope, .im-overlay, .portal-overlay) {
+  --page: var(--bg);
+  --hero: var(--bg);
+  --tile: var(--fill);
+  --sheet: var(--card);
+  --menu: var(--card);
+  --card-elevated: var(--card);
+  --brand: var(--solid);
+  --onbrand: var(--solidT);
+  --brand-soft: var(--btn);
+  --glass-primary: var(--lg-action);
+  --glass-primary-shadow: var(--lg-depth);
+  --glass-sheet-bg: var(--vx-panel);
+  --glass-float-filter: var(--lg-blur);
+  --glass: var(--vx-panel);
+  --glass-card-bg: var(--fill);
+  --glass-card-border: var(--line);
+  --glass-float-bg: var(--vx-panel);
+  --glass-float-shadow: var(--lg-depth);
+  --ark-glass-btn-bg: var(--card);
+  --ink2: var(--sub);
+  --ink3: var(--sub);
+  --divider: var(--line);
+  --err-ink: var(--err);
+  --press: var(--fill);
+  --track: var(--line);
+  --seg-track: var(--fill);
+  --screen-bg-hover: var(--fill);
+  --vx-alert: #b4232c;
+}
+html[data-liquid][data-app-input][data-veqnix-solid-glass] {
+  --vx-panel: var(--card);
+}
+html[data-liquid] .vx-legacy-sheets {
+  display: contents;
+  font: 16px/24px var(--vx-font);
+  color: var(--ink);
+}
+html[data-liquid] .vx-legacy-sheets .vx-sheet-backdrop { z-index: 2000; }
+html[data-liquid][data-app-input] .vx-legacy-host .site-header__bar,
+html[data-liquid][data-app-input] .yun-note {
+  color: var(--ink);
+  background: var(--vx-panel);
+  border-color: var(--line);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-depth);
+}
+html[data-liquid] .yun-note :is(input, button) { color: var(--ink); }
+html[data-liquid] .yun-note [aria-selected=true] { background: var(--btn); color: var(--on); }
+
+/* 弹层需要在高对比的照片、消息或表单上保持可读。 */
+html[data-liquid][data-app-input] :is(dialog.bot-profile, .face-modal, .message-favorites__confirm,
+  .album, .chat-window__action-list, .assistant-page__session-ops, .assistant-page__sidebar,
+  .group-drawer__invite, .group-drawer__detail),
+html[data-liquid][data-app-input] .floating-ai-root :is(.floating-ai-panel,.floating-ai-orb__tip),
+html[data-liquid][data-app-input] .portal-overlay.app-modal__dialog:not([data-fullscreen]) .app-modal__sheet,
+html[data-liquid][data-app-input] .im-overlay.group-drawer__mask .group-drawer {
+  background: var(--vx-panel);
+  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--lg-depth);
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-liquid][data-app-input] :is(.chat-preferences > section, .chat-readers__list, .music-share-dialog__results,
+  .profile-card__rows, .profile-card__moments, .profile-card__context-actions,
+  .group-drawer__identity, .group-drawer__section, .group-drawer__invite-list,
+  .group-drawer__members, .group-drawer__activity-list, .group-federation__confirmation,
+  .group-bot .bot-section, .group-bot .bot-disabled, .group-bot .bot-profile, .bot-card,
+  .assistant-page__sessions, .agent-card, .floating-ai-root .floating-ai-action-card,
+  .resume-upload__dropzone, .resume-form__attach-bar, .share-form__summary, .share-form__link-box,
+  .screening-flow__timeline, .screening-flow__waiting, .screening-flow__result, .screening-flow__offer,
+  .extract-confirm__field, .release-body__group) {
+  background: var(--lg-surface);
+  color: var(--ink);
+  box-shadow: var(--lg-depth);
+  backdrop-filter: var(--lg-blur);
+  border-radius: 22px;
+  border-color: var(--line);
+}
+html[data-liquid][data-app-input] :is(.profile-card, .group-drawer, .member-decision, .music-share-dialog,
+  .assistant-page__sidebar, .agent-card, .resume-form, .resume-upload, .share-form, .written-exam__reply)
+  :is(input:not([type=checkbox],[type=radio],[type=file]), textarea, select) {
+  background: var(--fill);
+  color: var(--ink);
+  caret-color: var(--on);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-height: 44px;
+  font-size: 16px;
+  max-width: 100%;
+}
+html[data-liquid][data-app-input] :is(.portal-overlay, .im-overlay, .vx-legacy-host, .floating-ai-root)
+  :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--on);
+  outline-offset: -2px;
+}
+html[data-liquid][data-app-input] :is(.chat-settings, .federation-profile, .group-drawer, .share-form)
+  :is(input[type=checkbox],input[type=radio]) { accent-color: var(--solid); }
+html[data-liquid][data-app-input] :is(.chat-settings, .federation-profile) [role=switch][aria-checked=true] span,
+html[data-liquid][data-app-input] :is(.group-drawer, .profile-card) [role=switch][aria-checked=true] i {
+  background: var(--solid);
+}
+html[data-liquid][data-app-input] :is(.group-drawer__invite-user[aria-checked=true], .group-drawer__activity-filters button[aria-pressed=true],
+  .member-decision [aria-pressed=true], .bot-time-picker .presets [aria-pressed=true], .group-bot .bot-tab [aria-selected=true],
+  .assistant-page__session.is-active, .floating-ai-root .floating-ai-history__item.is-active,
+  .extract-confirm__option.is-active, .agent-card__diff .is-new) {
+  background: var(--btn);
+  color: var(--on);
+  box-shadow: inset 0 0 0 1.5px var(--on);
+  border-radius: 16px;
+}
+html[data-liquid][data-app-input] :is(.portal-overlay, .vx-legacy-host, .im-overlay, .floating-ai-root)
+  :is(.app-button--primary, .music-share-dialog__send, .group-drawer__invite-submit, .group-bot .action,
+  .group-federation__button.is-primary, .bot-card .primary, .time-actions button:last-child,
+  .assistant-page__new, .assistant-page__input-actions button:not(.is-attach,.is-stop),
+  .floating-ai-send:not(.is-stop), .floating-ai-action-card__btns button.is-confirm,
+  .resumes-page__action.is-primary, .release-note__button--confirm),
+html[data-liquid][data-app-input] :is(dialog.bot-profile .primary,.face-modal .actions button:last-child) {
+  background: var(--lg-action);
+  color: var(--solidT);
+  border-radius: 24px;
+}
+html[data-liquid][data-app-input] :is(.portal-overlay, .im-overlay, .vx-legacy-host)
+  :is(.is-danger, .group-drawer__leave, .group-drawer__dissolve, .message-favorites__delete, .agent-card__error) {
+  color: var(--err);
+  background: var(--screen-color-danger-soft);
+}
+html[data-liquid][data-app-input] .portal-overlay .app-button--danger:not(:disabled) {
+  background: var(--vx-alert);
+  color: white;
+  border-radius: 24px;
+}
+html[data-liquid][data-app-input] :is(.portal-overlay, .im-overlay, .vx-legacy-host, .floating-ai-root)
+  button:disabled { opacity: .52; }
+
+/* 资料卡既能在消息页弹出，也能从论坛、动态和游戏页直接打开。 */
+html[data-liquid][data-app-input] .im-overlay.profile-card {
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding-bottom: var(--vx-safe-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  border: none;
+  border-radius: 0;
+  color: var(--ink);
+}
+html[data-liquid][data-app-input] .profile-card .app-page-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  font-size: 18px;
+  font-weight: 650;
+  text-align: center;
+  align-items: center;
+  padding: calc(8px + var(--vx-safe-top)) 16px 8px;
+  color: var(--ink);
+  background: transparent;
+}
+html[data-liquid][data-app-input] .profile-card .app-page-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--lg-surface);
+  border-radius: 22px;
+  color: var(--ink);
+}
+html[data-liquid][data-app-input] .profile-card .profile-card__moments strong { font-size: 16px; }
+html[data-liquid][data-app-input] .profile-card .profile-card__moments small { font-size: 13px; margin-top: 2px; }
+html[data-liquid][data-app-input] .profile-card .profile-card__moments-icon { color: var(--on); }
+html[data-liquid][data-app-input] .profile-card .profile-card__rows li { font-size: 15px; min-height: 48px; }
+html[data-liquid][data-app-input] .profile-card :is(.profile-card__remark-head, .profile-card__account, .profile-card__tag) { font-size: 14px; }
+html[data-liquid][data-app-input] .profile-card :is(input, textarea)::placeholder,
+html[data-liquid][data-app-input] .floating-ai-root textarea::placeholder { color: var(--sub); opacity: 1; }
+html[data-liquid] .im-overlay.profile-card .profile-card__head { padding: 24px 20px; }
+html[data-liquid] .im-overlay.profile-card :is(.profile-card__rows, .profile-card__moments, .profile-card__context-actions) {
+  margin: 8px 16px;
+  width: auto;
+  padding: 12px 16px;
+}
+html[data-liquid] .im-overlay.profile-card :is(.profile-card__account, .profile-card__tag, .profile-card__remark-head) { color: var(--sub); }
+html[data-liquid] .im-overlay.profile-card .profile-card__title strong { font-size: 22px; color: white; }
+html[data-liquid] .im-overlay.profile-card .profile-card__remark-head button { color: var(--on); min-height: 44px; }
+html[data-liquid] .im-overlay.profile-card .profile-card__avatar-change { align-self: center; min-height: 44px; }
+html[data-liquid] .portal-overlay .drawer-landscape { display: none; }
+html[data-liquid][data-veqnix-solid-glass] .portal-overlay.app-modal__dialog[open][data-state=open]::backdrop {
+  backdrop-filter: none;
+  background: rgba(var(--scrim), .48);
+}
+html[data-liquid] .chat-preferences > section { padding: 14px 16px; margin-block: 10px; }
+html[data-liquid] .chat-preferences .chat-preferences__title { background: none; color: var(--ink); }
+html[data-liquid] .portal-overlay :is(.chat-readers__status,.music-share-dialog__status:not(.is-error)) { color: var(--sub); }
+html[data-liquid] .portal-overlay .music-share-dialog__result { background: transparent; border-color: var(--line); }
+html[data-liquid] .portal-overlay .message-favorites__preview-media { background: black; }
+html[data-liquid] .portal-overlay .message-favorites__preview-media .message-favorites__notice { color: var(--err); background: var(--card); }
+html[data-liquid] .portal-overlay .message-favorites__back { background: var(--fill); color: var(--on); border-radius: 22px; }
+html[data-liquid] .portal-overlay .avatar-preview { border-radius: 50%; box-shadow: var(--lg-depth); }
+html[data-liquid] .group-drawer :is(.group-row, .group-drawer__member, .group-drawer__invite-user, .bot-row) {
+  min-height: 48px;
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-liquid] .group-drawer :is(.group-drawer__role, .group-drawer__timeline-tag, .schedule-time) {
+  background: var(--btn);
+  color: var(--on);
+}
+html[data-liquid] .group-drawer .group-drawer__role.is-muted { color: var(--err); }
+html[data-liquid] .portal-overlay.image-lightbox :is(.image-lightbox__close,.image-lightbox__nav,.image-lightbox__zoom) {
+  background: var(--vx-panel);
+  color: var(--ink);
+  border-radius: 24px;
+  backdrop-filter: var(--lg-blur);
+}
+html[data-liquid] .portal-overlay.image-lightbox .image-lightbox__zoom :is(button,span) { color: var(--ink); }
+
+/* 问答页和小云浮窗共用操作与反馈层次。 */
+html[data-liquid][data-veqnix-legacy] #portal-main .assistant-page {
+  --assistant-text: var(--ink);
+  --assistant-muted: var(--sub);
+  --assistant-sheet: var(--card);
+  --assistant-sidebar: var(--card);
+  --assistant-accent: var(--on);
+  --assistant-edge: var(--line);
+}
+html[data-liquid][data-veqnix-legacy] #portal-main :is(.assistant-page__workspace, .assistant-page__composer,
+  .assistant-page__messages, .assistant-page__welcome, .assistant-page__input textarea) { background: transparent; color: var(--ink); }
+html[data-liquid][data-app-input] .floating-ai-root :is(.floating-ai-panel__head, .floating-ai-composer,
+  .floating-ai-history, .floating-ai-history__bar, .floating-ai-messages, .floating-ai-history__item:not(.is-active)) {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-liquid][data-app-input] .floating-ai-root :is(.floating-ai-composer textarea, .floating-ai-chips button,
+  .floating-ai-steps, .floating-ai-icon-btn, .floating-ai-history__new) {
+  color: var(--on);
+  background: var(--fill);
+  border-color: var(--line);
+}
+html[data-liquid][data-app-input] .floating-ai-root .floating-ai-composer textarea { color: var(--ink); }
+html[data-liquid][data-app-input] .floating-ai-root .floating-ai-bubble--user,
+html[data-liquid] #portal-main .assistant-page .assistant-message.is-user .assistant-message__bubble {
+  background: var(--lg-action);
+  color: white;
+}
+html[data-liquid][data-app-input] :is(.floating-ai-bubble--assistant,.assistant-message.is-assistant,.think,.agent-card__change) { color: var(--ink); }
+html[data-liquid][data-app-input] .floating-ai-panel { border-radius: 26px; }
+html[data-liquid] .assistant-page :is(.assistant-message__retry, .rate, .assistant-page__latest) { color: var(--on); background: var(--btn); }
+
+/* 档案、分享、作答和流程结果 */
+html[data-liquid][data-app-input] .resumes-page :is(.resume-card__file-pill, .resumes-page__action:not(.is-primary),
+  .resume-card__btns button:not(.is-danger)), html[data-liquid] .portal-overlay .share-form__switch {
+  background: var(--fill);
+  color: var(--on);
+  border-radius: 18px;
+}
+html[data-liquid] :is(.resume-card__cooldown-badge, .share-form__cooldown, .share-form__unlock-btn) {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, var(--card));
+}
+html[data-liquid][data-app-input] #portal-main .resumes-page :is(.resumes-page__ai, .resumes-page__tips .app-icon) { color: var(--on); }
+html[data-liquid] .vx-legacy-host .resumes-page__tips { padding: 14px 16px; margin-block: 12px; }
+html[data-liquid] .screening-flow :is(.screening-flow__overview,.screening-flow__timeline,.screening-flow__waiting,.screening-flow__result) { padding: 18px; }
+html[data-liquid] .screening-flow .screening-flow__progress-track { background: var(--fill); }
+html[data-liquid] .screening-flow .screening-flow__progress-bar { background: var(--lg-action); }
+html[data-liquid] .screening-flow .flow-timeline__item.is-running .flow-timeline__dot,
+html[data-liquid] .portal-overlay .written-exam__question-avatar { color: white; background: var(--solid); }
+html[data-liquid] .portal-overlay .exam-progress { background: var(--btn); color: var(--on); }
+html[data-liquid] .portal-overlay .written-exam__reply textarea.is-coding { background: var(--card); color: var(--ink); }
+html[data-liquid] .portal-overlay .written-exam__reply textarea.is-error { border-color: var(--err); }
+html[data-liquid] .portal-overlay .extract-confirm__field { padding: 14px; }
+html[data-liquid] .portal-overlay .extract-confirm__option.is-active .extract-confirm__option-value { color: var(--ink); }
+html[data-liquid] .portal-overlay .release-note__stamp { color: var(--solidT); background: var(--solid); }
+html[data-liquid] .portal-overlay .written-exam__reply label,
+html[data-liquid] .agent-card .agent-card__eyebrow { color: var(--on); font-size: 14px; }
+html[data-liquid] .portal-overlay :is(input,textarea)::placeholder { color: var(--sub); opacity: 1; }
+html[data-liquid] .release-body__group { padding: 12px 16px; }
+
+/* 平板双栏沿用桌面布局，保留用户自选的气泡和背景。 */
+@media (min-width: 768px) {
+  html[data-liquid][data-veqnix-legacy] #portal-main :is(.chat-sidebar, .chat-window__header, .chat-window__composer) {
+    background: var(--lg-surface) !important;
+    backdrop-filter: var(--lg-blur);
+    border-color: var(--line);
+    box-shadow: var(--lg-depth);
+  }
+  html[data-liquid] #portal-main .chat-sidebar .conversation-entry.is-active { color: var(--on); background: var(--btn) !important; }
+  html[data-liquid] #portal-main .chat-window :is(.chat-window__tools, .chat-window__emoji, .chat-window__input-box) {
+    color: var(--ink);
+    background: var(--card);
+    border-color: var(--line);
+    border-radius: 20px;
+  }
+}

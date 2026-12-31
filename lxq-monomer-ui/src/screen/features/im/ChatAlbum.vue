@@ -350,4 +350,17 @@ async function picked(event) {
 .album label { font-size:14px; display:flex; align-items:center; gap:5px; min-height:44px; }
 .album label input { appearance:auto; width:19px; height:19px; accent-color:var(--solid, var(--portal-accent)); }
 .album .album__send { min-width:84px; padding:0 14px; border-radius:22px; background:var(--solid, var(--portal-accent, #1e6fe8)); color:var(--solidT, white); font-weight:600; }
+html[data-liquid] .album button {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+}
+html[data-liquid] .album :is(header,footer) button:not(.album__send) {
+  background: var(--fill);
+  border-radius: 24px;
+  color: var(--on);
+}
+html[data-liquid] .album .album__send { background: var(--lg-action); color: var(--solidT); }
+html[data-liquid] .album .album__mark { color: white; }
+html[data-liquid] .album .album__mark[aria-pressed=true] { background: radial-gradient(circle, var(--solid) 12px, transparent 13px); }
 </style>

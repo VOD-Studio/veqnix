@@ -31,11 +31,6 @@
       </Transition>
     </div>
 
-    <AppModal :model-value="!!policy" :title="policy === 'privacy' ? '隐私政策' : '用户服务协议'"
-              placement="sheet" @update:model-value="policy = ''">
-      <iframe v-if="policy" :src="'/' + policy" title="协议正文" style="border:0;width:100%;height:70dvh"></iframe>
-    </AppModal>
-
     <!-- 全局搜索覆盖层（浮于当前页面之上，不卸载原页面，关闭后保留滚动与表单状态） -->
     <div v-if="isSearchOpen" class="vx-search-overlay">
       <VxSearchPage @close="closeSearch" />
@@ -84,27 +79,12 @@
       <ProfileCardHost />
     </VxLegacy>
 
-    <!-- 站内通知抽屉（顶栏铃铛唤起，复用 notify store） -->
-    <VxNotifySheet :open="notifyOpen" @close="notifyOpen = false" />
-
-    <!-- 全部服务抽屉（游客与登录态共用，支持别名搜索与分类筛选） -->
-    <VxAllServicesSheet :open="servicesOpen" @close="servicesOpen = false" />
-
-    <!-- 通知冲突提醒（沿用原生通道状态，标题与验收文案一致） -->
-    <VxSheet :open="alerts.showConflict" :title="alerts.channelBlocked ? '聊天消息提醒已关闭' : '系统通知已关闭'" @close="alerts.showConflict = false">
-      <p class="vx-body" style="margin: 0 0 18px; color: var(--sub);">
-        {{ alerts.channelBlocked ? '「聊天消息」分类已被关闭，新消息不会响铃或显示在锁屏上。' : '系统关闭了 veqnix 的通知权限，新消息将无法提醒你。' }}
-      </p>
-      <div style="display: flex; flex-direction: column; gap: 10px;">
-        <button type="button" class="vx-btn-solid" style="width: 100%;" @click="openConflictSettings">去系统设置</button>
-        <button type="button" class="vx-btn-soft lg" style="width: 100%;" @click="alerts.showConflict = false">稍后再说</button>
-      </div>
-    </VxSheet>
+    <VxShellSheets />
   </div>
 </template>
 
 <script setup>
-import AppModal from '@/screen/shared/ui/AppModal.vue'
+import VxShellSheets from './components/VxShellSheets.vue'
 import { computed, defineAsyncComponent, h, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { usePageMotion } from './usePageMotion'
 import { useRoute, useRouter } from 'vue-router'
@@ -116,7 +96,7 @@ import { useAuthStore } from '@/screen/app/store/auth'
 import { useImStore } from '@/screen/app/store/im'
 import { useRemarkStore } from '@/screen/app/store/remark'
 import { useReleaseStore } from '@/screen/app/store/release'
-import { mobileNotifications as alerts, useMobileNotifications, messageSettings } from '@/screen/features/im/mobileNotifications'
+import { mobileNotifications as alerts, useMobileNotifications } from '@/screen/features/im/mobileNotifications'
 import { usePortalProfileCard } from '@/screen/features/im/profileCard'
 import { loadPublicSiteConfig } from '@/screen/shared/siteConfig'
 import { nativeRequest } from '@/screen/shared/native'
@@ -134,8 +114,6 @@ import VxTabBar from './components/VxTabBar.vue'
 import VxSheet from './components/VxSheet.vue'
 import VxStateView from './components/VxStateView.vue'
 import VxLegacy from './components/VxLegacy.vue'
-import VxNotifySheet from './components/VxNotifySheet.vue'
-import VxAllServicesSheet from './components/VxAllServicesSheet.vue'
 import VxMiniPlayer from './components/VxMiniPlayer.vue'
 
 const ProfileCardHost = defineAsyncComponent(() => import('@/screen/features/im/ProfileCardHost.vue'))
@@ -146,8 +124,9 @@ const props = defineProps({
 
 // 业务页面按需分块加载
 const loadNowPage = () => import('./pages/VxNowPage.vue')
-const policy = ref('')
-provide('open-policy', key => { policy.value = key })
+const menu = ref('')
+provide('vx-menu', menu)
+provide('open-policy', key => { menu.value = key })
 const loadInboxPage = () => import('./pages/VxInboxPage.vue')
 const loadForumPage = () => import('./pages/VxForumPage.vue')
 const loadGamesPage = () => import('./pages/VxGamesPage.vue')
@@ -214,8 +193,6 @@ const remarks = useRemarkStore()
 const release = useReleaseStore()
 const profileCard = usePortalProfileCard()
 const profileRequested = ref(profileCard.visible)
-const notifyOpen = ref(false)
-const servicesOpen = ref(false)
 
 watch(() => profileCard.visible, (visible) => {
   if (visible) profileRequested.value = true
@@ -540,10 +517,10 @@ provide('vx-open-search', () => {
 provide('vx-close-search', closeSearch)
 provide('vx-open-notify', () => {
   if (!auth.isLoggedIn) { router.push('/login'); return }
-  notifyOpen.value = true
+  menu.value = 'notify'
 })
 provide('vx-open-services', () => {
-  servicesOpen.value = true
+  menu.value = 'navigation'
 })
 
 // 统一返回键分发（同步决策以配合 native.js 的 backResult，严格按浮层栈 → 旧 dialog → 冲突提示 → 导航回退）
@@ -600,9 +577,6 @@ useEventListener(window, 'yunmenhu:back', (event) => {
   }
 })
 
-function openConflictSettings() {
-  messageSettings()
-}
 
 // 首屏空闲后预取其余根标签分包（仅代码分包，不提前发接口请求）
 let idlePrefetchHandle = 0
@@ -631,8 +605,8 @@ function scheduleTabPrefetch() {
 }
 
 onMounted(() => {
-  vxTheme.applyToDocument()
   if (!props.appManaged) {
+    vxTheme.applyToDocument()
     vxPlayer.initPublicConfig()
     loadPublicSiteConfig()
 

@@ -1,6 +1,6 @@
 <template>
-  <div class="vx-page vx-legal-page">
-    <VxTopBar mode="detail" :title="pageTitle" back-label="返回我的" :edge-fade="edgeFade" />
+  <div :class="policyKey ? 'vx-legal-page' : 'vx-page vx-legal-page'">
+    <VxTopBar v-if="!policyKey" mode="detail" :title="pageTitle" back-label="返回我的" :edge-fade="edgeFade" />
 
     <!-- ==================== 版本札记 ==================== -->
     <template v-if="tab === 'updates'">
@@ -96,12 +96,12 @@ import VxGlassIcon from '../components/VxGlassIcon.vue'
 import VxStateView from '../components/VxStateView.vue'
 import VxLegacy from '../components/VxLegacy.vue'
 
-defineProps({ edgeFade: { type: Number, default: 0 } })
+const props = defineProps({ policyKey: String, edgeFade: { type: Number, default: 0 } })
 
 const route = useRoute()
 const release = useReleaseStore()
 
-const tab = computed(() => String(route.query.tab || 'updates'))
+const tab = computed(() => String(props.policyKey || route.query.tab || 'updates'))
 const pageTitle = computed(() => {
   if (tab.value === 'privacy') return '隐私政策'
   if (tab.value === 'terms') return '用户服务协议'
@@ -131,9 +131,10 @@ function extractBlocksFromHtml(html) {
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const root = doc.querySelector('main, article, .policy, body') || doc.body
-    const nodes = root.querySelectorAll('h1, h2, h3, p, li')
+    const nodes = root.querySelectorAll('h2, h3, p, li')
     const out = []
     nodes.forEach((el) => {
+      if (el.closest('nav') || el.matches('li:has(p)')) return
       const text = el.textContent?.replace(/\s+/g, ' ').trim()
       if (!text) return
       out.push({ heading: /^H[123]$/.test(el.tagName), text })
